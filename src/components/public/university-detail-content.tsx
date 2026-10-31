@@ -62,7 +62,7 @@ export function UniversityDetailContent({
       <section className="mt-10">
         <SectionHeading
           eyebrow={t("universityDetail.neighbourhoods.eyebrow")}
-          title={`Where students live around ${university.short_name}`}
+          title={t("universityDetail.neighbourhoods.title", { shortName: university.short_name })}
           description={t("universityDetail.neighbourhoods.description")}
         />
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -103,7 +103,7 @@ export function UniversityDetailContent({
       <section className="mt-12">
         <SectionHeading
           eyebrow={t("universityDetail.properties.eyebrow")}
-          title={`Accommodation around ${university.short_name}`}
+          title={t("universityDetail.properties.title", { shortName: university.short_name })}
           action={
             <Link
               href={`/search?universityId=${university.id}`}
@@ -125,7 +125,7 @@ export function UniversityDetailContent({
             <EmptyState
               icon={<Building2 className="h-5 w-5" aria-hidden />}
               title={t("universityDetail.properties.empty.title")}
-              description={`We're onboarding landlords around ${university.short_name}. Check back soon or sign up to be notified.`}
+              description={t("universityDetail.properties.empty.desc", { shortName: university.short_name })}
               action={
                 <Link
                   href="/register"

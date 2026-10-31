@@ -148,6 +148,9 @@ export function SearchPageContent() {
         neighbourhoodId: neighbourhoodId || undefined,
         minPriceKobo: minRentNgn ? ngnToKobo(Number(minRentNgn)) : undefined,
         maxPriceKobo: maxRentNgn ? ngnToKobo(Number(maxRentNgn)) : undefined,
+        unitTypes: unitTypes.length ? unitTypes : undefined,
+        facilities: facilities.length ? facilities : undefined,
+        sortBy,
         page: 1,
         pageSize: 50,
       }).then((res) => {
@@ -419,15 +422,15 @@ export function SearchPageContent() {
               <div className="flex rounded-lg border border-border p-0.5">
                 <button
                   onClick={() => setViewMode("list")}
+                  aria-pressed={viewMode === "list"}
                   className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${viewMode === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-                  aria-label={t("search.listView")}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" aria-hidden /> {t("search.listView")}
                 </button>
                 <button
                   onClick={() => setViewMode("map")}
+                  aria-pressed={viewMode === "map"}
                   className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${viewMode === "map" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-                  aria-label={t("search.mapView")}
                 >
                   <MapIcon className="h-3.5 w-3.5" aria-hidden /> {t("search.mapView")}
                 </button>

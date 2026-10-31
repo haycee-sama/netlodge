@@ -38,7 +38,7 @@ export default async function HomePage() {
   const { data: testimonials } = await fetchPublishedTestimonialsServer(6);
 
   const featured = (liveProperties ?? []).slice(0, 6);
-  const carouselItems = (liveProperties ?? []).slice(0, 5);
+  const carouselItems = (liveProperties ?? []).slice(6, 11);
 
   return (
     <>

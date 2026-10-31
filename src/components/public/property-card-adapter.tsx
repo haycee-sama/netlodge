@@ -8,6 +8,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { VerificationBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
+import { SavedButton } from "@/components/public/saved-button";
 import type { PropertyWithRelations } from "@/lib/supabase/property-service";
 import type { Property, VerificationStatus, PropertyStatus } from "@/lib/types";
 import { formatNgn } from "@/lib/utils/format";
@@ -79,6 +80,10 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
                 {property.available_units ?? 0} available
               </Badge>
             )}
+          </div>
+          {/* Save button overlay */}
+          <div className="absolute right-3 top-3">
+            <SavedButton propertyId={property.id} />
           </div>
         </div>
       </Link>

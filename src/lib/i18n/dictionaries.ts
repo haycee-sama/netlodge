@@ -40,6 +40,11 @@ export type TranslationKey =
   | "nav.closeMenu"
   | "nav.navigationMenu"
   | "nav.primaryNav"
+  | "universityDetail.neighbourhoods.title"
+  | "universityDetail.properties.title"
+  | "universityDetail.properties.empty.desc"
+  | "hero.servingArea"
+  | "hero.stats.availableRooms"
   | "hero.search.advancedFilters"
   | "hero.search.searchButton"
   | "legal.eyebrow"
@@ -1800,6 +1805,12 @@ const en: Translations = {
   "hero.search.advancedFilters": "Advanced filters",
   "hero.search.searchButton": "Search",
 
+  "hero.servingArea": "Now serving UNILAG, Akoka, Yaba, Bariga & Somolu",
+
+  "universityDetail.neighbourhoods.title": "Where students live around {shortName}",
+  "universityDetail.properties.title": "Accommodation around {shortName}",
+  "universityDetail.properties.empty.desc": "We're onboarding landlords around {shortName}. Check back soon or sign up to be notified.",
+
 };
 
 // ─── Igbo ─────────────────────────────────────────────────────────────
@@ -2690,6 +2701,12 @@ const ig: Translations = {
 
   "hero.search.advancedFilters": "Nhọrọọzọ",
   "hero.search.searchButton": "Chọọ",
+
+  "hero.servingArea": "Na-eje ozi UNILAG, Akoka, Yaba, Bariga & Somolu",
+
+  "universityDetail.neighbourhoods.title": "Ebe ụmụ akwụkwọ bi gburugburu {shortName}",
+  "universityDetail.properties.title": "Ebe obibi gburugburu {shortName}",
+  "universityDetail.properties.empty.desc": "Anyị na-enye ndị nwe ụlọ ọrụ gburugburu {shortName}. Leeghachi anya n'oge na-adịghị anya ma ọ bụ debanye aha ka a mara gị.",
 
 };
 
@@ -3582,6 +3599,12 @@ const yo: Translations = {
   "hero.search.advancedFilters": "Àwọn ìyàn tó wúlò",
   "hero.search.searchButton": "Wáwá",
 
+  "hero.servingArea": "A ń ṣiṣẹ́ UNILAG, Akoka, Yaba, Bariga àti Somolu",
+
+  "universityDetail.neighbourhoods.title": "Níbi tí àwọn akẹ́kọ̀ọ́ ti ń gbé ní àyíka {shortName}",
+  "universityDetail.properties.title": "Ibùgbé ní àyíka {shortName}",
+  "universityDetail.properties.empty.desc": "A ń ṣàkóso àwọn oní ilé ní àyíka {shortName}. Yẹ̀ wò láìpẹ́ tàbí forúkọ sílẹ̀ láti mọ.",
+
 };
 
 // ─── Hausa ────────────────────────────────────────────────────────────
@@ -4472,6 +4495,12 @@ const ha: Translations = {
 
   "hero.search.advancedFilters": "Zaɓuɓɓuka na musamman",
   "hero.search.searchButton": "Nema",
+
+  "hero.servingArea": "Muna aiki a UNILAG, Akoka, Yaba, Bariga da Somolu",
+
+  "universityDetail.neighbourhoods.title": "Inda dalibai ke zaune a kusa da {shortName}",
+  "universityDetail.properties.title": "Masauki a kusa da {shortName}",
+  "universityDetail.properties.empty.desc": "Muna karɓar masu gida a kusa da {shortName}. Duba daga baya kaɗan ko ka yi rajista don a sanar da ka.",
 
 };
 

@@ -96,6 +96,8 @@ export async function fetchProperties(params: {
   minPriceKobo?: number;
   maxPriceKobo?: number;
   unitTypes?: string[];
+  facilities?: string[];
+  sortBy?: string;
   page?: number;
   pageSize?: number;
 }): Promise<ServiceResult<{ items: PropertyWithRelations[]; total: number }>> {
@@ -110,9 +112,7 @@ export async function fetchProperties(params: {
       .from("public_properties")
       .select(`id, slug, name, description, type, status, verification_status, city, state, neighbourhood_id, university_id, public_address_line, price_from_kobo, total_floors, total_units, created_at, updated_at, property_images(id, storage_path, public_url, alt_text, position), property_facilities(facility), universities(id, name, short_name, slug), neighbourhoods(id, name, slug)`, { count: "exact" })
       .eq("status", "verified")
-      .eq("verification_status", "approved")
-      .order("created_at", { ascending: false })
-      .range(from, to);
+      .eq("verification_status", "approved");
 
     if (params.q) {
       query = query.or(`name.ilike.%${params.q}%,description.ilike.%${params.q}%,public_address_line.ilike.%${params.q}%,city.ilike.%${params.q}%`);
@@ -129,6 +129,22 @@ export async function fetchProperties(params: {
     if (params.maxPriceKobo !== undefined) {
       query = query.lte("price_from_kobo", params.maxPriceKobo);
     }
+    if (params.unitTypes && params.unitTypes.length > 0) {
+      query = query.in("type", params.unitTypes);
+    }
+
+    // Apply sorting before pagination
+    if (params.sortBy === "price_asc") {
+      query = query.order("price_from_kobo", { ascending: true });
+    } else if (params.sortBy === "price_desc") {
+      query = query.order("price_from_kobo", { ascending: false });
+    } else if (params.sortBy === "newest") {
+      query = query.order("created_at", { ascending: false });
+    } else {
+      query = query.order("created_at", { ascending: false });
+    }
+
+    query = query.range(from, to);
 
     const { data, error, count } = await query;
 
@@ -136,7 +152,18 @@ export async function fetchProperties(params: {
       return { data: null, error: error.message };
     }
 
-    return { data: { items: data as unknown as PropertyWithRelations[], total: count ?? 0 }, error: null };
+    // Client-side facility filtering (Supabase doesn't support filtering
+    // on nested array columns directly). This is a temporary approach —
+    // for production, use an RPC or a filter on property_facilities.
+    let items = data as unknown as PropertyWithRelations[];
+    if (params.facilities && params.facilities.length > 0) {
+      items = items.filter((p) => {
+        const propFacilities = (p.property_facilities ?? []).map((f: any) => f.facility);
+        return params.facilities!.every((f) => propFacilities.includes(f));
+      });
+    }
+
+    return { data: { items, total: count ?? 0 }, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch properties" };
   }

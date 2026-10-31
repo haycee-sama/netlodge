@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { Heart, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -25,6 +26,7 @@ interface SavedButtonProps {
  */
 export function SavedButton({ propertyId, className, size = "md" }: SavedButtonProps) {
   const { session } = useAuth();
+  const pathname = usePathname();
   const [saved, setSaved] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [toggling, setToggling] = React.useState(false);
@@ -52,9 +54,9 @@ export function SavedButton({ propertyId, className, size = "md" }: SavedButtonP
     e.preventDefault();
     e.stopPropagation();
 
-    // Unauthenticated → redirect to register
+    // Unauthenticated → redirect to register with current page as redirect
     if (!session?.userId) {
-      window.location.href = `/register?redirect=/properties`;
+      window.location.href = `/register?redirect=${encodeURIComponent(pathname || "/")}`;
       return;
     }
 

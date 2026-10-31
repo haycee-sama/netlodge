@@ -25,7 +25,7 @@ export function HeroIntro({ stats }: { stats: HomepageStats }) {
     <div className="space-y-6">
       <Badge variant="outline" className="gap-1.5 border-primary/30 bg-primary/5 text-primary">
         <Sparkles className="h-3.5 w-3.5" aria-hidden />
-        Now serving UNILAG, Akoka, Yaba, Bariga & Somolu
+        {t("hero.servingArea")}
       </Badge>
       <h1 className="font-display text-4xl font-extrabold leading-tight tracking-tight text-balance sm:text-5xl lg:text-6xl">
         {t("hero.titlePrefix")} <span className="text-gradient-brand">{t("hero.titleHighlight")}</span> {t("hero.titleSuffix")}
@@ -53,7 +53,7 @@ export function HeroIntro({ stats }: { stats: HomepageStats }) {
           <dd className="font-display text-2xl font-bold tabular-nums">{stats?.verifiedProperties ?? 0}</dd>
         </div>
         <div className="space-y-0.5">
-          <dt className="text-muted-foreground">{t("hero.findYourKind").split(" ").slice(-1)[0]}</dt>
+          <dt className="text-muted-foreground">{t("hero.stats.availableRooms")}</dt>
           <dd className="font-display text-2xl font-bold tabular-nums">{stats?.totalRooms ?? 0}</dd>
         </div>
         <div className="space-y-0.5">

@@ -340,11 +340,12 @@ export function PropertyDetailPage() {
 function ContactLandlordButton({ landlordId, propertyId, propertySlug }: { landlordId: string; propertyId: string; propertySlug: string }) {
   const { session } = useAuth();
   const { t } = useI18n();
+  const router = useRouter();
   const [loading, setLoading] = React.useState(false);
 
   async function handleContact() {
     if (!session) {
-      window.location.href = `/login?redirect=/properties/${propertySlug}`;
+      router.push(`/login?redirect=/properties/${propertySlug}`);
       return;
     }
     setLoading(true);
@@ -352,7 +353,7 @@ function ContactLandlordButton({ landlordId, propertyId, propertySlug }: { landl
       const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
 
-      // Check if a conversation already exists for this student + landlord + property
+      // Check if a conversation already exists
       const { data: existing } = await supabase
         .from("conversations")
         .select("id")
@@ -362,8 +363,7 @@ function ContactLandlordButton({ landlordId, propertyId, propertySlug }: { landl
         .maybeSingle();
 
       if (existing) {
-        // Navigate to existing conversation
-        window.location.href = `/${session.role}/messages?conversation=${existing.id}`;
+        router.push(`/${session.role}/messages?conversation=${existing.id}`);
         return;
       }
 
@@ -380,8 +380,7 @@ function ContactLandlordButton({ landlordId, propertyId, propertySlug }: { landl
 
       if (error) throw error;
 
-      // Navigate to the conversation
-      window.location.href = `/${session.role}/messages?conversation=${conv.id}`;
+      router.push(`/${session.role}/messages?conversation=${conv.id}`);
     } catch (e) {
       const { toast } = await import("sonner");
       toast.error("Could not start conversation", {
@@ -473,7 +472,7 @@ function SaveButton({ propertyId }: { propertyId: string }) {
           ? "border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/10"
           : "border-border bg-background text-foreground hover:bg-muted"
       }`}
-      aria-label={saved ? t("propertyDetail.save") : t("propertyDetail.save")}
+      aria-label={saved ? t("propertyDetail.saved") : t("propertyDetail.save")}
     >
       <Heart className={`h-4 w-4 ${saved ? "fill-current" : ""}`} aria-hidden />
       {loading ? "…" : saved ? t("propertyDetail.saved") : t("propertyDetail.save")}
