@@ -78,15 +78,9 @@ export async function POST(request: NextRequest) {
     const errMsg = err instanceof Error ? err.message : String(err);
     console.error("[api/chat] Error:", errMsg);
 
-    // Provide helpful fallback based on error type
-    let fallback = "I'm having trouble right now. ";
-    if (errMsg.includes("unavailable") || errMsg.includes("import")) {
-      fallback += "The AI service is starting up. Please try again in a moment.";
-    } else if (errMsg.includes("rate") || errMsg.includes("limit")) {
-      fallback += "You're sending messages too fast. Please slow down a bit.";
-    } else {
-      fallback += "Please try again or visit /help for common questions.";
-    }
+    // Provide helpful fallback — the AI service may not be configured
+    // in production (requires .z-ai-config file). Direct users to help.
+    const fallback = "I'm not available right now, but I can still help! Visit our help centre at /help for FAQs about booking, payments, verification, and more. Or contact us at /contact and our team will respond within one business day.";
 
     return NextResponse.json({ response: fallback }, { status: 200 });
   }

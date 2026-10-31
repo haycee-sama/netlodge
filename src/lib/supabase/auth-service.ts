@@ -99,6 +99,7 @@ export async function signUpWithEmail(input: {
   firstName: string;
   lastName: string;
   role?: UserRole;
+  referralCode?: string;
 }): Promise<{ success: boolean; error?: string }> {
   // Client-side rate limiting
   const { checkAuthRateLimit, recordAuthAttempt } = await import("@/lib/security/auth-rate-limit");
@@ -117,6 +118,7 @@ export async function signUpWithEmail(input: {
           first_name: input.firstName,
           last_name: input.lastName,
           role: input.role ?? "student",
+          referral_code: input.referralCode ?? null,
         },
       },
     });
@@ -125,10 +127,29 @@ export async function signUpWithEmail(input: {
       return { success: false, error: error.message };
     }
 
-    // The handle_new_user trigger reads the role from user_metadata and
-    // assigns it to the user. Marketplace roles (student, landlord, manager,
-    // agent) are auto-assigned. Admin roles require manual assignment by
-    // a super_admin via the admin user management interface.
+    // If a referral code was provided and signup succeeded, create
+    // a referral record linking the new student to the referring agent.
+    if (input.referralCode && data.user) {
+      try {
+        // Find the agent by their referral code
+        const { data: agent } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("referral_code", input.referralCode)
+          .single();
+
+        if (agent) {
+          await supabase.from("referrals").insert({
+            agent_id: agent.id,
+            student_id: data.user.id,
+            status: "registered",
+            referral_code: input.referralCode,
+          });
+        }
+      } catch {
+        // Non-fatal — don't block registration if referral tracking fails
+      }
+    }
 
     return { success: true };
   } catch (err) {

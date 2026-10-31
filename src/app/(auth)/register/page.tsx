@@ -119,6 +119,7 @@ function RegisterForm() {
         firstName: values.firstName,
         lastName: values.lastName,
         role: values.role,
+        referralCode: referralCode ?? undefined,
       });
 
       if (result.success) {

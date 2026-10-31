@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Loader2, Save, User, ShieldCheck, Mail, Phone } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -111,8 +112,10 @@ export function AdminProfilePage({ roleLabel }: { roleLabel: string }) {
             <Badge className="bg-success/15 text-success">Enabled</Badge>
           </div>
           <div className="flex items-center justify-between rounded-md border border-border p-3">
-            <div><p className="font-medium">Last password change</p><p className="text-xs text-muted-foreground">32 days ago</p></div>
-            <Button variant="outline" size="sm">Change password</Button>
+            <div><p className="font-medium">Last password change</p><p className="text-xs text-muted-foreground">Use the forgot-password page to reset</p></div>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/forgot-password">Change password</Link>
+            </Button>
           </div>
         </CardContent>
       </Card>

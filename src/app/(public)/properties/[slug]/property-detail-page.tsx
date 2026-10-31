@@ -6,9 +6,10 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   MapPin, Building2, DoorOpen, Layers, Home, Loader2, ChevronRight,
-  CheckCircle2, Info, Heart,
+  CheckCircle2, Info, Heart, MessageSquare,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -315,14 +316,93 @@ export function PropertyDetailPage() {
 
       {/* Verification info */}
       <Card className="mt-6">
-        <CardContent className="flex items-center gap-2 p-4 text-sm">
-          <Info className="h-4 w-4 text-muted-foreground" aria-hidden />
-          <span className="text-muted-foreground">
-            {t("propertyDetail.addressSharedAfterBooking")}
-          </span>
+        <CardContent className="flex items-center justify-between gap-2 p-4 text-sm">
+          <div className="flex items-center gap-2">
+            <Info className="h-4 w-4 text-muted-foreground" aria-hidden />
+            <span className="text-muted-foreground">
+              {t("propertyDetail.addressSharedAfterBooking")}
+            </span>
+          </div>
+          {property.landlord_id && (
+            <ContactLandlordButton
+              landlordId={property.landlord_id}
+              propertyId={property.id}
+              propertySlug={property.slug}
+            />
+          )}
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+// Contact landlord button — creates a conversation and navigates to messaging
+function ContactLandlordButton({ landlordId, propertyId, propertySlug }: { landlordId: string; propertyId: string; propertySlug: string }) {
+  const { session } = useAuth();
+  const { t } = useI18n();
+  const [loading, setLoading] = React.useState(false);
+
+  async function handleContact() {
+    if (!session) {
+      window.location.href = `/login?redirect=/properties/${propertySlug}`;
+      return;
+    }
+    setLoading(true);
+    try {
+      const { createClient } = await import("@/lib/supabase/client");
+      const supabase = createClient();
+
+      // Check if a conversation already exists for this student + landlord + property
+      const { data: existing } = await supabase
+        .from("conversations")
+        .select("id")
+        .eq("student_id", session.userId)
+        .eq("landlord_id", landlordId)
+        .eq("property_id", propertyId)
+        .maybeSingle();
+
+      if (existing) {
+        // Navigate to existing conversation
+        window.location.href = `/${session.role}/messages?conversation=${existing.id}`;
+        return;
+      }
+
+      // Create new conversation
+      const { data: conv, error } = await supabase
+        .from("conversations")
+        .insert({
+          student_id: session.userId,
+          landlord_id: landlordId,
+          property_id: propertyId,
+        })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      // Navigate to the conversation
+      window.location.href = `/${session.role}/messages?conversation=${conv.id}`;
+    } catch (e) {
+      const { toast } = await import("sonner");
+      toast.error("Could not start conversation", {
+        description: e instanceof Error ? e.message : "Please try again.",
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (!session || session.role !== "student") return null;
+
+  return (
+    <Button size="sm" variant="outline" onClick={handleContact} disabled={loading}>
+      {loading ? (
+        <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden />
+      ) : (
+        <MessageSquare className="mr-2 h-3.5 w-3.5" aria-hidden />
+      )}
+      {t("propertyDetail.contactLandlord")}
+    </Button>
   );
 }
 
