@@ -78,39 +78,6 @@ export function HomeCategoriesSection() {
   );
 }
 
-// ─── Benefits section ────────────────────────────────────────────────
-export function HomeBenefitsSection() {
-  const { t } = useI18n();
-  const benefits = [
-    { icon: ShieldCheck, title: t("home.benefits.verifiedListing.title"), desc: t("home.benefits.verifiedListing.desc") },
-    { icon: DoorOpen, title: t("home.benefits.bookActualRoom.title"), desc: t("home.benefits.bookActualRoom.desc") },
-    { icon: CalendarCheck, title: t("home.benefits.holdBeforePay.title"), desc: t("home.benefits.holdBeforePay.desc") },
-    { icon: Wallet, title: t("home.benefits.transparentPricing.title"), desc: t("home.benefits.transparentPricing.desc") },
-  ];
-  return (
-    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-      <SectionHeading
-        eyebrow={t("home.benefits.eyebrow")}
-        title={t("home.benefits.title")}
-        description={t("home.benefits.subtitle")}
-      />
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {benefits.map((b) => (
-          <Card key={b.title} className="h-full">
-            <CardContent className="space-y-2 p-5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <b.icon className="h-4 w-4" aria-hidden />
-              </div>
-              <p className="font-display font-semibold">{b.title}</p>
-              <p className="text-sm text-muted-foreground text-pretty">{b.desc}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 // ─── Trust & verification section ────────────────────────────────────
 export function HomeTrustSection() {
   const { t } = useI18n();

@@ -51,8 +51,9 @@ export default async function UniversityPage({
     pageSize: 100,
   });
 
-  const { data: allUnis } = await fetchUniversitiesServer();
-  const relatedUniversities = (allUnis ?? [])
+  // Reuse the already-fetched universities list for related universities
+  // (was previously calling fetchUniversitiesServer a 3rd time)
+  const relatedUniversities = (unis ?? [])
     .filter((u) => u.id !== uni.id)
     .map((u) => ({
       id: u.id,

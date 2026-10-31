@@ -86,7 +86,9 @@ export function SiteFooter() {
               {SUPPORT_PHONE && (
                 <li className="flex items-center gap-2">
                   <Phone className="h-4 w-4 text-primary" aria-hidden />
-                  <span>{SUPPORT_PHONE}</span>
+                  <a href={`tel:${SUPPORT_PHONE}`} className="hover:text-foreground hover:underline">
+                    {SUPPORT_PHONE}
+                  </a>
                 </li>
               )}
               {!SUPPORT_EMAIL && !SUPPORT_PHONE && !BUSINESS_ADDRESS && (

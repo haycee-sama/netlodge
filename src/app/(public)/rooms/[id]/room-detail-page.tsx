@@ -23,22 +23,10 @@ import { RoomStatusBadge, VerificationBadge } from "@/components/shared/status-b
 import { Price } from "@/components/shared/price";
 import { useAuth } from "@/lib/auth/auth-context";
 import { fetchRentableUnitById, createBooking, getBookingPricing, type RentableUnitWithRelations } from "@/lib/supabase/property-service";
-import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS } from "@/lib/types";
+import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS, FACILITY_LABELS } from "@/lib/types";
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
-
-const FACILITY_LABELS: Record<string, string> = {
-  wifi: "Wi-Fi", power_backup: "Power backup", water_borehole: "Borehole water",
-  cctv: "CCTV", security_guard: "Security guard", parking: "Parking",
-  kitchen_shared: "Shared kitchen", kitchen_private: "Private kitchen",
-  laundry: "Laundry", study_room: "Study room", gym: "Gym",
-  common_room: "Common room", generator: "Generator", solar_power: "Solar power",
-  waste_disposal: "Waste disposal", furnished: "Furnished", wardrobe: "Wardrobe",
-  bed_mattress: "Bed & mattress", desk_chair: "Desk & chair", ac: "Air conditioning",
-  fan: "Ceiling fan", ensuite_bathroom: "Ensuite bathroom", shared_bathroom: "Shared bathroom",
-  balcony: "Balcony", window: "Window",
-};
 
 export function RoomDetailPage() {
   const params = useParams<{ id: string }>();

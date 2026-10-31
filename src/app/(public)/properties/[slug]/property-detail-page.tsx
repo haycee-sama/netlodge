@@ -18,24 +18,13 @@ import { ReviewSection } from "@/components/shared/review-section";
 import { VerificationBadge, PropertyStatusBadge, RoomStatusBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
 import { fetchPropertyBySlug, fetchFloors, fetchRentableUnits, type PropertyWithRelations, type FloorWithCounts, type RentableUnitWithRelations } from "@/lib/supabase/property-service";
-import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS } from "@/lib/types";
+import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS, FACILITY_LABELS } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { formatNgn } from "@/lib/utils/format";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
-
-const FACILITY_LABELS: Record<string, string> = {
-  wifi: "Wi-Fi", power_backup: "Power backup", water_borehole: "Borehole water",
-  cctv: "CCTV", security_guard: "Security guard", parking: "Parking",
-  kitchen_shared: "Shared kitchen", kitchen_private: "Private kitchen",
-  laundry: "Laundry", study_room: "Study room", gym: "Gym",
-  common_room: "Common room", generator: "Generator", solar_power: "Solar power",
-  waste_disposal: "Waste disposal", furnished: "Furnished", wardrobe: "Wardrobe",
-  bed_mattress: "Bed & mattress", desk_chair: "Desk & chair", ac: "Air conditioning",
-  fan: "Ceiling fan", ensuite_bathroom: "Ensuite bathroom", shared_bathroom: "Shared bathroom",
-  balcony: "Balcony", window: "Window",
-};
 
 export function PropertyDetailPage() {
   const params = useParams<{ slug: string }>();
@@ -45,6 +34,7 @@ export function PropertyDetailPage() {
   const [rooms, setRooms] = React.useState<RentableUnitWithRelations[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [activeImageIdx, setActiveImageIdx] = React.useState(0);
 
   React.useEffect(() => {
     if (!params.slug) return;
@@ -92,11 +82,11 @@ export function PropertyDetailPage() {
   const availableRooms = rooms.filter((r) => r.status === "available");
   const facilities = (property.property_facilities ?? []).map((f) => f.facility);
 
-  const heroMedia = property.property_images?.[0];
+  const allImages = (property.property_images ?? []).sort((a, b) => a.position - b.position);
+  const heroMedia = allImages[activeImageIdx] ?? allImages[0];
   const heroImage = heroMedia?.public_url;
   const heroVideoUrl = (heroMedia as any)?.video_url as string | undefined;
   const heroMediaType = (heroMedia as any)?.media_type as string | undefined;
-  const allImages = (property.property_images ?? []).sort((a, b) => a.position - b.position);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -171,14 +161,25 @@ export function PropertyDetailPage() {
         <span className="truncate text-foreground">{property.name}</span>
       </nav>
 
-      {/* Gallery thumbnails (if multiple images) */}
+      {/* Gallery thumbnails (if multiple images) — clickable to swap hero */}
       {allImages.length > 1 && (
         <div className="mb-6 flex gap-2 overflow-x-auto pb-2">
-          {allImages.map((img) => (
-            <div key={img.id} className="relative h-20 w-32 shrink-0 overflow-hidden rounded-lg border border-border">
+          {allImages.map((img, idx) => (
+            <button
+              key={img.id}
+              onClick={() => setActiveImageIdx(idx)}
+              className={cn(
+                "relative h-20 w-32 shrink-0 overflow-hidden rounded-lg border-2 transition-all",
+                activeImageIdx === idx
+                  ? "border-primary ring-2 ring-primary/20"
+                  : "border-border hover:border-primary/40",
+              )}
+              aria-label={`View image ${idx + 1} of ${allImages.length}`}
+              aria-pressed={activeImageIdx === idx}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img.public_url ?? ""} alt={img.alt_text ?? ""} className="h-full w-full object-cover" />
-            </div>
+            </button>
           ))}
         </div>
       )}

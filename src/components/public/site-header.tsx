@@ -227,8 +227,8 @@ export function SiteHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <div className="hidden items-center gap-1.5 sm:flex">
-              <Button asChild variant="ghost" size="sm">
+            <div className="flex items-center gap-1.5">
+              <Button asChild variant="ghost" size="sm" className="hidden xs:inline-flex sm:inline-flex">
                 <Link href="/login">{t("nav.signIn")}</Link>
               </Button>
               <Button asChild size="sm">
