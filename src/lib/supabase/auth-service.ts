@@ -160,6 +160,48 @@ export async function signUpWithEmail(input: {
   }
 }
 
+/**
+ * Sign in with Google OAuth.
+ *
+ * Redirects the browser to Google's consent screen. After consent,
+ * Google redirects back to Supabase, which redirects to /auth/callback.
+ * The callback page exchanges the code for a session and redirects
+ * to the user's dashboard.
+ *
+ * Requires the Google provider to be enabled in the Supabase Dashboard
+ * (Authentication → Providers → Google).
+ */
+export async function signInWithGoogle(redirectPath?: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = createClient();
+    const redirectTo = `${window.location.origin}/auth/callback${redirectPath ? `?redirect=${encodeURIComponent(redirectPath)}` : ""}`;
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo,
+        queryParams: {
+          access_type: "offline",
+          prompt: "consent",
+        },
+      },
+    });
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    // The browser redirects to Google — this return is never reached
+    // because signInWithOAuth does a full-page redirect.
+    return { success: true };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Google sign-in failed",
+    };
+  }
+}
+
 export async function signOut(): Promise<{ success: boolean; error?: string }> {
   try {
     const supabase = createClient();

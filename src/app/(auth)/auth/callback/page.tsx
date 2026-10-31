@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,10 +12,27 @@ import { Button } from "@/components/ui/button";
  * OAuth/email confirmation callback.
  *
  * Exchanges the `code` parameter for a Supabase session, then redirects
- * to the user's role-specific dashboard.
+ * to the user's role-specific dashboard. Also checks for a `redirect`
+ * query param (passed by the Google OAuth flow) to redirect to a
+ * specific page after login.
  */
 export default function AuthCallbackPage() {
+  return (
+    <React.Suspense fallback={
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+        <Logo />
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-hidden />
+      </div>
+    }>
+      <AuthCallbackContent />
+    </React.Suspense>
+  );
+}
+
+function AuthCallbackContent() {
   const router = useRouter();
+  const params = useSearchParams();
+  const redirectPath = params.get("redirect");
   const [status, setStatus] = React.useState<"loading" | "success" | "error">("loading");
   const [errorMsg, setErrorMsg] = React.useState<string>("");
 
@@ -46,9 +63,16 @@ export default function AuthCallbackPage() {
         const { homeRouteForRole } = await import("@/lib/auth/permissions");
         setStatus("success");
 
+        // Use the redirect path if valid, otherwise go to role dashboard
+        const safeRedirect = redirectPath
+          && redirectPath.startsWith("/")
+          && !redirectPath.startsWith("//")
+          ? redirectPath
+          : homeRouteForRole(session.role);
+
         // Brief delay so the user sees the success state before redirect
         setTimeout(() => {
-          router.push(homeRouteForRole(session.role));
+          router.push(safeRedirect);
         }, 500);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : "Authentication failed");
