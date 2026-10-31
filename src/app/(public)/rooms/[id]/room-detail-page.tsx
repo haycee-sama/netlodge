@@ -75,7 +75,7 @@ export function RoomDetailPage() {
         setPricing(priceRes.data);
         setPricingError(null);
       } else {
-        setPricingError(priceRes.error ?? "Pricing unavailable");
+        setPricingError(priceRes.error ?? t("roomDetail.pricingUnavailable"));
       }
       setLoading(false);
     });
@@ -122,7 +122,7 @@ export function RoomDetailPage() {
     }
     if (!pricingReady) {
       toast.error(t("roomDetail.pricingUnavailable"), {
-        description: "Please refresh the page. Booking is blocked until pricing loads.",
+        description: t("roomDetail.pricingUnavailable"),
       });
       setConfirmOpen(false);
       return;
@@ -150,7 +150,7 @@ export function RoomDetailPage() {
       });
 
       if (result.error) {
-        toast.error("Booking failed", { description: result.error });
+        toast.error(t("roomDetail.bookingFailed"), { description: result.error });
         setConfirmOpen(false);
       } else if (result.data) {
         toast.success(t("roomDetail.holdPlaced.title"), {
@@ -160,8 +160,8 @@ export function RoomDetailPage() {
         router.push("/student/bookings");
       }
     } catch (e) {
-      toast.error("Could not create booking", {
-        description: e instanceof Error ? e.message : "Please try again.",
+      toast.error(t("roomDetail.couldNotCreateBooking"), {
+        description: e instanceof Error ? e.message : t("common.retry"),
       });
       setConfirmOpen(false);
     } finally {
@@ -350,7 +350,7 @@ export function RoomDetailPage() {
 
               {isAuthenticated && !isSupabaseAuth && (
                 <p className="rounded-md bg-warning/10 p-2 text-xs text-warning-foreground">
-                  Please sign in with a real account to book this room.
+                  <span>{t("roomDetail.signInRealAccount")}</span>
                 </p>
               )}
             </CardContent>
@@ -422,6 +422,7 @@ interface RoomImage {
 
 // Simple drag-to-pan 360 panorama viewer (no external library needed).
 function PanoramaViewer({ src, alt }: { src: string; alt: string }) {
+  const { t } = useI18n();
   const [offset, setOffset] = React.useState(0);
   const draggingRef = React.useRef(false);
   const startXRef = React.useRef(0);
@@ -436,7 +437,11 @@ function PanoramaViewer({ src, alt }: { src: string; alt: string }) {
   function onPointerMove(e: React.PointerEvent) {
     if (!draggingRef.current) return;
     const delta = e.clientX - startXRef.current;
-    const newOffset = Math.min(0, Math.max(-50, startOffsetRef.current + delta / 8));
+    // Allow full 360° drag: image is 200% wide, so range is [-100, 0]
+    // Wrap around when reaching edges for seamless panning
+    let newOffset = startOffsetRef.current + delta / 6;
+    if (newOffset > 0) newOffset = -100;
+    if (newOffset < -100) newOffset = 0;
     setOffset(newOffset);
   }
   function onPointerUp() {
@@ -467,7 +472,7 @@ function PanoramaViewer({ src, alt }: { src: string; alt: string }) {
       />
       {/* Drag hint */}
       <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-background/80 px-3 py-1 text-xs text-muted-foreground backdrop-blur-sm">
-        ← Drag to look around →
+        {t("roomDetail.dragToLook")}
       </div>
     </div>
   );
@@ -579,7 +584,7 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
         {/* Media type indicator (top-left) */}
         {mediaType !== "image" && (
           <div className="absolute left-3 top-3 rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground backdrop-blur-sm">
-            {mediaType === "video" ? "🎬 Video" : "🌐 360° Tour"}
+            {mediaType === "video" ? t("roomDetail.video") : t("roomDetail.tour360")}
           </div>
         )}
       </div>

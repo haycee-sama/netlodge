@@ -40,6 +40,15 @@ export type TranslationKey =
   | "nav.closeMenu"
   | "nav.navigationMenu"
   | "nav.primaryNav"
+  | "roomDetail.bookingFailed"
+  | "roomDetail.couldNotCreateBooking"
+  | "roomDetail.signInRealAccount"
+  | "roomDetail.dragToLook"
+  | "roomDetail.video"
+  | "roomDetail.tour360"
+  | "propertyDetail.couldNotStartConversation"
+  | "propertyDetail.couldNotUpdateSaved"
+  | "propertyDetail.removedFromSaved"
   | "universityDetail.neighbourhoods.title"
   | "universityDetail.properties.title"
   | "universityDetail.properties.empty.desc"
@@ -1811,6 +1820,16 @@ const en: Translations = {
   "universityDetail.properties.title": "Accommodation around {shortName}",
   "universityDetail.properties.empty.desc": "We're onboarding landlords around {shortName}. Check back soon or sign up to be notified.",
 
+  "roomDetail.bookingFailed": "Booking failed",
+  "roomDetail.couldNotCreateBooking": "Could not create booking",
+  "roomDetail.signInRealAccount": "Please sign in with a real account to book this room.",
+  "roomDetail.dragToLook": "Drag to look around",
+  "roomDetail.video": "Video",
+  "roomDetail.tour360": "360° Tour",
+  "propertyDetail.couldNotStartConversation": "Could not start conversation",
+  "propertyDetail.couldNotUpdateSaved": "Could not update saved properties",
+  "propertyDetail.removedFromSaved": "Removed from saved",
+
 };
 
 // ─── Igbo ─────────────────────────────────────────────────────────────
@@ -2707,6 +2726,16 @@ const ig: Translations = {
   "universityDetail.neighbourhoods.title": "Ebe ụmụ akwụkwọ bi gburugburu {shortName}",
   "universityDetail.properties.title": "Ebe obibi gburugburu {shortName}",
   "universityDetail.properties.empty.desc": "Anyị na-enye ndị nwe ụlọ ọrụ gburugburu {shortName}. Leeghachi anya n'oge na-adịghị anya ma ọ bụ debanye aha ka a mara gị.",
+
+  "roomDetail.bookingFailed": "Ntinye akwụkwọ dara",
+  "roomDetail.couldNotCreateBooking": "Enweghị ike ịmepụta ntinye akwụkwọ",
+  "roomDetail.signInRealAccount": "Biko banye na akaụntụ dị adị iji dee ọnụ ụlọ a.",
+  "roomDetail.dragToLook": "Pụga iji lelee gburugburu",
+  "roomDetail.video": "Vidiyo",
+  "roomDetail.tour360": "Nlele 360°",
+  "propertyDetail.couldNotStartConversation": "Enweghị ike ịmalite mkparịtaụka",
+  "propertyDetail.couldNotUpdateSaved": "Enweghị ike imelite ụlọ echekwara",
+  "propertyDetail.removedFromSaved": "E wepụrụ na nke echekwara",
 
 };
 
@@ -3605,6 +3634,16 @@ const yo: Translations = {
   "universityDetail.properties.title": "Ibùgbé ní àyíka {shortName}",
   "universityDetail.properties.empty.desc": "A ń ṣàkóso àwọn oní ilé ní àyíka {shortName}. Yẹ̀ wò láìpẹ́ tàbí forúkọ sílẹ̀ láti mọ.",
 
+  "roomDetail.bookingFailed": "Ìdásílẹ̀ kùtù",
+  "roomDetail.couldNotCreateBooking": "Kò lè ṣẹ̀dá ìdásílẹ̀",
+  "roomDetail.signInRealAccount": "Jọ̀wọ́ wọlé pẹ̀lú àkáǹtì òótọ́ láti gbé yálà yìí.",
+  "roomDetail.dragToLook": "Di láti yẹ̀ ká",
+  "roomDetail.video": "Fídíò",
+  "roomDetail.tour360": "Ìyẹ̀wò 360°",
+  "propertyDetail.couldNotStartConversation": "Kò lè bẹ̀rẹ̀ ìbáṣọrọ̀",
+  "propertyDetail.couldNotUpdateSaved": "Kò lè ṣàtúnṣe àwọn ilé tí a fi pamọ́",
+  "propertyDetail.removedFromSaved": "A ti yọ kúrò nínú àwọn tí a fi pamọ́",
+
 };
 
 // ─── Hausa ────────────────────────────────────────────────────────────
@@ -4501,6 +4540,16 @@ const ha: Translations = {
   "universityDetail.neighbourhoods.title": "Inda dalibai ke zaune a kusa da {shortName}",
   "universityDetail.properties.title": "Masauki a kusa da {shortName}",
   "universityDetail.properties.empty.desc": "Muna karɓar masu gida a kusa da {shortName}. Duba daga baya kaɗan ko ka yi rajista don a sanar da ka.",
+
+  "roomDetail.bookingFailed": "Booking ya kasa",
+  "roomDetail.couldNotCreateBooking": "Ba za a iya kirƙirar booking ba",
+  "roomDetail.signInRealAccount": "Da fatan shiga da asusu na gaska don booking wannan dakin.",
+  "roomDetail.dragToLook": "Ja da duba kewaye",
+  "roomDetail.video": "Bidiyo",
+  "roomDetail.tour360": "Ziyara 360°",
+  "propertyDetail.couldNotStartConversation": "Ba za a iya fara magana ba",
+  "propertyDetail.couldNotUpdateSaved": "Ba za a iya sabunta gidajen da aka ajiye ba",
+  "propertyDetail.removedFromSaved": "An cire daga cikin ajiye",
 
 };
 

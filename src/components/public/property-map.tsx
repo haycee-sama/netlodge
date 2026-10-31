@@ -95,6 +95,7 @@ export function PropertyMap({ properties, center = [6.5157, 3.3898], zoom = 13 }
             </Popup>
           </Marker>
         ))}
+        <Recenter center={center} zoom={zoom} />
       </MapContainer>
     </div>
   );

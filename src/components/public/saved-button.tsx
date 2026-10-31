@@ -86,10 +86,10 @@ export function SavedButton({ propertyId, className, size = "md" }: SavedButtonP
           });
         if (error) throw new Error(error.message);
         setSaved(true);
-        toast.success("Saved", { description: "Added to your saved properties." });
+        toast.success("Saved", { description: "Added to your shortlist." });
       }
     } catch (e) {
-      toast.error("Could not save property", {
+      toast.error("Could not save", {
         description: e instanceof Error ? e.message : "Please try again.",
       });
     } finally {

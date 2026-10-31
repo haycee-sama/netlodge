@@ -389,8 +389,8 @@ function ContactLandlordButton({ landlordId, propertyId, propertySlug }: { landl
       router.push(`/${session.role}/messages?conversation=${conv.id}`);
     } catch (e) {
       const { toast } = await import("sonner");
-      toast.error("Could not start conversation", {
-        description: e instanceof Error ? e.message : "Please try again.",
+      toast.error(t("propertyDetail.couldNotStartConversation"), {
+        description: e instanceof Error ? e.message : t("common.retry"),
       });
     } finally {
       setLoading(false);
@@ -452,7 +452,7 @@ function SaveButton({ propertyId }: { propertyId: string }) {
           .eq("user_id", session!.userId);
         if (error) throw new Error(error.message);
         setSaved(false);
-        toast.success(t("propertyDetail.save") + " — removed");
+        toast.success(t("propertyDetail.removedFromSaved"));
       } else {
         const { error } = await supabase
           .from("saved_properties")
@@ -462,7 +462,7 @@ function SaveButton({ propertyId }: { propertyId: string }) {
         toast.success(t("propertyDetail.saved"));
       }
     } catch (e) {
-      toast.error("Could not update saved properties", { description: e instanceof Error ? e.message : "" });
+      toast.error(t("propertyDetail.couldNotUpdateSaved"), { description: e instanceof Error ? e.message : "" });
     } finally {
       setLoading(false);
     }
