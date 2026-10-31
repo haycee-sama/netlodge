@@ -315,3 +315,53 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ─── NetLodge Signature Loading Animation ─────────────────────────── */
+@keyframes nl-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes nl-settle {
+  0% { opacity: 0; transform: scale(0.3); }
+  60% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes nl-pulse {
+  0%, 100% { opacity: 0.3; width: 8px; }
+  50% { opacity: 0.8; width: 24px; }
+}
+@keyframes nl-shimmer {
+  100% { transform: translateX(100%); }
+}
+
+/* ─── Print Styles ─────────────────────────────────────────────────── */
+@media print {
+  /* Hide navigation, chat widget, and non-essential UI */
+  header, footer, .no-print, [aria-label="Open chat support"],
+  [aria-label="Close chat"], button[aria-label="Open menu"],
+  button[aria-label="Close menu"] {
+    display: none !important;
+  }
+
+  /* Ensure content fills the page */
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Remove shadows and rounded corners for print clarity */
+  .card, [class*="rounded"] {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* Ensure colors print (browsers default to B&W) */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Page margins */
+  @page {
+    margin: 1.5cm;
+  }
+}
