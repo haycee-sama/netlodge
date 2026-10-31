@@ -38,6 +38,17 @@ function LoginForm() {
   const [submitting, setSubmitting] = React.useState(false);
   const [authError, setAuthError] = React.useState<string | null>(null);
 
+  // useForm MUST be called before any early return — React requires
+  // the same number of hooks on every render (Error #310 if violated).
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginInput>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
   // Client-side redirect: if the user is already authenticated, send
   // them to their dashboard (or the redirect URL). This replaces the
   // middleware redirect that caused "This page couldn't load" errors
@@ -52,7 +63,8 @@ function LoginForm() {
   }, [authLoading, session, router, redirect]);
 
   // Show a loading state while checking auth, or while redirecting
-  // an already-authenticated user.
+  // an already-authenticated user. This early return is safe because
+  // ALL hooks (including useForm) have been called above.
   if (authLoading || session) {
     return (
       <div className="flex h-32 items-center justify-center">
@@ -60,15 +72,6 @@ function LoginForm() {
       </div>
     );
   }
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<LoginInput>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
-  });
 
   async function onSubmit(values: LoginInput) {
     setSubmitting(true);

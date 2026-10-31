@@ -60,6 +60,22 @@ function RegisterForm() {
   const [showPw, setShowPw] = React.useState(false);
   const [showConfirm, setShowConfirm] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [authError, setAuthError] = React.useState<string | null>(null);
+
+  // ALL hooks must be called before any early return — React requires
+  // the same number of hooks on every render (Error #310 if violated).
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<RegisterInput>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: { role: "student", acceptTerms: false as unknown as true },
+  });
+
+  const selectedRole = watch("role");
 
   // Client-side redirect: if already authenticated, go to dashboard.
   React.useEffect(() => {
@@ -67,15 +83,6 @@ function RegisterForm() {
       router.replace(homeRouteForRole(session.role));
     }
   }, [authLoading, session, router]);
-
-  // Show loading state while checking auth.
-  if (authLoading || session) {
-    return (
-      <div className="flex h-32 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
-      </div>
-    );
-  }
 
   // Log the referral click on mount if a ref code is present
   React.useEffect(() => {
@@ -90,20 +97,15 @@ function RegisterForm() {
     }
   }, [referralCode]);
 
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<RegisterInput>({
-    resolver: zodResolver(registerSchema),
-    defaultValues: { role: "student", acceptTerms: false as unknown as true },
-  });
-
-  const selectedRole = watch("role");
-
-  const [authError, setAuthError] = React.useState<string | null>(null);
+  // Show loading state while checking auth. This early return is safe
+  // because ALL hooks have been called above.
+  if (authLoading || session) {
+    return (
+      <div className="flex h-32 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+      </div>
+    );
+  }
 
   async function onSubmit(values: RegisterInput) {
     setSubmitting(true);
