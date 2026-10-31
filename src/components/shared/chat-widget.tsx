@@ -11,6 +11,7 @@ import {
   HelpCircle,
   Mail,
   Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -105,10 +106,10 @@ export function ChatWidget() {
       {/* Floating button */}
       <button
         onClick={() => setOpen((o) => !o)}
-        aria-label={open ? "Close chat" : "Open chat"}
+        aria-label={open ? "Close chat" : "Open chat support"}
         aria-expanded={open}
         className={cn(
-          "fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "fixed bottom-5 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           open
             ? "bg-destructive text-destructive-foreground rotate-90"
             : "bg-primary text-primary-foreground hover:scale-105 hover:shadow-xl",
@@ -125,8 +126,8 @@ export function ChatWidget() {
       {open && (
         <div
           role="dialog"
-          aria-label="NetLodge AI chat"
-          className="fixed bottom-24 right-5 z-50 flex h-[28rem] w-[calc(100vw-2.5rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+          aria-label="NetLodge support chat"
+          className="fixed bottom-24 right-5 z-[60] flex h-[28rem] max-h-[calc(100vh-7rem)] w-[calc(100vw-2.5rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
         >
           {/* Header */}
           <div className="flex items-center gap-3 border-b border-border bg-primary/5 p-4">
@@ -135,7 +136,7 @@ export function ChatWidget() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">NetLodge Assistant</p>
-              <p className="text-xs text-muted-foreground">AI-powered · usually replies instantly</p>
+              <p className="text-xs text-muted-foreground">Ask about booking, payments & more</p>
             </div>
             <Logo variant="mark" size="sm" />
           </div>
@@ -173,12 +174,15 @@ export function ChatWidget() {
 
           {/* Quick links */}
           {messages.length <= 2 && (
-            <div className="flex gap-2 border-t border-border px-4 py-2">
+            <div className="flex flex-wrap gap-2 border-t border-border px-4 py-2">
               <Link href="/help" onClick={() => setOpen(false)} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted">
                 <HelpCircle className="h-3 w-3" aria-hidden /> Help centre
               </Link>
               <Link href="/contact" onClick={() => setOpen(false)} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted">
                 <Mail className="h-3 w-3" aria-hidden /> Contact us
+              </Link>
+              <Link href="/safety" onClick={() => setOpen(false)} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted">
+                <ShieldCheck className="h-3 w-3" aria-hidden /> Safety
               </Link>
             </div>
           )}
@@ -192,8 +196,9 @@ export function ChatWidget() {
               maxLength={1000}
               disabled={loading}
               className="flex-1"
+              aria-label="Type your message"
             />
-            <Button type="submit" size="icon" disabled={loading || !input.trim()}>
+            <Button type="submit" size="icon" disabled={loading || !input.trim()} aria-label="Send message">
               <Send className="h-4 w-4" aria-hidden />
             </Button>
           </form>

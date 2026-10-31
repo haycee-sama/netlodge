@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent } from "@/components/ui/card";
 import { Logo } from "@/components/shared/logo";
 import { loginSchema, type LoginInput } from "@/lib/validators";
 import { homeRouteForRole } from "@/lib/auth/permissions";
@@ -38,7 +37,7 @@ function LoginForm() {
   const [submitting, setSubmitting] = React.useState(false);
   const [authError, setAuthError] = React.useState<string | null>(null);
 
-  // useForm MUST be called before any early return — React requires
+  // ALL hooks must be called before any early return — React requires
   // the same number of hooks on every render (Error #310 if violated).
   const {
     register,
@@ -50,9 +49,7 @@ function LoginForm() {
   });
 
   // Client-side redirect: if the user is already authenticated, send
-  // them to their dashboard (or the redirect URL). This replaces the
-  // middleware redirect that caused "This page couldn't load" errors
-  // during client-side navigation.
+  // them to their dashboard (or the redirect URL).
   React.useEffect(() => {
     if (!authLoading && session) {
       const safeRedirect = redirect && redirect.startsWith("/") && !redirect.startsWith("//")
@@ -82,8 +79,6 @@ function LoginForm() {
         toast.success("Signed in", {
           description: `Welcome back. You're now in the ${formatRoleLabel(result.session.role)} workspace.`,
         });
-        // Validate redirect: only allow relative paths starting with /
-        // to prevent open-redirect attacks.
         const safeRedirect = redirect && redirect.startsWith("/") && !redirect.startsWith("//")
           ? redirect
           : homeRouteForRole(result.session.role);
@@ -100,6 +95,7 @@ function LoginForm() {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="space-y-2 text-center">
         <div className="flex justify-center lg:hidden">
           <Logo />
@@ -110,6 +106,7 @@ function LoginForm() {
         </p>
       </div>
 
+      {/* Error alert */}
       {authError && (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -130,6 +127,7 @@ function LoginForm() {
         </div>
       </div>
 
+      {/* Email/password form */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="email">{t("auth.email")}</Label>
@@ -195,6 +193,7 @@ function LoginForm() {
         </Button>
       </form>
 
+      {/* Sign up link */}
       <p className="text-center text-sm text-muted-foreground">
         {t("auth.noAccount")}{" "}
         <Link href="/register" className="font-medium text-primary hover:underline">
@@ -231,7 +230,6 @@ function GoogleSignInButton({ redirectPath }: { redirectPath?: string }) {
         });
         setLoading(false);
       }
-      // On success, the browser redirects to Google — loading stays true
     } catch (e) {
       const { toast } = await import("sonner");
       toast.error("Google sign-in failed", {
