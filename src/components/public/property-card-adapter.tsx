@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { MapPin, DoorOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -63,10 +64,12 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
       >
         <div className="relative aspect-[4/3] overflow-hidden bg-muted">
           {coverImage?.public_url ? (
-            <img
+            <Image
               src={coverImage.public_url}
               alt={coverImage.alt_text || property.name}
-              className="object-cover transition-transform duration-500 group-hover:scale-105 w-full h-full"
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
             <div className="flex h-full items-center justify-center text-muted-foreground">

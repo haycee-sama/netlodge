@@ -604,7 +604,13 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
               >
                 {thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
+                  <Image
+                    src={thumbUrl}
+                    alt=""
+                    fill
+                    sizes="96px"
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   <div className="flex h-full items-center justify-center">
                     <DoorOpen className="h-4 w-4 text-muted-foreground" aria-hidden />

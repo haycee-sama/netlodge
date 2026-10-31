@@ -177,8 +177,13 @@ export function PropertyDetailPage() {
               aria-label={`View image ${idx + 1} of ${allImages.length}`}
               aria-pressed={activeImageIdx === idx}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.public_url ?? ""} alt={img.alt_text ?? ""} className="h-full w-full object-cover" />
+              <Image
+                src={img.public_url ?? ""}
+                alt={img.alt_text ?? ""}
+                fill
+                sizes="128px"
+                className="h-full w-full object-cover"
+              />
             </button>
           ))}
         </div>

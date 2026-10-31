@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Search,
   ShieldCheck,
@@ -271,7 +272,13 @@ export function HomeWhereWeAreSection({ universities }: { universities: Universi
                 className="group relative h-32 w-56 shrink-0 overflow-hidden rounded-xl border border-border transition-all hover:shadow-lg hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {img ? (
-                  <img src={img} alt={u.name} className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  <Image
+                    src={img}
+                    alt={u.name}
+                    fill
+                    sizes="224px"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
                 ) : (
                   <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-card to-accent/20" />
                 )}
