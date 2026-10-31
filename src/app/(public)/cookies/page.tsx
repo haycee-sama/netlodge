@@ -19,14 +19,13 @@ const cookies = [
 
 export default function CookiesPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <LegalPageHeader
         eyebrowKey="legal.eyebrow"
         titleKey="legal.cookies.title"
         descriptionKey="legal.cookies.description"
       />
-      <Card className="mt-8">
-        <CardContent className="space-y-6 p-6 sm:p-8">
+      <div className="mt-8 space-y-8">
           <section className="space-y-2">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight">
               <Cookie className="h-5 w-5 text-primary" aria-hidden />
@@ -41,23 +40,23 @@ export default function CookiesPage() {
 
           <section className="space-y-2">
             <h2 className="font-display text-lg font-semibold tracking-tight">Types of cookies we use</h2>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full border-collapse text-sm">
-                <thead>
+                <thead className="bg-muted/30">
                   <tr className="border-b border-border text-left">
-                    <th className="py-2 pr-4 font-medium">Cookie</th>
-                    <th className="py-2 pr-4 font-medium">Purpose</th>
-                    <th className="py-2 pr-4 font-medium">Duration</th>
-                    <th className="py-2 font-medium">Type</th>
+                    <th className="px-4 py-3 font-medium">Cookie</th>
+                    <th className="px-4 py-3 font-medium">Purpose</th>
+                    <th className="px-4 py-3 font-medium">Duration</th>
+                    <th className="px-4 py-3 font-medium">Type</th>
                   </tr>
                 </thead>
                 <tbody>
                   {cookies.map((c) => (
                     <tr key={c.name} className="border-b border-border last:border-0">
-                      <td className="py-2 pr-4 font-mono text-xs">{c.name}</td>
-                      <td className="py-2 pr-4 text-muted-foreground">{c.purpose}</td>
-                      <td className="py-2 pr-4 text-muted-foreground">{c.duration}</td>
-                      <td className="py-2">
+                      <td className="px-4 py-3 font-mono text-xs">{c.name}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{c.purpose}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{c.duration}</td>
+                      <td className="px-4 py-3">
                         <Badge variant="outline" className="text-xs">{c.type}</Badge>
                       </td>
                     </tr>
@@ -83,8 +82,7 @@ export default function CookiesPage() {
               changes. We will notify you of material changes by email at least 30 days in advance.
             </p>
           </section>
-        </CardContent>
-      </Card>
+      </div>
     </div>
   );
 }

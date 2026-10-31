@@ -208,7 +208,7 @@ function RegisterForm() {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         {/* Role selector */}
         <div className="space-y-2">
-          <Label>I am a…</Label>
+          <Label>I am registering as a…</Label>
           <div className="grid grid-cols-2 gap-2">
             {roleOptions.map((opt) => (
               <button
@@ -216,19 +216,20 @@ function RegisterForm() {
                 type="button"
                 onClick={() => setValue("role", opt.role)}
                 className={cn(
-                  "flex items-start gap-3 rounded-lg border p-3 text-left transition-all",
+                  "flex items-start gap-3 rounded-xl border-2 p-3 text-left transition-all",
                   selectedRole === opt.role
                     ? "border-primary bg-primary/5 ring-1 ring-primary"
                     : "border-border hover:border-primary/40 hover:bg-muted/40",
                 )}
+                aria-pressed={selectedRole === opt.role}
               >
-                <opt.icon className={cn("mt-0.5 h-4 w-4", selectedRole === opt.role ? "text-primary" : "text-muted-foreground")} aria-hidden />
-                <div>
+                <opt.icon className={cn("mt-0.5 h-5 w-5", selectedRole === opt.role ? "text-primary" : "text-muted-foreground")} aria-hidden />
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{opt.label}</p>
                   <p className="text-xs text-muted-foreground">{opt.description}</p>
                 </div>
                 {selectedRole === opt.role && (
-                  <CheckCircle2 className="ml-auto h-4 w-4 text-primary" aria-hidden />
+                  <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-primary" aria-hidden />
                 )}
               </button>
             ))}
