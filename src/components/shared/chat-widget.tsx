@@ -42,14 +42,12 @@ export function ChatWidget() {
   const [loading, setLoading] = React.useState(false);
   const scrollRef = React.useRef<HTMLDivElement>(null);
 
-  const isAuthPage =
-    pathname?.startsWith("/login") ||
-    pathname?.startsWith("/register") ||
-    pathname?.startsWith("/forgot-password") ||
-    pathname?.startsWith("/reset-password") ||
-    pathname?.startsWith("/auth/");
-
-  if (isAuthPage) return null;
+  // ALL hooks must be called before any early return — React requires
+  // the same number of hooks on every render (Error #310 if violated).
+  // The ChatWidget is in the root layout, so it renders on EVERY page.
+  // When navigating from a non-auth page (isAuthPage=false, all hooks
+  // called) to an auth page (isAuthPage=true, early return skips
+  // useEffect), the hook count changes → React throws Error #310.
 
   // Auto-scroll to bottom on new message
   React.useEffect(() => {
@@ -57,6 +55,16 @@ export function ChatWidget() {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, loading]);
+
+  const isAuthPage =
+    pathname?.startsWith("/login") ||
+    pathname?.startsWith("/register") ||
+    pathname?.startsWith("/forgot-password") ||
+    pathname?.startsWith("/reset-password") ||
+    pathname?.startsWith("/auth/");
+
+  // This early return is safe — ALL hooks have been called above.
+  if (isAuthPage) return null;
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
