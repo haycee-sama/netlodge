@@ -5,437 +5,423 @@ import type { PaymentWithBooking } from "@/lib/supabase/payment-service";
 import { formatNgn, formatDateTime, formatDate } from "@/lib/utils/format";
 
 /**
- * NetLodge Branded Payment Receipt — Professional Financial Document
+ * NetLodge Official Payment Receipt — Professional Financial Document
  *
- * Generates a premium PDF receipt with:
- * - Official NetLodge logo (loaded from SVG, converted to PNG canvas)
- * - Warm Architectural Minimalism design language
- * - Structured sections: header, payment summary, customer info,
- *   booking details, itemised breakdown, payment details, footer
- * - Status-aware (only marks successful payments as "PAID")
+ * FINANCIAL MODEL:
+ * - amount_kobo: what the customer paid (their total charge)
+ * - fee_kobo: Paystack's processing fee (deducted from merchant settlement)
+ * - net_kobo: what the merchant receives (amount - fee)
  *
- * The logo is loaded asynchronously from /netlodge-mark.svg,
- * converted to a PNG data URL via canvas, then embedded in the PDF
- * using doc.addImage().
+ * For STUDENT receipts: show only amount_kobo (what they paid).
+ *   Gateway fee and net are merchant concerns — not shown to customers.
+ * For LANDLORD receipts: show amount, gateway fee deduction, net settlement.
+ *
+ * The booking table has: base_rent_kobo, additional_charges_kobo,
+ * caution_deposit_kobo, service_fee_kobo, total_kobo. However, the
+ * PaymentWithBooking type only joins bookings.reference and
+ * bookings.properties.name. The full breakdown isn't available
+ * client-side without an additional query. So the receipt shows
+ * the total amount paid and references the booking for the breakdown.
  */
 
 interface ReceiptOptions {
-  recipientLabel?: string;
+  recipientLabel?: "student" | "landlord";
   recipientName?: string;
   recipientEmail?: string;
 }
 
-// ─── Brand Colors ─────────────────────────────────────────────────────
-const COLORS = {
+// ─── Brand Colors (RGB) ──────────────────────────────────────────────
+const C = {
   PRIMARY: [16, 122, 87] as [number, number, number],
-  PRIMARY_DARK: [10, 92, 64] as [number, number, number],
   CREAM: [250, 248, 245] as [number, number, number],
-  BONE: [245, 243, 238] as [number, number, number],
   ESPRESSO: [26, 26, 26] as [number, number, number],
   MUTED: [107, 114, 128] as [number, number, number],
   BORDER: [229, 231, 235] as [number, number, number],
   WHITE: [255, 255, 255] as [number, number, number],
-  AMBER: [212, 160, 85] as [number, number, number],
   SUCCESS: [21, 128, 61] as [number, number, number],
   SUCCESS_BG: [220, 252, 231] as [number, number, number],
   WARNING: [180, 83, 9] as [number, number, number],
   WARNING_BG: [254, 243, 199] as [number, number, number],
   DANGER: [185, 28, 28] as [number, number, number],
   DANGER_BG: [254, 226, 226] as [number, number, number],
+  AMBER: [212, 160, 85] as [number, number, number],
 };
 
-/**
- * Loads the NetLodge logo SVG, converts it to a PNG data URL.
- * Returns null if the logo can't be loaded (falls back to text).
- */
+// ─── Logo Loading ─────────────────────────────────────────────────────
 async function loadLogoPng(): Promise<string | null> {
   try {
-    const response = await fetch("/netlodge-mark.svg");
-    const svgText = await response.text();
-
-    // Create an image from the SVG
+    const res = await fetch("/netlodge-mark.svg");
+    const svgText = await res.text();
     const img = new Image();
-    const svgBlob = new Blob([svgText], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(svgBlob);
-
+    const blob = new Blob([svgText], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
     return new Promise((resolve) => {
       img.onload = () => {
-        // Render to canvas at 2x for crisp PDF quality
         const canvas = document.createElement("canvas");
-        const size = 120;
-        canvas.width = size;
-        canvas.height = size;
+        canvas.width = 128;
+        canvas.height = 128;
         const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          URL.revokeObjectURL(url);
-          resolve(null);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, size, size);
+        if (!ctx) { URL.revokeObjectURL(url); resolve(null); return; }
+        ctx.drawImage(img, 0, 0, 128, 128);
         URL.revokeObjectURL(url);
         resolve(canvas.toDataURL("image/png"));
       };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        resolve(null);
-      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
       img.src = url;
     });
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
-/**
- * Downloads a branded PDF receipt for a payment.
- * Async because it needs to load the logo image first.
- */
+// ─── Public API ───────────────────────────────────────────────────────
 export async function downloadPaymentReceiptPdf(
   p: PaymentWithBooking,
   opts: ReceiptOptions = {},
 ): Promise<void> {
-  const logoDataUrl = await loadLogoPng();
-  generateReceipt(p, opts, logoDataUrl);
+  const logo = await loadLogoPng();
+  generateReceipt(p, opts, logo);
 }
 
-function generateReceipt(
-  p: PaymentWithBooking,
-  opts: ReceiptOptions,
-  logoDataUrl: string | null,
-): void {
+// ─── Receipt Generation ──────────────────────────────────────────────
+function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: string | null): void {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 48;
-  const contentWidth = pageWidth - margin * 2;
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const M = 42; // margin
+  const CW = W - M * 2; // content width
   let y = 0;
+  const isStudent = opts.recipientLabel !== "landlord";
 
-  // ═══ HEADER ═══════════════════════════════════════════════════════
-  // Cream top strip
-  doc.setFillColor(...COLORS.CREAM);
-  doc.rect(0, 0, pageWidth, 110, "F");
+  // ═══════════════════════════════════════════════════════════════════
+  // HEADER — compact, balanced
+  // ═══════════════════════════════════════════════════════════════════
+  doc.setFillColor(...C.CREAM);
+  doc.rect(0, 0, W, 80, "F");
 
-  // Logo
-  const logoSize = 44;
-  const logoX = margin;
-  const logoY = 22;
-  if (logoDataUrl) {
-    try {
-      doc.addImage(logoDataUrl, "PNG", logoX, logoY, logoSize, logoSize);
-    } catch {
-      drawTextLogo(doc, logoX, logoY, logoSize);
-    }
+  // Logo (left)
+  const logoSize = 36;
+  const lx = M, ly = 18;
+  if (logo) {
+    try { doc.addImage(logo, "PNG", lx, ly, logoSize, logoSize); }
+    catch { drawFallbackLogo(doc, lx, ly, logoSize); }
   } else {
-    drawTextLogo(doc, logoX, logoY, logoSize);
+    drawFallbackLogo(doc, lx, ly, logoSize);
   }
 
-  // Brand wordmark
+  // Wordmark (left, next to logo)
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.setTextColor(...COLORS.ESPRESSO);
-  doc.text("Net", logoX + logoSize + 10, logoY + 22);
-  doc.setTextColor(...COLORS.PRIMARY);
-  doc.text("Lodge", logoX + logoSize + 10 + doc.getTextWidth("Net"), logoY + 22);
-
-  // Tagline
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(...COLORS.MUTED);
-  doc.text("Verified student accommodation, protected payments", logoX + logoSize + 10, logoY + 36);
-
-  // Document title (right-aligned)
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(...COLORS.PRIMARY);
-  doc.text("PAYMENT RECEIPT", pageWidth - margin, logoY + 22, { align: "right" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(...COLORS.MUTED);
-  doc.text(`Issued ${formatDateTime(new Date().toISOString())}`, pageWidth - margin, logoY + 36, { align: "right" });
-
-  y = 110;
-
-  // ═══ STATUS BADGE ══════════════════════════════════════════════════
-  const statusColors = getStatusColors(p.status);
-  const statusLabel = p.status === "successful" ? "PAYMENT CONFIRMED" : p.status.toUpperCase();
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  const badgeWidth = doc.getTextWidth(statusLabel) + 24;
-  doc.setFillColor(...statusColors.bg);
-  doc.roundedRect(margin, y, badgeWidth, 22, 4, 4, "F");
-  doc.setTextColor(...statusColors.fg);
-  doc.text(statusLabel, margin + 12, y + 15);
-  y += 36;
-
-  // ═══ PAYMENT SUMMARY (prominent amount) ════════════════════════════
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(...COLORS.MUTED);
-  doc.text("AMOUNT PAID", margin, y);
-  y += 20;
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(28);
-  doc.setTextColor(...COLORS.PRIMARY);
-  doc.text(formatNgn(p.amount_kobo), margin, y);
-  y += 8;
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(...COLORS.MUTED);
-  const summaryLine = `${p.currency} · ${formatDateTime(p.initiated_at)}`;
-  doc.text(summaryLine, margin, y + 4);
-  y += 24;
-
-  // ═══ DIVIDER ═══════════════════════════════════════════════════════
-  drawDivider(doc, margin, y, pageWidth - margin);
-  y += 20;
-
-  // ═══ TWO-COLUMN: CUSTOMER + RECEIPT INFO ═══════════════════════════
-  const colWidth = (contentWidth - 30) / 2;
-  const leftCol = margin;
-  const rightCol = margin + colWidth + 30;
-
-  // Left: Customer
-  drawSectionLabel(doc, "CUSTOMER", leftCol, y);
-  y += 14;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.setTextColor(...COLORS.ESPRESSO);
-  doc.text(opts.recipientName ?? "—", leftCol, y);
-  y += 13;
-  if (opts.recipientEmail) {
-    doc.setFontSize(8.5);
-    doc.setTextColor(...COLORS.MUTED);
-    doc.text(opts.recipientEmail, leftCol, y);
-    y += 13;
-  }
-  doc.setFontSize(8.5);
-  doc.setTextColor(...COLORS.MUTED);
-  doc.text(`${opts.recipientLabel ?? "Student"} account`, leftCol, y);
-
-  // Right: Receipt info (reset y)
-  let yRight = y - (opts.recipientEmail ? 26 : 13) - 13;
-  drawSectionLabel(doc, "RECEIPT DETAILS", rightCol, yRight);
-  yRight += 14;
-
-  const receiptRows: [string, string][] = [
-    ["Receipt No.", p.reference],
-  ];
-  if (p.gateway_reference) {
-    receiptRows.push(["Paystack Ref.", p.gateway_reference]);
-  }
-  if (p.confirmed_at) {
-    receiptRows.push(["Confirmed", formatDateTime(p.confirmed_at)]);
-  }
-
-  for (const [label, value] of receiptRows) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(...COLORS.MUTED);
-    doc.text(label, rightCol, yRight);
-    doc.setFontSize(9.5);
-    doc.setTextColor(...COLORS.ESPRESSO);
-    doc.text(value, pageWidth - margin, yRight, { align: "right" });
-    yRight += 14;
-  }
-
-  y = Math.max(y, yRight) + 20;
-
-  // ═══ DIVIDER ═══════════════════════════════════════════════════════
-  drawDivider(doc, margin, y, pageWidth - margin);
-  y += 20;
-
-  // ═══ BOOKING DETAILS ═══════════════════════════════════════════════
-  const booking = p.bookings;
-  if (booking) {
-    drawSectionLabel(doc, "BOOKING INFORMATION", margin, y);
-    y += 16;
-
-    const bookingRows: [string, string][] = [
-      ["Booking Reference", booking.reference],
-      ["Property", booking.properties?.name ?? "—"],
-    ];
-    // @ts-expect-error — check_in/check_out may exist on the booking object
-    if (booking.check_in) bookingRows.push(["Check-in Date", formatDate(booking.check_in)]);
-    // @ts-expect-error — check_in/check_out may exist on the booking object
-    if (booking.check_out) bookingRows.push(["Check-out Date", formatDate(booking.check_out)]);
-
-    for (const [label, value] of bookingRows) {
-      drawDetailRow(doc, label, String(value), margin, pageWidth - margin, y);
-      y += 15;
-    }
-    y += 10;
-  }
-
-  // ═══ PAYMENT BREAKDOWN ═════════════════════════════════════════════
-  drawSectionLabel(doc, "PAYMENT BREAKDOWN", margin, y);
-  y += 8;
-
-  // Highlighted box for amounts
-  const breakdownStartY = y + 4;
-  const breakdownRows: { label: string; value: string; bold?: boolean; color?: [number, number, number] }[] = [
-    { label: "Amount", value: formatNgn(p.amount_kobo) },
-    { label: "Payment Gateway Fee", value: `−${formatNgn(p.fee_kobo)}`, color: COLORS.DANGER },
-    {
-      label: opts.recipientLabel === "landlord" ? "Net to Landlord" : "Net Amount",
-      value: formatNgn(p.net_kobo),
-      color: COLORS.SUCCESS,
-    },
-  ];
-
-  // Calculate box height
-  const boxHeight = breakdownRows.length * 18 + 40;
-
-  // Draw box
-  doc.setFillColor(...COLORS.CREAM);
-  doc.roundedRect(margin, breakdownStartY, contentWidth, boxHeight, 8, 8, "F");
-
-  let boxY = breakdownStartY + 20;
-  for (const row of breakdownRows) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9.5);
-    doc.setTextColor(...COLORS.MUTED);
-    doc.text(row.label, margin + 16, boxY);
-    doc.setTextColor(...(row.color ?? COLORS.ESPRESSO));
-    doc.text(row.value, pageWidth - margin - 16, boxY, { align: "right" });
-    boxY += 18;
-  }
-
-  // Divider line inside box
-  doc.setDrawColor(...COLORS.BORDER);
-  doc.setLineWidth(0.5);
-  doc.line(margin + 16, boxY, pageWidth - margin - 16, boxY);
-  boxY += 16;
-
-  // Total
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(...COLORS.ESPRESSO);
-  doc.text("Total Paid", margin + 16, boxY);
-  doc.setTextColor(...COLORS.PRIMARY);
   doc.setFontSize(16);
-  doc.text(formatNgn(p.amount_kobo), pageWidth - margin - 16, boxY, { align: "right" });
+  doc.setTextColor(...C.ESPRESSO);
+  const wx = lx + logoSize + 8;
+  doc.text("Net", wx, ly + 18);
+  doc.setTextColor(...C.PRIMARY);
+  doc.text("Lodge", wx + doc.getTextWidth("Net"), ly + 18);
 
-  y = breakdownStartY + boxHeight + 20;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.setTextColor(...C.MUTED);
+  doc.text("Verified student accommodation", wx, ly + 30);
 
-  // ═══ FAILURE REASON ════════════════════════════════════════════════
-  if (p.failure_reason) {
-    doc.setFillColor(...COLORS.DANGER_BG);
-    doc.roundedRect(margin, y, contentWidth, 44, 6, 6, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(...COLORS.DANGER);
-    doc.text("Payment Failure Reason", margin + 12, y + 16);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(...COLORS.ESPRESSO);
-    const lines = doc.splitTextToSize(p.failure_reason, contentWidth - 24);
-    doc.text(lines, margin + 12, y + 30);
-    y += 54;
-  }
+  // Title (right)
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(...C.PRIMARY);
+  doc.text("PAYMENT RECEIPT", W - M, ly + 18, { align: "right" });
 
-  // ═══ PAYMENT DETAILS ═══════════════════════════════════════════════
-  drawSectionLabel(doc, "PAYMENT DETAILS", margin, y);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.setTextColor(...C.MUTED);
+  doc.text(`Receipt: ${p.reference}`, W - M, ly + 30, { align: "right" });
+  doc.text(formatDateTime(new Date().toISOString()), W - M, ly + 42, { align: "right" });
+
+  y = 92;
+
+  // ═══════════════════════════════════════════════════════════════════
+  // STATUS BADGE + AMOUNT (combined — saves vertical space)
+  // ═══════════════════════════════════════════════════════════════════
+  const sc = getStatusColors(p.status);
+  const statusLabel = p.status === "successful" ? "PAYMENT CONFIRMED" : p.status.toUpperCase();
+
+  // Badge
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  const bw = doc.getTextWidth(statusLabel) + 20;
+  doc.setFillColor(...sc.bg);
+  doc.roundedRect(M, y, bw, 18, 3, 3, "F");
+  doc.setTextColor(...sc.fg);
+  doc.text(statusLabel, M + 10, y + 12);
+
+  // Amount (right of badge)
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.setTextColor(...C.MUTED);
+  doc.text("AMOUNT PAID", W - M, y, { align: "right" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+  doc.setTextColor(...C.PRIMARY);
+  doc.text(formatNgn(p.amount_kobo), W - M, y + 18, { align: "right" });
+
+  // Payment date (below amount)
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  doc.setTextColor(...C.MUTED);
+  doc.text(`Paid on ${formatDateTime(p.initiated_at)}`, W - M, y + 30, { align: "right" });
+
+  y += 48;
+
+  // ═══════════════════════════════════════════════════════════════════
+  // DIVIDER
+  // ═══════════════════════════════════════════════════════════════════
+  line(doc, M, y, W - M);
   y += 16;
 
-  const payDetailRows: [string, string][] = [
-    ["Date Initiated", formatDateTime(p.initiated_at)],
-    ["Payment Channel", p.channel.toUpperCase()],
-    ["Currency", p.currency],
+  // ═══════════════════════════════════════════════════════════════════
+  // TWO-COLUMN: CUSTOMER + TRANSACTION
+  // ═══════════════════════════════════════════════════════════════════
+  const colW = (CW - 24) / 2;
+  const leftX = M;
+  const rightX = M + colW + 24;
+
+  // LEFT: Customer
+  label(doc, "CUSTOMER", leftX, y);
+  y += 12;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...C.ESPRESSO);
+  doc.text(opts.recipientName ?? "—", leftX, y);
+  y += 12;
+  if (opts.recipientEmail) {
+    doc.setFontSize(8);
+    doc.setTextColor(...C.MUTED);
+    doc.text(opts.recipientEmail, leftX, y);
+    y += 12;
+  }
+  doc.setFontSize(8);
+  doc.setTextColor(...C.MUTED);
+  doc.text(isStudent ? "Student account" : "Landlord account", leftX, y);
+
+  // RIGHT: Transaction
+  let yr = y - (opts.recipientEmail ? 24 : 12) - 12;
+  label(doc, "TRANSACTION", rightX, yr);
+  yr += 12;
+
+  const txRows: [string, string][] = [
+    ["Reference", p.reference],
+    ["Channel", p.channel.toUpperCase()],
   ];
-  if (p.gateway_reference) {
-    payDetailRows.push(["Paystack Reference", p.gateway_reference]);
+  if (p.gateway_reference && p.gateway_reference !== p.reference) {
+    txRows.push(["Paystack Ref", p.gateway_reference]);
   }
-  payDetailRows.push(["Backend Verified", p.confirmed_by_backend ? "Yes" : "No"]);
-
-  for (const [label, value] of payDetailRows) {
-    drawDetailRow(doc, label, value, margin, pageWidth - margin, y);
-    y += 15;
+  if (p.confirmed_at) {
+    txRows.push(["Confirmed", formatDateTime(p.confirmed_at)]);
   }
 
-  // ═══ FOOTER ════════════════════════════════════════════════════════
-  const footerY = pageHeight - 70;
-  doc.setDrawColor(...COLORS.BORDER);
-  doc.setLineWidth(0.5);
-  doc.line(margin, footerY, pageWidth - margin, footerY);
+  for (const [l, v] of txRows) {
+    kvRow(doc, l, v, rightX, W - M, yr);
+    yr += 13;
+  }
 
-  // Footer background
-  doc.setFillColor(...COLORS.CREAM);
-  doc.rect(0, footerY + 1, pageWidth, pageHeight - footerY - 1, "F");
+  y = Math.max(y, yr) + 14;
+
+  // ═══════════════════════════════════════════════════════════════════
+  // DIVIDER
+  // ═══════════════════════════════════════════════════════════════════
+  line(doc, M, y, W - M);
+  y += 16;
+
+  // ═══════════════════════════════════════════════════════════════════
+  // BOOKING INFORMATION
+  // ═══════════════════════════════════════════════════════════════════
+  const b = p.bookings;
+  if (b) {
+    label(doc, "BOOKING INFORMATION", M, y);
+    y += 12;
+
+    const bookingRows: [string, string][] = [
+      ["Booking Reference", b.reference],
+      ["Property", b.properties?.name ?? "—"],
+    ];
+    // @ts-expect-error — check_in may exist on the booking join
+    if (b.check_in) bookingRows.push(["Check-in", formatDate(b.check_in)]);
+    // @ts-expect-error — check_out may exist on the booking join
+    if (b.check_out) bookingRows.push(["Check-out", formatDate(b.check_out)]);
+
+    for (const [l, v] of bookingRows) {
+      kvRow(doc, l, String(v), M, W - M, y);
+      y += 13;
+    }
+    y += 6;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  // PAYMENT BREAKDOWN — different for student vs landlord
+  // ═══════════════════════════════════════════════════════════════════
+  label(doc, "PAYMENT BREAKDOWN", M, y);
+  y += 8;
+
+  if (isStudent) {
+    // STUDENT: Show what they paid. The booking breakdown (rent + deposit +
+    // service fee) is stored on the bookings table, but the PaymentWithBooking
+    // join doesn't include those columns. Show the total amount with a note.
+    y = drawBreakdownBox(doc, M, y, CW, [
+      { label: "Total Amount Paid", value: formatNgn(p.amount_kobo), bold: true, color: C.PRIMARY, size: 13 },
+    ]);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(...C.MUTED);
+    const noteLines = doc.splitTextToSize(
+      "This payment covers rent, caution deposit, service charge and applicable fees as detailed in your booking terms.",
+      CW - 16,
+    );
+    doc.text(noteLines, M + 8, y);
+    y += noteLines.length * 10 + 6;
+
+  } else {
+    // LANDLORD: Show settlement breakdown (amount, fee deduction, net)
+    y = drawBreakdownBox(doc, M, y, CW, [
+      { label: "Gross Amount", value: formatNgn(p.amount_kobo) },
+      { label: "Processing Fee", value: `−${formatNgn(p.fee_kobo)}`, color: C.DANGER },
+      { label: "Net Settlement", value: formatNgn(p.net_kobo), color: C.SUCCESS, bold: true },
+    ]);
+  }
+
+  y += 8;
+
+  // ═══════════════════════════════════════════════════════════════════
+  // FAILURE REASON (if failed)
+  // ═══════════════════════════════════════════════════════════════════
+  if (p.failure_reason) {
+    doc.setFillColor(...C.DANGER_BG);
+    doc.roundedRect(M, y, CW, 36, 5, 5, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...C.DANGER);
+    doc.text("Failure Reason", M + 10, y + 14);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...C.ESPRESSO);
+    const fl = doc.splitTextToSize(p.failure_reason, CW - 20);
+    doc.text(fl, M + 10, y + 26);
+    y += 46;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  // VERIFICATION
+  // ═══════════════════════════════════════════════════════════════════
+  label(doc, "VERIFICATION", M, y);
+  y += 12;
+
+  kvRow(doc, "Payment Provider", "Paystack", M, W - M, y);
+  y += 13;
+  kvRow(doc, "Backend Verified", p.confirmed_by_backend ? "Yes — confirmed by server" : "Pending", M, W - M, y);
+  y += 13;
+  kvRow(doc, "Currency", "Nigerian Naira (₦)", M, W - M, y);
+  y += 16;
+
+  // ═══════════════════════════════════════════════════════════════════
+  // FOOTER
+  // ═══════════════════════════════════════════════════════════════════
+  const fy = H - 56;
+  doc.setFillColor(...C.CREAM);
+  doc.rect(0, fy, W, H - fy, "F");
+  line(doc, M, fy, W - M);
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(...COLORS.MUTED);
-  doc.text(
-    "This is a computer-generated receipt issued by NetLodge. No signature is required.",
-    margin,
-    footerY + 16,
-  );
+  doc.setFontSize(6.5);
+  doc.setTextColor(...C.MUTED);
 
-  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "support@netlodge.com";
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://netlodge.vercel.app";
-  doc.text(`Support: ${supportEmail}`, margin, footerY + 28);
-  doc.text(`Website: ${siteUrl}`, margin, footerY + 40);
+  const email = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "support@netlodge.com";
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://netlodge.vercel.app";
 
-  doc.text(`Receipt ID: ${p.id}`, pageWidth - margin, footerY + 16, { align: "right" });
-  doc.text("NetLodge Technologies", pageWidth - margin, footerY + 28, { align: "right" });
-  doc.text("Lagos, Nigeria", pageWidth - margin, footerY + 40, { align: "right" });
+  doc.text("This receipt is computer-generated and requires no signature.", M, fy + 14);
+  doc.text(`Support: ${email}`, M, fy + 26);
+  doc.text(`Website: ${site}`, M, fy + 38);
 
-  // ═══ SAVE ══════════════════════════════════════════════════════════
+  doc.text("NetLodge Technologies", W - M, fy + 14, { align: "right" });
+  doc.text("Lagos, Nigeria", W - M, fy + 26, { align: "right" });
+  doc.text(`Generated ${formatDateTime(new Date().toISOString())}`, W - M, fy + 38, { align: "right" });
+
+  // ═══════════════════════════════════════════════════════════════════
   doc.save(`netlodge-receipt-${p.reference}.pdf`);
 }
 
-// ─── Helper Functions ─────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────
 
-function drawTextLogo(doc: jsPDF, x: number, y: number, size: number): void {
-  doc.setFillColor(...COLORS.PRIMARY);
-  doc.roundedRect(x, y, size, size, 8, 8, "F");
-  doc.setTextColor(...COLORS.WHITE);
+function drawFallbackLogo(doc: jsPDF, x: number, y: number, s: number): void {
+  doc.setFillColor(...C.PRIMARY);
+  doc.roundedRect(x, y, s, s, 6, 6, "F");
+  doc.setTextColor(...C.WHITE);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(24);
-  doc.text("N", x + size / 2 - 5, y + size / 2 + 8);
+  doc.setFontSize(18);
+  doc.text("N", x + s / 2 - 4, y + s / 2 + 6);
 }
 
-function drawDivider(doc: jsPDF, x1: number, y: number, x2: number): void {
-  doc.setDrawColor(...COLORS.BORDER);
+function line(doc: jsPDF, x1: number, y: number, x2: number): void {
+  doc.setDrawColor(...C.BORDER);
   doc.setLineWidth(0.5);
   doc.line(x1, y, x2, y);
 }
 
-function drawSectionLabel(doc: jsPDF, label: string, x: number, y: number): void {
+function label(doc: jsPDF, text: string, x: number, y: number): void {
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.5);
-  doc.setTextColor(...COLORS.MUTED);
-  doc.text(label, x, y);
+  doc.setFontSize(7);
+  doc.setTextColor(...C.MUTED);
+  doc.text(text, x, y);
 }
 
-function drawDetailRow(
-  doc: jsPDF,
-  label: string,
-  value: string,
-  leftX: number,
-  rightX: number,
-  y: number,
-): void {
+function kvRow(doc: jsPDF, l: string, v: string, lx: number, rx: number, y: number): void {
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(...COLORS.MUTED);
-  doc.text(label, leftX, y);
-  doc.setFontSize(10);
-  doc.setTextColor(...COLORS.ESPRESSO);
-  doc.text(value, rightX, y, { align: "right" });
+  doc.setFontSize(8);
+  doc.setTextColor(...C.MUTED);
+  doc.text(l, lx, y);
+  doc.setFontSize(9.5);
+  doc.setTextColor(...C.ESPRESSO);
+  // Handle long values — truncate if too long
+  const maxW = rx - lx - 80;
+  let displayVal = v;
+  if (doc.getTextWidth(v) > maxW) {
+    while (doc.getTextWidth(displayVal + "…") > maxW && displayVal.length > 4) {
+      displayVal = displayVal.slice(0, -1);
+    }
+    displayVal += "…";
+  }
+  doc.text(displayVal, rx, y, { align: "right" });
 }
 
-function getStatusColors(status: string): {
-  fg: [number, number, number];
-  bg: [number, number, number];
-} {
-  if (status === "successful" || status === "confirmed") {
-    return { fg: COLORS.SUCCESS, bg: COLORS.SUCCESS_BG };
+interface BreakdownRow {
+  label: string;
+  value: string;
+  bold?: boolean;
+  color?: [number, number, number];
+  size?: number;
+}
+
+function drawBreakdownBox(doc: jsPDF, x: number, y: number, w: number, rows: BreakdownRow[]): number {
+  const rowH = 18;
+  const padding = 16;
+  const boxH = rows.length * rowH + padding * 2;
+
+  doc.setFillColor(...C.CREAM);
+  doc.roundedRect(x, y, w, boxH, 6, 6, "F");
+
+  let by = y + padding + 4;
+  for (const r of rows) {
+    doc.setFont("helvetica", r.bold ? "bold" : "normal");
+    doc.setFontSize(r.size ?? 9.5);
+    doc.setTextColor(...(r.color ?? C.MUTED));
+    doc.text(r.label, x + padding, by);
+    doc.setTextColor(...(r.color ?? C.ESPRESSO));
+    doc.setFontSize(r.size ?? 9.5);
+    doc.text(r.value, x + w - padding, by, { align: "right" });
+    by += rowH;
   }
-  if (status === "failed") {
-    return { fg: COLORS.DANGER, bg: COLORS.DANGER_BG };
-  }
-  return { fg: COLORS.WARNING, bg: COLORS.WARNING_BG };
+
+  return y + boxH;
+}
+
+function getStatusColors(status: string): { fg: [number, number, number]; bg: [number, number, number] } {
+  if (status === "successful" || status === "confirmed") return { fg: C.SUCCESS, bg: C.SUCCESS_BG };
+  if (status === "failed") return { fg: C.DANGER, bg: C.DANGER_BG };
+  return { fg: C.WARNING, bg: C.WARNING_BG };
 }
