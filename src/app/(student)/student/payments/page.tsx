@@ -48,8 +48,8 @@ export default function StudentPaymentsPage() {
     .filter((p) => new Date(p.initiated_at).getFullYear() === thisYear)
     .reduce((s, p) => s + p.amount_kobo, 0);
 
-  function downloadReceipt(p: PaymentWithBooking) {
-    downloadPaymentReceiptPdf(p, {
+  async function downloadReceipt(p: PaymentWithBooking) {
+    await downloadPaymentReceiptPdf(p, {
       recipientLabel: "student",
       recipientName: session ? `${session.firstName} ${session.lastName}`.trim() : undefined,
       recipientEmail: session?.email,

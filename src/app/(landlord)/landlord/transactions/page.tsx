@@ -142,13 +142,13 @@ export default function LandlordTransactionsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() =>
-                            downloadPaymentReceiptPdf(p, {
+                          onClick={async () => {
+                            await downloadPaymentReceiptPdf(p, {
                               recipientLabel: "landlord",
                               recipientName: session ? `${session.firstName} ${session.lastName}`.trim() : undefined,
                               recipientEmail: session?.email,
-                            })
-                          }
+                            });
+                          }}
                           className="shrink-0"
                         >
                           <FileDown className="mr-2 h-3.5 w-3.5" aria-hidden />
