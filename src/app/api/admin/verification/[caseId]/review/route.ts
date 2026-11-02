@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { reviewVerificationCase, type ReviewInput } from "@/lib/supabase/admin-service";
+import { securityCheck } from "@/lib/security/api-security";
 
 /**
  * POST /api/admin/verification/[caseId]/review
@@ -13,8 +14,19 @@ import { reviewVerificationCase, type ReviewInput } from "@/lib/supabase/admin-s
  * Body:
  *   { action: 'approve'|'reject'|'request_info'|'escalate'|'assign_to_me',
  *     reason?: string, notes?: string, escalateTo?: 'super_admin'|'finance_admin' }
+ *
+ * GA-SEC-001 FIX: Added securityCheck (CSRF validateOrigin + rate limit) at
+ * the top of the handler. Previously this route relied solely on the
+ * requireRole() check inside reviewVerificationCase() — which enforced
+ * authorization but not CSRF. The SameSite=Lax cookie setting provided
+ * partial mitigation, but defense-in-depth requires explicit origin
+ * validation on every mutation.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ caseId: string }> }) {
+  // CSRF + rate limit (capacity 30, refill 2/s = burst of 30 then sustained 2/s)
+  const sec = await securityCheck(request, "admin-verification-review", { capacity: 30, refillPerSecond: 2 });
+  if (sec) return sec;
+
   const { caseId } = await params;
   if (!caseId) return NextResponse.json({ error: "caseId is required" }, { status: 400 });
 

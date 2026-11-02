@@ -760,6 +760,9 @@ export interface DisputeRow {
   resolved_at: string | null;
   resolved_by: string | null;
   resolution_notes: string | null;
+  escalated_to: string | null;
+  escalated_at: string | null;
+  sla_deadline: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -785,6 +788,175 @@ export async function fetchDisputes(
   const { data, error, count } = await query;
   if (error) return err(error.message, 500);
   return ok({ items: (data ?? []) as DisputeRow[], total: count ?? 0 });
+}
+
+// ---------------------------------------------------------------------------
+// Dispute detail (with transitions + evidence)
+// ---------------------------------------------------------------------------
+
+export interface DisputeDetail extends DisputeRow {
+  transitions: DisputeTransition[];
+  evidence: DisputeEvidence[];
+}
+
+export interface DisputeTransition {
+  id: string;
+  dispute_id: string;
+  actor_id: string;
+  action: string;
+  from_status: string | null;
+  to_status: string;
+  reason: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface DisputeEvidence {
+  id: string;
+  dispute_id: string;
+  uploader_id: string;
+  file_name: string;
+  storage_path: string;
+  created_at: string;
+}
+
+export async function fetchDisputeById(
+  disputeId: string,
+  request?: Request,
+): Promise<ServiceResult<DisputeDetail>> {
+  const authResult = await requireRole(["finance_admin", "super_admin", "support_staff"], request);
+  if ("status" in authResult) return authResult;
+  const { supabase } = authResult;
+
+  const { data: dispute, error } = await supabase
+    .from("disputes")
+    .select("*")
+    .eq("id", disputeId)
+    .single();
+  if (error) return err(error.message, 404);
+
+  const { data: transitions } = await supabase
+    .from("dispute_transitions")
+    .select("*")
+    .eq("dispute_id", disputeId)
+    .order("created_at", { ascending: true });
+
+  const { data: evidence } = await supabase
+    .from("dispute_evidence")
+    .select("*")
+    .eq("dispute_id", disputeId)
+    .order("created_at", { ascending: true });
+
+  return ok({
+    ...(dispute as DisputeRow),
+    transitions: (transitions ?? []) as DisputeTransition[],
+    evidence: (evidence ?? []) as DisputeEvidence[],
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Dispute state machine — transition_dispute RPC
+// ---------------------------------------------------------------------------
+
+export type DisputeAction =
+  | "open_investigation"
+  | "request_evidence"
+  | "resume_investigation"
+  | "resolve_student"
+  | "resolve_landlord"
+  | "escalate"
+  | "close";
+
+export interface TransitionDisputeInput {
+  action: DisputeAction;
+  reason?: string;
+  escalateTo?: "super_admin" | "finance_admin";
+  metadata?: Record<string, unknown>;
+}
+
+export async function transitionDispute(
+  disputeId: string,
+  input: TransitionDisputeInput,
+  request?: Request,
+): Promise<ServiceResult<{ newStatus: string }>> {
+  const authResult = await requireRole(["finance_admin", "super_admin"], request);
+  if ("status" in authResult) return authResult;
+  const { supabase } = authResult;
+
+  // Validate action enum (defense-in-depth — RPC also validates)
+  const validActions: DisputeAction[] = [
+    "open_investigation", "request_evidence", "resume_investigation",
+    "resolve_student", "resolve_landlord", "escalate", "close",
+  ];
+  if (!validActions.includes(input.action)) {
+    return err(`Invalid action: ${input.action}`, 400);
+  }
+
+  // Reason required for: request_evidence, resolve_student, resolve_landlord
+  const reasonRequired = ["request_evidence", "resolve_student", "resolve_landlord"].includes(input.action);
+  if (reasonRequired && (!input.reason || !input.reason.trim())) {
+    return err(`Reason is required for action: ${input.action}`, 400);
+  }
+
+  // escalateTo required for escalate action
+  if (input.action === "escalate" && !input.escalateTo) {
+    return err("escalateTo is required for escalate action", 400);
+  }
+
+  const { data, error } = await supabase.rpc("transition_dispute", {
+    p_dispute_id: disputeId,
+    p_action: input.action,
+    p_reason: input.reason ?? null,
+    p_escalate_to: input.escalateTo ?? null,
+    p_metadata: input.metadata ?? null,
+  });
+
+  if (error) {
+    // Extract Postgres error message (raises from the RPC)
+    return err(error.message, 400);
+  }
+
+  return ok({ newStatus: data as string });
+}
+
+// ---------------------------------------------------------------------------
+// File a new dispute — create_dispute RPC
+// ---------------------------------------------------------------------------
+
+export interface CreateDisputeInput {
+  bookingId: string;
+  subject: string;
+  description: string;
+  amountKobo?: number;
+}
+
+export async function createDispute(
+  input: CreateDisputeInput,
+  request?: Request,
+): Promise<ServiceResult<{ disputeId: string }>> {
+  // Any authenticated user can file a dispute for a booking they're a party to.
+  // The RPC validates that the caller is the student or landlord of the booking.
+  const authResult = await requireRole(
+    ["student", "landlord", "super_admin", "support_staff"],
+    request,
+  );
+  if ("status" in authResult) return authResult;
+  const { supabase } = authResult;
+
+  if (!input.subject?.trim() || !input.description?.trim()) {
+    return err("Subject and description are required", 400);
+  }
+
+  const { data, error } = await supabase.rpc("create_dispute", {
+    p_booking_id: input.bookingId,
+    p_subject: input.subject,
+    p_description: input.description,
+    p_amount_kobe: input.amountKobo ?? null,
+  });
+
+  if (error) return err(error.message, 400);
+
+  return ok({ disputeId: data as string });
 }
 
 // ---------------------------------------------------------------------------

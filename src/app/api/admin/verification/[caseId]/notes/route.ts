@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { addInternalNote } from "@/lib/supabase/admin-service";
+import { securityCheck } from "@/lib/security/api-security";
 
 /**
  * POST /api/admin/verification/[caseId]/notes
@@ -8,8 +9,17 @@ import { addInternalNote } from "@/lib/supabase/admin-service";
  * super admins (RLS enforces on internal_notes).
  *
  * Body: { message: string }
+ *
+ * GA-SEC-001 FIX: Added securityCheck (CSRF validateOrigin + rate limit).
+ * Previously this route had no CSRF protection — authorization was
+ * enforced inside addInternalNote() via requireRole(), but a cross-origin
+ * request with valid cookies could theoretically submit a note.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ caseId: string }> }) {
+  // CSRF + rate limit (capacity 30, refill 2/s)
+  const sec = await securityCheck(request, "admin-verification-notes", { capacity: 30, refillPerSecond: 2 });
+  if (sec) return sec;
+
   const { caseId } = await params;
   if (!caseId) return NextResponse.json({ error: "caseId is required" }, { status: 400 });
 
