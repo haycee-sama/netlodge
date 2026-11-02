@@ -60,46 +60,54 @@ export async function proxy(request: NextRequest) {
       // KYC / Onboarding gate: after authentication, check if the user has
       // completed onboarding (profile_completed = true). If not, redirect to
       // the role-specific onboarding page before they can access any dashboard.
+      // Admin roles (super_admin, verification_officer, support_staff,
+      // finance_admin) are EXEMPT from onboarding — they don't have
+      // student/landlord profiles to complete.
       if (user && isProtected) {
-        // Allow access to the onboarding pages themselves (don't redirect from them)
+        // Allow access to the onboarding pages themselves
         const onboardingPaths = ["/student/onboarding", "/landlord/onboarding", "/manager/onboarding", "/agent/onboarding"];
         const isOnboardingPage = onboardingPaths.some((p) => pathname.startsWith(p));
-        // Allow access to settings (so they can update profile)
+        // Allow access to settings/profile pages
         const isSettingsPage = pathname.endsWith("/settings") || pathname.endsWith("/profile");
 
         if (!isOnboardingPage && !isSettingsPage) {
           try {
-            const { data: profile } = await supabase
-              .from("profiles")
-              .select("profile_completed")
-              .eq("id", user.id)
-              .single();
+            // First, get the user's role to determine if onboarding applies
+            const { data: roles } = await supabase
+              .from("user_roles")
+              .select("role")
+              .eq("user_id", user.id);
+            const role = (roles ?? [])[0]?.role ?? "student";
 
-            if (profile && !profile.profile_completed) {
-              // Determine onboarding route by role
-              const { data: roles } = await supabase
-                .from("user_roles")
-                .select("role")
-                .eq("user_id", user.id);
-              const role = (roles ?? [])[0]?.role ?? "student";
-              const onboardingRoute = `/student/onboarding`;
-              // Map role to onboarding route
-              const routeMap: Record<string, string> = {
-                student: "/student/onboarding",
-                landlord: "/landlord/onboarding",
-                property_manager: "/manager/onboarding",
-                agent: "/agent/onboarding",
-              };
-              const targetRoute = routeMap[role] ?? "/student/onboarding";
+            // Admin roles skip onboarding entirely
+            const adminRoles = ["super_admin", "verification_officer", "support_staff", "finance_admin"];
+            const isAdmin = adminRoles.includes(role);
 
-              const url = request.nextUrl.clone();
-              url.pathname = targetRoute;
-              url.searchParams.set("redirect", pathname);
-              return NextResponse.redirect(url);
+            if (!isAdmin) {
+              const { data: profile } = await supabase
+                .from("profiles")
+                .select("profile_completed")
+                .eq("id", user.id)
+                .single();
+
+              if (profile && !profile.profile_completed) {
+                // Map role to onboarding route
+                const routeMap: Record<string, string> = {
+                  student: "/student/onboarding",
+                  landlord: "/landlord/onboarding",
+                  property_manager: "/manager/onboarding",
+                  agent: "/agent/onboarding",
+                };
+                const targetRoute = routeMap[role] ?? "/student/onboarding";
+
+                const url = request.nextUrl.clone();
+                url.pathname = targetRoute;
+                url.searchParams.set("redirect", pathname);
+                return NextResponse.redirect(url);
+              }
             }
           } catch {
             // If profile check fails (DB unreachable), allow access — fail open
-            // rather than locking users out of their dashboard.
           }
         }
       }
