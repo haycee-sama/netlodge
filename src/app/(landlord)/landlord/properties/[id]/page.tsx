@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Building2, DoorOpen, Layers, Home, Loader2, Edit2, Settings, Plus } from "lucide-react";
+import { ArrowLeft, Building2, DoorOpen, Layers, Home, Loader2, Edit2, Settings, Plus, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +12,10 @@ import { PageHeader, StatCard, EmptyState } from "@/components/shared/page-compo
 import { PropertyStatusBadge, VerificationBadge, RoomStatusBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
 import { useAuth } from "@/lib/auth/auth-context";
-import { fetchLandlordProperty, fetchFloors, fetchRooms } from "@/lib/supabase/landlord-service";
+import { fetchLandlordProperty, fetchFloors, fetchRooms, submitPropertyForVerification } from "@/lib/supabase/landlord-service";
 import { UNIT_TYPE_LABELS } from "@/lib/types";
 import { formatNgn } from "@/lib/utils/format";
+import { toast } from "sonner";
 
 const FACILITY_LABELS: Record<string, string> = {
   wifi: "Wi-Fi", power_backup: "Power backup", water_borehole: "Borehole water",
@@ -38,20 +39,22 @@ export default function LandlordPropertyDetailPage() {
   const [error, setError] = React.useState<string | null>(null);
   const isSupabaseAuth = session?.authenticated === true;
 
-  React.useEffect(() => {
+  const fetchData = React.useCallback(async () => {
     if (!params.id || !isSupabaseAuth) { setLoading(false); return; }
-    Promise.all([
+    setLoading(true);
+    const [propRes, floorsRes, roomsRes] = await Promise.all([
       fetchLandlordProperty(params.id),
       fetchFloors(params.id),
       fetchRooms(params.id),
-    ]).then(([propRes, floorsRes, roomsRes]) => {
-      if (propRes.data) setProperty(propRes.data);
-      if (propRes.error) setError(propRes.error);
-      if (floorsRes.data) setFloors(floorsRes.data);
-      if (roomsRes.data) setRooms(roomsRes.data);
-      setLoading(false);
-    });
+    ]);
+    if (propRes.data) setProperty(propRes.data);
+    if (propRes.error) setError(propRes.error);
+    if (floorsRes.data) setFloors(floorsRes.data);
+    if (roomsRes.data) setRooms(roomsRes.data);
+    setLoading(false);
   }, [params.id, isSupabaseAuth]);
+
+  React.useEffect(() => { fetchData(); }, [fetchData]);
 
   if (loading) {
     return <div className="mx-auto max-w-5xl"><div className="flex items-center justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden /></div></div>;
@@ -88,6 +91,11 @@ export default function LandlordPropertyDetailPage() {
         <PropertyStatusBadge status={property.status} />
         <VerificationBadge status={property.verification_status} />
         <Badge variant="outline" className="capitalize">{property.type?.replace(/_/g, " ")}</Badge>
+
+        {/* Submit for verification button — only for draft/rejected properties */}
+        {(property.status === "draft" || property.status === "rejected") && (
+          <SubmitVerificationButton propertyId={property.id} onSubmitted={fetchData} />
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -164,5 +172,39 @@ export default function LandlordPropertyDetailPage() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// SubmitVerificationButton — submits a property for verification
+// Only shown when property status is 'draft' or 'rejected'
+// ---------------------------------------------------------------------------
+
+function SubmitVerificationButton({ propertyId, onSubmitted }: { propertyId: string; onSubmitted: () => void }) {
+  const [submitting, setSubmitting] = React.useState(false);
+
+  async function handleSubmit() {
+    if (!confirm("Submit this property for verification? A verification officer will review it within 48 hours.")) return;
+    setSubmitting(true);
+    const result = await submitPropertyForVerification(propertyId);
+    if (result.error) {
+      toast.error("Failed to submit", { description: result.error });
+    } else {
+      toast.success("Property submitted for verification", {
+        description: "A verification officer will review within 48 hours.",
+      });
+      onSubmitted();
+    }
+    setSubmitting(false);
+  }
+
+  return (
+    <Button size="sm" variant="default" onClick={handleSubmit} disabled={submitting}>
+      {submitting ? (
+        <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Submitting…</>
+      ) : (
+        <><ShieldCheck className="mr-2 h-3.5 w-3.5" /> Submit for verification</>
+      )}
+    </Button>
   );
 }

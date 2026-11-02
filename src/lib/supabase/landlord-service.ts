@@ -197,22 +197,259 @@ export async function updateProperty(propertyId: string, patch: {
  * Changes status from 'draft' to 'pending_verification' and
  * verification_status from 'not_submitted' to 'pending'.
  */
-export async function submitPropertyForVerification(propertyId: string): Promise<ServiceResult<null>> {
+export async function submitPropertyForVerification(propertyId: string): Promise<ServiceResult<{ caseId: string }>> {
   try {
     const supabase = createClient();
-    const { error } = await supabase
+
+    // 1. Load the property (RLS ensures ownership)
+    const { data: property, error: propError } = await supabase
+      .from("properties")
+      .select("id, name, status, landlord_id")
+      .eq("id", propertyId)
+      .single();
+
+    if (propError || !property) {
+      return { data: null, error: "Property not found or you don't have access" };
+    }
+
+    // 2. Validate status — only draft or rejected can be submitted
+    if (!["draft", "rejected"].includes(property.status)) {
+      return { data: null, error: `Property must be in draft or rejected state (current: ${property.status})` };
+    }
+
+    // 3. Check for existing pending verification case for this property
+    const { data: existingCase } = await supabase
+      .from("verification_cases")
+      .select("id, status")
+      .eq("entity_type", "property")
+      .eq("entity_id", propertyId)
+      .in("status", ["pending", "under_review", "info_requested"])
+      .limit(1);
+
+    if (existingCase && existingCase.length > 0) {
+      return { data: null, error: "A pending verification case already exists for this property" };
+    }
+
+    // 4. Generate a unique reference
+    const reference = `PRP-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+    // 5. Create the verification case
+    const { data: newCase, error: caseError } = await supabase
+      .from("verification_cases")
+      .insert({
+        reference,
+        entity_type: "property",
+        entity_id: propertyId,
+        entity_label: property.name,
+        submission_type: "property_listing",
+        status: "pending",
+        priority: "medium",
+        submitted_at: new Date().toISOString(),
+        outstanding_actions: ["review_property_photos", "verify_address", "check_ownership"],
+      })
+      .select("id")
+      .single();
+
+    if (caseError || !newCase) {
+      return { data: null, error: caseError?.message ?? "Failed to create verification case" };
+    }
+
+    // 6. Update property status to pending_verification
+    const { error: updateError } = await supabase
       .from("properties")
       .update({
         status: "pending_verification",
         verification_status: "pending",
       })
       .eq("id", propertyId)
-      .in("status", ["draft", "rejected"]); // Only allow from draft or rejected
+      .in("status", ["draft", "rejected"]);
 
-    if (error) return { data: null, error: error.message };
-    return { data: null, error: null };
+    if (updateError) {
+      // Rollback the case creation
+      await supabase.from("verification_cases").delete().eq("id", newCase.id);
+      return { data: null, error: updateError.message };
+    }
+
+    return { data: { caseId: newCase.id }, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to submit property" };
+  }
+}
+
+// ============================================================
+// LANDLORD VERIFICATION (KYC)
+// ============================================================
+
+/**
+ * Submit landlord KYC verification (CAC + ID + utility bill).
+ * Creates a verification_case with entity_type='landlord', entity_id=user_id.
+ * The landlord must upload evidence documents separately via /api/uploads/verification-evidence
+ * and then link them to the case via linkEvidenceToCase().
+ */
+export async function submitLandlordVerification(input: {
+  cacNumber?: string;
+  businessName?: string;
+  evidenceFiles: Array<{ type: string; label: string; fileName: string; storagePath: string }>;
+}): Promise<ServiceResult<{ caseId: string }>> {
+  try {
+    const supabase = createClient();
+
+    // Get current user
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { data: null, error: "Not authenticated" };
+
+    // Get profile for the label
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("first_name, last_name, email")
+      .eq("id", user.id)
+      .single();
+
+    if (!profile) return { data: null, error: "Profile not found" };
+
+    // Check for existing pending landlord verification
+    const { data: existingCase } = await supabase
+      .from("verification_cases")
+      .select("id, status")
+      .eq("entity_type", "landlord")
+      .eq("entity_id", user.id)
+      .in("status", ["pending", "under_review", "info_requested"])
+      .limit(1);
+
+    if (existingCase && existingCase.length > 0) {
+      return { data: null, error: "You already have a pending verification case. Wait for the officer to review it." };
+    }
+
+    // Validate required evidence
+    if (input.evidenceFiles.length < 3) {
+      return { data: null, error: "At least 3 documents are required: CAC certificate, government ID, and utility bill" };
+    }
+
+    const hasIncorporation = input.evidenceFiles.some(e => e.type === "incorporation");
+    const hasIdentity = input.evidenceFiles.some(e => e.type === "identity");
+    const hasAddress = input.evidenceFiles.some(e => e.type === "address");
+
+    if (!hasIncorporation || !hasIdentity || !hasAddress) {
+      return { data: null, error: "Required: CAC certificate (incorporation), government ID (identity), and utility bill (address)" };
+    }
+
+    // Generate reference
+    const reference = `LLD-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const label = `${profile.first_name} ${profile.last_name}`.trim() || profile.email;
+
+    // Create the verification case
+    const { data: newCase, error: caseError } = await supabase
+      .from("verification_cases")
+      .insert({
+        reference,
+        entity_type: "landlord",
+        entity_id: user.id,
+        entity_label: label,
+        submission_type: "landlord_business",
+        status: "pending",
+        priority: "high",
+        submitted_at: new Date().toISOString(),
+        outstanding_actions: ["verify_cac", "verify_identity", "verify_address", "background_check"],
+      })
+      .select("id")
+      .single();
+
+    if (caseError || !newCase) {
+      return { data: null, error: caseError?.message ?? "Failed to create verification case" };
+    }
+
+    // Link evidence files to the case
+    for (const evidence of input.evidenceFiles) {
+      const { error: evidenceError } = await supabase
+        .from("verification_evidence")
+        .insert({
+          case_id: newCase.id,
+          type: evidence.type as any,
+          label: evidence.label,
+          file_name: evidence.fileName,
+          storage_path: evidence.storagePath,
+          uploaded_by: user.id,
+        });
+
+      if (evidenceError) {
+        console.error("Failed to link evidence:", evidenceError.message);
+        // Continue — partial evidence is better than none
+      }
+    }
+
+    return { data: { caseId: newCase.id }, error: null };
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Failed to submit verification" };
+  }
+}
+
+/**
+ * Fetch the landlord's verification cases (both landlord KYC + property verifications).
+ * RLS ensures only the landlord's own cases are returned.
+ */
+export async function fetchLandlordVerificationCases(): Promise<ServiceResult<any[]>> {
+  try {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { data: null, error: "Not authenticated" };
+
+    // Fetch cases where entity_id is the landlord themselves OR their properties
+    const { data: ownCases, error: ownError } = await supabase
+      .from("verification_cases")
+      .select("*")
+      .eq("entity_type", "landlord")
+      .eq("entity_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (ownError) return { data: null, error: ownError.message };
+
+    // Fetch property verification cases
+    const { data: properties } = await supabase
+      .from("properties")
+      .select("id");
+
+    const propertyIds = (properties ?? []).map(p => p.id);
+
+    let propertyCases: any[] = [];
+    if (propertyIds.length > 0) {
+      const { data: propCases, error: propError } = await supabase
+        .from("verification_cases")
+        .select("*")
+        .eq("entity_type", "property")
+        .in("entity_id", propertyIds)
+        .order("created_at", { ascending: false });
+
+      if (!propError) propertyCases = propCases ?? [];
+    }
+
+    // Combine and sort by created_at desc
+    const allCases = [...(ownCases ?? []), ...propertyCases].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+
+    return { data: allCases, error: null };
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch cases" };
+  }
+}
+
+/**
+ * Fetch evidence documents for a verification case.
+ * Only the case submitter or officers can view evidence.
+ */
+export async function fetchVerificationEvidence(caseId: string): Promise<ServiceResult<any[]>> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("verification_evidence")
+      .select("*")
+      .eq("case_id", caseId)
+      .order("uploaded_at", { ascending: true });
+
+    if (error) return { data: null, error: error.message };
+    return { data: data ?? [], error: null };
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch evidence" };
   }
 }
 
@@ -822,24 +1059,6 @@ export async function fetchLandlordBookings(): Promise<ServiceResult<any[]>> {
 // ============================================================
 // VERIFICATION STATUS
 // ============================================================
-
-/**
- * Fetch verification cases for the landlord's properties.
- */
-export async function fetchLandlordVerificationCases(): Promise<ServiceResult<any[]>> {
-  try {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { data: null, error: "Not authenticated" };
-
-    // Get properties for this landlord
-    const { data: properties } = await supabase
-      .from("properties")
-      .select("id, name, verification_status, status")
-      .eq("landlord_id", user.id);
-
-    return { data: properties || [], error: null };
-  } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch verification status" };
-  }
-}
+// Note: fetchLandlordVerificationCases() is defined earlier in this file
+// (in the LANDLORD VERIFICATION section) and correctly queries
+// verification_cases for both landlord KYC + property cases.
