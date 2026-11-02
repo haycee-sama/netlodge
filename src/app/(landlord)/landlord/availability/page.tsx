@@ -19,17 +19,39 @@ export default function AvailabilityPage() {
   const isSupabaseAuth = session?.authenticated === true;
 
   React.useEffect(() => {
-    if (!isSupabaseAuth) { setLoading(false); return; }
+    if (!isSupabaseAuth || !session?.userId) { setLoading(false); return; }
     const supabase = createClient();
+
+    // CRITICAL: Filter by the landlord's own properties only.
+    // Even though RLS enforces this, the admin RLS policy (is_admin())
+    // bypasses the landlord filter — so an admin visiting this page
+    // would see ALL landlords' units. We add an explicit application-level
+    // filter to ensure only the current user's properties are shown.
+    //
+    // Step 1: Get the landlord's property IDs
     supabase
-      .from("rentable_units")
-      .select(`id, identifier, status, annual_rent_kobo, properties!inner(name)`)
-      .order("status", { ascending: true })
-      .order("identifier")
-      .then(({ data, error }) => {
-        if (error) setError(error.message);
-        else setUnits(data ?? []);
-        setLoading(false);
+      .from("properties")
+      .select("id")
+      .eq("landlord_id", session.userId)
+      .then(({ data: myProperties }) => {
+        const propertyIds = (myProperties ?? []).map(p => p.id);
+        if (propertyIds.length === 0) {
+          setUnits([]);
+          setLoading(false);
+          return;
+        }
+        // Step 2: Get rentable_units for those properties only
+        supabase
+          .from("rentable_units")
+          .select(`id, identifier, status, annual_rent_kobo, properties!inner(name)`)
+          .in("property_id", propertyIds)
+          .order("status", { ascending: true })
+          .order("identifier")
+          .then(({ data, error }) => {
+            if (error) setError(error.message);
+            else setUnits(data ?? []);
+            setLoading(false);
+          });
       });
   }, [isSupabaseAuth, session]);
 

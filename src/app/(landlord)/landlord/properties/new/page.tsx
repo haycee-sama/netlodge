@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Loader2, Building2, MapPin, Sparkles, Camera, ShieldCheck, Save } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2, Building2, MapPin, Sparkles, Camera, ShieldCheck, Save, Upload, AlertCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/shared/page-components";
+import { toast } from "sonner";
 import { ImageUploadField, type UploadedFile } from "@/components/shared/image-upload-field";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createProperty } from "@/lib/supabase/landlord-service";
@@ -20,7 +21,6 @@ import { fetchUniversities, fetchNeighbourhoods } from "@/lib/supabase/property-
 import { FACILITY_LABELS } from "@/lib/types";
 import type { Facility, PropertyType } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 
 const PROPERTY_TYPES: { value: string; label: string }[] = [
   { value: "hostel_block", label: "Hostel block" },
@@ -38,7 +38,8 @@ const steps = [
   { id: 2, label: "Location", icon: MapPin },
   { id: 3, label: "Facilities", icon: Sparkles },
   { id: 4, label: "Photos", icon: Camera },
-  { id: 5, label: "Review", icon: Check },
+  { id: 5, label: "Verification docs", icon: ShieldCheck },
+  { id: 6, label: "Review & submit", icon: Check },
 ];
 
 export default function NewPropertyPage() {
@@ -63,6 +64,11 @@ export default function NewPropertyPage() {
   const [facilities, setFacilities] = React.useState<string[]>([]);
   const [rules, setRules] = React.useState<string[]>([]);
   const [pendingPhotos, setPendingPhotos] = React.useState<UploadedFile[]>([]);
+
+  // Verification documents (Step 5) — tied to the property verification case
+  const [cacFile, setCacFile] = React.useState<File | null>(null);
+  const [idFile, setIdFile] = React.useState<File | null>(null);
+  const [utilityFile, setUtilityFile] = React.useState<File | null>(null);
 
   React.useEffect(() => {
     fetchUniversities().then((res) => { if (res.data) setUniversities(res.data); });
@@ -126,7 +132,69 @@ export default function NewPropertyPage() {
             console.error("[properties/new] Image persistence error:", e);
           }
         }
-        toast.success("Property created", { description: "You can now add floors and rooms." });
+        toast.success("Property created", { description: "Uploading verification documents…" });
+
+        // Upload verification documents + create verification case
+        if (cacFile && idFile && utilityFile) {
+          try {
+            const { submitPropertyForVerification } = await import("@/lib/supabase/landlord-service");
+            const { createClient } = await import("@/lib/supabase/client");
+            const supabase = createClient();
+            const { data: { user } } = await supabase.auth.getUser();
+
+            // Step 1: Submit property for verification (creates the verification case)
+            const submitResult = await submitPropertyForVerification(result.data.id);
+            if (submitResult.error) {
+              toast.warning("Property created but verification submission failed", {
+                description: submitResult.error + " — you can submit from the property detail page.",
+              });
+            } else if (submitResult.data) {
+              const caseId = submitResult.data.caseId;
+
+              // Step 2: Upload the 3 verification documents
+              const uploadDoc = async (file: File, type: string, label: string) => {
+                const formData = new FormData();
+                formData.append("file", file);
+                formData.append("caseId", caseId);
+                const res = await fetch("/api/uploads/verification-evidence", {
+                  method: "POST",
+                  body: formData,
+                  credentials: "include",
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(`Failed to upload ${label}: ${data.error}`);
+                return { type, label, fileName: file.name, storagePath: data.path };
+              };
+
+              const evidenceFiles = [
+                await uploadDoc(cacFile, "incorporation", "CAC Certificate"),
+                await uploadDoc(idFile, "identity", "Government ID"),
+                await uploadDoc(utilityFile, "address", "Utility Bill"),
+              ];
+
+              // Step 3: Link evidence to the verification case
+              for (const evidence of evidenceFiles) {
+                await supabase.from("verification_evidence").insert({
+                  case_id: caseId,
+                  type: evidence.type as any,
+                  label: evidence.label,
+                  file_name: evidence.fileName,
+                  storage_path: evidence.storagePath,
+                  uploaded_by: user!.id,
+                });
+              }
+
+              toast.success("Property submitted for verification", {
+                description: "A verification officer will review your documents within 48 hours.",
+              });
+            }
+          } catch (e) {
+            toast.warning("Property created but verification documents failed to upload", {
+              description: e instanceof Error ? e.message : "You can upload from the verification page.",
+            });
+          }
+        }
+
         router.push(`/landlord/properties/${result.data.id}`);
       }
     } finally {
@@ -305,13 +373,88 @@ export default function NewPropertyPage() {
         </Card>
       )}
 
-      {/* Step 5: Review */}
+      {/* Step 5: Verification documents */}
       {step === 5 && (
         <Card>
           <CardContent className="p-6 space-y-4">
             <div>
-              <h2 className="font-display text-lg font-semibold">Review your listing</h2>
-              <p className="text-sm text-muted-foreground">Check everything before submitting. Your property will be saved as a draft.</p>
+              <h2 className="font-display text-lg font-semibold flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-primary" aria-hidden />
+                Verification documents
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Upload documents to verify your identity and ownership of this property.
+                These are tied to THIS property's verification case — a verification officer
+                will review them before the property goes live. Each property requires its own
+                verification submission.
+              </p>
+            </div>
+
+            <div className="rounded-md border border-warning/30 bg-warning/5 p-3 text-xs text-warning-foreground">
+              <p className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  All 3 documents are required. Documents are stored securely and visible only
+                  to you and verification officers. Max 10MB each. Formats: PDF, JPG, PNG, WebP.
+                </span>
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>CAC Certificate (incorporation) <span className="text-destructive">*</span></Label>
+                <p className="text-xs text-muted-foreground">Corporate Affairs Commission registration certificate. Required for registered businesses.</p>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  onChange={(e) => setCacFile(e.target.files?.[0] ?? null)}
+                  className="block w-full text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
+                />
+                {cacFile && <p className="text-xs text-success">✓ {cacFile.name}</p>}
+              </div>
+
+              <div className="space-y-2">
+                <Label>Government ID (NIN, driver's license, or passport) <span className="text-destructive">*</span></Label>
+                <p className="text-xs text-muted-foreground">Valid government-issued identification of the property owner or authorized representative.</p>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  onChange={(e) => setIdFile(e.target.files?.[0] ?? null)}
+                  className="block w-full text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
+                />
+                {idFile && <p className="text-xs text-success">✓ {idFile.name}</p>}
+              </div>
+
+              <div className="space-y-2">
+                <Label>Utility bill (proof of address) <span className="text-destructive">*</span></Label>
+                <p className="text-xs text-muted-foreground">Recent utility bill (electricity, water, or gas) showing the property address. Must be ≤ 3 months old.</p>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  onChange={(e) => setUtilityFile(e.target.files?.[0] ?? null)}
+                  className="block w-full text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
+                />
+                {utilityFile && <p className="text-xs text-success">✓ {utilityFile.name}</p>}
+              </div>
+            </div>
+
+            <div className="flex justify-between">
+              <Button variant="ghost" onClick={() => setStep(4)}><ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> Back</Button>
+              <Button onClick={() => setStep(6)} disabled={!cacFile || !idFile || !utilityFile}>
+                Continue <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Step 6: Review & submit */}
+      {step === 6 && (
+        <Card>
+          <CardContent className="p-6 space-y-4">
+            <div>
+              <h2 className="font-display text-lg font-semibold">Review & submit for verification</h2>
+              <p className="text-sm text-muted-foreground">Check everything before submitting. Your property will be submitted for verification with the uploaded documents.</p>
             </div>
             <dl className="grid gap-4 sm:grid-cols-2 text-sm">
               <div><dt className="text-xs uppercase text-muted-foreground">Name</dt><dd className="font-medium">{name || "—"}</dd></div>
@@ -324,17 +467,32 @@ export default function NewPropertyPage() {
                   {facilities.map((f) => <Badge key={f} variant="secondary" className="text-xs">{FACILITY_LABELS[f as Facility]}</Badge>)}
                 </dd>
               </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs uppercase text-muted-foreground">Verification documents</dt>
+                <dd className="mt-1 space-y-1">
+                  <p className="text-xs text-success">✓ CAC Certificate: {cacFile?.name}</p>
+                  <p className="text-xs text-success">✓ Government ID: {idFile?.name}</p>
+                  <p className="text-xs text-success">✓ Utility bill: {utilityFile?.name}</p>
+                </dd>
+              </div>
             </dl>
             <Separator />
-            <Card className="border-warning/30 bg-warning/10">
-              <CardContent className="p-3 text-xs text-warning-foreground">
-                Your property will be saved as a <strong>draft</strong>. You'll need to add floors and rooms, then submit for verification before it goes live.
+            <Card className="border-primary/30 bg-primary/5">
+              <CardContent className="p-3 text-xs">
+                <p className="flex items-start gap-2">
+                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span>
+                    On submit, your property will be created and a <strong>verification case</strong> will be
+                    opened with your uploaded documents. A verification officer will review within 48 hours.
+                    You'll be notified by email and in-app notification when the review is complete.
+                  </span>
+                </p>
               </CardContent>
             </Card>
             <div className="flex justify-between">
-              <Button variant="ghost" onClick={() => setStep(4)}><ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> Back</Button>
+              <Button variant="ghost" onClick={() => setStep(5)}><ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> Back</Button>
               <Button onClick={handleSubmit} disabled={submitting || !isSupabaseAuth}>
-                {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> Creating…</> : <><Save className="mr-2 h-4 w-4" aria-hidden /> Create property</>}
+                {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> Submitting…</> : <><Save className="mr-2 h-4 w-4" aria-hidden /> Create & submit for verification</>}
               </Button>
             </div>
           </CardContent>

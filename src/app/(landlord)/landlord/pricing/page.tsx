@@ -24,23 +24,40 @@ export default function PricingPage() {
   const isSupabaseAuth = session?.authenticated === true;
 
   React.useEffect(() => {
-    if (!isSupabaseAuth) { setLoading(false); return; }
+    if (!isSupabaseAuth || !session?.userId) { setLoading(false); return; }
     const supabase = createClient();
+
+    // CRITICAL: Filter by the landlord's own properties only.
+    // Same pattern as availability page — admin RLS bypasses landlord
+    // filter, so we add an explicit application-level filter.
     supabase
-      .from("rentable_units")
-      .select(`id, identifier, annual_rent_kobo, caution_deposit_kobo, properties!inner(name)`)
-      .order("identifier")
-      .then(({ data, error }) => {
-        if (error) setError(error.message);
-        else {
-          setUnits(data ?? []);
-          const vals: Record<string, string> = {};
-          for (const u of data ?? []) {
-            vals[u.id] = String(u.annual_rent_kobo ?? "");
-          }
-          setEditValues(vals);
+      .from("properties")
+      .select("id")
+      .eq("landlord_id", session.userId)
+      .then(({ data: myProperties }) => {
+        const propertyIds = (myProperties ?? []).map(p => p.id);
+        if (propertyIds.length === 0) {
+          setUnits([]);
+          setLoading(false);
+          return;
         }
-        setLoading(false);
+        supabase
+          .from("rentable_units")
+          .select(`id, identifier, annual_rent_kobo, caution_deposit_kobo, properties!inner(name)`)
+          .in("property_id", propertyIds)
+          .order("identifier")
+          .then(({ data, error }) => {
+            if (error) setError(error.message);
+            else {
+              setUnits(data ?? []);
+              const vals: Record<string, string> = {};
+              for (const u of data ?? []) {
+                vals[u.id] = String(u.annual_rent_kobo ?? "");
+              }
+              setEditValues(vals);
+            }
+            setLoading(false);
+          });
       });
   }, [isSupabaseAuth, session]);
 
