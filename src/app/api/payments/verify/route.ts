@@ -120,6 +120,12 @@ export async function GET(request: NextRequest) {
     const result = String(rpcResult ?? "");
     console.log(`[payments/verify] confirm_payment returned: ${result} for ${reference}`);
 
+    // Notify the landlord when a booking is confirmed (fire-and-forget)
+    if (result === "confirmed") {
+      const { notifyLandlordOfBookingConfirmation } = await import("@/lib/notifications/landlord-notifications");
+      notifyLandlordOfBookingConfirmation(payment.booking_id);
+    }
+
     let redirectPath: string;
     if (result === "confirmed" || result === "already_confirmed") {
       redirectPath = `/student/bookings/${payment.booking_id}?payment=success`;

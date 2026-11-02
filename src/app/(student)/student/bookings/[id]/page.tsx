@@ -5,12 +5,19 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft, Loader2, CreditCard, ShieldCheck, CheckCircle2, AlertCircle,
-  Clock, XCircle, Banknote, Receipt,
+  Clock, XCircle, Banknote, Receipt, AlertTriangle,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/shared/page-components";
 import { BookingStatusBadge, PaymentStatusBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
@@ -39,6 +46,10 @@ export default function BookingDetailPage() {
   const [payments, setPayments] = React.useState<any[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [paying, setPaying] = React.useState(false);
+  const [disputeDialogOpen, setDisputeDialogOpen] = React.useState(false);
+  const [disputeSubject, setDisputeSubject] = React.useState("");
+  const [disputeDescription, setDisputeDescription] = React.useState("");
+  const [filingDispute, setFilingDispute] = React.useState(false);
   const isSupabaseAuth = session?.authenticated === true;
 
   const paymentStatus = searchParams.get("payment");
@@ -118,6 +129,45 @@ export default function BookingDetailPage() {
       }
     } catch (e) {
       toast.error("Could not cancel booking");
+    }
+  }
+
+  async function handleFileDispute() {
+    if (!booking) return;
+    if (!disputeSubject.trim() || disputeDescription.trim().length < 20) {
+      toast.error("Subject and a detailed description (min 20 chars) are required");
+      return;
+    }
+
+    setFilingDispute(true);
+    try {
+      const res = await fetch("/api/admin/finance/disputes/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          bookingId: booking.id,
+          subject: disputeSubject.trim(),
+          description: disputeDescription.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error("Failed to file dispute", { description: data.error });
+      } else {
+        toast.success("Dispute filed", {
+          description: "A finance admin will investigate. You'll be notified of updates.",
+        });
+        setDisputeDialogOpen(false);
+        setDisputeSubject("");
+        setDisputeDescription("");
+        // Refresh the page to show dispute status
+        router.refresh();
+      }
+    } catch (e) {
+      toast.error("Failed to file dispute", { description: e instanceof Error ? e.message : "Network error" });
+    } finally {
+      setFilingDispute(false);
     }
   }
 
@@ -337,8 +387,89 @@ export default function BookingDetailPage() {
               Cancel booking
             </Button>
           )}
+
+          {/* File dispute — available for confirmed/active/completed bookings */}
+          {booking.status && ["confirmed", "active", "completed"].includes(booking.status) && (
+            <Button
+              variant="outline"
+              className="w-full border-warning/40 text-warning-foreground hover:bg-warning/10"
+              onClick={() => setDisputeDialogOpen(true)}
+            >
+              <AlertTriangle className="mr-2 h-4 w-4" />
+              File a dispute
+            </Button>
+          )}
         </aside>
       </div>
+
+      {/* Dispute filing dialog */}
+      <Dialog open={disputeDialogOpen} onOpenChange={setDisputeDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-warning-foreground" />
+              File a dispute
+            </DialogTitle>
+            <DialogDescription>
+              File a dispute for booking {booking?.reference}. A finance admin will investigate
+              and both you and the landlord will be notified of updates.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="rounded-md border border-warning/30 bg-warning/5 p-3 text-xs text-warning-foreground">
+              <p>Only file a dispute if you have a genuine grievance (e.g., room not as described, landlord breached terms, payment issues). Frivolous disputes may result in account suspension.</p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="disputeSubject">
+                Subject <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="disputeSubject"
+                value={disputeSubject}
+                onChange={(e) => setDisputeSubject(e.target.value)}
+                placeholder="e.g., Room condition not as described"
+                maxLength={200}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="disputeDescription">
+                Description <span className="text-destructive">*</span>
+              </Label>
+              <Textarea
+                id="disputeDescription"
+                value={disputeDescription}
+                onChange={(e) => setDisputeDescription(e.target.value)}
+                placeholder="Describe the issue in detail (minimum 20 characters). Include dates, what happened, and what resolution you're seeking…"
+                rows={5}
+                maxLength={5000}
+              />
+              <p className="text-xs text-muted-foreground">
+                {disputeDescription.length}/5000 characters
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDisputeDialogOpen(false)} disabled={filingDispute}>
+              Cancel
+            </Button>
+            <Button
+              variant="default"
+              onClick={handleFileDispute}
+              disabled={filingDispute || !disputeSubject.trim() || disputeDescription.trim().length < 20}
+            >
+              {filingDispute ? (
+                <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Filing…</>
+              ) : (
+                <><AlertTriangle className="mr-2 h-3.5 w-3.5" /> File dispute</>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

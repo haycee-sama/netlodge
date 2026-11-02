@@ -134,6 +134,9 @@ export async function POST(request: NextRequest) {
       // Send a notification to the student (deduped via create_notification RPC)
       if (result === "confirmed") {
         const { sendEmailNotification } = await import("@/lib/notifications/email");
+        const { notifyLandlordOfBookingConfirmation } = await import("@/lib/notifications/landlord-notifications");
+
+        // Student notification (in-app + email)
         await adminClient.rpc("create_notification", {
           p_user_id: payment.student_id,
           p_type: "payment_update",
@@ -141,7 +144,6 @@ export async function POST(request: NextRequest) {
           p_body: `Your payment ${payment.reference} has been confirmed. Your booking is now active.`,
           p_href: `/student/bookings/${payment.booking_id}`,
         });
-        // Fire-and-forget email
         sendEmailNotification({
           userId: payment.student_id,
           type: "payment_update",
@@ -149,6 +151,9 @@ export async function POST(request: NextRequest) {
           body: `Your payment ${payment.reference} has been confirmed. Your booking is now active.`,
           href: `/student/bookings/${payment.booking_id}`,
         });
+
+        // Landlord notification (in-app + email + SMS) — fire-and-forget
+        notifyLandlordOfBookingConfirmation(payment.booking_id);
       } else if (result === "needs_reconciliation") {
         const { sendEmailNotification } = await import("@/lib/notifications/email");
         await adminClient.rpc("create_notification", {
