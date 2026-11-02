@@ -31,11 +31,30 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const redirect = params.get("redirect");
+  const oauthError = params.get("error");
+  const oauthErrorDescription = params.get("error_description");
   const { t } = useI18n();
   const { session, isLoading: authLoading } = useAuth();
   const [showPw, setShowPw] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
-  const [authError, setAuthError] = React.useState<string | null>(null);
+  // Initialize authError with OAuth callback errors (e.g., PKCE verifier
+  // missing, Google returned an error, no code in callback). These are
+  // set by /auth/callback/route.ts when it redirects here on failure.
+  const [authError, setAuthError] = React.useState<string | null>(
+    oauthError
+      ? oauthErrorDescription
+        ? `${oauthErrorDescription} (code: ${oauthError})`
+        : oauthError === "oauth_failed"
+          ? "Google sign-in was cancelled or failed. Please try again."
+          : oauthError === "exchange_failed"
+            ? "Sign-in verification failed. This can happen if you opened the sign-in on a different device or browser. Please try again."
+            : oauthError === "no_code"
+              ? "Sign-in callback was missing required parameters. Please try again."
+              : oauthError === "config"
+                ? "Server configuration error. Please contact support."
+                : `Sign-in failed (code: ${oauthError})`
+      : null,
+  );
 
   // ALL hooks must be called before any early return — React requires
   // the same number of hooks on every render (Error #310 if violated).

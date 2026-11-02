@@ -72,12 +72,43 @@ export async function proxy(request: NextRequest) {
 
         if (!isOnboardingPage && !isSettingsPage) {
           try {
-            // First, get the user's role to determine if onboarding applies
+            // GA-AUTH-001 FIX: Resolve the highest-privilege role when a user has
+            // multiple roles (e.g., a super_admin who also has a secondary
+            // `student` role from registration). Previously we read roles[0]?.role
+            // which returned whatever role Postgres returned first — often
+            // `student` for admins, causing them to be misidentified and
+            // redirected to /student/onboarding.
+            //
+            // Migration 0018_fix_registration_role.sql assigns a secondary
+            // `student` role to non-student marketplace users (landlord,
+            // manager, agent). Admin roles (super_admin, verification_officer,
+            // support_staff, finance_admin) are NEVER auto-assigned — they are
+            // inserted manually by an existing super_admin. As a result, an
+            // admin user typically has 2-3 rows in user_roles, and the first
+            // row returned by Postgres is not guaranteed to be the
+            // highest-privilege one.
+            //
+            // The fix: sort roles by privilege priority (highest first) and
+            // pick the first. This guarantees admins are correctly identified
+            // as admins, exempting them from the student onboarding gate.
+            const ROLE_PRIORITY: Record<string, number> = {
+              super_admin: 7,
+              finance_admin: 6,
+              support_staff: 5,
+              verification_officer: 4,
+              landlord: 3,
+              property_manager: 3, // alias for "manager"
+              manager: 3,
+              agent: 2,
+              student: 1,
+            };
             const { data: roles } = await supabase
               .from("user_roles")
               .select("role")
               .eq("user_id", user.id);
-            const role = (roles ?? [])[0]?.role ?? "student";
+            const role = (roles ?? [])
+              .map((r) => r.role)
+              .sort((a, b) => (ROLE_PRIORITY[b] ?? 0) - (ROLE_PRIORITY[a] ?? 0))[0] ?? "student";
 
             // Admin roles skip onboarding entirely
             const adminRoles = ["super_admin", "verification_officer", "support_staff", "finance_admin"];
@@ -96,6 +127,7 @@ export async function proxy(request: NextRequest) {
                   student: "/student/onboarding",
                   landlord: "/landlord/onboarding",
                   property_manager: "/manager/onboarding",
+                  manager: "/manager/onboarding",
                   agent: "/agent/onboarding",
                 };
                 const targetRoute = routeMap[role] ?? "/student/onboarding";
