@@ -693,6 +693,176 @@ export async function fetchPlatformSettings(
 }
 
 // ---------------------------------------------------------------------------
+// Platform settings changes — reauthenticated dual-approval workflow.
+// Closes gap GA-ADMIN-001: previously settings were read-only because
+// "an audited, reauthenticated workflow was not implemented". Now it is.
+// ---------------------------------------------------------------------------
+
+export interface PlatformSettingChangeRow {
+  id: string;
+  setting_key: string;
+  old_value: string;
+  new_value: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "applied" | "failed";
+  submitted_by: string;
+  submitted_at: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_notes: string | null;
+  applied_at: string | null;
+  requires_dual_approval: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Fetch pending + recent platform setting changes.
+ * super_admin only — enforced by RLS.
+ */
+export async function fetchPlatformSettingChanges(
+  filters: { status?: string; limit?: number } = {},
+  request?: Request,
+): Promise<ServiceResult<{ items: PlatformSettingChangeRow[]; total: number }>> {
+  const authResult = await requireRole(["super_admin"], request);
+  if ("status" in authResult) return authResult;
+  const { supabase } = authResult;
+
+  const limit = Math.min(filters.limit ?? 50, 200);
+
+  let query = supabase
+    .from("platform_settings_changes")
+    .select("*", { count: "exact" });
+  if (filters.status && filters.status !== "all") {
+    query = query.eq("status", filters.status);
+  }
+  query = query.order("submitted_at", { ascending: false }).limit(limit);
+
+  const { data, error, count } = await query;
+  if (error) return err(error.message, 500);
+  return ok({
+    items: (data ?? []) as PlatformSettingChangeRow[],
+    total: count ?? 0,
+  });
+}
+
+/**
+ * Submit a pending setting change. Reauthentication is verified at the
+ * API layer (the caller must supply their current password via the
+ * /api/admin/settings/submit endpoint, which calls Supabase Auth's
+ * signInWithPassword before invoking this RPC).
+ *
+ * For high-impact categories (commission, payments, security, or any
+ * setting with requires_reauth=true), the change requires DUAL APPROVAL:
+ * a different super_admin must approve it before it's applied.
+ */
+export async function submitSettingChange(
+  input: { settingKey: string; newValue: string; reason: string },
+  request?: Request,
+): Promise<ServiceResult<{ changeId: string }>> {
+  const authResult = await requireRole(["super_admin"], request);
+  if ("status" in authResult) return authResult;
+  const { supabase } = authResult;
+
+  if (!input.settingKey?.trim()) return err("settingKey is required", 400);
+  if (!input.newValue?.trim()) return err("newValue is required", 400);
+  if (!input.reason?.trim()) return err("reason is required", 400);
+  if (input.reason.length > 1000) return err("reason must be under 1000 characters", 400);
+
+  const { data, error } = await supabase.rpc("submit_setting_change", {
+    p_setting_key: input.settingKey,
+    p_new_value: input.newValue,
+    p_reason: input.reason,
+  });
+
+  if (error) return err(error.message, 400);
+  return ok({ changeId: data as string });
+}
+
+/**
+ * Approve a pending setting change. For high-impact changes, the approver
+ * must be a DIFFERENT super_admin than the submitter (dual approval).
+ * The RPC atomically: marks the change as approved, applies the new value
+ * to platform_settings, and inserts an audit log entry.
+ */
+export async function approveSettingChange(
+  changeId: string,
+  reviewNotes?: string,
+  request?: Request,
+): Promise<ServiceResult<{ status: string }>> {
+  const authResult = await requireRole(["super_admin"], request);
+  if ("status" in authResult) return authResult;
+  const { supabase } = authResult;
+
+  const { data, error } = await supabase.rpc("approve_setting_change", {
+    p_change_id: changeId,
+    p_review_notes: reviewNotes ?? null,
+  });
+
+  if (error) return err(error.message, 400);
+  return ok({ status: data as string });
+}
+
+/**
+ * Reject a pending setting change with a reason. For high-impact changes,
+ * the rejecter must differ from the submitter.
+ */
+export async function rejectSettingChange(
+  changeId: string,
+  reviewNotes: string,
+  request?: Request,
+): Promise<ServiceResult<{ status: string }>> {
+  const authResult = await requireRole(["super_admin"], request);
+  if ("status" in authResult) return authResult;
+  const { supabase } = authResult;
+
+  if (!reviewNotes?.trim()) return err("Rejection reason is required", 400);
+
+  const { data, error } = await supabase.rpc("reject_setting_change", {
+    p_change_id: changeId,
+    p_review_notes: reviewNotes,
+  });
+
+  if (error) return err(error.message, 400);
+  return ok({ status: data as string });
+}
+
+/**
+ * Reauthenticate the current user by verifying their password via
+ * Supabase Auth. Used by the /api/admin/settings/submit endpoint before
+ * recording a setting change. Returns true if the password is correct.
+ *
+ * This is a deliberate side-channel check: we re-call signInWithPassword
+ * on the user's email + supplied password. If it succeeds, the user's
+ * identity is freshly verified.
+ */
+export async function reauthenticateWithPassword(
+  email: string,
+  password: string,
+): Promise<ServiceResult<{ success: boolean }>> {
+  if (!email || !password) return err("Email and password are required", 400);
+
+  // Use a fresh browser client (no cookies needed — just verifying
+  // credentials directly with Supabase Auth).
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+  const client = createBrowserClient(supabaseUrl, supabaseKey);
+
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error) {
+    return err("Current password is incorrect", 401);
+  }
+  if (!data.user) {
+    return err("Reauthentication failed", 401);
+  }
+  // Confirm the signed-in user matches the email we expected
+  if (data.user.email?.toLowerCase() !== email.toLowerCase()) {
+    return err("Reauthenticated as a different user than expected", 403);
+  }
+  return ok({ success: true });
+}
+
+// ---------------------------------------------------------------------------
 // Integrations — combines persisted integration_health rows with a live
 // "effective configuration" check. We never reveal the configured values;
 // we only report whether each integration is configured or not.
