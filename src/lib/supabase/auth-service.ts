@@ -69,7 +69,7 @@ export async function signInWithEmail(
     // land on the correct dashboard. Admin roles take priority over all.
     const rolePriority = [
       "super_admin", "finance_admin", "support_staff", "verification_officer",
-      "landlord", "manager", "agent", "student",
+      "landlord", "property_manager", "manager", "agent", "student",
     ];
     const userRoles = (roles ?? []).map((r: any) => r.role as string);
     const role: UserRole = (rolePriority.find((r) => userRoles.includes(r)) ?? "student") as UserRole;
@@ -304,7 +304,7 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
     // land on the correct dashboard. Admin roles take priority over all.
     const rolePriority = [
       "super_admin", "finance_admin", "support_staff", "verification_officer",
-      "landlord", "manager", "agent", "student",
+      "landlord", "property_manager", "manager", "agent", "student",
     ];
     const userRoles = (roles ?? []).map((r: any) => r.role as string);
     const role: UserRole = (rolePriority.find((r) => userRoles.includes(r)) ?? "student") as UserRole;
