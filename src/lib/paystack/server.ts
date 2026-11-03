@@ -237,3 +237,128 @@ export function verifyWebhookSignature(
     return false;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Transfer API — for landlord payouts
+// These functions use the Paystack Transfer API to send money TO landlords.
+// In test mode (sk_test_*), transfers succeed immediately with no real money.
+// ---------------------------------------------------------------------------
+
+export interface BankListItem {
+  name: string;
+  slug: string;
+  code: string;
+  longname: string;
+  gateway?: string | null;
+  active: boolean;
+}
+
+/**
+ * List all banks supported by Paystack for transfers.
+ * Used to populate the bank dropdown on the landlord's bank details form.
+ */
+export async function listBanks(): Promise<{ data: BankListItem[] | null; error: string | null }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+
+  try {
+    const res = await fetch(`${PAYSTACK_BASE_URL}/bank?country=nigeria&use_cursor=false`, {
+      headers: { Authorization: `Bearer ${secretKey}` },
+    });
+    const json = await res.json();
+    if (!json.status) return { data: null, error: json.message || "Failed to list banks" };
+    return { data: json.data as BankListItem[], error: null };
+  } catch (e: any) {
+    return { data: null, error: e.message };
+  }
+}
+
+export interface CreateRecipientResult {
+  recipientCode: string;
+  recipientId: number;
+}
+
+/**
+ * Create a Paystack transfer recipient for a landlord.
+ * The recipient_code is stored in landlord_bank_accounts and used to
+ * initiate transfers when payouts are processed.
+ */
+export async function createTransferRecipient(params: {
+  accountName: string;
+  accountNumber: string;
+  bankCode: string;
+}): Promise<{ data: CreateRecipientResult | null; error: string | null }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+
+  try {
+    const res = await fetch(`${PAYSTACK_BASE_URL}/transferrecipient`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        type: "nuban",
+        name: params.accountName,
+        account_number: params.accountNumber,
+        bank_code: params.bankCode,
+        currency: "NGN",
+      }),
+    });
+    const json = await res.json();
+    if (!json.status) return { data: null, error: json.message || "Failed to create recipient" };
+    return {
+      data: {
+        recipientCode: json.data.recipient_code as string,
+        recipientId: json.data.id as number,
+      },
+      error: null,
+    };
+  } catch (e: any) {
+    return { data: null, error: e.message };
+  }
+}
+
+/**
+ * Initiate a transfer to a recipient. In test mode, the transfer succeeds
+ * immediately (no real money moves). In live mode, the transfer may be
+ * pending until Paystack processes it.
+ */
+export async function initiateTransfer(params: {
+  amountKobo: number;
+  recipientCode: string;
+  reference: string;
+  reason?: string;
+}): Promise<{ data: { transferCode: string; status: string } | null; error: string | null }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+
+  try {
+    const res = await fetch(`${PAYSTACK_BASE_URL}/transfer`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        source: "balance",
+        amount: params.amountKobo,
+        recipient: params.recipientCode,
+        reference: params.reference,
+        reason: params.reason || "NetLodge payout",
+      }),
+    });
+    const json = await res.json();
+    if (!json.status) return { data: null, error: json.message || "Failed to initiate transfer" };
+    return {
+      data: {
+        transferCode: json.data.transfer_code as string,
+        status: json.data.status as string,
+      },
+      error: null,
+    };
+  } catch (e: any) {
+    return { data: null, error: e.message };
+  }
+}

@@ -1,0 +1,120 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { listBanks, createTransferRecipient } from "@/lib/paystack/server";
+import { securityCheck } from "@/lib/security/api-security";
+
+/**
+ * GET /api/landlord/bank-details
+ * Returns the landlord's saved bank accounts + list of available banks.
+ *
+ * POST /api/landlord/bank-details
+ * Saves bank details for the landlord. Creates a Paystack transfer recipient
+ * and stores the recipient_code in landlord_bank_accounts.
+ *
+ * Body: { accountName, accountNumber, bankCode }
+ * In test mode (sk_test_*), the recipient is created on Paystack's test
+ * environment — no real bank account is linked.
+ */
+export async function GET(request: NextRequest) {
+  const sec = await securityCheck(request, "bank-details", { capacity: 10, refillPerSecond: 1 });
+  if (sec) return sec;
+
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  // Fetch landlord's saved bank accounts
+  const { data: bankAccounts, error: bankError } = await supabase
+    .from("landlord_bank_accounts")
+    .select("*")
+    .eq("landlord_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (bankError) return NextResponse.json({ error: bankError.message }, { status: 500 });
+
+  // Fetch available banks from Paystack
+  const banksResult = await listBanks();
+  const banks = (banksResult.data ?? []).map(b => ({
+    name: b.name,
+    code: b.code,
+    longname: b.longname,
+  }));
+
+  return NextResponse.json({
+    bankAccounts: (bankAccounts ?? []).map(a => ({
+      ...a,
+      account_number_masked: a.account_number ? `****${a.account_number.slice(-4)}` : null,
+    })),
+    banks,
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const sec = await securityCheck(request, "bank-details", { capacity: 5, refillPerSecond: 0.5, failClosed: true });
+  if (sec) return sec;
+
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  let body: { accountName?: string; accountNumber?: string; bankCode?: string };
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+
+  if (!body.accountName?.trim() || !body.accountNumber?.trim() || !body.bankCode?.trim()) {
+    return NextResponse.json({ error: "accountName, accountNumber, and bankCode are required" }, { status: 400 });
+  }
+
+  // Validate account number format (10 digits for NUBAN)
+  if (!/^\d{10}$/.test(body.accountNumber)) {
+    return NextResponse.json({ error: "Account number must be exactly 10 digits" }, { status: 400 });
+  }
+
+  // Create Paystack transfer recipient
+  const recipientResult = await createTransferRecipient({
+    accountName: body.accountName.trim(),
+    accountNumber: body.accountNumber.trim(),
+    bankCode: body.bankCode.trim(),
+  });
+
+  if (recipientResult.error || !recipientResult.data) {
+    return NextResponse.json({
+      error: `Failed to create Paystack transfer recipient: ${recipientResult.error}`,
+    }, { status: 500 });
+  }
+
+  // Deactivate existing bank accounts (only one active at a time)
+  await supabase
+    .from("landlord_bank_accounts")
+    .update({ is_active: false })
+    .eq("landlord_id", user.id)
+    .eq("is_active", true);
+
+  // Insert new bank account
+  const { data: newAccount, error: insertError } = await supabase
+    .from("landlord_bank_accounts")
+    .insert({
+      landlord_id: user.id,
+      account_name: body.accountName.trim(),
+      account_number: body.accountNumber.trim(),
+      bank_code: body.bankCode.trim(),
+      recipient_code: recipientResult.data.recipientCode,
+      is_verified: true, // Paystack verifies the recipient on creation
+      is_active: true,
+    })
+    .select("id, account_name, account_number, bank_code, recipient_code, is_active")
+    .single();
+
+  if (insertError) {
+    return NextResponse.json({ error: insertError.message }, { status: 500 });
+  }
+
+  return NextResponse.json({
+    success: true,
+    bankAccount: {
+      ...newAccount,
+      account_number_masked: `****${newAccount.account_number.slice(-4)}`,
+    },
+    recipientCode: recipientResult.data.recipientCode,
+    message: "Bank details saved. Paystack transfer recipient created successfully.",
+  }, { status: 201 });
+}
