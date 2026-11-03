@@ -12,6 +12,7 @@ import {
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth/auth-context";
+import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { formatDateTime, formatRelativeTime } from "@/lib/utils/format";
 import { toast } from "sonner";
 import {
@@ -234,6 +235,15 @@ export default function AdminSettingsPage() {
         description="All mutations require reauthentication (current password). High-impact categories (commission, payments, security, requires_reauth=true) require dual approval — a different super_admin must approve each change before it's applied."
         breadcrumbs={[{ label: "Super Admin", href: "/admin" }, { label: "Settings" }]}
       />
+
+      {/* Language preference */}
+      <Card>
+        <CardHeader><CardTitle className="text-base">Language preference</CardTitle></CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground mb-3">Choose your preferred language for the NetLodge admin interface.</p>
+          <LanguageSwitcher />
+        </CardContent>
+      </Card>
 
       {/* Pending changes (awaiting approval) */}
       {changes.length > 0 && (

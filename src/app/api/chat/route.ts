@@ -88,7 +88,15 @@ export async function POST(request: NextRequest) {
         throw new Error(`ZAI API returned ${res.status}: ${errText.slice(0, 200)}`);
       }
       const data = await res.json();
-      reply = data.choices?.[0]?.message?.content ?? null;
+      // Try multiple response formats — the Z.ai API at different base URLs
+      // (e.g. /api/v1 vs /api/paas/v4) may return content in different locations.
+      reply =
+        data.choices?.[0]?.message?.content ??
+        data.choices?.[0]?.delta?.content ??
+        data.output?.choices?.[0]?.message?.content ??
+        data.output?.text ??
+        data.result ??
+        null;
     } else {
       // Local dev / sandbox: use the SDK (reads .z-ai-config file)
       const ZAI = (await import("z-ai-web-dev-sdk")).default;

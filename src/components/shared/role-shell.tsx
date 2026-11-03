@@ -72,7 +72,7 @@ import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/shared/logo";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { NotificationBell } from "@/components/shared/notification-bell";
-import { LanguageSwitcher } from "@/components/shared/language-switcher";
+// LanguageSwitcher removed from dashboard navbar — users change locale from /settings instead.
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/context";
 import {
@@ -379,7 +379,8 @@ export function RoleShell({ role, children }: RoleShellProps) {
               </Link>
             </Button>
             <ThemeToggle compact />
-            <LanguageSwitcher compact />
+            {/* Language switcher removed from dashboard navbar per user request.
+                Users can change their locale from /settings → Language preference. */}
             <NotificationBell notificationsHref={notificationsHref} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

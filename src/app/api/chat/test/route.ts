@@ -47,19 +47,35 @@ export async function GET(request: NextRequest) {
           source: "env-vars",
           keyPresent: true,
           baseUrl,
-          error: `API returned ${res.status}: ${errText.slice(0, 200)}`,
+          error: `API returned ${res.status}: ${errText.slice(0, 500)}`,
           message: "❌ ZAI_API_KEY is set but the API returned an error. Check that the key is valid.",
         });
       }
-      const data = await res.json();
-      const testReply = data.choices?.[0]?.message?.content ?? "(empty)";
+      const rawText = await res.text();
+      let data: any;
+      try { data = JSON.parse(rawText); } catch { data = { raw: rawText.slice(0, 500) }; }
+      
+      // Try multiple response formats — the Z.ai API might return content
+      // in different locations depending on the endpoint version.
+      const testReply =
+        data.choices?.[0]?.message?.content ??
+        data.choices?.[0]?.delta?.content ??
+        data.output?.choices?.[0]?.message?.content ??
+        data.output?.text ??
+        data.result ??
+        null;
+      
       return NextResponse.json({
         configured: true,
         source: "env-vars",
         keyPresent: true,
-        testResponse: testReply,
+        testResponse: testReply ?? "(empty)",
         baseUrl,
-        message: "✅ Chat widget AI is configured and responding. The chat widget will return real AI responses.",
+        rawResponsePreview: rawText.slice(0, 800),
+        responseKeys: data ? Object.keys(data) : [],
+        message: testReply
+          ? "✅ Chat widget AI is configured and responding. The chat widget will return real AI responses."
+          : "⚠️ API returned 200 but content field is empty. Check rawResponsePreview to see the response format. The /api/chat route will try multiple paths to find the content.",
       });
     } catch (e: any) {
       return NextResponse.json({

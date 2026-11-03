@@ -23,6 +23,7 @@ import {
   Clock, FileText, XCircle,
 } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-components";
+import { LanguageSwitcher } from "@/components/shared/language-switcher";
 
 interface ConsentRecord {
   id: string;
@@ -221,6 +222,15 @@ export default function StudentSettingsPage() {
         description="Manage your privacy, consent, data rights, and account lifecycle per the Nigeria Data Protection Act (NDPA) 2023."
         breadcrumbs={[{ label: "Student", href: "/student" }, { label: "Settings" }]}
       />
+
+      {/* Language preference */}
+      <Card>
+        <CardHeader><CardTitle className="text-base">Language preference</CardTitle></CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground mb-3">Choose your preferred language for the NetLodge interface.</p>
+          <LanguageSwitcher />
+        </CardContent>
+      </Card>
 
       {loading && (
         <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
