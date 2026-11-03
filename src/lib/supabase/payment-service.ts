@@ -24,17 +24,29 @@ export interface PaymentWithBooking {
     id: string;
     reference: string;
     property_id: string;
-    properties?: { id: string; name: string; slug: string };
+    check_in: string | null;
+    check_out: string | null;
+    base_rent_kobo: number | null;
+    caution_deposit_kobo: number | null;
+    service_fee_kobo: number | null;
+    total_kobo: number | null;
+    rentable_units?: {
+      id: string;
+      identifier: string;
+    };
+    properties?: {
+      id: string;
+      name: string;
+      slug: string;
+      public_address_line: string | null;
+      landlord_id?: string;
+    };
   };
 }
 
 export interface LandlordPaymentWithRelations extends PaymentWithBooking {
-  bookings?: {
-    id: string;
-    reference: string;
-    property_id: string;
-    properties?: { id: string; name: string; slug: string; landlord_id: string };
-  };
+  // Inherits bookings type from PaymentWithBooking (includes all fields).
+  // Landlord queries also include landlord_id on properties.
 }
 
 export interface ServiceResult<T> {
@@ -57,7 +69,14 @@ export async function fetchStudentPayments(): Promise<ServiceResult<PaymentWithB
           id,
           reference,
           property_id,
-          properties ( id, name, slug )
+          check_in,
+          check_out,
+          base_rent_kobo,
+          caution_deposit_kobo,
+          service_fee_kobo,
+          total_kobo,
+          rentable_units ( id, identifier ),
+          properties ( id, name, slug, public_address_line )
         )
       `)
       .order("initiated_at", { ascending: false });

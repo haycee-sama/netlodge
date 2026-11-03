@@ -7,21 +7,16 @@ import { formatNgn, formatDateTime, formatDate } from "@/lib/utils/format";
 /**
  * NetLodge Official Payment Receipt — Professional Financial Document
  *
- * FINANCIAL MODEL:
- * - amount_kobo: what the customer paid (their total charge)
- * - fee_kobo: Paystack's processing fee (deducted from merchant settlement)
- * - net_kobo: what the merchant receives (amount - fee)
- *
- * For STUDENT receipts: show only amount_kobo (what they paid).
- *   Gateway fee and net are merchant concerns — not shown to customers.
- * For LANDLORD receipts: show amount, gateway fee deduction, net settlement.
- *
- * The booking table has: base_rent_kobo, additional_charges_kobo,
- * caution_deposit_kobo, service_fee_kobo, total_kobo. However, the
- * PaymentWithBooking type only joins bookings.reference and
- * bookings.properties.name. The full breakdown isn't available
- * client-side without an additional query. So the receipt shows
- * the total amount paid and references the booking for the breakdown.
+ * Includes:
+ *   - NetLodge logo + branding
+ *   - Full property/lodge name + address
+ *   - Room/unit identifier
+ *   - Check-in / check-out dates + rental period
+ *   - Full price breakdown (base rent, caution deposit, service fee, total)
+ *   - Payment reference + Paystack reference
+ *   - Payment status badge
+ *   - Verification section
+ *   - Multi-page support (no overflow — content flows to page 2 if needed)
  */
 
 interface ReceiptOptions {
@@ -30,7 +25,6 @@ interface ReceiptOptions {
   recipientEmail?: string;
 }
 
-// ─── Brand Colors (RGB) ──────────────────────────────────────────────
 const C = {
   PRIMARY: [16, 122, 87] as [number, number, number],
   CREAM: [250, 248, 245] as [number, number, number],
@@ -44,10 +38,8 @@ const C = {
   WARNING_BG: [254, 243, 199] as [number, number, number],
   DANGER: [185, 28, 28] as [number, number, number],
   DANGER_BG: [254, 226, 226] as [number, number, number],
-  AMBER: [212, 160, 85] as [number, number, number],
 };
 
-// ─── Logo Loading ─────────────────────────────────────────────────────
 async function loadLogoPng(): Promise<string | null> {
   try {
     const res = await fetch("/netlodge-mark.svg");
@@ -72,7 +64,6 @@ async function loadLogoPng(): Promise<string | null> {
   } catch { return null; }
 }
 
-// ─── Public API ───────────────────────────────────────────────────────
 export async function downloadPaymentReceiptPdf(
   p: PaymentWithBooking,
   opts: ReceiptOptions = {},
@@ -81,23 +72,35 @@ export async function downloadPaymentReceiptPdf(
   generateReceipt(p, opts, logo);
 }
 
-// ─── Receipt Generation ──────────────────────────────────────────────
 function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: string | null): void {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
-  const M = 42; // margin
-  const CW = W - M * 2; // content width
+  const M = 42;
+  const CW = W - M * 2;
   let y = 0;
   const isStudent = opts.recipientLabel !== "landlord";
+  const b = p.bookings;
+
+  // Helper: check if we need a new page
+  function checkOverflow(needed: number) {
+    if (y + needed > H - 70) {
+      // Footer on current page
+      drawFooter(doc, H, M, W);
+      doc.addPage();
+      y = M;
+      // Repeat header on new page (compact)
+      drawCompactHeader(doc, W, M, logo, p);
+      y = 70;
+    }
+  }
 
   // ═══════════════════════════════════════════════════════════════════
-  // HEADER — compact, balanced
+  // HEADER
   // ═══════════════════════════════════════════════════════════════════
   doc.setFillColor(...C.CREAM);
   doc.rect(0, 0, W, 80, "F");
 
-  // Logo (left)
   const logoSize = 36;
   const lx = M, ly = 18;
   if (logo) {
@@ -107,7 +110,6 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
     drawFallbackLogo(doc, lx, ly, logoSize);
   }
 
-  // Wordmark (left, next to logo)
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(...C.ESPRESSO);
@@ -121,7 +123,6 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   doc.setTextColor(...C.MUTED);
   doc.text("Verified student accommodation", wx, ly + 30);
 
-  // Title (right)
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
   doc.setTextColor(...C.PRIMARY);
@@ -136,12 +137,11 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   y = 92;
 
   // ═══════════════════════════════════════════════════════════════════
-  // STATUS BADGE + AMOUNT (combined — saves vertical space)
+  // STATUS BADGE + AMOUNT
   // ═══════════════════════════════════════════════════════════════════
   const sc = getStatusColors(p.status);
   const statusLabel = p.status === "successful" ? "PAYMENT CONFIRMED" : p.status.toUpperCase();
 
-  // Badge
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
   const bw = doc.getTextWidth(statusLabel) + 20;
@@ -150,7 +150,6 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   doc.setTextColor(...sc.fg);
   doc.text(statusLabel, M + 10, y + 12);
 
-  // Amount (right of badge)
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.5);
   doc.setTextColor(...C.MUTED);
@@ -161,28 +160,23 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   doc.setTextColor(...C.PRIMARY);
   doc.text(formatNgn(p.amount_kobo), W - M, y + 18, { align: "right" });
 
-  // Payment date (below amount)
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(...C.MUTED);
   doc.text(`Paid on ${formatDateTime(p.initiated_at)}`, W - M, y + 30, { align: "right" });
 
   y += 48;
-
-  // ═══════════════════════════════════════════════════════════════════
-  // DIVIDER
-  // ═══════════════════════════════════════════════════════════════════
+  checkOverflow(20);
   line(doc, M, y, W - M);
   y += 16;
 
   // ═══════════════════════════════════════════════════════════════════
-  // TWO-COLUMN: CUSTOMER + TRANSACTION
+  // CUSTOMER + TRANSACTION (two columns)
   // ═══════════════════════════════════════════════════════════════════
   const colW = (CW - 24) / 2;
   const leftX = M;
   const rightX = M + colW + 24;
 
-  // LEFT: Customer
   label(doc, "CUSTOMER", leftX, y);
   y += 12;
   doc.setFont("helvetica", "normal");
@@ -200,14 +194,13 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   doc.setTextColor(...C.MUTED);
   doc.text(isStudent ? "Student account" : "Landlord account", leftX, y);
 
-  // RIGHT: Transaction
   let yr = y - (opts.recipientEmail ? 24 : 12) - 12;
   label(doc, "TRANSACTION", rightX, yr);
   yr += 12;
 
   const txRows: [string, string][] = [
     ["Reference", p.reference],
-    ["Channel", p.channel.toUpperCase()],
+    ["Channel", (p.channel || "card").toUpperCase()],
   ];
   if (p.gateway_reference && p.gateway_reference !== p.reference) {
     txRows.push(["Paystack Ref", p.gateway_reference]);
@@ -222,63 +215,112 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   }
 
   y = Math.max(y, yr) + 14;
-
-  // ═══════════════════════════════════════════════════════════════════
-  // DIVIDER
-  // ═══════════════════════════════════════════════════════════════════
+  checkOverflow(20);
   line(doc, M, y, W - M);
   y += 16;
 
   // ═══════════════════════════════════════════════════════════════════
-  // BOOKING INFORMATION
+  // BOOKING DETAILS — FULL lodge name, room, address, dates
   // ═══════════════════════════════════════════════════════════════════
-  const b = p.bookings;
   if (b) {
-    label(doc, "BOOKING INFORMATION", M, y);
+    label(doc, "BOOKING DETAILS", M, y);
     y += 12;
 
+    const propertyName = b.properties?.name ?? "—";
+    const roomIdentifier = b.rentable_units?.identifier ?? "—";
+    const propertyAddress = b.properties?.public_address_line ?? null;
+
+    // Property / Lodge name (prominent)
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(...C.PRIMARY);
+    doc.text(propertyName, M, y);
+    y += 14;
+
+    // Room / Unit
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(...C.ESPRESSO);
+    doc.text(`Room: ${roomIdentifier}`, M, y);
+    y += 12;
+
+    // Address (if available)
+    if (propertyAddress) {
+      doc.setFontSize(8);
+      doc.setTextColor(...C.MUTED);
+      const addrLines = doc.splitTextToSize(propertyAddress, CW);
+      doc.text(addrLines, M, y);
+      y += addrLines.length * 10 + 2;
+    }
+
+    y += 4;
+
+    // Booking reference + dates in a compact grid
     const bookingRows: [string, string][] = [
-      ["Booking Reference", b.reference],
-      ["Property", b.properties?.name ?? "—"],
+      ["Booking Ref", b.reference],
     ];
-    // @ts-expect-error — check_in may exist on the booking join
     if (b.check_in) bookingRows.push(["Check-in", formatDate(b.check_in)]);
-    // @ts-expect-error — check_out may exist on the booking join
     if (b.check_out) bookingRows.push(["Check-out", formatDate(b.check_out)]);
+
+    // Calculate rental period
+    if (b.check_in && b.check_out) {
+      const ci = new Date(b.check_in);
+      const co = new Date(b.check_out);
+      const months = Math.round((co.getTime() - ci.getTime()) / (30 * 24 * 60 * 60 * 1000));
+      bookingRows.push(["Rental Period", `${months > 0 ? months : 1} month${months !== 1 ? "s" : ""}`]);
+    }
 
     for (const [l, v] of bookingRows) {
       kvRow(doc, l, String(v), M, W - M, y);
       y += 13;
     }
     y += 6;
+    checkOverflow(40);
   }
 
   // ═══════════════════════════════════════════════════════════════════
-  // PAYMENT BREAKDOWN — different for student vs landlord
+  // PAYMENT BREAKDOWN — full detail with base rent, deposit, fees
   // ═══════════════════════════════════════════════════════════════════
+  checkOverflow(60);
   label(doc, "PAYMENT BREAKDOWN", M, y);
   y += 8;
 
   if (isStudent) {
-    // STUDENT: Show what they paid. The booking breakdown (rent + deposit +
-    // service fee) is stored on the bookings table, but the PaymentWithBooking
-    // join doesn't include those columns. Show the total amount with a note.
-    y = drawBreakdownBox(doc, M, y, CW, [
-      { label: "Total Amount Paid", value: formatNgn(p.amount_kobo), bold: true, color: C.PRIMARY, size: 13 },
-    ]);
+    // Build breakdown from booking data if available
+    const breakdownRows: BreakdownRow[] = [];
+
+    if (b?.base_rent_kobo != null && b.base_rent_kobo > 0) {
+      breakdownRows.push({ label: "Base Rent", value: formatNgn(b.base_rent_kobo) });
+    }
+    if (b?.caution_deposit_kobo != null && b.caution_deposit_kobo > 0) {
+      breakdownRows.push({ label: "Caution Deposit", value: formatNgn(b.caution_deposit_kobo) });
+    }
+    if (b?.service_fee_kobo != null && b.service_fee_kobo > 0) {
+      breakdownRows.push({ label: "Service Fee", value: formatNgn(b.service_fee_kobo) });
+    }
+
+    // Always show total amount paid
+    breakdownRows.push({
+      label: "Total Amount Paid",
+      value: formatNgn(p.amount_kobo),
+      bold: true,
+      color: C.PRIMARY,
+      size: 13,
+    });
+
+    y = drawBreakdownBox(doc, M, y, CW, breakdownRows);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7);
     doc.setTextColor(...C.MUTED);
     const noteLines = doc.splitTextToSize(
-      "This payment covers rent, caution deposit, service charge and applicable fees as detailed in your booking terms.",
+      "This payment covers rent, caution deposit, service charge and applicable fees as detailed in your booking terms. The caution deposit is refundable at the end of your tenancy, subject to property inspection.",
       CW - 16,
     );
     doc.text(noteLines, M + 8, y);
     y += noteLines.length * 10 + 6;
 
   } else {
-    // LANDLORD: Show settlement breakdown (amount, fee deduction, net)
     y = drawBreakdownBox(doc, M, y, CW, [
       { label: "Gross Amount", value: formatNgn(p.amount_kobo) },
       { label: "Processing Fee", value: `−${formatNgn(p.fee_kobo)}`, color: C.DANGER },
@@ -292,6 +334,7 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   // FAILURE REASON (if failed)
   // ═══════════════════════════════════════════════════════════════════
   if (p.failure_reason) {
+    checkOverflow(46);
     doc.setFillColor(...C.DANGER_BG);
     doc.roundedRect(M, y, CW, 36, 5, 5, "F");
     doc.setFont("helvetica", "bold");
@@ -309,6 +352,7 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   // ═══════════════════════════════════════════════════════════════════
   // VERIFICATION
   // ═══════════════════════════════════════════════════════════════════
+  checkOverflow(50);
   label(doc, "VERIFICATION", M, y);
   y += 12;
 
@@ -320,8 +364,38 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   y += 16;
 
   // ═══════════════════════════════════════════════════════════════════
-  // FOOTER
+  // FOOTER (on last page)
   // ═══════════════════════════════════════════════════════════════════
+  drawFooter(doc, H, M, W);
+
+  doc.save(`netlodge-receipt-${p.reference}.pdf`);
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────
+
+function drawCompactHeader(doc: jsPDF, W: number, M: number, logo: string | null, p: PaymentWithBooking): void {
+  doc.setFillColor(...C.CREAM);
+  doc.rect(0, 0, W, 60, "F");
+
+  if (logo) {
+    try { doc.addImage(logo, "PNG", M, 12, 24, 24); }
+    catch { drawFallbackLogo(doc, M, 12, 24); }
+  } else {
+    drawFallbackLogo(doc, M, 12, 24);
+  }
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(...C.PRIMARY);
+  doc.text("NetLodge — Payment Receipt (continued)", M + 32, 24);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.5);
+  doc.setTextColor(...C.MUTED);
+  doc.text(`Receipt: ${p.reference}`, W - M, 24, { align: "right" });
+}
+
+function drawFooter(doc: jsPDF, H: number, M: number, W: number): void {
   const fy = H - 56;
   doc.setFillColor(...C.CREAM);
   doc.rect(0, fy, W, H - fy, "F");
@@ -341,12 +415,7 @@ function generateReceipt(p: PaymentWithBooking, opts: ReceiptOptions, logo: stri
   doc.text("NetLodge Technologies", W - M, fy + 14, { align: "right" });
   doc.text("Lagos, Nigeria", W - M, fy + 26, { align: "right" });
   doc.text(`Generated ${formatDateTime(new Date().toISOString())}`, W - M, fy + 38, { align: "right" });
-
-  // ═══════════════════════════════════════════════════════════════════
-  doc.save(`netlodge-receipt-${p.reference}.pdf`);
 }
-
-// ─── Helpers ──────────────────────────────────────────────────────────
 
 function drawFallbackLogo(doc: jsPDF, x: number, y: number, s: number): void {
   doc.setFillColor(...C.PRIMARY);
@@ -377,7 +446,6 @@ function kvRow(doc: jsPDF, l: string, v: string, lx: number, rx: number, y: numb
   doc.text(l, lx, y);
   doc.setFontSize(9.5);
   doc.setTextColor(...C.ESPRESSO);
-  // Handle long values — truncate if too long
   const maxW = rx - lx - 80;
   let displayVal = v;
   if (doc.getTextWidth(v) > maxW) {
