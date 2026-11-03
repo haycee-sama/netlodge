@@ -62,6 +62,7 @@ export default function StudentDashboardPage() {
   const [savedCount, setSavedCount] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [kycStatus, setKycStatus] = React.useState<"none" | "pending" | "approved" | "rejected">("none");
   const isSupabaseAuth = session?.authenticated === true;
 
   React.useEffect(() => {
@@ -88,7 +89,14 @@ export default function StudentDashboardPage() {
         .eq("student_id", uid)
         .order("initiated_at", { ascending: false })
         .limit(3),
-    ]).then(([bRes, nRes, sRes, pRes]) => {
+      // Also fetch KYC status to show in the guided checklist
+      supabase.from("kyc_verifications")
+        .select("status")
+        .eq("user_id", uid)
+        .eq("tier", 2)
+        .order("created_at", { ascending: false })
+        .limit(1),
+    ]).then(([bRes, nRes, sRes, pRes, kRes]) => {
       const errors: string[] = [];
 
       if (bRes.status === "fulfilled" && bRes.value.data) {
@@ -111,6 +119,11 @@ export default function StudentDashboardPage() {
         setPayments(pRes.value.data as StudentPayment[]);
       } else if (pRes.status === "rejected") {
         errors.push("payments");
+      }
+
+      // Set KYC status from the latest verification record
+      if (kRes.status === "fulfilled" && kRes.value.data && kRes.value.data.length > 0) {
+        setKycStatus(kRes.value.data[0].status as "pending" | "approved" | "rejected");
       }
 
       if (errors.length > 0) {
@@ -182,6 +195,86 @@ export default function StudentDashboardPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Guided next steps checklist — helps students understand what to do */}
+      <Card>
+        <CardHeader><CardTitle className="flex items-center gap-2 text-base">
+          <Sparkles className="h-4 w-4 text-primary" /> Your next steps
+        </CardTitle></CardHeader>
+        <CardContent>
+          <ul className="space-y-3">
+            {/* Step 1: Profile */}
+            <li className="flex items-center gap-3">
+              {onboardingCompleted !== false ? (
+                <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
+              ) : (
+                <div className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-warning shrink-0" />
+              )}
+              <div className="flex-1">
+                <p className="text-sm font-medium">Complete your profile</p>
+                <p className="text-xs text-muted-foreground">
+                  {onboardingCompleted !== false ? "Done — your profile is complete." : "Add your school, matric number, and emergency contact."}
+                </p>
+              </div>
+              {onboardingCompleted === false && (
+                <Button asChild size="sm" variant="outline"><Link href="/student/onboarding">Complete</Link></Button>
+              )}
+            </li>
+            {/* Step 2: KYC verification */}
+            <li className="flex items-center gap-3">
+              {kycStatus === "approved" ? (
+                <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
+              ) : kycStatus === "pending" ? (
+                <Clock className="h-5 w-5 text-warning shrink-0" />
+              ) : (
+                <div className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-muted-foreground/30 shrink-0" />
+              )}
+              <div className="flex-1">
+                <p className="text-sm font-medium">Verify your identity</p>
+                <p className="text-xs text-muted-foreground">
+                  {kycStatus === "approved" ? "Done — you're a verified student." :
+                   kycStatus === "pending" ? "Under review — usually takes 1–2 business days." :
+                   kycStatus === "rejected" ? "Your submission was rejected. Please resubmit." :
+                   "Upload your student ID and NIN to get verified. You can book without this, but verification speeds up approval."}
+                </p>
+              </div>
+              {kycStatus !== "approved" && (
+                <Button asChild size="sm" variant="outline"><Link href="/student/kyc">{kycStatus === "none" ? "Start" : "Check"}</Link></Button>
+              )}
+            </li>
+            {/* Step 3: Browse + book */}
+            <li className="flex items-center gap-3">
+              {bookings.length > 0 ? (
+                <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
+              ) : (
+                <div className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-muted-foreground/30 shrink-0" />
+              )}
+              <div className="flex-1">
+                <p className="text-sm font-medium">Find and book a room</p>
+                <p className="text-xs text-muted-foreground">
+                  {bookings.length > 0 ? `You have ${bookings.length} booking${bookings.length > 1 ? "s" : ""}.` : "Browse verified properties and reserve your room."}
+                </p>
+              </div>
+              {bookings.length === 0 && (
+                <Button asChild size="sm" variant="outline"><Link href="/student/search"><Search className="mr-1 h-3 w-3" />Search</Link></Button>
+              )}
+            </li>
+            {/* Step 4: Payment (if held booking) */}
+            {pendingPaymentBookings.length > 0 && (
+              <li className="flex items-center gap-3">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-warning shrink-0" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium">Complete your payment</p>
+                  <p className="text-xs text-muted-foreground">
+                    You have {pendingPaymentBookings.length} booking{pendingPaymentBookings.length > 1 ? "s" : ""} awaiting payment.
+                  </p>
+                </div>
+                <Button asChild size="sm"><Link href={`/student/bookings/${pendingPaymentBookings[0].id}`}>Pay now</Link></Button>
+              </li>
+            )}
+          </ul>
+        </CardContent>
+      </Card>
 
       {/* Needs attention — bookings awaiting payment */}
       {pendingPaymentBookings.length > 0 && (
