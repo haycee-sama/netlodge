@@ -11,6 +11,7 @@ import {
   Building2,
   MapPin,
   Loader2,
+  Heart,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -438,6 +439,35 @@ export function SearchPageContent() {
                   <MapIcon className="h-3.5 w-3.5" aria-hidden /> {t("search.mapView")}
                 </button>
               </div>
+              {/* Save search button */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={async () => {
+                  try {
+                    const filters = { q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes: Array.from(unitTypes), facilities: Array.from(facilities) };
+                    const res = await fetch("/api/saved-searches", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      credentials: "include",
+                      body: JSON.stringify({ name: `Search ${new Date().toLocaleDateString()}`, filters }),
+                    });
+                    if (res.ok) {
+                      const { toast } = await import("sonner");
+                      toast.success("Search saved", { description: "View it in your saved searches." });
+                    } else if (res.status === 401) {
+                      const { toast } = await import("sonner");
+                      toast.info("Sign in to save searches", { description: "You can save searches after logging in." });
+                    }
+                  } catch {
+                    const { toast } = await import("sonner");
+                    toast.error("Failed to save search");
+                  }
+                }}
+              >
+                <Heart className="mr-1 h-3.5 w-3.5" /> Save search
+              </Button>
             </div>
           </div>
 

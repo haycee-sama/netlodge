@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Heart, Search, Trash2, Loader2 } from "lucide-react";
+import { Heart, Search, Trash2, Loader2, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -113,10 +113,11 @@ export default function StudentSavedPage() {
         <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : saved.length === 0 ? (
         <EmptyState
+          className="mt-4"
           icon={<Heart className="h-5 w-5" aria-hidden />}
-          title={t("student.saved.noSaved.title")}
-          description={t("student.saved.noSaved.desc")}
-          action={<Button asChild><Link href="/properties"><Search className="mr-2 h-4 w-4" aria-hidden /> {t("student.dashboard.browseProperties")}</Link></Button>}
+          title="No saved properties"
+          description="Tap the heart icon on any property to save it here."
+          action={<Button asChild size="sm"><Link href="/student/search">Browse properties</Link></Button>}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -127,31 +128,64 @@ export default function StudentSavedPage() {
               <Card key={s.id} className="overflow-hidden">
                 <CardContent className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <Link href={`/properties/${p.slug}`} className="font-medium hover:underline">
-                        {p.name}
-                      </Link>
-                      <p className="text-xs text-muted-foreground">{p.city}, {p.state}</p>
-                    </div>
-                    <VerificationBadge status={p.verification_status as any} />
+                    <Link href={`/properties/${p.slug}`} className="font-medium hover:underline">
+                      {p.name}
+                    </Link>
                   </div>
-                  <div className="flex items-center justify-between">
-                    {p.price_from_kobo > 0 ? (
-                      <Price kobo={p.price_from_kobo} />
-                    ) : (
-                      <span className="text-sm text-muted-foreground">{t("student.saved.priceOnRequest")}</span>
-                    )}
-                    <Button variant="ghost" size="sm" onClick={() => removeItem(s.id)} className="text-destructive hover:bg-destructive/10">
-                      <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden /> {t("student.saved.remove")}
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{t("student.saved.savedAt", { time: formatRelativeTime(s.created_at) })}</p>
+                  <p className="text-xs text-muted-foreground">{p.city}, {p.state}</p>
+                  {p.price_from_kobo > 0 && <Price kobo={p.price_from_kobo} fromLabel period="/yr" />}
+                  <Button variant="ghost" size="sm" onClick={() => removeItem(s.id)} className="text-destructive">
+                    <Trash2 className="mr-1 h-3.5 w-3.5" /> Remove
+                  </Button>
                 </CardContent>
               </Card>
             );
           })}
         </div>
       )}
+
+      {/* Saved Searches section */}
+      <SavedSearchesList />
+    </div>
+  );
+}
+
+// Saved Searches component — fetches from /api/saved-searches
+function SavedSearchesList() {
+  const [searches, setSearches] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    fetch("/api/saved-searches", { credentials: "include" })
+      .then(r => r.json())
+      .then(data => { setSearches(data.items ?? []); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, []);
+
+  if (loading) return null;
+  if (searches.length === 0) return null;
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-lg font-semibold">Saved Searches</h2>
+      <ul className="space-y-2">
+        {searches.map(s => (
+          <li key={s.id}>
+            <Link
+              href={`/search?${new URLSearchParams(s.filters || {}).toString()}`}
+              className="flex items-center justify-between rounded-lg border p-3 hover:bg-muted/40"
+            >
+              <div>
+                <p className="text-sm font-medium">{s.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {new Date(s.created_at).toLocaleDateString()}
+                </p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

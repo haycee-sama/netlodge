@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -229,6 +230,55 @@ export default function StudentSettingsPage() {
         <CardContent>
           <p className="text-sm text-muted-foreground mb-3">Choose your preferred language for the NetLodge interface.</p>
           <LanguageSwitcher />
+        </CardContent>
+      </Card>
+
+      {/* Notification preferences */}
+      <Card>
+        <CardHeader><CardTitle className="text-base">Notification preferences</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          {/* Push notifications */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">Push notifications</p>
+              <p className="text-xs text-muted-foreground">Get notified in your browser about booking updates.</p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                try {
+                  const reg = await navigator.serviceWorker?.ready;
+                  const sub = await reg?.pushManager?.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+                  });
+                  if (sub) {
+                    await fetch("/api/notifications/push/subscribe", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      credentials: "include",
+                      body: JSON.stringify({ subscription: sub }),
+                    });
+                    toast.success("Push notifications enabled");
+                  }
+                } catch {
+                  toast.error("Failed to enable push notifications");
+                }
+              }}
+            >
+              Enable push
+            </Button>
+          </div>
+          <Separator />
+          {/* SMS notifications */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">SMS notifications</p>
+              <p className="text-xs text-muted-foreground">Receive SMS alerts for critical updates (booking confirmed, payment received).</p>
+            </div>
+            <Badge variant="outline">Coming soon</Badge>
+          </div>
         </CardContent>
       </Card>
 
