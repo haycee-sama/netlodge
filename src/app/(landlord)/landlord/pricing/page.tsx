@@ -52,7 +52,8 @@ export default function PricingPage() {
               setUnits(data ?? []);
               const vals: Record<string, string> = {};
               for (const u of data ?? []) {
-                vals[u.id] = String(u.annual_rent_kobo ?? "");
+                // Display in Naira (divide kobo by 100) for the input field
+                vals[u.id] = String(Math.floor((u.annual_rent_kobo ?? 0) / 100));
               }
               setEditValues(vals);
             }
@@ -62,8 +63,9 @@ export default function PricingPage() {
   }, [isSupabaseAuth, session]);
 
   async function savePrice(unitId: string) {
-    const newPrice = Number(editValues[unitId]);
-    if (!newPrice || newPrice <= 0) { toast.error("Valid price required"); return; }
+    const newPriceNaira = Number(editValues[unitId]);
+    if (!newPriceNaira || newPriceNaira <= 0) { toast.error("Valid price required (in Naira)"); return; }
+    const newPrice = newPriceNaira * 100; // Convert Naira → kobo
     setSaving(unitId);
     const res = await updateRoom(unitId, { annualRentKobo: newPrice });
     if (res.error) toast.error("Failed to update price", { description: res.error });
@@ -87,7 +89,7 @@ export default function PricingPage() {
               <li key={u.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0"><p className="font-medium">Unit {u.identifier}</p><p className="text-xs text-muted-foreground">{u.properties?.name ?? "—"} · Current: {formatNgn(u.annual_rent_kobo)}/yr</p></div>
                 <div className="flex items-center gap-2">
-                  <div className="space-y-0"><Label htmlFor={`price-${u.id}`} className="sr-only">Annual rent (kobo)</Label><Input id={`price-${u.id}`} type="number" min={0} className="w-40" value={editValues[u.id] ?? ""} onChange={(e) => setEditValues((v) => ({ ...v, [u.id]: e.target.value }))} /></div>
+                  <div className="space-y-0"><Label htmlFor={`price-${u.id}`} className="sr-only">Annual rent (₦)</Label><Input id={`price-${u.id}`} type="number" min={0} className="w-40" value={editValues[u.id] ?? ""} onChange={(e) => setEditValues((v) => ({ ...v, [u.id]: e.target.value }))} /></div>
                   <Button size="sm" onClick={() => savePrice(u.id)} disabled={saving === u.id}>{saving === u.id ? "…" : "Update"}</Button>
                 </div>
               </li>

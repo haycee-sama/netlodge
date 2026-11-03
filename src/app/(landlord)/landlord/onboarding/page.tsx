@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Rocket,
   Building2,
@@ -17,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/page-components";
 import { useAuth } from "@/lib/auth/auth-context";
+import { createClient } from "@/lib/supabase/client";
 
 // Onboarding steps — verification is now integrated into the property
 // wizard (Step 5: upload CAC + ID + utility bill). No separate KYC step.
@@ -60,6 +62,37 @@ const onboardingSteps = [
 
 export default function LandlordOnboardingPage() {
   const { session } = useAuth();
+  const router = useRouter();
+  const [checked, setChecked] = React.useState(false);
+
+  // Bug 5 fix: If the landlord has already completed onboarding (has properties
+  // or profile_completed = true), redirect to the dashboard instead of showing
+  // the onboarding page.
+  React.useEffect(() => {
+    if (!session?.userId) { setChecked(true); return; }
+    const supabase = createClient();
+    // Check if landlord has any properties
+    supabase
+      .from("properties")
+      .select("id", { count: "exact", head: true })
+      .eq("landlord_id", session.userId)
+      .then(({ count }) => {
+        if ((count ?? 0) > 0) {
+          // Landlord has properties — redirect to dashboard
+          router.replace("/landlord");
+        } else {
+          setChecked(true);
+        }
+      });
+  }, [session, router]);
+
+  if (!checked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">

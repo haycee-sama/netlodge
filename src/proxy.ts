@@ -122,20 +122,45 @@ export async function proxy(request: NextRequest) {
                 .single();
 
               if (profile && !profile.profile_completed) {
-                // Map role to onboarding route
-                const routeMap: Record<string, string> = {
-                  student: "/student/onboarding",
-                  landlord: "/landlord/onboarding",
-                  property_manager: "/manager/onboarding",
-                  manager: "/manager/onboarding",
-                  agent: "/agent/onboarding",
-                };
-                const targetRoute = routeMap[role] ?? "/student/onboarding";
+                // Bug 1 fix: If the user is a landlord with properties,
+                // they've clearly completed onboarding — don't redirect.
+                // This prevents landlords with existing properties from
+                // being trapped at the onboarding page due to a missing
+                // profile_completed flag.
+                if (role === "landlord") {
+                  const { count: propertyCount } = await supabase
+                    .from("properties")
+                    .select("id", { count: "exact", head: true })
+                    .eq("landlord_id", user.id);
+                  if ((propertyCount ?? 0) > 0) {
+                    // Landlord has properties — auto-fix profile_completed
+                    // and allow access (don't block on a stale flag)
+                    await supabase
+                      .from("profiles")
+                      .update({ profile_completed: true, updated_at: new Date().toISOString() })
+                      .eq("id", user.id);
+                  } else {
+                    // No properties — redirect to onboarding
+                    const url = request.nextUrl.clone();
+                    url.pathname = "/landlord/onboarding";
+                    url.searchParams.set("redirect", pathname);
+                    return NextResponse.redirect(url);
+                  }
+                } else {
+                  // Map role to onboarding route
+                  const routeMap: Record<string, string> = {
+                    student: "/student/onboarding",
+                    property_manager: "/manager/onboarding",
+                    manager: "/manager/onboarding",
+                    agent: "/agent/onboarding",
+                  };
+                  const targetRoute = routeMap[role] ?? "/student/onboarding";
 
-                const url = request.nextUrl.clone();
-                url.pathname = targetRoute;
-                url.searchParams.set("redirect", pathname);
-                return NextResponse.redirect(url);
+                  const url = request.nextUrl.clone();
+                  url.pathname = targetRoute;
+                  url.searchParams.set("redirect", pathname);
+                  return NextResponse.redirect(url);
+                }
               }
             }
           } catch {
