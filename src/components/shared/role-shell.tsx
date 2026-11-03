@@ -53,6 +53,8 @@ import {
   MapPin,
   Sparkles,
   Megaphone,
+  TrendingUp,
+  ShieldAlert,
   Plug,
   Activity,
 } from "lucide-react";
@@ -96,7 +98,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   // Admin icons
   ListChecks, GraduationCap, ArrowUpCircle, History, Ticket, MessagesSquare,
   BookOpen, RotateCcw, Percent, Scale, AlertTriangle, ScrollText, KeyRound,
-  UserCog, Wallet, MapPin, Sparkles, Megaphone, Plug, Activity,
+  UserCog, Wallet, MapPin, Sparkles, Megaphone, TrendingUp, ShieldAlert, Plug, Activity,
 };
 
 interface RoleShellProps {

@@ -485,31 +485,38 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
           { href: "/admin/finance/audit", label: "Audit trail", icon: "ScrollText", tKey: "nav.financeAdmin.auditTrail" },
         ]},
 
-        // ─── Marketplace oversight ───
+        // ─── Marketplace (university → property → room hierarchy) ───
         { label: "Marketplace", tKey: "nav.group.marketplaceOversight", items: [
+          { href: "/admin/universities", label: "Universities", icon: "GraduationCap", tKey: "nav.superAdmin.universities" },
           { href: "/admin/properties", label: "Properties", icon: "Building2", tKey: "nav.landlord.properties" },
           { href: "/admin/rooms", label: "Rooms", icon: "DoorOpen", tKey: "nav.manager.rooms" },
           { href: "/admin/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.student.bookings" },
           { href: "/admin/verifications", label: "All verifications", icon: "BadgeCheck", tKey: "nav.superAdmin.verifications" },
         ]},
 
+        // ─── Analytics & insights (deeper than basic reports) ───
+        { label: "Analytics", tKey: "nav.group.configuration", items: [
+          { href: "/admin/reports", label: "Overview", icon: "BarChart3", tKey: "nav.superAdmin.overview" },
+          { href: "/admin/reports/funnel", label: "Conversion funnel", icon: "Activity", tKey: "nav.superAdmin.systemHealth" },
+          { href: "/admin/reports/landlords", label: "Landlord performance", icon: "TrendingUp", tKey: "nav.superAdmin.overview" },
+        ]},
+
+        // ─── Trust, security & fraud detection ───
+        { label: "Trust & security", tKey: "nav.group.trustSystem", items: [
+          { href: "/admin/security", label: "Security center", icon: "ShieldCheck", tKey: "nav.superAdmin.security" },
+          { href: "/admin/security/fraud", label: "Fraud detection", icon: "ShieldAlert", tKey: "nav.superAdmin.security" },
+          { href: "/admin/audit-logs", label: "Audit logs", icon: "ScrollText", tKey: "nav.superAdmin.auditLogs" },
+          { href: "/admin/integrations", label: "Integrations", icon: "Plug", tKey: "nav.superAdmin.integrations" },
+          { href: "/admin/system-health", label: "System health", icon: "Activity", tKey: "nav.superAdmin.systemHealth" },
+        ]},
+
         // ─── Configuration ───
-        { label: "Configuration", tKey: "nav.group.configuration", items: [
-          { href: "/admin/universities", label: "Universities", icon: "GraduationCap", tKey: "nav.superAdmin.universities" },
+        { label: "System", tKey: "nav.group.platform", items: [
           { href: "/admin/facilities", label: "Facilities", icon: "Sparkles", tKey: "nav.superAdmin.facilities" },
           { href: "/admin/commissions", label: "Commission rates", icon: "Percent", tKey: "nav.superAdmin.commissions" },
           { href: "/admin/testimonials", label: "Testimonials", icon: "MessageSquare", tKey: "nav.superAdmin.testimonials" },
           { href: "/admin/announcements", label: "Announcements", icon: "Megaphone", tKey: "nav.superAdmin.announcements" },
           { href: "/admin/settings", label: "Platform settings", icon: "Settings", tKey: "shell.settings" },
-        ]},
-
-        // ─── Trust & system ───
-        { label: "Trust & system", tKey: "nav.group.trustSystem", items: [
-          { href: "/admin/reports", label: "Reports", icon: "BarChart3", tKey: "nav.superAdmin.overview" },
-          { href: "/admin/audit-logs", label: "Audit logs", icon: "ScrollText", tKey: "nav.superAdmin.auditLogs" },
-          { href: "/admin/security", label: "Security center", icon: "ShieldCheck", tKey: "nav.superAdmin.security" },
-          { href: "/admin/integrations", label: "Integrations", icon: "Plug", tKey: "nav.superAdmin.integrations" },
-          { href: "/admin/system-health", label: "System health", icon: "Activity", tKey: "nav.superAdmin.systemHealth" },
           { href: "/admin/profile", label: "Profile", icon: "User", tKey: "shell.profile" },
         ]},
       ];
