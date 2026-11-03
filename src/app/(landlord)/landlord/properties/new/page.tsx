@@ -3,6 +3,8 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Loader2, Building2, MapPin, Sparkles, Camera, ShieldCheck, Save, Upload, AlertCircle } from "lucide-react";
+import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
+import L from "leaflet";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +23,25 @@ import { fetchUniversities, fetchNeighbourhoods } from "@/lib/supabase/property-
 import { FACILITY_LABELS } from "@/lib/types";
 import type { Facility, PropertyType } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+// Fix Leaflet default marker icons
+const markerIcon = L.divIcon({
+  html: `<div style="background:#107a57;color:#fff;border-radius:50% 50% 50% 0;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,0.3);">📍</div>`,
+  className: "netlodge-marker",
+  iconSize: [28, 28],
+  iconAnchor: [14, 28],
+  popupAnchor: [0, -28],
+});
+
+// Component that captures map clicks and reports lat/lng to parent
+function MapClickHandler({ onSetPosition }: { onSetPosition: (lat: number, lng: number) => void }) {
+  useMapEvents({
+    click(e) {
+      onSetPosition(e.latlng.lat, e.latlng.lng);
+    },
+  });
+  return null;
+}
 
 const PROPERTY_TYPES: { value: string; label: string }[] = [
   { value: "hostel_block", label: "Hostel block" },
@@ -61,6 +82,8 @@ export default function NewPropertyPage() {
   const [neighbourhoodId, setNeighbourhoodId] = React.useState("");
   const [publicAddress, setPublicAddress] = React.useState("");
   const [privateAddress, setPrivateAddress] = React.useState("");
+  const [latitude, setLatitude] = React.useState<number | null>(null);
+  const [longitude, setLongitude] = React.useState<number | null>(null);
   const [facilities, setFacilities] = React.useState<string[]>([]);
   const [rules, setRules] = React.useState<string[]>([]);
   const [pendingPhotos, setPendingPhotos] = React.useState<UploadedFile[]>([]);
@@ -103,6 +126,8 @@ export default function NewPropertyPage() {
         neighbourhoodId: neighbourhoodId || undefined,
         publicAddressLine: publicAddress,
         privateAddressLine: privateAddress,
+        latitude: latitude ?? undefined,
+        longitude: longitude ?? undefined,
         facilities,
         rules: rules.map(r => ({ label: r, category: "other" })),
       });
@@ -310,6 +335,35 @@ export default function NewPropertyPage() {
               <div className="space-y-1.5">
                 <Label htmlFor="privateAddress">Private address (exact)</Label>
                 <Input id="privateAddress" placeholder="e.g. 14 St. Finbarr's College Road, Akoka, Yaba, Lagos" value={privateAddress} onChange={(e) => setPrivateAddress(e.target.value)} />
+              </div>
+              {/* Geo-coordinates — map picker */}
+              <div className="space-y-1.5">
+                <Label>Property location on map (optional but recommended)</Label>
+                <p className="text-xs text-muted-foreground">Click on the map to set the property's exact location. This helps students find the property.</p>
+                <div className="overflow-hidden rounded-xl border border-border">
+                  <MapContainer
+                    center={[6.5157, 3.3898]}
+                    zoom={13}
+                    scrollWheelZoom={false}
+                    style={{ height: "300px", width: "100%" }}
+                  >
+                    <TileLayer
+                      attribution='&copy; OpenStreetMap contributors'
+                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    />
+                    <MapClickHandler onSetPosition={(lat, lng) => { setLatitude(lat); setLongitude(lng); }} />
+                    {latitude != null && longitude != null && (
+                      <Marker position={[latitude, longitude]} icon={markerIcon}>
+                        <Popup>Property location</Popup>
+                      </Marker>
+                    )}
+                  </MapContainer>
+                </div>
+                {latitude != null && longitude != null ? (
+                  <p className="text-xs text-success">✓ Location set: {latitude.toFixed(4)}, {longitude.toFixed(4)}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No location set yet — click the map to add one.</p>
+                )}
               </div>
               <div className="flex justify-between">
                 <Button variant="ghost" onClick={() => setStep(1)}><ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> Back</Button>
