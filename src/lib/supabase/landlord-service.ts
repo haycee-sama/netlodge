@@ -681,13 +681,18 @@ export async function createRoom(input: {
 
     // Verify the caller owns the property (RLS also enforces this, but we
     // check explicitly so the error is friendly and the log is clear).
+    // Also check property status — rooms can only be created on approved properties.
     const { data: property } = await supabase
       .from("properties")
-      .select("id, landlord_id")
+      .select("id, landlord_id, status, verification_status")
       .eq("id", input.propertyId)
       .single();
     if (!property) {
       return { data: null, error: "Property not found" };
+    }
+    // Guard: property must be approved before rooms can be added
+    if (property.verification_status !== "approved") {
+      return { data: null, error: "Rooms can only be added to verified properties. Submit your property for verification first." };
     }
     const isOwner = property.landlord_id === user.id;
     const canAccess = !isOwner && await (async () => {
