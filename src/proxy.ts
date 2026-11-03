@@ -147,19 +147,23 @@ export async function proxy(request: NextRequest) {
                     return NextResponse.redirect(url);
                   }
                 } else {
-                  // Map role to onboarding route
-                  const routeMap: Record<string, string> = {
-                    student: "/student/onboarding",
-                    property_manager: "/manager/onboarding",
-                    manager: "/manager/onboarding",
-                    agent: "/agent/onboarding",
-                  };
-                  const targetRoute = routeMap[role] ?? "/student/onboarding";
+                  // Map role to onboarding route — BUT only for student and
+                  // landlord (they have onboarding pages). Manager and agent
+                  // don't have onboarding pages, so exempt them from the gate.
+                  if (role === "student" || role === "landlord") {
+                    const routeMap: Record<string, string> = {
+                      student: "/student/onboarding",
+                      landlord: "/landlord/onboarding",
+                    };
+                    const targetRoute = routeMap[role] ?? "/student/onboarding";
 
-                  const url = request.nextUrl.clone();
-                  url.pathname = targetRoute;
-                  url.searchParams.set("redirect", pathname);
-                  return NextResponse.redirect(url);
+                    const url = request.nextUrl.clone();
+                    url.pathname = targetRoute;
+                    url.searchParams.set("redirect", pathname);
+                    return NextResponse.redirect(url);
+                  }
+                  // property_manager and agent: no onboarding page exists.
+                  // Let them through to their dashboard directly.
                 }
               }
             }
