@@ -66,9 +66,10 @@ export async function POST(request: NextRequest) {
 
     if (envApiKey) {
       // Vercel: call the API directly with fetch.
-      // Try the user's ZAI_BASE_URL first; if it errors, fall back to the default.
-      // This handles cases where the user set ZAI_BASE_URL to a non-working endpoint.
-      const DEFAULT_BASE = "https://api.z.ai/api/v1";
+      // The Z.ai PaaS v4 API requires a `model` parameter and may not
+      // support the `thinking` parameter (causes 500 error if sent).
+      // Try the user's ZAI_BASE_URL first; if it errors, fall back to default.
+      const DEFAULT_BASE = "https://api.z.ai/api/paas/v4";
       const rawBaseUrl = process.env.ZAI_BASE_URL;
       const userBaseUrl = (rawBaseUrl && /^https?:\/\//.test(rawBaseUrl)) ? rawBaseUrl : DEFAULT_BASE;
       const urlsToTry = userBaseUrl === DEFAULT_BASE ? [DEFAULT_BASE] : [userBaseUrl, DEFAULT_BASE];
@@ -80,11 +81,12 @@ export async function POST(request: NextRequest) {
             headers: {
               "Content-Type": "application/json",
               "Authorization": `Bearer ${envApiKey}`,
-              "X-Z-AI-From": "Z",
             },
             body: JSON.stringify({
-              ...({ messages }),
-              thinking: { type: "disabled" },
+              model: process.env.ZAI_MODEL || "glm-4",
+              messages,
+              // Do NOT send `thinking` parameter — the /paas/v4 endpoint
+              // returns 500 when it receives unknown parameters.
             }),
           });
           const rawText = await res.text();

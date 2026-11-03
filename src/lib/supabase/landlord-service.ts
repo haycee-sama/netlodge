@@ -201,95 +201,24 @@ export async function submitPropertyForVerification(propertyId: string): Promise
   try {
     const supabase = createClient();
 
-    // 1. Load the property (RLS ensures ownership)
-    const { data: property, error: propError } = await supabase
-      .from("properties")
-      .select("id, name, status, landlord_id")
-      .eq("id", propertyId)
-      .single();
+    // Call the SECURITY DEFINER RPC. This atomically:
+    //   1. Verifies ownership
+    //   2. Checks for existing pending case (prevents duplicates)
+    //   3. Creates the verification case
+    //   4. Updates property.status + verification_status (bypasses column grants)
+    // The prior client-side approach did 4 separate queries which:
+    //   - Failed on step 4 with "permission denied for table properties"
+    //     (authenticated has no UPDATE grant on verification_status)
+    //   - Allowed duplicate submissions between steps 2 and 3 (race condition)
+    const { data, error } = await supabase.rpc("submit_property_for_verification", {
+      p_property_id: propertyId,
+    });
 
-    if (propError || !property) {
-      return { data: null, error: "Property not found or you don't have access" };
+    if (error) {
+      return { data: null, error: error.message };
     }
 
-    // 2. Validate status — allow submission from draft, rejected, OR
-    //    pending_verification (the latter covers the 'info_requested' flow
-    //    where the officer asked for more documents and the landlord is
-    //    resubmitting). The duplicate-case check below prevents multiple
-    //    concurrent submissions.
-    if (!["draft", "rejected", "pending_verification"].includes(property.status)) {
-      return { data: null, error: `Property must be in draft, rejected, or pending_verification state (current: ${property.status})` };
-    }
-
-    // 3. Check for existing pending verification case for this property.
-    //    If the existing case is 'info_requested', we close it and create
-    //    a new one (the landlord is resubmitting with updated documents).
-    //    If the existing case is 'pending' or 'under_review', we BLOCK —
-    //    the landlord must wait for the officer to finish reviewing.
-    const { data: existingCases } = await supabase
-      .from("verification_cases")
-      .select("id, status")
-      .eq("entity_type", "property")
-      .eq("entity_id", propertyId)
-      .in("status", ["pending", "under_review", "info_requested"])
-      .order("created_at", { ascending: false });
-
-    if (existingCases && existingCases.length > 0) {
-      const activeCase = existingCases[0];
-      if (activeCase.status === "info_requested") {
-        // Close the old case — landlord is resubmitting with new info
-        await supabase
-          .from("verification_cases")
-          .update({ status: "info_requested", review_notes: "Landlord resubmitted with updated documents." })
-          .eq("id", activeCase.id);
-        // Don't return — continue to create a new case
-      } else {
-        // Case is pending or under_review — BLOCK
-        return { data: null, error: "This property is already under review. Wait for the verification officer to finish before submitting again." };
-      }
-    }
-
-    // 4. Generate a unique reference
-    const reference = `PRP-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-
-    // 5. Create the verification case
-    const { data: newCase, error: caseError } = await supabase
-      .from("verification_cases")
-      .insert({
-        reference,
-        entity_type: "property",
-        entity_id: propertyId,
-        entity_label: property.name,
-        submission_type: "property_listing",
-        status: "pending",
-        priority: "medium",
-        submitted_at: new Date().toISOString(),
-        outstanding_actions: ["review_property_photos", "verify_address", "check_ownership"],
-      })
-      .select("id")
-      .single();
-
-    if (caseError || !newCase) {
-      return { data: null, error: caseError?.message ?? "Failed to create verification case" };
-    }
-
-    // 6. Update property status to pending_verification
-    const { error: updateError } = await supabase
-      .from("properties")
-      .update({
-        status: "pending_verification",
-        verification_status: "pending",
-      })
-      .eq("id", propertyId)
-      .in("status", ["draft", "rejected"]);
-
-    if (updateError) {
-      // Rollback the case creation
-      await supabase.from("verification_cases").delete().eq("id", newCase.id);
-      return { data: null, error: updateError.message };
-    }
-
-    return { data: { caseId: newCase.id }, error: null };
+    return { data: { caseId: String(data ?? "") }, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to submit property" };
   }

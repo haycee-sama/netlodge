@@ -18,13 +18,8 @@ export async function GET(request: NextRequest) {
   const envBaseUrl = process.env.ZAI_BASE_URL;
 
   if (envApiKey) {
-    // Validate the base URL — if it's not a valid http(s) URL, use the default.
-    const DEFAULT_BASE = "https://api.z.ai/api/v1";
+    const DEFAULT_BASE = "https://api.z.ai/api/paas/v4";
     const baseUrl = (envBaseUrl && /^https?:\/\//.test(envBaseUrl)) ? envBaseUrl : DEFAULT_BASE;
-
-    // Try the user's baseUrl first. If it returns an error, try the default.
-    // This handles cases where the user set ZAI_BASE_URL to a non-working
-    // endpoint (e.g., /api/paas/v4 which returns 500).
     const urlsToTry = baseUrl === DEFAULT_BASE ? [DEFAULT_BASE] : [baseUrl, DEFAULT_BASE];
 
     for (const tryUrl of urlsToTry) {
@@ -34,14 +29,14 @@ export async function GET(request: NextRequest) {
           headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${envApiKey}`,
-            "X-Z-AI-From": "Z",
           },
           body: JSON.stringify({
+            model: process.env.ZAI_MODEL || "glm-4",
             messages: [
               { role: "system", content: "Respond with exactly: OK" },
               { role: "user", content: "test" },
             ],
-            thinking: { type: "disabled" },
+            // No `thinking` param — /paas/v4 returns 500 with unknown params
           }),
         });
 
@@ -49,13 +44,8 @@ export async function GET(request: NextRequest) {
         let data: any;
         try { data = JSON.parse(rawText); } catch { data = { raw: rawText.slice(0, 500) }; }
 
-        // Check if the response contains an error
-        if (data.error || !res.ok) {
-          // This URL didn't work — try the next one
-          continue;
-        }
+        if (data.error || !res.ok) continue;
 
-        // Try multiple response formats
         const testReply =
           data.choices?.[0]?.message?.content ??
           data.choices?.[0]?.delta?.content ??
@@ -70,27 +60,24 @@ export async function GET(request: NextRequest) {
           keyPresent: true,
           testResponse: testReply ?? "(empty)",
           baseUrl: tryUrl,
-          originalBaseUrl: baseUrl !== tryUrl ? baseUrl : undefined,
-          rawResponsePreview: rawText.slice(0, 500),
+          model: process.env.ZAI_MODEL || "glm-4",
           message: testReply
-            ? `✅ Chat widget AI is configured and responding (via ${tryUrl}). The chat widget will return real AI responses.`
-            : `⚠️ API returned 200 via ${tryUrl} but content field is empty. Check rawResponsePreview.`,
+            ? `✅ Chat widget AI is configured and responding (via ${tryUrl}, model: ${process.env.ZAI_MODEL || "glm-4"}).`
+            : `⚠️ API returned 200 via ${tryUrl} but content field is empty. rawResponsePreview: ${rawText.slice(0, 300)}`,
         });
       } catch {
-        // Network error — try next URL
         continue;
       }
     }
 
-    // Neither URL worked
     return NextResponse.json({
       configured: false,
       source: "env-vars",
       keyPresent: true,
       baseUrl,
       triedUrls: urlsToTry,
-      error: "All API URLs returned errors. The ZAI_API_KEY may be invalid, or neither endpoint supports /chat/completions.",
-      message: "❌ Tried both your ZAI_BASE_URL and the default (https://api.z.ai/api/v1). Neither worked. Check that your API key is valid.",
+      error: "All API URLs returned errors. Check that ZAI_API_KEY is valid and ZAI_BASE_URL is correct.",
+      message: "❌ Tried multiple endpoints. Visit https://z.ai/manage-apikey/apikey-list to verify your key.",
     });
   }
 
