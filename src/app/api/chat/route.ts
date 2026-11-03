@@ -55,32 +55,44 @@ export async function POST(request: NextRequest) {
       { role: "user", content: message },
     ];
 
-    // Call z-ai-web-dev-sdk
-    let ZAI;
-    try {
-      ZAI = (await import("z-ai-web-dev-sdk")).default;
-    } catch (importErr) {
-      console.error("[api/chat] SDK import failed:", importErr instanceof Error ? importErr.message : String(importErr));
-      throw new Error("AI service unavailable");
-    }
-
-    // The SDK's ZAI.create() reads from a .z-ai-config file, which doesn't
-    // work on Vercel (no filesystem at runtime). Try env vars first
-    // (Vercel-compatible), then fall back to the config file (local dev /
-    // this sandbox).
+    // Call z-ai API. The SDK's ZAI class has a PRIVATE constructor (can't
+    // use `new ZAI(config)`), and ZAI.create() only reads from a .z-ai-config
+    // FILE which doesn't work on Vercel serverless. So we call the API
+    // directly with fetch when env vars are set, and fall back to the SDK
+    // (config file) for local dev.
     const envApiKey = process.env.ZAI_API_KEY;
     const envBaseUrl = process.env.ZAI_BASE_URL || "https://api.z.ai/api/v1";
-    let zai;
-    if (envApiKey) {
-      // Vercel: construct directly with env vars (bypasses loadConfig)
-      zai = new ZAI({ baseUrl: envBaseUrl, apiKey: envApiKey });
-    } else {
-      // Local dev / sandbox: use the config file
-      zai = await ZAI.create();
-    }
-    const response = await zai.chat.completions.create({ messages });
 
-    const reply = response.choices?.[0]?.message?.content;
+    let reply: string | null = null;
+
+    if (envApiKey) {
+      // Vercel: call the API directly with fetch (bypasses the SDK's
+      // private constructor + file-based config).
+      const res = await fetch(`${envBaseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${envApiKey}`,
+          "X-Z-AI-From": "Z",
+        },
+        body: JSON.stringify({
+          ...({ messages }),
+          thinking: { type: "disabled" },
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => res.statusText);
+        throw new Error(`ZAI API returned ${res.status}: ${errText.slice(0, 200)}`);
+      }
+      const data = await res.json();
+      reply = data.choices?.[0]?.message?.content ?? null;
+    } else {
+      // Local dev / sandbox: use the SDK (reads .z-ai-config file)
+      const ZAI = (await import("z-ai-web-dev-sdk")).default;
+      const zai = await ZAI.create();
+      const response = await zai.chat.completions.create({ messages });
+      reply = response.choices?.[0]?.message?.content ?? null;
+    }
 
     if (!reply) {
       throw new Error("Empty response from AI");
