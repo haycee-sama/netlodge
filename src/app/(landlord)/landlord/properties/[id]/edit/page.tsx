@@ -3,9 +3,8 @@
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { ArrowLeft, Save, Loader2, Building2 } from "lucide-react";
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
-import L from "leaflet";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,17 +18,32 @@ import { fetchUniversities, fetchNeighbourhoods } from "@/lib/supabase/property-
 import { toast } from "sonner";
 import { invalidateCache, CACHE_TAGS } from "@/lib/cache/invalidate-client";
 
-const markerIcon = L.divIcon({
+// Dynamically import Leaflet components (SSR-safe)
+const MapContainer = dynamic(() => import("react-leaflet").then((m: any) => m.MapContainer), { ssr: false }) as any;
+const TileLayer = dynamic(() => import("react-leaflet").then((m: any) => m.TileLayer), { ssr: false }) as any;
+const Marker = dynamic(() => import("react-leaflet").then((m: any) => m.Marker), { ssr: false }) as any;
+const Popup = dynamic(() => import("react-leaflet").then((m: any) => m.Popup), { ssr: false }) as any;
+
+// Leaflet L object — loaded client-side only
+let L: any;
+if (typeof window !== "undefined") {
+  L = require("leaflet");
+}
+
+const markerIcon = typeof window !== "undefined" && L ? L.divIcon({
   html: `<div style="background:#107a57;color:#fff;border-radius:50% 50% 50% 0;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,0.3);">📍</div>`,
   className: "netlodge-marker",
   iconSize: [28, 28],
   iconAnchor: [14, 28],
   popupAnchor: [0, -28],
-});
+}) : null;
 
 function MapClickHandler({ onSetPosition }: { onSetPosition: (lat: number, lng: number) => void }) {
-  useMapEvents({
-    click(e) { onSetPosition(e.latlng.lat, e.latlng.lng); },
+  // useMapEvents is a hook, not a component — import it directly
+  const { useMapEvents: useME } = require("react-leaflet");
+  if (!useME) return null;
+  useME({
+    click(e: any) { onSetPosition(e.latlng.lat, e.latlng.lng); },
   });
   return null;
 }
