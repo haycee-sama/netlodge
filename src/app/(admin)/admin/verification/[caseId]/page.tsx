@@ -477,16 +477,22 @@ export default function VerificationCaseDetailPage() {
               ) : (
                 <ul className="divide-y divide-border">
                   {record.evidence.map((e) => (
-                    <li key={e.id} className="flex items-center justify-between gap-3 py-3">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-muted-foreground" />
-                          <p className="text-sm font-medium">{e.label}</p>
-                          <Badge variant="outline" className="text-xs">{e.type.replace(/_/g, " ")}</Badge>
-                          <Badge variant="outline" className="text-xs">{e.status}</Badge>
+                    <li key={e.id} className="py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-4 w-4 text-muted-foreground" />
+                            <p className="text-sm font-medium">{e.label}</p>
+                            <Badge variant="outline" className="text-xs">{e.type.replace(/_/g, " ")}</Badge>
+                            <Badge variant="outline" className="text-xs">{e.status}</Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{e.file_name} · uploaded {formatRelativeTime(e.uploaded_at)}</p>
+                          {e.reviewer_notes && <p className="text-xs italic text-muted-foreground">"{e.reviewer_notes}"</p>}
                         </div>
-                        <p className="text-xs text-muted-foreground">{e.file_name} · uploaded {formatRelativeTime(e.uploaded_at)}</p>
-                        {e.reviewer_notes && <p className="text-xs italic text-muted-foreground">"{e.reviewer_notes}"</p>}
+                        {/* View document button — fetches signed URL from Cloudinary */}
+                        {e.storage_path && (
+                          <ViewEvidenceButton storagePath={e.storage_path} fileName={e.file_name} />
+                        )}
                       </div>
                       {/* View document button — fetches signed URL and opens in new tab */}
                       <ViewEvidenceButton storagePath={e.storage_path} label={e.label} />
@@ -543,6 +549,74 @@ function Field({ label, value }: { label: string; value: string }) {
     <div className="flex justify-between gap-3">
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className="text-right text-sm">{value}</span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ViewEvidenceButton — fetches a signed URL for a private evidence document
+// (stored in Cloudinary's verification-evidence bucket) and either displays
+// the image inline or opens the PDF/file in a new tab.
+// ---------------------------------------------------------------------------
+function ViewEvidenceButton({ storagePath, fileName }: { storagePath: string; fileName: string }) {
+  const [loading, setLoading] = React.useState(false);
+  const [signedUrl, setSignedUrl] = React.useState<string | null>(null);
+  const [showImage, setShowImage] = React.useState(false);
+
+  async function handleView() {
+    if (signedUrl) {
+      // If it's an image, toggle the inline display. If it's a PDF/other, open in new tab.
+      if (/\.(jpg|jpeg|png|webp|gif)$/i.test(fileName)) {
+        setShowImage(!showImage);
+      } else {
+        window.open(signedUrl, "_blank");
+      }
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/uploads/signed-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ bucket: "verification-evidence", path: storagePath }),
+      });
+      const data = await res.json();
+      if (data.signedUrl) {
+        setSignedUrl(data.signedUrl);
+        if (/\.(jpg|jpeg|png|webp|gif)$/i.test(fileName)) {
+          setShowImage(true);
+        } else {
+          window.open(data.signedUrl, "_blank");
+        }
+      } else {
+        toast.error("Failed to load document", { description: data.error });
+      }
+    } catch {
+      toast.error("Failed to load document");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <Button size="sm" variant="outline" onClick={handleView} disabled={loading}>
+        {loading ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Eye className="mr-1 h-3 w-3" />}
+        {signedUrl && /\.(jpg|jpeg|png|webp|gif)$/i.test(fileName) ? (showImage ? "Hide" : "View") : "View"}
+      </Button>
+      {showImage && signedUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={signedUrl}
+          alt={fileName}
+          className="max-h-64 rounded-lg border border-border object-contain"
+          onError={(e) => {
+            (e.currentTarget as HTMLImageElement).style.display = "none";
+            toast.error("Failed to display image");
+          }}
+        />
+      )}
     </div>
   );
 }
