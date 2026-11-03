@@ -4,6 +4,8 @@ import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Save, Loader2, Building2 } from "lucide-react";
+import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from "react-leaflet";
+import L from "leaflet";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +18,21 @@ import { fetchLandlordProperty, updateProperty } from "@/lib/supabase/landlord-s
 import { fetchUniversities, fetchNeighbourhoods } from "@/lib/supabase/property-service";
 import { toast } from "sonner";
 import { invalidateCache, CACHE_TAGS } from "@/lib/cache/invalidate-client";
+
+const markerIcon = L.divIcon({
+  html: `<div style="background:#107a57;color:#fff;border-radius:50% 50% 50% 0;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,0.3);">📍</div>`,
+  className: "netlodge-marker",
+  iconSize: [28, 28],
+  iconAnchor: [14, 28],
+  popupAnchor: [0, -28],
+});
+
+function MapClickHandler({ onSetPosition }: { onSetPosition: (lat: number, lng: number) => void }) {
+  useMapEvents({
+    click(e) { onSetPosition(e.latlng.lat, e.latlng.lng); },
+  });
+  return null;
+}
 
 const PROPERTY_TYPES = [
   { value: "hostel_block", label: "Hostel block" },
@@ -49,6 +66,8 @@ export default function EditPropertyPage() {
   const [neighbourhoodId, setNeighbourhoodId] = React.useState("");
   const [publicAddress, setPublicAddress] = React.useState("");
   const [privateAddress, setPrivateAddress] = React.useState("");
+  const [latitude, setLatitude] = React.useState<number | null>(null);
+  const [longitude, setLongitude] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     if (!isSupabaseAuth || !params.id) { setLoading(false); return; }
@@ -72,6 +91,8 @@ export default function EditPropertyPage() {
       setNeighbourhoodId(p.neighbourhood_id ?? "");
       setPublicAddress(p.public_address_line ?? "");
       setPrivateAddress(p.private_address_line ?? "");
+      setLatitude(p.latitude ?? null);
+      setLongitude(p.longitude ?? null);
 
       if (uniRes.data) setUniversities(uniRes.data);
       if (p.university_id) {
@@ -110,6 +131,8 @@ export default function EditPropertyPage() {
       neighbourhoodId: neighbourhoodId || undefined,
       publicAddressLine: publicAddress.trim(),
       privateAddressLine: privateAddress.trim(),
+      latitude: latitude ?? undefined,
+      longitude: longitude ?? undefined,
     });
 
     if (result.error) {
@@ -219,6 +242,32 @@ export default function EditPropertyPage() {
             <Label htmlFor="privateAddress">Private address (exact)</Label>
             <Input id="privateAddress" value={privateAddress} onChange={(e) => setPrivateAddress(e.target.value)} placeholder="e.g. 12 Akoka Road, Yaba, Lagos" />
             <p className="text-xs text-muted-foreground">Shared with students only after a booking is confirmed.</p>
+          </div>
+          {/* Map picker for coordinates */}
+          <div className="space-y-1">
+            <Label>Property location on map</Label>
+            <p className="text-xs text-muted-foreground">{latitude != null ? "Click the map to update the location." : "Location not set — click the map to set the property's exact location."}</p>
+            <div className="overflow-hidden rounded-xl border border-border">
+              <MapContainer
+                center={latitude != null && longitude != null ? [latitude, longitude] : [6.5157, 3.3898]}
+                zoom={13}
+                scrollWheelZoom={false}
+                style={{ height: "300px", width: "100%" }}
+              >
+                <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                <MapClickHandler onSetPosition={(lat, lng) => { setLatitude(lat); setLongitude(lng); }} />
+                {latitude != null && longitude != null && (
+                  <Marker position={[latitude, longitude]} icon={markerIcon}>
+                    <Popup>Property location</Popup>
+                  </Marker>
+                )}
+              </MapContainer>
+            </div>
+            {latitude != null && longitude != null ? (
+              <p className="text-xs text-success">✓ Location set: {latitude.toFixed(4)}, {longitude.toFixed(4)}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">No location set — click the map to add one.</p>
+            )}
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" asChild><Link href={`/landlord/properties/${property.id}`}>Cancel</Link></Button>
