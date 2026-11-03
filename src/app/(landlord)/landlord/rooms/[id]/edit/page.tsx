@@ -79,10 +79,12 @@ export default function EditRoomPage() {
         setBedrooms(String(data.bedrooms ?? 0));
         setBathrooms(String(data.bathrooms ?? 1));
         setFurnishing(data.furnishing ?? "unfurnished");
-        setAnnualRent(String(data.annual_rent_kobo ?? ""));
-        setPeriodRent(String(data.period_rent_kobo ?? data.annual_rent_kobo ?? ""));
+        // Convert kobo → Naira for display (÷100). The DB stores kobo;
+        // the form shows Naira to match the room creation wizard.
+        setAnnualRent(String(Math.round(Number(data.annual_rent_kobo ?? 0) / 100)));
+        setPeriodRent(String(Math.round(Number(data.period_rent_kobo ?? data.annual_rent_kobo ?? 0) / 100)));
         setRentalPeriod(data.rental_period ?? "annual");
-        setCautionDeposit(String(data.caution_deposit_kobo ?? ""));
+        setCautionDeposit(String(Math.round(Number(data.caution_deposit_kobo ?? 0) / 100)));
         setHasWindow(data.has_window ?? true);
         setHasBalcony(data.has_balcony ?? false);
         setBookingTerms(data.booking_terms ?? "");
@@ -111,9 +113,13 @@ export default function EditRoomPage() {
   async function handleSave() {
     if (!room) return;
     if (!identifier.trim()) { toast.error("Unit identifier is required"); return; }
-    const rent = Number(annualRent);
-    if (!rent || rent <= 0) { toast.error("Valid annual rent is required"); return; }
-    const pRent = periodRent ? Number(periodRent) : rent;
+    // Convert Naira → kobo for storage (×100). The form collects Naira;
+    // the DB stores kobo (integer, avoids floating-point rounding).
+    const rentNaira = Number(annualRent);
+    if (!rentNaira || rentNaira <= 0) { toast.error("Valid annual rent is required"); return; }
+    const rent = Math.round(rentNaira * 100);
+    const pRentNaira = periodRent ? Number(periodRent) : rentNaira;
+    const pRent = Math.round(pRentNaira * 100);
     if (rentalPeriod !== "annual" && (!pRent || pRent <= 0)) {
       toast.error(`Valid ${rentalPeriod} rent is required`);
       return;
@@ -130,7 +136,7 @@ export default function EditRoomPage() {
       annualRentKobo: rent,
       periodRentKobo: pRent,
       rentalPeriod,
-      cautionDepositKobo: cautionDeposit ? Number(cautionDeposit) : undefined,
+      cautionDepositKobo: cautionDeposit ? Math.round(Number(cautionDeposit) * 100) : undefined,
       hasWindow,
       hasBalcony,
       bookingTerms: bookingTerms.trim() || undefined,
@@ -227,11 +233,11 @@ export default function EditRoomPage() {
             <div className="space-y-1"><Label htmlFor="rentalPeriod">Rental period</Label><Select value={rentalPeriod} onValueChange={setRentalPeriod}><SelectTrigger id="rentalPeriod"><SelectValue /></SelectTrigger><SelectContent>{RENTAL_PERIODS.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></div>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1"><Label htmlFor="annualRent">Annual rent (kobo)</Label><Input id="annualRent" type="number" min={0} value={annualRent} onChange={(e) => setAnnualRent(e.target.value)} placeholder="e.g. 45000000" /></div>
-            <div className="space-y-1"><Label htmlFor="periodRent">{rentalPeriod === "annual" ? "Period rent (kobo)" : `${rentalPeriod.charAt(0).toUpperCase() + rentalPeriod.slice(1)} rent (kobo) *`}</Label><Input id="periodRent" type="number" min={0} value={periodRent} onChange={(e) => setPeriodRent(e.target.value)} placeholder={rentalPeriod === "annual" ? "Defaults to annual rent" : `e.g. ${rentalPeriod === "quarterly" ? "12500000" : "20000000"}`} /></div>
+            <div className="space-y-1"><Label htmlFor="annualRent">Annual rent (₦)</Label><Input id="annualRent" type="number" min={0} value={annualRent} onChange={(e) => setAnnualRent(e.target.value)} placeholder="e.g. 450000" /></div>
+            <div className="space-y-1"><Label htmlFor="periodRent">{rentalPeriod === "annual" ? "Period rent (₦)" : `${rentalPeriod.charAt(0).toUpperCase() + rentalPeriod.slice(1)} rent (₦) *`}</Label><Input id="periodRent" type="number" min={0} value={periodRent} onChange={(e) => setPeriodRent(e.target.value)} placeholder={rentalPeriod === "annual" ? "Defaults to annual rent" : `e.g. ${rentalPeriod === "quarterly" ? "125000" : "200000"}`} /></div>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1"><Label htmlFor="cautionDeposit">Caution deposit (kobo)</Label><Input id="cautionDeposit" type="number" min={0} value={cautionDeposit} onChange={(e) => setCautionDeposit(e.target.value)} placeholder="Optional" /></div>
+            <div className="space-y-1"><Label htmlFor="cautionDeposit">Caution deposit (₦)</Label><Input id="cautionDeposit" type="number" min={0} value={cautionDeposit} onChange={(e) => setCautionDeposit(e.target.value)} placeholder="Optional" /></div>
             <div className="flex items-end text-xs text-muted-foreground pb-2">Students book one {rentalPeriod} period at a time. Duration: {rentalPeriod === "annual" ? "365 days" : rentalPeriod === "quarterly" ? "91 days (~3 months)" : "152 days (~5 months)"}.</div>
           </div>
           <div className="flex gap-6">

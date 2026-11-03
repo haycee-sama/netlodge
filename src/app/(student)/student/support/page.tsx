@@ -121,8 +121,7 @@ export default function StudentSupportPage() {
         <EmptyState
           icon={<LifeBuoy className="h-5 w-5" aria-hidden />}
           title="No support tickets"
-          description="You haven't created any tickets yet. Click 'New ticket' to get help."
-          action={<NewTicketDialog onCreated={fetchTickets} />}
+          description="You haven't created any tickets yet. Use the 'New ticket' button above to get help."
         />
       ) : (
         <Card>

@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
 
     // Provide helpful fallback — the AI service may not be configured
     // in production (requires .z-ai-config file). Direct users to help.
-    const fallback = "I'm not available right now, but I can still help! Visit our help centre at /help for FAQs about booking, payments, verification, and more. Or contact us at /contact and our team will respond within one business day.";
+    const fallback = "I can't answer that right now, but our team can help! Here are your options:\n\n• Browse our FAQs at /help\n• Send us a message at /contact (we respond within 1 business day)\n• Read about how verification works at /safety";
 
     return NextResponse.json({ response: fallback }, { status: 200 });
   }

@@ -24,11 +24,12 @@ interface ChatMessage {
 }
 
 /**
- * AI-powered chat widget.
+ * Chat widget — NetLodge's assistant.
  *
  * Uses the z-ai-web-dev-sdk (via /api/chat) to answer questions about
- * NetLodge — booking, payments, verification, and more. Falls back to
- * help centre / contact links if the AI is unavailable.
+ * NetLodge — booking, payments, verification, and more. If the AI
+ * service is unavailable, falls back to help centre / contact links
+ * so the user always has a path forward.
  */
 export function ChatWidget() {
   const pathname = usePathname();
@@ -36,7 +37,7 @@ export function ChatWidget() {
   const [messages, setMessages] = React.useState<ChatMessage[]>([
     {
       role: "assistant",
-      content: "Hi! I'm NetLodge's AI assistant. Ask me about booking, payments, verification, or anything about finding your student home. 🏠",
+      content: "Hi! I'm NetLodge's assistant. Ask me about booking, payments, verification, or anything about finding your student home. 🏠",
     },
   ]);
   const [input, setInput] = React.useState("");

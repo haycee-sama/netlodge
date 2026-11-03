@@ -39,7 +39,17 @@ export default async function HomePage() {
   const { data: testimonials } = await fetchPublishedTestimonialsServer(6);
 
   const featured = (liveProperties ?? []).slice(0, 6);
-  const carouselItems = (liveProperties ?? []).slice(6, 11);
+
+  // "Fresh on NetLodge" carousel — recently added properties, sorted by
+  // created_at descending. The prior code used slice(6, 11) which returned
+  // an empty array whenever fewer than 7 properties existed (the QA found
+  // the carousel rendering with zero slides). Now we sort the full list by
+  // recency and take up to 6 — the carousel always has content as long as
+  // there's at least 1 property.
+  const carouselItems = (liveProperties ?? [])
+    .slice()
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .slice(0, 6);
 
   return (
     <>

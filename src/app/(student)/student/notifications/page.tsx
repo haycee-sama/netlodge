@@ -114,6 +114,12 @@ export default function StudentNotificationsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+      ) : error ? (
+        // When there's a fetch error, only show the error card (already
+        // rendered above). Don't also show the empty state — that was
+        // confusing (QA saw "heading + View link" because the error card
+        // was small and the empty state blended in).
+        null
       ) : items.length === 0 ? (
         <EmptyState
           icon={<BellOff className="h-5 w-5" aria-hidden />}

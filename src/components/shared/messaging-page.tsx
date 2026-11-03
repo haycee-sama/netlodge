@@ -286,8 +286,19 @@ export function MessagingPage({ role }: MessagingProps) {
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden />
               </div>
             ) : conversations.length === 0 ? (
-              <div className="p-4 text-center text-sm text-muted-foreground">
-                {t("common.messaging.noConversations")}
+              <div className="p-4">
+                <EmptyState
+                  icon={<MessageSquare className="h-5 w-5" aria-hidden />}
+                  title={t("common.messaging.noConversations")}
+                  description={role === "student"
+                    ? "When you book a room or message a landlord about a property, your conversation will appear here."
+                    : "When a student messages you about a property or booking, the conversation will appear here."}
+                  action={role === "student" ? (
+                    <Button asChild size="sm"><Link href="/student/search">Browse properties</Link></Button>
+                  ) : (
+                    <Button asChild size="sm"><Link href="/landlord/properties">View properties</Link></Button>
+                  )}
+                />
               </div>
             ) : (
               <ul className="divide-y divide-border">
