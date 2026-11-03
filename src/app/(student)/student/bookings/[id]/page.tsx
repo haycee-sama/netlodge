@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft, Loader2, CreditCard, ShieldCheck, CheckCircle2, AlertCircle,
   Clock, XCircle, Banknote, Receipt, RefreshCw, AlertTriangle, Star,
+  MessageSquare, Download, Calendar, LogIn, LogOut,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,18 @@ export default function BookingDetailPage() {
   const [reviewTitle, setReviewTitle] = React.useState("");
   const [reviewBody, setReviewBody] = React.useState("");
   const [submittingReview, setSubmittingReview] = React.useState(false);
+  // B.1 action buttons state
+  const [modifyDialogOpen, setModifyDialogOpen] = React.useState(false);
+  const [newCheckIn, setNewCheckIn] = React.useState("");
+  const [newCheckOut, setNewCheckOut] = React.useState("");
+  const [modifyReason, setModifyReason] = React.useState("");
+  const [submittingModify, setSubmittingModify] = React.useState(false);
+  const [moveDialogOpen, setMoveDialogOpen] = React.useState(false);
+  const [moveType, setMoveType] = React.useState<"move_in" | "move_out">("move_in");
+  const [moveNotes, setMoveNotes] = React.useState("");
+  const [movePhotos, setMovePhotos] = React.useState<string[]>([]);
+  const [submittingMove, setSubmittingMove] = React.useState(false);
+  const [downloadingReceipt, setDownloadingReceipt] = React.useState(false);
   const isSupabaseAuth = session?.authenticated === true;
 
   const paymentStatus = searchParams.get("payment");
@@ -119,7 +132,18 @@ export default function BookingDetailPage() {
 
   async function handleCancel() {
     if (!booking) return;
-    if (!confirm("Cancel this booking? The room hold will be released.")) return;
+    // Compute refund preview based on check-in distance
+    const checkInDate = new Date(booking.check_in);
+    const now = new Date();
+    const daysUntilCheckIn = Math.ceil((checkInDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    let refundPct = 0;
+    let refundNote = "";
+    if (daysUntilCheckIn > 7) { refundPct = 100; refundNote = "Full refund (>7 days before check-in)."; }
+    else if (daysUntilCheckIn > 1) { refundPct = 50; refundNote = "50% refund (24h–7d before check-in)."; }
+    else { refundPct = 0; refundNote = "No refund (<24h before check-in)."; }
+    const refundAmount = Math.round(Number(booking.paid_kobo ?? 0) * refundPct / 100);
+    const msg = `Cancel this booking?\n\nRefund: ${refundPct}% (${formatNgn(refundAmount)})\n${refundNote}\n\nThe room will be released for other students.`;
+    if (!confirm(msg)) return;
     try {
       const supabase = createClient();
       const { error } = await supabase.rpc("cancel_booking", {
@@ -129,11 +153,115 @@ export default function BookingDetailPage() {
       if (error) {
         toast.error("Could not cancel booking", { description: error.message });
       } else {
-        toast.success("Booking cancelled");
+        toast.success("Booking cancelled", { description: refundPct > 0 ? `${refundPct}% refund (${formatNgn(refundAmount)}) will be processed.` : "No refund applicable." });
         router.push("/student/bookings");
       }
     } catch (e) {
       toast.error("Could not cancel booking");
+    }
+  }
+
+  // B.1: Download receipt — uses the existing receipt-pdf.ts utility
+  async function handleDownloadReceipt() {
+    if (!booking || payments.length === 0) {
+      toast.error("No confirmed payment to generate a receipt for.");
+      return;
+    }
+    const confirmedPayment = payments.find(p => p.status === "confirmed" || p.confirmed_by_backend) ?? payments[0];
+    setDownloadingReceipt(true);
+    try {
+      const { downloadPaymentReceiptPdf } = await import("@/lib/utils/receipt-pdf");
+      await downloadPaymentReceiptPdf({ ...confirmedPayment, bookings: booking });
+      toast.success("Receipt downloaded");
+    } catch (e: any) {
+      toast.error("Failed to generate receipt", { description: e.message });
+    } finally {
+      setDownloadingReceipt(false);
+    }
+  }
+
+  // B.1: Modify dates — POST /api/booking-modifications
+  async function handleModifyDates() {
+    if (!booking || !newCheckIn || !newCheckOut) {
+      toast.error("New check-in and check-out dates are required");
+      return;
+    }
+    setSubmittingModify(true);
+    try {
+      const res = await fetch("/api/booking-modifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          bookingId: booking.id,
+          newCheckIn,
+          newCheckOut,
+          reason: modifyReason.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error("Failed to request modification", { description: data.error });
+      } else {
+        toast.success("Modification requested", { description: "The landlord will review your request." });
+        setModifyDialogOpen(false);
+        setNewCheckIn(""); setNewCheckOut(""); setModifyReason("");
+      }
+    } catch (e: any) {
+      toast.error("Failed to request modification", { description: e.message });
+    } finally {
+      setSubmittingModify(false);
+    }
+  }
+
+  // B.1: Record move-in/out — POST /api/bookings/[id]/move-in-out
+  async function handleMoveInOut() {
+    if (!booking || movePhotos.length < 1) {
+      toast.error("At least 1 photo is required for move-in/out evidence");
+      return;
+    }
+    setSubmittingMove(true);
+    try {
+      const res = await fetch(`/api/bookings/${booking.id}/move-in-out`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          type: moveType,
+          photos: movePhotos,
+          notes: moveNotes.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(`Failed to record ${moveType === "move_in" ? "move-in" : "move-out"}`, { description: data.error });
+      } else {
+        toast.success(`${moveType === "move_in" ? "Move-in" : "Move-out"} recorded`, { description: "Evidence has been saved." });
+        setMoveDialogOpen(false);
+        setMoveNotes(""); setMovePhotos([]);
+      }
+    } catch (e: any) {
+      toast.error(`Failed to record ${moveType === "move_in" ? "move-in" : "move-out"}`, { description: e.message });
+    } finally {
+      setSubmittingMove(false);
+    }
+  }
+
+  // B.1: Upload move-in/out photo
+  async function handleMovePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files) return;
+    for (const file of Array.from(files)) {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("roomId", booking?.rentable_units?.id ?? "");
+      const res = await fetch("/api/uploads/room-photo", { method: "POST", body: formData, credentials: "include" });
+      const data = await res.json();
+      if (data.publicUrl) {
+        setMovePhotos(prev => [...prev, data.publicUrl]);
+      } else {
+        toast.error(`Failed to upload ${file.name}`, { description: data.error });
+      }
     }
   }
 
@@ -423,8 +551,35 @@ export default function BookingDetailPage() {
             </Card>
           )}
 
-          {/* Cancel */}
-          {isCancellable && (
+          {/* B.1: Action buttons — Message landlord, Download receipt, Modify dates */}
+          {isConfirmed && (
+            <div className="space-y-2">
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/student/messages"><MessageSquare className="mr-2 h-4 w-4" /> Message landlord</Link>
+              </Button>
+              <Button variant="outline" className="w-full" onClick={handleDownloadReceipt} disabled={downloadingReceipt || payments.length === 0}>
+                {downloadingReceipt ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating…</> : <><Download className="mr-2 h-4 w-4" /> Download receipt</>}
+              </Button>
+              <Button variant="outline" className="w-full" onClick={() => setModifyDialogOpen(true)}>
+                <Calendar className="mr-2 h-4 w-4" /> Modify dates
+              </Button>
+            </div>
+          )}
+
+          {/* B.1: Move-in/out buttons */}
+          {booking.status === "active" && (
+            <div className="space-y-2">
+              <Button variant="outline" className="w-full" onClick={() => { setMoveType("move_in"); setMoveDialogOpen(true); }}>
+                <LogIn className="mr-2 h-4 w-4" /> Record move-in
+              </Button>
+              <Button variant="outline" className="w-full" onClick={() => { setMoveType("move_out"); setMoveDialogOpen(true); }}>
+                <LogOut className="mr-2 h-4 w-4" /> Record move-out
+              </Button>
+            </div>
+          )}
+
+          {/* Cancel — extended to confirmed bookings with refund preview */}
+          {(isCancellable || booking.status === "confirmed") && (
             <Button variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/10" onClick={handleCancel}>
               Cancel booking
             </Button>
@@ -465,6 +620,67 @@ export default function BookingDetailPage() {
           )}
         </aside>
       </div>
+
+      {/* B.1: Modify dates dialog */}
+      <Dialog open={modifyDialogOpen} onOpenChange={setModifyDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Modify booking dates</DialogTitle>
+            <DialogDescription>Request new check-in/check-out dates. The landlord must approve the change.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="new-checkin">New check-in</Label>
+                <Input id="new-checkin" type="date" value={newCheckIn} onChange={(e) => setNewCheckIn(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="new-checkout">New check-out</Label>
+                <Input id="new-checkout" type="date" value={newCheckOut} onChange={(e) => setNewCheckOut(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="modify-reason">Reason (optional)</Label>
+              <Textarea id="modify-reason" value={modifyReason} onChange={(e) => setModifyReason(e.target.value)} rows={3} placeholder="Why are you modifying the dates?" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModifyDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleModifyDates} disabled={submittingModify || !newCheckIn || !newCheckOut}>
+              {submittingModify ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting…</> : "Request modification"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* B.1: Move-in/out dialog */}
+      <Dialog open={moveDialogOpen} onOpenChange={setMoveDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{moveType === "move_in" ? "Record move-in" : "Record move-out"}</DialogTitle>
+            <DialogDescription>Upload photos as evidence of the room condition. This protects both you and the landlord.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1">
+              <Label htmlFor="move-photos">Photos (at least 1 required)</Label>
+              <input id="move-photos" type="file" multiple accept="image/*" onChange={handleMovePhotoUpload} className="text-sm" />
+              {movePhotos.length > 0 && (
+                <p className="text-xs text-success mt-1">{movePhotos.length} photo(s) uploaded</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="move-notes">Notes (optional)</Label>
+              <Textarea id="move-notes" value={moveNotes} onChange={(e) => setMoveNotes(e.target.value)} rows={3} placeholder="Any observations about the room condition…" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMoveDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handleMoveInOut} disabled={submittingMove || movePhotos.length < 1}>
+              {submittingMove ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</> : `Record ${moveType === "move_in" ? "move-in" : "move-out"}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Dispute filing dialog */}
       <Dialog open={disputeDialogOpen} onOpenChange={setDisputeDialogOpen}>
