@@ -72,7 +72,12 @@ export async function signInWithEmail(
       "landlord", "property_manager", "manager", "agent", "student",
     ];
     const userRoles = (roles ?? []).map((r: any) => r.role as string);
-    const role: UserRole = (rolePriority.find((r) => userRoles.includes(r)) ?? "student") as UserRole;
+    const matchedRole = rolePriority.find((r) => userRoles.includes(r)) ?? "student";
+    // Normalize: the DB enum uses 'property_manager' but the code uses
+    // 'manager' (the UserRole type). Map the DB value to the code value
+    // so all downstream code (role-shell, homeRouteForRole, nav items)
+    // works correctly.
+    const role: UserRole = (matchedRole === "property_manager" ? "manager" : matchedRole) as UserRole;
 
     return {
       success: true,
@@ -307,7 +312,12 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
       "landlord", "property_manager", "manager", "agent", "student",
     ];
     const userRoles = (roles ?? []).map((r: any) => r.role as string);
-    const role: UserRole = (rolePriority.find((r) => userRoles.includes(r)) ?? "student") as UserRole;
+    const matchedRole = rolePriority.find((r) => userRoles.includes(r)) ?? "student";
+    // Normalize: the DB enum uses 'property_manager' but the code uses
+    // 'manager' (the UserRole type). Map the DB value to the code value
+    // so all downstream code (role-shell, homeRouteForRole, nav items)
+    // works correctly.
+    const role: UserRole = (matchedRole === "property_manager" ? "manager" : matchedRole) as UserRole;
 
     return {
       userId: user.id,

@@ -106,9 +106,11 @@ export async function proxy(request: NextRequest) {
               .from("user_roles")
               .select("role")
               .eq("user_id", user.id);
-            const role = (roles ?? [])
+            const dbRole = (roles ?? [])
               .map((r) => r.role)
               .sort((a, b) => (ROLE_PRIORITY[b] ?? 0) - (ROLE_PRIORITY[a] ?? 0))[0] ?? "student";
+            // Normalize: DB uses 'property_manager', code uses 'manager'
+            const role = dbRole === "property_manager" ? "manager" : dbRole;
 
             // Admin roles skip onboarding entirely
             const adminRoles = ["super_admin", "verification_officer", "support_staff", "finance_admin"];
