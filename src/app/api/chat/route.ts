@@ -61,42 +61,53 @@ export async function POST(request: NextRequest) {
     // directly with fetch when env vars are set, and fall back to the SDK
     // (config file) for local dev.
     const envApiKey = process.env.ZAI_API_KEY;
-    const DEFAULT_BASE = "https://api.z.ai/api/v1";
-    const rawBaseUrl = process.env.ZAI_BASE_URL;
-    // Validate the base URL — if not a valid http(s) URL, use the default.
-    const envBaseUrl = (rawBaseUrl && /^https?:\/\//.test(rawBaseUrl)) ? rawBaseUrl : DEFAULT_BASE;
 
     let reply: string | null = null;
 
     if (envApiKey) {
-      // Vercel: call the API directly with fetch (bypasses the SDK's
-      // private constructor + file-based config).
-      const res = await fetch(`${envBaseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${envApiKey}`,
-          "X-Z-AI-From": "Z",
-        },
-        body: JSON.stringify({
-          ...({ messages }),
-          thinking: { type: "disabled" },
-        }),
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => res.statusText);
-        throw new Error(`ZAI API returned ${res.status}: ${errText.slice(0, 200)}`);
+      // Vercel: call the API directly with fetch.
+      // Try the user's ZAI_BASE_URL first; if it errors, fall back to the default.
+      // This handles cases where the user set ZAI_BASE_URL to a non-working endpoint.
+      const DEFAULT_BASE = "https://api.z.ai/api/v1";
+      const rawBaseUrl = process.env.ZAI_BASE_URL;
+      const userBaseUrl = (rawBaseUrl && /^https?:\/\//.test(rawBaseUrl)) ? rawBaseUrl : DEFAULT_BASE;
+      const urlsToTry = userBaseUrl === DEFAULT_BASE ? [DEFAULT_BASE] : [userBaseUrl, DEFAULT_BASE];
+
+      for (const tryUrl of urlsToTry) {
+        try {
+          const res = await fetch(`${tryUrl}/chat/completions`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${envApiKey}`,
+              "X-Z-AI-From": "Z",
+            },
+            body: JSON.stringify({
+              ...({ messages }),
+              thinking: { type: "disabled" },
+            }),
+          });
+          const rawText = await res.text();
+          let data: any;
+          try { data = JSON.parse(rawText); } catch { data = {}; }
+
+          // If the response contains an error, try the next URL
+          if (data.error || !res.ok) continue;
+
+          // Try multiple response formats
+          reply =
+            data.choices?.[0]?.message?.content ??
+            data.choices?.[0]?.delta?.content ??
+            data.output?.choices?.[0]?.message?.content ??
+            data.output?.text ??
+            data.result ??
+            null;
+
+          if (reply) break; // Success — stop trying
+        } catch {
+          continue; // Network error — try next URL
+        }
       }
-      const data = await res.json();
-      // Try multiple response formats — the Z.ai API at different base URLs
-      // (e.g. /api/v1 vs /api/paas/v4) may return content in different locations.
-      reply =
-        data.choices?.[0]?.message?.content ??
-        data.choices?.[0]?.delta?.content ??
-        data.output?.choices?.[0]?.message?.content ??
-        data.output?.text ??
-        data.result ??
-        null;
     } else {
       // Local dev / sandbox: use the SDK (reads .z-ai-config file)
       const ZAI = (await import("z-ai-web-dev-sdk")).default;

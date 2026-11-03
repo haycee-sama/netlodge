@@ -19,74 +19,79 @@ export async function GET(request: NextRequest) {
 
   if (envApiKey) {
     // Validate the base URL — if it's not a valid http(s) URL, use the default.
-    // This handles the common mistake of setting ZAI_BASE_URL to a literal
-    // placeholder string like "ZAI_BASE_URL" or leaving it empty.
     const DEFAULT_BASE = "https://api.z.ai/api/v1";
     const baseUrl = (envBaseUrl && /^https?:\/\//.test(envBaseUrl)) ? envBaseUrl : DEFAULT_BASE;
 
-    try {
-      const res = await fetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${envApiKey}`,
-          "X-Z-AI-From": "Z",
-        },
-        body: JSON.stringify({
-          messages: [
-            { role: "system", content: "Respond with exactly: OK" },
-            { role: "user", content: "test" },
-          ],
-          thinking: { type: "disabled" },
-        }),
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => res.statusText);
+    // Try the user's baseUrl first. If it returns an error, try the default.
+    // This handles cases where the user set ZAI_BASE_URL to a non-working
+    // endpoint (e.g., /api/paas/v4 which returns 500).
+    const urlsToTry = baseUrl === DEFAULT_BASE ? [DEFAULT_BASE] : [baseUrl, DEFAULT_BASE];
+
+    for (const tryUrl of urlsToTry) {
+      try {
+        const res = await fetch(`${tryUrl}/chat/completions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${envApiKey}`,
+            "X-Z-AI-From": "Z",
+          },
+          body: JSON.stringify({
+            messages: [
+              { role: "system", content: "Respond with exactly: OK" },
+              { role: "user", content: "test" },
+            ],
+            thinking: { type: "disabled" },
+          }),
+        });
+
+        const rawText = await res.text();
+        let data: any;
+        try { data = JSON.parse(rawText); } catch { data = { raw: rawText.slice(0, 500) }; }
+
+        // Check if the response contains an error
+        if (data.error || !res.ok) {
+          // This URL didn't work — try the next one
+          continue;
+        }
+
+        // Try multiple response formats
+        const testReply =
+          data.choices?.[0]?.message?.content ??
+          data.choices?.[0]?.delta?.content ??
+          data.output?.choices?.[0]?.message?.content ??
+          data.output?.text ??
+          data.result ??
+          null;
+
         return NextResponse.json({
-          configured: false,
+          configured: true,
           source: "env-vars",
           keyPresent: true,
-          baseUrl,
-          error: `API returned ${res.status}: ${errText.slice(0, 500)}`,
-          message: "❌ ZAI_API_KEY is set but the API returned an error. Check that the key is valid.",
+          testResponse: testReply ?? "(empty)",
+          baseUrl: tryUrl,
+          originalBaseUrl: baseUrl !== tryUrl ? baseUrl : undefined,
+          rawResponsePreview: rawText.slice(0, 500),
+          message: testReply
+            ? `✅ Chat widget AI is configured and responding (via ${tryUrl}). The chat widget will return real AI responses.`
+            : `⚠️ API returned 200 via ${tryUrl} but content field is empty. Check rawResponsePreview.`,
         });
+      } catch {
+        // Network error — try next URL
+        continue;
       }
-      const rawText = await res.text();
-      let data: any;
-      try { data = JSON.parse(rawText); } catch { data = { raw: rawText.slice(0, 500) }; }
-      
-      // Try multiple response formats — the Z.ai API might return content
-      // in different locations depending on the endpoint version.
-      const testReply =
-        data.choices?.[0]?.message?.content ??
-        data.choices?.[0]?.delta?.content ??
-        data.output?.choices?.[0]?.message?.content ??
-        data.output?.text ??
-        data.result ??
-        null;
-      
-      return NextResponse.json({
-        configured: true,
-        source: "env-vars",
-        keyPresent: true,
-        testResponse: testReply ?? "(empty)",
-        baseUrl,
-        rawResponsePreview: rawText.slice(0, 800),
-        responseKeys: data ? Object.keys(data) : [],
-        message: testReply
-          ? "✅ Chat widget AI is configured and responding. The chat widget will return real AI responses."
-          : "⚠️ API returned 200 but content field is empty. Check rawResponsePreview to see the response format. The /api/chat route will try multiple paths to find the content.",
-      });
-    } catch (e: any) {
-      return NextResponse.json({
-        configured: false,
-        source: "env-vars",
-        keyPresent: true,
-        baseUrl,
-        error: e.message,
-        message: "❌ ZAI_API_KEY is set but the test request failed (network error or invalid URL).",
-      });
     }
+
+    // Neither URL worked
+    return NextResponse.json({
+      configured: false,
+      source: "env-vars",
+      keyPresent: true,
+      baseUrl,
+      triedUrls: urlsToTry,
+      error: "All API URLs returned errors. The ZAI_API_KEY may be invalid, or neither endpoint supports /chat/completions.",
+      message: "❌ Tried both your ZAI_BASE_URL and the default (https://api.z.ai/api/v1). Neither worked. Check that your API key is valid.",
+    });
   }
 
   // No env vars — check if .z-ai-config file exists (local dev only)
