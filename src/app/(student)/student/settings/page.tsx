@@ -281,6 +281,7 @@ export default function StudentSettingsPage() {
                     checked={granted}
                     onCheckedChange={() => toggleConsent(type, granted ? "granted" : "withdrawn")}
                     disabled={submitting || (required && granted)}
+                    aria-label={`${granted ? "Withdraw" : "Grant"} consent for ${label}`}
                   />
                 </div>
               );

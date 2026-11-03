@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { securityCheck } from "@/lib/security/api-security";
+import { uploadToCloudinary } from "@/lib/cloudinary/server";
 
 /**
  * POST /api/uploads/room-media
  *
- * Uploads a video or 360 panorama for a rentable unit. The landlord
- * selects the media type (video/panorama) and the file is stored in
- * the room-photos Supabase Storage bucket. A unit_images row is
- * inserted with the appropriate media_type, video_url/panorama_url.
+ * Uploads a video or 360 panorama for a rentable unit. Stored in Cloudinary
+ * under the netlodge/rooms/{unitId}/ folder. A unit_images row is inserted
+ * with the appropriate media_type, video_url/panorama_url.
  *
  * Body (multipart/form-data):
  *   - file: the video/panorama file (max 50MB for video, 20MB for panorama)
@@ -59,7 +59,6 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (!unit || (unit as any).properties?.landlord_id !== user.id) {
-      // Also check if user is admin
       const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
       const isAdmin = (roles ?? []).some((r: any) => r.role === "super_admin");
       if (!isAdmin) {
@@ -67,28 +66,32 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Upload to Supabase Storage (room-photos bucket)
-    const ext = file.name.split(".").pop()?.toLowerCase() ?? (mediaType === "video" ? "mp4" : "jpg");
-    const fileName = `${unitId}/${mediaType}-${Date.now()}.${ext}`;
-    const { error: uploadError } = await supabase.storage
-      .from("room-photos")
-      .upload(fileName, file, {
-        contentType: file.type || (mediaType === "video" ? "video/mp4" : "image/jpeg"),
-        upsert: false,
-      });
+    // Upload to Cloudinary (room-photos bucket → netlodge/rooms/{unitId}/ folder)
+    const buffer = await file.arrayBuffer();
+    const uploadResult = await uploadToCloudinary(
+      "room-photos",
+      {
+        name: file.name,
+        size: file.size,
+        type: file.type || (mediaType === "video" ? "video/mp4" : "image/jpeg"),
+        buffer,
+      },
+      unitId, // contextId → folder path includes the unitId
+      user.id,
+    );
 
-    if (uploadError) {
-      console.error("[uploads/room-media] Storage error:", uploadError.message);
-      return NextResponse.json({ error: "Failed to upload file" }, { status: 500 });
+    if (uploadResult.error || !uploadResult.data) {
+      console.error("[uploads/room-media] Cloudinary error:", uploadResult.error);
+      return NextResponse.json({ error: uploadResult.error ?? "Failed to upload file" }, { status: 500 });
     }
 
-    const { data: urlData } = supabase.storage.from("room-photos").getPublicUrl(fileName);
-    const mediaUrl = urlData.publicUrl;
+    const mediaUrl = uploadResult.data.secureUrl;
+    const storagePath = uploadResult.data.publicId;
 
     // Insert unit_images row with media_type
     const insertData: Record<string, unknown> = {
       unit_id: unitId,
-      storage_path: fileName,
+      storage_path: storagePath,
       public_url: posterUrl ?? (mediaType === "panorama" ? mediaUrl : null),
       alt_text: altText || `${mediaType} for unit`,
       position: 999, // appended to end

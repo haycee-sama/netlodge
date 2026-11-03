@@ -26,6 +26,16 @@ const STORAGE_KEY = "netlodge-locale";
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = React.useState<Locale>("en");
 
+  // Keep <html lang="..."> in sync with the selected locale so screen
+  // readers announce the page in the correct language. Without this,
+  // the visible text could be Igbo/Yoruba/Hausa while the html lang
+  // attribute stays "en" — an accessibility (WCAG 2.1 SC 3.1.1) defect.
+  React.useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = locale;
+    }
+  }, [locale]);
+
   // Load saved locale from localStorage on mount
   React.useEffect(() => {
     try {
