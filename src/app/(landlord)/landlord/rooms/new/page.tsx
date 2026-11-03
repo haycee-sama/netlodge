@@ -67,6 +67,8 @@ export default function NewRoomPage() {
   async function handleSave() {
     if (!propertyId) { toast.error("Property ID is required"); return; }
     if (!identifier.trim()) { toast.error("Unit identifier is required"); return; }
+    if (!floorId) { toast.error("Please select a floor for this room"); return; }
+    if (floors.length === 0) { toast.error("This property has no floors. Create a floor first."); return; }
     // Bug 4 fix: Input is in Naira, convert to kobo (×100) for storage
     const rentNaira = Number(annualRent);
     if (!rentNaira || rentNaira <= 0) { toast.error("Valid annual rent is required (in Naira)"); return; }
@@ -120,13 +122,29 @@ export default function NewRoomPage() {
       <Card>
         <CardHeader><CardTitle className="text-base">Unit details</CardTitle></CardHeader>
         <CardContent className="space-y-4">
+          {/* Floor selector — ALWAYS visible (Bug 3 fix) */}
+          <div className="space-y-1">
+            <Label htmlFor="floor">Floor *</Label>
+            {floors.length === 0 ? (
+              <div className="rounded-md border border-warning/40 bg-warning/5 p-3 text-sm">
+                <p className="text-warning-foreground">This property has no floors yet. You need to create at least one floor before adding rooms.</p>
+                <Button asChild size="sm" variant="outline" className="mt-2">
+                  <Link href={propertyId ? `/landlord/properties/${propertyId}/floors` : "/landlord/properties"}>Create floors</Link>
+                </Button>
+              </div>
+            ) : (
+              <Select value={floorId} onValueChange={setFloorId}>
+                <SelectTrigger id="floor"><SelectValue placeholder="Select a floor" /></SelectTrigger>
+                <SelectContent>
+                  {floors.map((f) => <SelectItem key={f.id} value={f.id}>{f.label} (Level {f.level})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1"><Label htmlFor="identifier">Unit identifier *</Label><Input id="identifier" value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="e.g. G-101" /></div>
             <div className="space-y-1"><Label htmlFor="unitType">Unit type</Label><Select value={unitType} onValueChange={setUnitType}><SelectTrigger id="unitType"><SelectValue /></SelectTrigger><SelectContent>{UNIT_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent></Select></div>
           </div>
-          {floors.length > 0 && (
-            <div className="space-y-1"><Label htmlFor="floor">Floor</Label><Select value={floorId} onValueChange={setFloorId}><SelectTrigger id="floor"><SelectValue placeholder="None" /></SelectTrigger><SelectContent><SelectItem value="">None</SelectItem>{floors.map((f) => <SelectItem key={f.id} value={f.id}>{f.label} (Level {f.level})</SelectItem>)}</SelectContent></Select></div>
-          )}
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1"><Label htmlFor="capacity">Capacity</Label><Input id="capacity" type="number" min={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="bedrooms">Bedrooms</Label><Input id="bedrooms" type="number" min={0} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} /></div>

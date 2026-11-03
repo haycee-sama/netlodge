@@ -137,7 +137,15 @@ export default function EditPropertyPage() {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <Button asChild variant="ghost" size="sm"><Link href="/landlord/properties"><ArrowLeft className="mr-2 h-4 w-4" /> Back to properties</Link></Button>
-        <Card><CardContent className="p-6 text-center text-sm text-destructive">{error ?? "Property not found"}</CardContent></Card>
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="p-6 text-center space-y-3">
+            <p className="text-sm text-destructive">{error ?? "Property not found"}</p>
+            <p className="text-xs text-muted-foreground">
+              This could happen if the property doesn't exist, doesn't belong to you, or the database is unreachable.
+            </p>
+            <Button asChild variant="outline" size="sm"><Link href="/landlord/properties">Back to properties</Link></Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
