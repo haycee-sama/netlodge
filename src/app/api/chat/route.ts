@@ -64,7 +64,20 @@ export async function POST(request: NextRequest) {
       throw new Error("AI service unavailable");
     }
 
-    const zai = await ZAI.create();
+    // The SDK's ZAI.create() reads from a .z-ai-config file, which doesn't
+    // work on Vercel (no filesystem at runtime). Try env vars first
+    // (Vercel-compatible), then fall back to the config file (local dev /
+    // this sandbox).
+    const envApiKey = process.env.ZAI_API_KEY;
+    const envBaseUrl = process.env.ZAI_BASE_URL || "https://api.z.ai/api/v1";
+    let zai;
+    if (envApiKey) {
+      // Vercel: construct directly with env vars (bypasses loadConfig)
+      zai = new ZAI({ baseUrl: envBaseUrl, apiKey: envApiKey });
+    } else {
+      // Local dev / sandbox: use the config file
+      zai = await ZAI.create();
+    }
     const response = await zai.chat.completions.create({ messages });
 
     const reply = response.choices?.[0]?.message?.content;
