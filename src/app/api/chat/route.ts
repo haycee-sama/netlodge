@@ -61,7 +61,10 @@ export async function POST(request: NextRequest) {
     // directly with fetch when env vars are set, and fall back to the SDK
     // (config file) for local dev.
     const envApiKey = process.env.ZAI_API_KEY;
-    const envBaseUrl = process.env.ZAI_BASE_URL || "https://api.z.ai/api/v1";
+    const DEFAULT_BASE = "https://api.z.ai/api/v1";
+    const rawBaseUrl = process.env.ZAI_BASE_URL;
+    // Validate the base URL — if not a valid http(s) URL, use the default.
+    const envBaseUrl = (rawBaseUrl && /^https?:\/\//.test(rawBaseUrl)) ? rawBaseUrl : DEFAULT_BASE;
 
     let reply: string | null = null;
 

@@ -18,10 +18,14 @@ export async function GET(request: NextRequest) {
   const envBaseUrl = process.env.ZAI_BASE_URL;
 
   if (envApiKey) {
-    // Try a minimal chat completion to verify the key works.
-    // Uses fetch directly (the SDK's constructor is private).
+    // Validate the base URL — if it's not a valid http(s) URL, use the default.
+    // This handles the common mistake of setting ZAI_BASE_URL to a literal
+    // placeholder string like "ZAI_BASE_URL" or leaving it empty.
+    const DEFAULT_BASE = "https://api.z.ai/api/v1";
+    const baseUrl = (envBaseUrl && /^https?:\/\//.test(envBaseUrl)) ? envBaseUrl : DEFAULT_BASE;
+
     try {
-      const res = await fetch(`${envBaseUrl || "https://api.z.ai/api/v1"}/chat/completions`, {
+      const res = await fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -42,8 +46,9 @@ export async function GET(request: NextRequest) {
           configured: false,
           source: "env-vars",
           keyPresent: true,
+          baseUrl,
           error: `API returned ${res.status}: ${errText.slice(0, 200)}`,
-          message: "❌ ZAI_API_KEY is set but the API returned an error. Check that the key is valid and the base URL is correct.",
+          message: "❌ ZAI_API_KEY is set but the API returned an error. Check that the key is valid.",
         });
       }
       const data = await res.json();
@@ -53,7 +58,7 @@ export async function GET(request: NextRequest) {
         source: "env-vars",
         keyPresent: true,
         testResponse: testReply,
-        baseUrl: envBaseUrl || "https://api.z.ai/api/v1",
+        baseUrl,
         message: "✅ Chat widget AI is configured and responding. The chat widget will return real AI responses.",
       });
     } catch (e: any) {
@@ -61,6 +66,7 @@ export async function GET(request: NextRequest) {
         configured: false,
         source: "env-vars",
         keyPresent: true,
+        baseUrl,
         error: e.message,
         message: "❌ ZAI_API_KEY is set but the test request failed (network error or invalid URL).",
       });
