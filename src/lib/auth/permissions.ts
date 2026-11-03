@@ -450,7 +450,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         // Super admin can approve/reject/escalate AND re-open closed cases
         // (VOs can only act on open cases; super_admin can override any decision)
         { label: "Verification", tKey: "nav.group.workspace", items: [
-          { href: "/admin/verification", label: "VO Dashboard", icon: "BadgeCheck", tKey: "nav.verificationOfficer.dashboard" },
+          { href: "/admin/verification", label: "VO Dashboard", icon: "BadgeCheck", tKey: "shell.dashboard" },
           { href: "/admin/verification/queue", label: "Review queue", icon: "ListChecks", tKey: "nav.verificationOfficer.reviewQueue" },
           { href: "/admin/verification/students", label: "Student KYC", icon: "GraduationCap", tKey: "nav.verificationOfficer.studentKyc" },
           { href: "/admin/verification/landlords", label: "Landlords", icon: "Building2", tKey: "nav.verificationOfficer.landlords" },
