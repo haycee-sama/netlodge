@@ -66,9 +66,52 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
 
   React.useEffect(() => {
     fetchNotifications();
-    // Poll every 30 seconds for new notifications
-    const interval = setInterval(fetchNotifications, 30_000);
-    return () => clearInterval(interval);
+
+    // Supabase Realtime — subscribe to new notifications for this user
+    // Replaces the 30s polling with instant push updates.
+    let channel: any = null;
+    let pollInterval: ReturnType<typeof setInterval> | null = null;
+
+    (async () => {
+      try {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        // Subscribe to INSERT events on the user's notifications
+        channel = supabase
+          .channel(`notifications:${user.id}`)
+          .on("postgres_changes",
+            { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
+            (payload: any) => {
+              const newNotif = payload.new as NotificationItem;
+              setItems((prev) => [newNotif, ...prev].slice(0, 8));
+              setUnreadCount((c) => c + 1);
+            })
+          .on("postgres_changes",
+            { event: "UPDATE", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
+            (payload: any) => {
+              const updated = payload.new as NotificationItem;
+              setItems((prev) => prev.map((n) => n.id === updated.id ? updated : n));
+              setUnreadCount(items.filter((n) => !n.read).length);
+            })
+          .subscribe();
+
+        // Fallback: poll every 60s as a safety net (in case realtime disconnects)
+        pollInterval = setInterval(fetchNotifications, 60_000);
+      } catch {
+        // If realtime fails, fall back to polling
+        pollInterval = setInterval(fetchNotifications, 30_000);
+      }
+    })();
+
+    return () => {
+      if (channel) {
+        const supabase = createClient();
+        supabase.removeChannel(channel);
+      }
+      if (pollInterval) clearInterval(pollInterval);
+    };
   }, [fetchNotifications]);
 
   async function markAsRead(id: string) {

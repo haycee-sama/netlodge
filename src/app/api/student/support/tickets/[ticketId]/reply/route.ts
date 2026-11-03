@@ -16,5 +16,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const result = await replyToTicket(ticketId, body.message, request);
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
+
+  // ─── Notification: ticket reply ───
+  try {
+    const { notify, notifySupportStaff } = await import("@/lib/notifications/notify");
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createAdminClient();
+    const { data: ticket } = await admin.from("support_tickets")
+      .select("student_id, subject").eq("id", ticketId).single();
+    if (ticket) {
+      notify({
+        recipientIds: [ticket.student_id], type: "support_update",
+        title: "Support ticket updated", body: `Your ticket "${ticket.subject}" has a new reply.`,
+        href: `/student/support`, category: "informational",
+        entityType: "support_ticket", entityId: ticketId });
+    }
+  } catch { /* Non-fatal */ }
+
   return NextResponse.json(result.data, { status: 201 });
 }

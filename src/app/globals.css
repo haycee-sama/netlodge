@@ -365,3 +365,37 @@
     margin: 1.5cm;
   }
 }
+
+/* ─── NetLodgeLoader animation ─── */
+@keyframes netlodge-breathe {
+  0%, 100% { opacity: 0.08; transform: scale(0.9); }
+  50% { opacity: 0.16; transform: scale(1.05); }
+}
+
+@keyframes netlodge-mark-pulse {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
+}
+
+.netlodge-loader {
+  position: relative;
+}
+
+.netlodge-loader--animated .netlodge-loader__glow {
+  animation: netlodge-breathe 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.netlodge-loader--animated .netlodge-loader__mark {
+  animation: netlodge-mark-pulse 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Reduced motion: static mark, very subtle opacity pulse */
+@media (prefers-reduced-motion: reduce) {
+  .netlodge-loader--animated .netlodge-loader__glow {
+    animation: none;
+    opacity: 0.08;
+  }
+  .netlodge-loader--animated .netlodge-loader__mark {
+    animation: netlodge-mark-pulse 2.5s ease-in-out infinite;
+  }
+}

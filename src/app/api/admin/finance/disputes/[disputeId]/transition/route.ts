@@ -91,14 +91,24 @@ export async function POST(
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  // TODO (post-launch): trigger notifications + side effects based on action:
-  //   - resolve_student → trigger refund RPC + release booking cancellation
-  //   - resolve_landlord → release payout hold (payout.status → pending)
-  //   - escalate → send email to target admin role
-  //   - request_evidence → send email to requested party
-  // These are handled by the notification service + finance service in a
-  // separate workflow. For now, the audit log + state transition is the
-  // source of truth.
+  // ─── Notification: dispute transition ───
+  try {
+    const { notify } = await import("@/lib/notifications/notify");
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createAdminClient();
+    const { data: dispute } = await admin.from("disputes")
+      .select("student_id, landlord_id, subject, status").eq("id", disputeId).single();
+    if (dispute) {
+      const resolved = ["resolved_in_favor_of_student", "resolved_in_favor_of_landlord", "closed"].includes(dispute.status);
+      const recipientIds = [dispute.student_id, dispute.landlord_id].filter(Boolean);
+      if (recipientIds.length > 0) notify({
+        recipientIds, type: "dispute_update",
+        title: resolved ? "Dispute resolved" : "Dispute updated",
+        body: resolved ? `Your dispute "${dispute.subject}" has been resolved.` : `Your dispute "${dispute.subject}" status is now: ${dispute.status.replace(/_/g, " ")}.`,
+        href: `/student/bookings`, category: "critical",
+        entityType: "dispute", entityId: disputeId });
+    }
+  } catch { /* Non-fatal */ }
 
   return NextResponse.json(result.data);
 }

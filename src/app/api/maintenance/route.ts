@@ -35,5 +35,26 @@ export async function POST(request: NextRequest) {
     requested_by: user.id,
   }).select("id").single();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  // ─── Notification: maintenance request created ───
+  try {
+    const { notify } = await import("@/lib/notifications/notify");
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createAdminClient();
+    if (body.property_id) {
+      const { data: prop } = await admin.from("properties")
+        .select("landlord_id, name").eq("id", body.property_id).single();
+      if (prop) {
+        notify({
+          recipientIds: [prop.landlord_id], type: "maintenance_update",
+          title: "New maintenance request",
+          body: `A maintenance request was filed for "${prop.name}": ${body.title}`,
+          href: `/landlord/maintenance`, category: "action_required",
+          entityType: "maintenance", entityId: data.id,
+        });
+      }
+    }
+  } catch { /* Non-fatal */ }
+
   return NextResponse.json({ id: data.id }, { status: 201 });
 }
