@@ -218,6 +218,40 @@ export async function submitPropertyForVerification(propertyId: string): Promise
       return { data: null, error: error.message };
     }
 
+    // ─── Notification: property submitted for verification ───
+    // Landlord gets: "Property submitted for verification"
+    // VOs get: "New property verification case"
+    try {
+      const { notify, notifyVerificationOfficers } = await import("@/lib/notifications/notify");
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      const admin = createAdminClient();
+
+      // Get property name
+      const { data: prop } = await admin.from("properties").select("name, landlord_id").eq("id", propertyId).single();
+      if (prop) {
+        // Notify landlord
+        notify({
+          recipientIds: [prop.landlord_id],
+          type: "property_update",
+          title: "Property submitted for verification",
+          body: `Your property "${prop.name}" has been submitted for verification. A verification officer will review it within 48 hours.`,
+          href: `/landlord/properties/${propertyId}`,
+          category: "action_required",
+          entityType: "property",
+          entityId: propertyId,
+        });
+
+        // Notify all verification officers
+        notifyVerificationOfficers(
+          "New property verification case",
+          `Property "${prop.name}" was submitted for verification.`,
+          "/admin/verification/queue",
+        );
+      }
+    } catch {
+      // Non-fatal — property is already submitted
+    }
+
     return { data: { caseId: String(data ?? "") }, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to submit property" };

@@ -351,7 +351,47 @@ export async function reviewVerificationCase(
     return err(error.message, 500);
   }
 
-  return ok({ newStatus: String(data ?? "") });
+  // ─── Notification: verification review result ───
+  const newStatus = String(data ?? "");
+  if (newStatus && newStatus !== "already_approved" && newStatus !== "already_rejected") {
+    try {
+      const { notify } = await import("@/lib/notifications/notify");
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      const admin = createAdminClient();
+      const { data: vc } = await admin.from("verification_cases").select("entity_type, entity_id, entity_label").eq("id", caseId).single();
+      if (vc) {
+        if (vc.entity_type === "property") {
+          const { data: prop } = await admin.from("properties").select("landlord_id, name").eq("id", vc.entity_id).single();
+          if (prop) {
+            const approved = newStatus === "approved"; const rejected = newStatus === "rejected"; const info = newStatus === "needs_information";
+            if (approved || rejected || info) {
+              notify({ recipientIds: [prop.landlord_id], type: "verification_update",
+                title: approved ? "Property approved" : rejected ? "Property rejected" : "Additional information requested",
+                body: approved ? `Your property "${prop.name}" has been approved. You can now publish it.`
+                  : rejected ? `Your property "${prop.name}" was rejected. Please review and resubmit.`
+                  : `Additional information is required for "${prop.name}".`,
+                href: `/landlord/properties/${vc.entity_id}`, category: "critical",
+                entityType: "verification_case", entityId: caseId });
+            }
+          }
+        }
+        if (vc.entity_type === "student" || vc.entity_type === "landlord") {
+          const approved = newStatus === "approved"; const rejected = newStatus === "rejected"; const info = newStatus === "needs_information";
+          if (approved || rejected || info) {
+            notify({ recipientIds: [vc.entity_id], type: "verification_update",
+              title: approved ? "Verification approved" : rejected ? "Verification rejected" : "Additional documents required",
+              body: approved ? "Your identity verification has been approved."
+                : rejected ? "Your identity verification was rejected. Please resubmit."
+                : "Additional documents are required for your verification.",
+              href: vc.entity_type === "student" ? "/student/kyc" : "/landlord/kyc",
+              category: "critical", entityType: "verification_case", entityId: caseId });
+          }
+        }
+      }
+    } catch { /* Non-fatal */ }
+  }
+
+  return ok({ newStatus });
 }
 
 export async function addInternalNote(
