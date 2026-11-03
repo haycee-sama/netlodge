@@ -17,7 +17,7 @@ import {
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
-  ArrowLeft, CheckCircle2, XCircle, ArrowUpCircle, MessageSquarePlus, Loader2, AlertTriangle, Clock, FileText, User } from "lucide-react";
+  ArrowLeft, CheckCircle2, XCircle, ArrowUpCircle, MessageSquarePlus, Loader2, AlertTriangle, Clock, FileText, User, Eye } from "lucide-react";
 import {
   VerificationBadge, PriorityBadge } from "@/components/shared/status-badges";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -488,6 +488,8 @@ export default function VerificationCaseDetailPage() {
                         <p className="text-xs text-muted-foreground">{e.file_name} · uploaded {formatRelativeTime(e.uploaded_at)}</p>
                         {e.reviewer_notes && <p className="text-xs italic text-muted-foreground">"{e.reviewer_notes}"</p>}
                       </div>
+                      {/* View document button — fetches signed URL and opens in new tab */}
+                      <ViewEvidenceButton storagePath={e.storage_path} label={e.label} />
                     </li>
                   ))}
                 </ul>
@@ -547,4 +549,52 @@ function Field({ label, value }: { label: string; value: string }) {
 
 function ShieldIcon() {
   return <span className="inline-block h-4 w-4 rounded-full bg-primary/20" aria-hidden />;
+}
+
+// ---------------------------------------------------------------------------
+// ViewEvidenceButton — fetches a signed URL for the evidence document and
+// opens it in a new tab so the verification officer can view the photo/PDF.
+// ---------------------------------------------------------------------------
+
+function ViewEvidenceButton({ storagePath, label }: { storagePath: string; label: string }) {
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  async function handleView() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/uploads/signed-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ bucket: "verification-evidence", path: storagePath }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to generate URL");
+        return;
+      }
+      // Open the signed URL in a new tab
+      window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Network error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Button size="sm" variant="outline" onClick={handleView} disabled={loading}>
+        {loading ? (
+          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Eye className="mr-1 h-3.5 w-3.5" />
+        )}
+        View
+      </Button>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
+  );
 }

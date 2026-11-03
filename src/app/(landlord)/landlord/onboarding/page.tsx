@@ -6,12 +6,11 @@ import {
   Rocket,
   Building2,
   DoorOpen,
-  BadgeCheck,
   CalendarCheck,
   Banknote,
   ArrowRight,
-  Check,
   Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,39 +18,41 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/page-components";
 import { useAuth } from "@/lib/auth/auth-context";
 
+// Onboarding steps — verification is now integrated into the property
+// wizard (Step 5: upload CAC + ID + utility bill). No separate KYC step.
 const onboardingSteps = [
-  {
-    icon: BadgeCheck,
-    title: "Complete verification",
-    description: "Submit identity, address and ownership documents. We review within 3–5 business days.",
-    href: "/landlord/verification",
-    cta: "Start verification",
-  },
   {
     icon: Building2,
     title: "List your first property",
-    description: "Use the multi-step wizard to describe your building, location, facilities and rules.",
+    description: "Use the multi-step wizard to describe your building, location, facilities, upload photos, and submit verification documents (CAC, ID, utility bill). Verification is included in the property creation flow — no separate KYC step needed.",
     href: "/landlord/properties/new",
     cta: "Add a property",
   },
   {
+    icon: ShieldCheck,
+    title: "Track verification status",
+    description: "After submitting a property, a verification officer reviews your documents within 48 hours. Track the status on the verification page. Each property requires its own verification submission.",
+    href: "/landlord/verification",
+    cta: "View verification",
+  },
+  {
     icon: DoorOpen,
     title: "Organise rooms & floors",
-    description: "Create floors, then add rooms. Use bulk-create for hundreds of rooms at once.",
+    description: "Create floors, then add rooms. Use bulk-create for hundreds of rooms at once. Set pricing and availability per room.",
     href: "/landlord/rooms/new",
     cta: "Add rooms",
   },
   {
     icon: CalendarCheck,
     title: "Manage bookings",
-    description: "Approve holds, track payments, and confirm bookings as students reserve rooms.",
+    description: "Approve holds, track payments, and confirm bookings as students reserve rooms. You'll be notified by email + SMS when a booking is confirmed.",
     href: "/landlord/bookings",
     cta: "View bookings",
   },
   {
     icon: Banknote,
     title: "Receive payouts",
-    description: "Set your bank account and watch payouts land after each booking is confirmed.",
+    description: "Set your bank account and watch payouts land after each booking is completed. Payouts are processed weekly.",
     href: "/landlord/payouts",
     cta: "Set up payouts",
   },
@@ -80,10 +81,11 @@ export default function LandlordOnboardingPage() {
             </h2>
             <p className="max-w-xl text-muted-foreground text-pretty">
               Each step below unlocks the next. You can pause at any time — your progress is saved.
+              Verification documents (CAC, ID, utility bill) are submitted as part of the property wizard — no separate KYC step.
             </p>
           </div>
           <Button asChild size="lg">
-            <Link href="/landlord/verification">
+            <Link href="/landlord/properties/new">
               <Rocket className="mr-2 h-4 w-4" aria-hidden />
               Start
             </Link>
