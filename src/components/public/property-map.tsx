@@ -45,7 +45,9 @@ export function PropertyMap({ properties, center = [6.5157, 3.3898], zoom = 13 }
         center={center}
         zoom={zoom}
         scrollWheelZoom={false}
+        keyboard={true}
         style={{ height: "400px", width: "100%" }}
+        aria-label="Map showing property locations. Use arrow keys to pan, plus and minus to zoom. Tab to focus a property marker, then press Enter to view details."
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -56,6 +58,14 @@ export function PropertyMap({ properties, center = [6.5157, 3.3898], zoom = 13 }
             key={p.id}
             position={[p.latitude!, p.longitude!]}
             icon={customIcon}
+            eventHandlers={{
+              keydown: (e) => {
+                // Enter or Space opens the popup
+                if (e.originalEvent.key === "Enter" || e.originalEvent.key === " ") {
+                  e.target.openPopup();
+                }
+              },
+            }}
           >
             <Popup>
               <div style={{ minWidth: "180px" }}>
@@ -96,9 +106,41 @@ export function PropertyMap({ properties, center = [6.5157, 3.3898], zoom = 13 }
           </Marker>
         ))}
         <Recenter center={center} zoom={zoom} />
+        <MarkerKeyboardAccessibility />
       </MapContainer>
     </div>
   );
+}
+
+/**
+ * Makes Leaflet marker DOM elements keyboard-focusable after render.
+ * Leaflet markers are <img> elements that aren't natively focusable.
+ * This component runs after the map renders, finds all marker elements,
+ * and adds tabindex="0" + role="button" + aria-label.
+ */
+function MarkerKeyboardAccessibility() {
+  const map = useMap();
+  React.useEffect(() => {
+    const makeMarkersAccessible = () => {
+      const markers = document.querySelectorAll(".leaflet-marker-icon");
+      markers.forEach((el, idx) => {
+        const htmlEl = el as HTMLElement;
+        if (!htmlEl.hasAttribute("tabindex")) {
+          htmlEl.setAttribute("tabindex", "0");
+          htmlEl.setAttribute("role", "button");
+          htmlEl.setAttribute("aria-label", `Property marker ${idx + 1}. Press Enter to view details.`);
+        }
+      });
+    };
+    // Run after a short delay to ensure markers are rendered
+    const timer = setTimeout(makeMarkersAccessible, 500);
+    map.on("layeradd", makeMarkersAccessible);
+    return () => {
+      clearTimeout(timer);
+      map.off("layeradd", makeMarkersAccessible);
+    };
+  }, [map]);
+  return null;
 }
 
 /** Component to recenter the map when the center prop changes */

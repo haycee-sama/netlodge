@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft, Loader2, CreditCard, ShieldCheck, CheckCircle2, AlertCircle,
-  Clock, XCircle, Banknote, Receipt, AlertTriangle,
+  Clock, XCircle, Banknote, Receipt, RefreshCw, AlertTriangle,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -138,7 +138,6 @@ export default function BookingDetailPage() {
       toast.error("Subject and a detailed description (min 20 chars) are required");
       return;
     }
-
     setFilingDispute(true);
     try {
       const res = await fetch("/api/admin/finance/disputes/create", {
@@ -161,11 +160,10 @@ export default function BookingDetailPage() {
         setDisputeDialogOpen(false);
         setDisputeSubject("");
         setDisputeDescription("");
-        // Refresh the page to show dispute status
         router.refresh();
       }
     } catch (e) {
-      toast.error("Failed to file dispute", { description: e instanceof Error ? e.message : "Network error" });
+      toast.error("Failed to file dispute");
     } finally {
       setFilingDispute(false);
     }
@@ -388,6 +386,16 @@ export default function BookingDetailPage() {
             </Button>
           )}
 
+          {/* Renew booking — available for active or completed bookings */}
+          {booking.status && ["active", "completed"].includes(booking.status) && booking.rentable_units?.id && (
+            <Button asChild variant="outline" className="w-full border-primary/40 text-primary hover:bg-primary/10">
+              <Link href={`/rooms/${booking.rentable_units.id}?renew_from=${booking.id}`}>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Renew booking
+              </Link>
+            </Button>
+          )}
+
           {/* File dispute — available for confirmed/active/completed bookings */}
           {booking.status && ["confirmed", "active", "completed"].includes(booking.status) && (
             <Button
@@ -415,57 +423,24 @@ export default function BookingDetailPage() {
               and both you and the landlord will be notified of updates.
             </DialogDescription>
           </DialogHeader>
-
           <div className="space-y-4 py-2">
             <div className="rounded-md border border-warning/30 bg-warning/5 p-3 text-xs text-warning-foreground">
               <p>Only file a dispute if you have a genuine grievance (e.g., room not as described, landlord breached terms, payment issues). Frivolous disputes may result in account suspension.</p>
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="disputeSubject">
-                Subject <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="disputeSubject"
-                value={disputeSubject}
-                onChange={(e) => setDisputeSubject(e.target.value)}
-                placeholder="e.g., Room condition not as described"
-                maxLength={200}
-              />
+              <Label htmlFor="disputeSubject">Subject <span className="text-destructive">*</span></Label>
+              <Input id="disputeSubject" value={disputeSubject} onChange={(e) => setDisputeSubject(e.target.value)} placeholder="e.g., Room condition not as described" maxLength={200} />
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="disputeDescription">
-                Description <span className="text-destructive">*</span>
-              </Label>
-              <Textarea
-                id="disputeDescription"
-                value={disputeDescription}
-                onChange={(e) => setDisputeDescription(e.target.value)}
-                placeholder="Describe the issue in detail (minimum 20 characters). Include dates, what happened, and what resolution you're seeking…"
-                rows={5}
-                maxLength={5000}
-              />
-              <p className="text-xs text-muted-foreground">
-                {disputeDescription.length}/5000 characters
-              </p>
+              <Label htmlFor="disputeDescription">Description <span className="text-destructive">*</span></Label>
+              <Textarea id="disputeDescription" value={disputeDescription} onChange={(e) => setDisputeDescription(e.target.value)} placeholder="Describe the issue in detail (minimum 20 characters)…" rows={5} maxLength={5000} />
+              <p className="text-xs text-muted-foreground">{disputeDescription.length}/5000 characters</p>
             </div>
           </div>
-
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDisputeDialogOpen(false)} disabled={filingDispute}>
-              Cancel
-            </Button>
-            <Button
-              variant="default"
-              onClick={handleFileDispute}
-              disabled={filingDispute || !disputeSubject.trim() || disputeDescription.trim().length < 20}
-            >
-              {filingDispute ? (
-                <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Filing…</>
-              ) : (
-                <><AlertTriangle className="mr-2 h-3.5 w-3.5" /> File dispute</>
-              )}
+            <Button variant="outline" onClick={() => setDisputeDialogOpen(false)} disabled={filingDispute}>Cancel</Button>
+            <Button onClick={handleFileDispute} disabled={filingDispute || !disputeSubject.trim() || disputeDescription.trim().length < 20}>
+              {filingDispute ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Filing…</> : <><AlertTriangle className="mr-2 h-3.5 w-3.5" /> File dispute</>}
             </Button>
           </DialogFooter>
         </DialogContent>
