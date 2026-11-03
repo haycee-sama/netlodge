@@ -102,8 +102,11 @@ export default function LandlordPayoutsPage() {
       } else {
         setBankMsg("✅ Bank details saved! Paystack transfer recipient created.");
         setAccountName(""); setAccountNumber(""); setBankCode("");
-        // Refresh bank accounts
-        setBankAccounts([data.bankAccount, ...bankAccounts.filter(a => !a.is_active)]);
+        // Refresh bank accounts — add the new one, deactivate old ones
+        setBankAccounts(prev => {
+          const deactivated = prev.map(a => ({ ...a, is_active: false }));
+          return [data.bankAccount, ...deactivated];
+        });
       }
     } catch {
       setBankMsg("Network error — please try again");
@@ -151,9 +154,9 @@ export default function LandlordPayoutsPage() {
               {bankAccounts.map((a) => (
                 <div key={a.id} className={`flex items-center justify-between rounded-lg border p-3 text-sm ${a.is_active ? "border-success/30 bg-success/5" : "border-border bg-muted/30"}`}>
                   <div>
-                    <p className="font-medium">{a.account_name}</p>
+                    <p className="font-medium">{a.account_holder_name || a.account_name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {a.account_number_masked || `****${(a.account_number || "").slice(-4)}`} · {banks.find(b => b.code === a.bank_code)?.name || a.bank_code}
+                      {a.account_number_masked || `****${(a.account_last_four || "")}`} · {banks.find(b => b.code === a.bank_code)?.name || a.bank_name || a.bank_code}
                     </p>
                   </div>
                   {a.is_active && <Badge variant="outline" className="text-success">Active</Badge>}

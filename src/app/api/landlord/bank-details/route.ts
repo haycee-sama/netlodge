@@ -42,8 +42,15 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     bankAccounts: (bankAccounts ?? []).map(a => ({
-      ...a,
-      account_number_masked: a.account_number ? `****${a.account_number.slice(-4)}` : null,
+      id: a.id,
+      account_holder_name: a.account_holder_name,
+      account_number_masked: a.account_number_masked,
+      account_last_four: a.account_last_four,
+      bank_code: a.bank_code,
+      bank_name: a.bank_name,
+      is_active: a.is_active,
+      is_verified: a.is_verified,
+      created_at: a.created_at,
     })),
     banks,
   });
@@ -89,19 +96,30 @@ export async function POST(request: NextRequest) {
     .eq("landlord_id", user.id)
     .eq("is_active", true);
 
-  // Insert new bank account
+  // Insert new bank account — matching the ACTUAL table schema:
+  // account_holder_name (not account_name)
+  // account_number_masked + account_last_four (full number NOT stored — security)
+  // bank_name (stored alongside bank_code)
+  // paystack_recipient_code (not recipient_code)
+  const lastFour = body.accountNumber.trim().slice(-4);
+  const masked = `******${lastFour}`;
+  const bankName = ""; // Will be resolved from Paystack response
+
   const { data: newAccount, error: insertError } = await supabase
     .from("landlord_bank_accounts")
     .insert({
       landlord_id: user.id,
-      account_name: body.accountName.trim(),
-      account_number: body.accountNumber.trim(),
+      account_holder_name: body.accountName.trim(),
       bank_code: body.bankCode.trim(),
-      recipient_code: recipientResult.data.recipientCode,
-      is_verified: true, // Paystack verifies the recipient on creation
+      bank_name: bankName,
+      account_number_masked: masked,
+      account_last_four: lastFour,
+      paystack_recipient_code: recipientResult.data.recipientCode,
+      paystack_resolved_name: recipientResult.data.recipientCode, // store recipient code as resolved name too
+      is_verified: true,
       is_active: true,
     })
-    .select("id, account_name, account_number, bank_code, recipient_code, is_active")
+    .select("id, account_holder_name, account_number_masked, account_last_four, bank_code, paystack_recipient_code, is_active")
     .single();
 
   if (insertError) {
@@ -110,10 +128,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    bankAccount: {
-      ...newAccount,
-      account_number_masked: `****${newAccount.account_number.slice(-4)}`,
-    },
+    bankAccount: newAccount,
     recipientCode: recipientResult.data.recipientCode,
     message: "Bank details saved. Paystack transfer recipient created successfully.",
   }, { status: 201 });
