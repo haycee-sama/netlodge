@@ -71,5 +71,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
+  // ─── Notification: dispute filed ───
+  try {
+    const { notify, notifyAdmins } = await import("@/lib/notifications/notify");
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createAdminClient();
+    const { data: booking } = await admin.from("bookings")
+      .select("student_id, rentable_units(properties(landlord_id, name))")
+      .eq("id", body.bookingId).single();
+    if (booking) {
+      const landlordId = (booking.rentable_units as any)?.properties?.landlord_id;
+      if (landlordId) notify({
+        recipientIds: [landlordId], type: "dispute_update",
+        title: "A dispute has been filed", body: `Subject: ${body.subject}`,
+        href: `/landlord/bookings/${body.bookingId}`, category: "action_required",
+        entityType: "dispute", entityId: result.data?.disputeId || "" });
+      notifyAdmins("dispute_update", "New dispute filed",
+        `A dispute was filed: ${body.subject}`, "/admin/finance/disputes", "action_required");
+    }
+  } catch { /* Non-fatal */ }
+
   return NextResponse.json(result.data, { status: 201 });
 }

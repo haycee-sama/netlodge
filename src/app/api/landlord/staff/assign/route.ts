@@ -123,6 +123,22 @@ export async function POST(request: NextRequest) {
         reason: `Assigned by landlord ${user.id}`,
       });
 
+    // ─── Notification: manager delegation ───
+    try {
+      const { notify } = await import("@/lib/notifications/notify");
+      const { data: prop } = await admin.from("properties").select("name").eq("id", body.propertyId).single();
+      notify({
+        recipientIds: [targetProfile.id], type: "delegation_update",
+        title: "Property management invitation",
+        body: `You have been assigned as a ${role === "property_manager" ? "manager" : role} for ${prop?.name || "a property"}. You can now access the manager dashboard.`,
+        href: role === "property_manager" ? "/manager" : "/agent",
+        category: "action_required",
+        actorUserId: user.id,
+        entityType: "property_assignment",
+        entityId: body.propertyId,
+      });
+    } catch { /* Non-fatal */ }
+
     return NextResponse.json({
       success: true,
       staffName: `${targetProfile.first_name} ${targetProfile.last_name}`.trim() || targetProfile.email,

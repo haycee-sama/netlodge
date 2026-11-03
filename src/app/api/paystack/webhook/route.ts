@@ -182,6 +182,16 @@ export async function POST(request: NextRequest) {
         failure_reason: txnData.gateway_response || "Payment failed",
       }).eq("id", payment.id);
 
+      // ─── Notification: payment failed ───
+      try {
+        const { notify } = await import("@/lib/notifications/notify");
+        notify({
+          recipientIds: [payment.student_id], type: "payment_update",
+          title: "Payment failed", body: `Your payment ${payment.reference} failed. Reason: ${txnData.gateway_response || "Payment was not successful."}. Please try again.`,
+          href: `/student/bookings/${payment.booking_id}`, category: "critical",
+          entityType: "payment", entityId: payment.id });
+      } catch { /* Non-fatal */ }
+
       console.log(`[paystack/webhook] Recorded charge.failed for ${txnData.reference}`);
       return NextResponse.json({ status: "ok" }, { status: 200 });
     }

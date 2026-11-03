@@ -25,5 +25,22 @@ export async function POST(request: NextRequest) {
   });
 
   if (result.error) return NextResponse.json({ error: result.error }, { status: 400 });
+
+  // ─── Notification: review submitted ───
+  try {
+    const { notify } = await import("@/lib/notifications/notify");
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createAdminClient();
+    const { data: booking } = await admin.from("bookings")
+      .select("rentable_units(properties(landlord_id, name))")
+      .eq("id", body.bookingId).single();
+    const landlordId = (booking?.rentable_units as any)?.properties?.landlord_id;
+    if (landlordId) notify({
+      recipientIds: [landlordId], type: "review_update",
+      title: "New review received", body: `A student left a ${body.overallRating}-star review: "${body.title}"`,
+      href: `/landlord/properties`, category: "informational",
+      entityType: "review", entityId: body.bookingId });
+  } catch { /* Non-fatal */ }
+
   return NextResponse.json({ success: true }, { status: 201 });
 }

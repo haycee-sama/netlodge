@@ -342,7 +342,40 @@ export async function createRefund(
     if (error.message.includes("required") || error.message.includes("must be") || error.message.includes("exceeds") || error.message.includes("fully refunded")) return err(error.message, 400);
     return err(error.message, 500);
   }
-  return ok({ refundId: String(data ?? "") });
+
+  const refundId = String(data ?? "");
+
+  // ─── Notification: refund initiated ───
+  try {
+    const { notify, notifyAdmins } = await import("@/lib/notifications/notify");
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createAdminClient();
+    const { data: payment } = await admin
+      .from("payments")
+      .select("student_id, reference, amount_kobo, booking_id")
+      .eq("id", input.paymentId)
+      .single();
+    if (payment) {
+      const amountNgn = (Number(input.amountKobo) / 100).toLocaleString("en-NG", { style: "currency", currency: "NGN" });
+      // Notify student
+      notify({
+        recipientIds: [payment.student_id],
+        type: "payment_update",
+        title: "Refund initiated",
+        body: `A refund of ${amountNgn} has been initiated for your payment ${payment.reference}. You will be notified when it completes.`,
+        href: `/student/payments`,
+        category: "critical",
+        entityType: "refund",
+        entityId: refundId,
+      });
+      // Notify landlords via admin resolution
+      notifyAdmins("payment_update", "Refund initiated",
+        `A refund of ${amountNgn} was initiated for payment ${payment.reference}.`,
+        "/admin/finance/refunds", "action_required");
+    }
+  } catch { /* Non-fatal */ }
+
+  return ok({ refundId });
 }
 
 export interface ReviewRefundInput {

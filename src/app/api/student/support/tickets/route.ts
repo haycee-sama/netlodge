@@ -28,5 +28,16 @@ export async function POST(request: NextRequest) {
 
   const result = await createTicket(body, request);
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
+
+  // ─── Notification: support ticket created ───
+  try {
+    const { notifySupportStaff } = await import("@/lib/notifications/notify");
+    notifySupportStaff(
+      "New support ticket",
+      `Subject: ${body.subject} · Category: ${body.category}`,
+      "/admin/support/tickets",
+    );
+  } catch { /* Non-fatal */ }
+
   return NextResponse.json(result.data, { status: 201 });
 }
