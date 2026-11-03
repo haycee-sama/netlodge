@@ -101,8 +101,8 @@ export default function EditPropertyPage() {
       setType(p.type ?? "hostel_block");
       setCity(p.city ?? "Lagos");
       setState(p.state ?? "Lagos");
-      setUniversityId(p.university_id ?? "");
-      setNeighbourhoodId(p.neighbourhood_id ?? "");
+      setUniversityId(p.university_id ?? "none");
+      setNeighbourhoodId(p.neighbourhood_id ?? "none");
       setPublicAddress(p.public_address_line ?? "");
       setPrivateAddress(p.private_address_line ?? "");
       setLatitude(p.latitude ?? null);
@@ -141,8 +141,8 @@ export default function EditPropertyPage() {
       type,
       city: city.trim(),
       state: state.trim(),
-      universityId: universityId || undefined,
-      neighbourhoodId: neighbourhoodId || undefined,
+      universityId: universityId === "none" ? undefined : universityId || undefined,
+      neighbourhoodId: neighbourhoodId === "none" ? undefined : neighbourhoodId || undefined,
       publicAddressLine: publicAddress.trim(),
       privateAddressLine: privateAddress.trim(),
       latitude: latitude ?? undefined,
@@ -229,7 +229,7 @@ export default function EditPropertyPage() {
               <Select value={universityId} onValueChange={setUniversityId}>
                 <SelectTrigger id="university"><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">None</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
                   {universities.map((u: any) => <SelectItem key={u.id} value={u.id}>{u.short_name} — {u.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -241,7 +241,7 @@ export default function EditPropertyPage() {
               <Select value={neighbourhoodId} onValueChange={setNeighbourhoodId}>
                 <SelectTrigger id="neighbourhood"><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">None</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
                   {neighbourhoods.map((n: any) => <SelectItem key={n.id} value={n.id}>{n.name}</SelectItem>)}
                 </SelectContent>
               </Select>
