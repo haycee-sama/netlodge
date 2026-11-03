@@ -12,8 +12,7 @@ export async function GET(request: NextRequest) {
     // but might accept "glm-4-flash", "glm-4-plus", etc.
     const modelNames = [
       ...(process.env.ZAI_MODEL ? [process.env.ZAI_MODEL] : []),
-      "glm-4-flash", "glm-4-plus", "glm-4-air", "glm-4-airx",
-      "glm-4-0520", "chatglm_turbo", "glm-4",
+      "glm-4-plus", "glm-4-flash", "glm-4",
     ];
 
     let testReply: string | null = null;

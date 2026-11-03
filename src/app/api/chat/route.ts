@@ -72,10 +72,11 @@ export async function POST(request: NextRequest) {
       const DEFAULT_BASE = "https://api.z.ai/api/paas/v4";
       const rawBaseUrl = process.env.ZAI_BASE_URL;
       const userBaseUrl = (rawBaseUrl && /^https?:\/\//.test(rawBaseUrl)) ? rawBaseUrl : DEFAULT_BASE;
-      // Try multiple model names — the Z.ai API may not recognize "glm-4"
+      // Try glm-4-plus first (confirmed working model name for Z.ai /paas/v4).
+      // Other models return "Unknown Model" — glm-4-plus is the standard.
       const modelNames = [
         ...(process.env.ZAI_MODEL ? [process.env.ZAI_MODEL] : []),
-        "glm-4-flash", "glm-4-plus", "glm-4-air", "glm-4",
+        "glm-4-plus", "glm-4-flash", "glm-4",
       ];
 
       for (const modelName of modelNames) {
