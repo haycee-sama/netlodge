@@ -44,7 +44,20 @@ export async function GET(request: NextRequest) {
         let data: any;
         try { data = JSON.parse(rawText); } catch { data = { raw: rawText.slice(0, 500) }; }
 
-        if (data.error || !res.ok) continue;
+        if (data.error || !res.ok) {
+          // Don't just skip — return the error details so the user can debug
+          return NextResponse.json({
+            configured: false,
+            source: "env-vars",
+            keyPresent: true,
+            baseUrl: tryUrl,
+            model: process.env.ZAI_MODEL || "glm-4",
+            httpStatus: res.status,
+            rawResponsePreview: rawText.slice(0, 500),
+            responseKeys: data ? Object.keys(data) : [],
+            message: `❌ API at ${tryUrl} returned ${res.status}. Raw response: ${rawText.slice(0, 300)}`,
+          });
+        }
 
         const testReply =
           data.choices?.[0]?.message?.content ??
