@@ -18,12 +18,27 @@ export default function AdminVerificationEscalationsPage() {
   React.useEffect(() => {
     if (!isSupabaseAuth) { setLoading(false); return; }
     const supabase = createClient();
+    // FIX: filter by escalated_to being NOT NULL, not by a non-existent
+    // `escalated` boolean column. The `escalated` boolean exists on the
+    // `disputes` table, NOT on `verification_cases` — the prior query
+    // `.eq("escalated", true)` silently returned zero rows because the
+    // column doesn't exist on this table. The RPC `review_verification_case`
+    // sets `escalated_to` / `escalated_from` / `escalated_at` /
+    // `escalation_reason` when p_action = 'escalate', so filtering by
+    // `escalated_to IS NOT NULL` correctly surfaces all escalated cases.
     supabase.from("verification_cases")
       .select("id, reference, entity_label, status, priority, escalated_to, escalation_reason, escalated_at, created_at")
-      .eq("escalated", true)
-      .order("escalated_at", { ascending: false })
+      .not("escalated_to", "is", null)
+      .order("escalated_at", { ascending: false, nullsFirst: false })
       .limit(50)
-      .then(({ data }) => { setRows(data ?? []); setLoading(false); });
+      .then(({ data, error }) => {
+        if (error) {
+          // Defensive: log so future schema drift is visible.
+          console.error("[verification.escalations] query failed:", error.message);
+        }
+        setRows(data ?? []);
+        setLoading(false);
+      });
   }, [isSupabaseAuth, session]);
 
   if (!isSupabaseAuth) return <div className="mx-auto max-w-5xl"><AdminPageHeader title="Escalations" /><Card><CardContent className="p-6 text-center text-sm text-muted-foreground">Sign in.</CardContent></Card></div>;

@@ -152,8 +152,8 @@ export default function FinanceRefundsPage() {
               </DialogHeader>
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <Label htmlFor="paymentId">Payment ID</Label>
-                  <Input id="paymentId" value={paymentId} onChange={(e) => setPaymentId(e.target.value)} placeholder="uuid of the successful payment" />
+                  <Label htmlFor="paymentId">Payment reference or UUID</Label>
+                  <Input id="paymentId" value={paymentId} onChange={(e) => setPaymentId(e.target.value)} placeholder="e.g. NLG-PAY-ABC123 or the payment UUID" />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="amountKobo">Amount (kobo)</Label>

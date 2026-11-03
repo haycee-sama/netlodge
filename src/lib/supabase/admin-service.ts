@@ -78,7 +78,7 @@ async function createUserClient(request?: Request): Promise<SupabaseUserClient> 
 async function requireRole(
   allowedRoles: string[],
   request?: Request,
-): Promise<{ user: User; supabase: SupabaseUserClient } | ServiceResult<never>> {
+): Promise<{ user: User; supabase: SupabaseUserClient; roles: string[] } | ServiceResult<never>> {
   const supabase = await createUserClient(request);
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) {
@@ -101,7 +101,7 @@ async function requireRole(
     return err(`Forbidden: requires one of ${allowedRoles.join(", ")}`, 403);
   }
 
-  return { user, supabase };
+  return { user, supabase, roles: userRoles };
 }
 
 // ---------------------------------------------------------------------------
@@ -607,9 +607,26 @@ export async function fetchAuditLogs(
   filters: { category?: string; severity?: string; q?: string; resourceType?: string; resourceId?: string; page?: number; pageSize?: number },
   request?: Request,
 ): Promise<ServiceResult<{ items: AuditLogRow[]; total: number }>> {
-  const authResult = await requireRole(["super_admin"], request);
+  // Allow both super_admin (full audit visibility) and finance_admin
+  // (scoped to financial categories only). The prior implementation
+  // restricted this to super_admin only, which meant finance_admin —
+  // despite having a "Finance audit" link in its own sidebar — could
+  // not view its own audit trail. This is the QA-Phase-8 critical
+  // finding: /admin/finance/audit returned 403 "Forbidden: requires
+  // one of super_admin".
+  const authResult = await requireRole(["super_admin", "finance_admin"], request);
   if ("status" in authResult) return authResult;
-  const { supabase } = authResult;
+  const { supabase, roles } = authResult;
+  const isSuperAdmin = roles.includes("super_admin");
+
+  // Categories finance_admin is allowed to see. super_admin sees all.
+  // This list MUST stay in sync with the RLS policy on `audit_logs`:
+  //   migration 0003_rls_policies.sql line 604-605:
+  //   "Finance admin read audit logs" for select using
+  //   (has_role(auth.uid(), 'finance_admin') and category in ('finance', 'payout', 'refund'))
+  // If this list is wider than the RLS list, finance_admin will get zero
+  // rows for the extra categories (RLS blocks them silently).
+  const FINANCE_CATEGORIES = ["finance", "payout", "refund"];
 
   const page = filters.page ?? 1;
   const pageSize = Math.min(filters.pageSize ?? 50, 200);
@@ -620,8 +637,26 @@ export async function fetchAuditLogs(
     .from("audit_logs_safe")
     .select("*", { count: "exact" });
 
-  if (filters.category && filters.category !== "all") {
-    query = query.eq("category", filters.category);
+  // Category filter:
+  // - super_admin: honor the caller's filter (or no filter = all).
+  // - finance_admin: force the filter to financial categories, ignoring
+  //   any caller-supplied category that isn't in the allow-list. This
+  //   prevents a finance_admin from bypassing the scope by passing
+  //   ?category=user_management etc.
+  if (isSuperAdmin) {
+    if (filters.category && filters.category !== "all") {
+      query = query.eq("category", filters.category);
+    }
+  } else {
+    // finance_admin — scope to financial categories only.
+    const requested = filters.category && filters.category !== "all" ? filters.category : null;
+    if (requested && FINANCE_CATEGORIES.includes(requested)) {
+      query = query.eq("category", requested);
+    } else {
+      // Either no category requested, or a non-finance category was
+      // requested — force to the full finance allow-list.
+      query = query.in("category", FINANCE_CATEGORIES);
+    }
   }
   if (filters.severity && filters.severity !== "all") {
     query = query.eq("severity", filters.severity);
