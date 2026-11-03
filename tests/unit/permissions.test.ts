@@ -220,11 +220,11 @@ describe("roleNavGroups(role)", () => {
     expect(groups[0].items.some(i => i.href === "/student")).toBe(true);
   });
 
-  it("returns nav for super_admin with Platform + Configuration + Trust groups", () => {
+  it("returns nav for super_admin with Platform + System + Trust groups", () => {
     const groups = roleNavGroups("super_admin");
     const groupLabels = groups.map(g => g.label).filter(Boolean);
     expect(groupLabels).toContain("Platform");
-    expect(groupLabels).toContain("Configuration");
+    expect(groupLabels).toContain("System");
     expect(groupLabels).toContain("Trust & system");
     // super_admin should have /admin (overview) as first item
     const firstItem = groups[0].items[0];
