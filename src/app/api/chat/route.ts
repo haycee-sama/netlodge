@@ -72,42 +72,34 @@ export async function POST(request: NextRequest) {
       const DEFAULT_BASE = "https://api.z.ai/api/paas/v4";
       const rawBaseUrl = process.env.ZAI_BASE_URL;
       const userBaseUrl = (rawBaseUrl && /^https?:\/\//.test(rawBaseUrl)) ? rawBaseUrl : DEFAULT_BASE;
-      const urlsToTry = userBaseUrl === DEFAULT_BASE ? [DEFAULT_BASE] : [userBaseUrl, DEFAULT_BASE];
+      // Try multiple model names — the Z.ai API may not recognize "glm-4"
+      const modelNames = [
+        ...(process.env.ZAI_MODEL ? [process.env.ZAI_MODEL] : []),
+        "glm-4-flash", "glm-4-plus", "glm-4-air", "glm-4",
+      ];
 
-      for (const tryUrl of urlsToTry) {
+      for (const modelName of modelNames) {
         try {
-          const res = await fetch(`${tryUrl}/chat/completions`, {
+          const res = await fetch(`${userBaseUrl}/chat/completions`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
               "Authorization": `Bearer ${envApiKey}`,
             },
-            body: JSON.stringify({
-              model: process.env.ZAI_MODEL || "glm-4",
-              messages,
-              // Do NOT send `thinking` parameter — the /paas/v4 endpoint
-              // returns 500 when it receives unknown parameters.
-            }),
+            body: JSON.stringify({ model: modelName, messages }),
           });
           const rawText = await res.text();
           let data: any;
           try { data = JSON.parse(rawText); } catch { data = {}; }
 
-          // If the response contains an error, try the next URL
           if (data.error || !res.ok) continue;
 
-          // Try multiple response formats
-          reply =
-            data.choices?.[0]?.message?.content ??
+          reply = data.choices?.[0]?.message?.content ??
             data.choices?.[0]?.delta?.content ??
-            data.output?.choices?.[0]?.message?.content ??
-            data.output?.text ??
-            data.result ??
-            null;
-
-          if (reply) break; // Success — stop trying
+            data.output?.text ?? data.result ?? null;
+          if (reply) break;
         } catch {
-          continue; // Network error — try next URL
+          continue;
         }
       }
     } else {
