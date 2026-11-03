@@ -225,7 +225,7 @@ describe("roleNavGroups(role)", () => {
     const groupLabels = groups.map(g => g.label).filter(Boolean);
     expect(groupLabels).toContain("Platform");
     expect(groupLabels).toContain("System");
-    expect(groupLabels).toContain("Trust & system");
+    expect(groupLabels).toContain("Trust & security");
     // super_admin should have /admin (overview) as first item
     const firstItem = groups[0].items[0];
     expect(firstItem.href).toBe("/admin");
