@@ -192,9 +192,16 @@ export function PropertyDetailPage() {
       {/* Stats row */}
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <Price kobo={property.price_from_kobo} fromLabel period="/yr" className="text-2xl" />
+          <Price
+            minKobo={property.price_from_kobo}
+            maxKobo={(property as any).price_to_kobo ?? property.price_from_kobo}
+            fromLabel
+            suppressFromOnRange
+            period="/yr"
+            className="text-2xl"
+          />
           <p className="text-xs text-muted-foreground">
-            {(property.available_units ?? 0)} of {property.total_units} units available
+            {availableRooms.length} of {rooms.length} units available
           </p>
           <SaveButton propertyId={property.id} />
         </div>

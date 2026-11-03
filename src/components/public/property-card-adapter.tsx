@@ -48,6 +48,7 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
     occupiedUnits: property.occupied_units ?? 0,
     heldUnits: property.held_units ?? 0,
     priceFromKobo: property.price_from_kobo,
+    priceToKobo: property.price_to_kobo ?? property.price_from_kobo,
     createdAt: property.created_at,
     updatedAt: property.updated_at,
   };
@@ -98,7 +99,15 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
           >
             {property.name}
           </Link>
-          <Price kobo={property.price_from_kobo} compact fromLabel period="/yr" className="shrink-0" />
+          <Price
+            minKobo={property.price_from_kobo}
+            maxKobo={property.price_to_kobo ?? property.price_from_kobo}
+            compact
+            fromLabel
+            suppressFromOnRange
+            period="/yr"
+            className="shrink-0"
+          />
         </div>
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <MapPin className="h-3.5 w-3.5" aria-hidden />

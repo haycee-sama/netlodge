@@ -28,6 +28,13 @@ export interface PropertyWithRelations {
   occupied_units?: number;
   held_units?: number;
   price_from_kobo: number;
+  /**
+   * Maximum room price in kobo. Populated by the refresh_property_counters
+   * trigger (migration 0055/0056). When equal to price_from_kobo, all rooms
+   * are the same price and the UI shows a singular price. When different,
+   * the UI shows a range "₦min – ₦max".
+   */
+  price_to_kobo?: number;
   created_at: string;
   updated_at: string;
   property_images?: { id: string; public_url: string | null; storage_path: string; alt_text: string; position: number }[];

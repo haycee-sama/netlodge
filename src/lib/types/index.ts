@@ -324,6 +324,12 @@ export interface Property {
   heldUnits: number;
   /** Lowest current room price in kobo — display only. */
   priceFromKobo: number;
+  /**
+   * Maximum room price in kobo. Equal to priceFromKobo when all rooms are
+   * the same price. When different, the UI shows a range.
+   * Populated by the refresh_property_counters trigger (migration 0055/0056).
+   */
+  priceToKobo?: number;
 
   createdAt: string;
   updatedAt: string;
