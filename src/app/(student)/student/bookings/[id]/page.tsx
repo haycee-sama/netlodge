@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft, Loader2, CreditCard, ShieldCheck, CheckCircle2, AlertCircle,
-  Clock, XCircle, Banknote, Receipt, RefreshCw, AlertTriangle,
+  Clock, XCircle, Banknote, Receipt, RefreshCw, AlertTriangle, Star,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,6 +50,11 @@ export default function BookingDetailPage() {
   const [disputeSubject, setDisputeSubject] = React.useState("");
   const [disputeDescription, setDisputeDescription] = React.useState("");
   const [filingDispute, setFilingDispute] = React.useState(false);
+  const [reviewDialogOpen, setReviewDialogOpen] = React.useState(false);
+  const [reviewRating, setReviewRating] = React.useState(5);
+  const [reviewTitle, setReviewTitle] = React.useState("");
+  const [reviewBody, setReviewBody] = React.useState("");
+  const [submittingReview, setSubmittingReview] = React.useState(false);
   const isSupabaseAuth = session?.authenticated === true;
 
   const paymentStatus = searchParams.get("payment");
@@ -166,6 +171,45 @@ export default function BookingDetailPage() {
       toast.error("Failed to file dispute");
     } finally {
       setFilingDispute(false);
+    }
+  }
+
+  async function handleSubmitReview() {
+    if (!booking) return;
+    if (!reviewTitle.trim() || reviewTitle.trim().length < 3) {
+      toast.error("Title must be at least 3 characters");
+      return;
+    }
+    setSubmittingReview(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          bookingId: booking.id,
+          overallRating: reviewRating,
+          title: reviewTitle.trim(),
+          body: reviewBody.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error("Failed to submit review", { description: data.error });
+      } else {
+        toast.success("Review submitted", {
+          description: "Thank you for sharing your experience!",
+        });
+        setReviewDialogOpen(false);
+        setReviewTitle("");
+        setReviewBody("");
+        setReviewRating(5);
+        router.refresh();
+      }
+    } catch (e) {
+      toast.error("Failed to submit review");
+    } finally {
+      setSubmittingReview(false);
     }
   }
 
@@ -407,6 +451,18 @@ export default function BookingDetailPage() {
               File a dispute
             </Button>
           )}
+
+          {/* Leave a review — available for active/completed bookings */}
+          {booking.status && ["active", "completed"].includes(booking.status) && (
+            <Button
+              variant="outline"
+              className="w-full border-primary/40 text-primary hover:bg-primary/10"
+              onClick={() => setReviewDialogOpen(true)}
+            >
+              <Star className="mr-2 h-4 w-4" />
+              Leave a review
+            </Button>
+          )}
         </aside>
       </div>
 
@@ -441,6 +497,70 @@ export default function BookingDetailPage() {
             <Button variant="outline" onClick={() => setDisputeDialogOpen(false)} disabled={filingDispute}>Cancel</Button>
             <Button onClick={handleFileDispute} disabled={filingDispute || !disputeSubject.trim() || disputeDescription.trim().length < 20}>
               {filingDispute ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Filing…</> : <><AlertTriangle className="mr-2 h-3.5 w-3.5" /> File dispute</>}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Review submission dialog */}
+      <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Star className="h-4 w-4 text-primary" />
+              Leave a review
+            </DialogTitle>
+            <DialogDescription>
+              Share your experience with {booking?.properties?.name ?? "this property"}.
+              Your review helps other students make informed decisions.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Overall rating <span className="text-destructive">*</span></Label>
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    className="p-1"
+                    aria-label={`${star} star${star !== 1 ? "s" : ""}`}
+                  >
+                    <Star
+                      className={`h-6 w-6 ${star <= reviewRating ? "fill-primary text-primary" : "text-muted-foreground"}`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reviewTitle">Title <span className="text-destructive">*</span></Label>
+              <Input
+                id="reviewTitle"
+                value={reviewTitle}
+                onChange={(e) => setReviewTitle(e.target.value)}
+                placeholder="e.g., Great value for money"
+                maxLength={200}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reviewBody">Your review</Label>
+              <Textarea
+                id="reviewBody"
+                value={reviewBody}
+                onChange={(e) => setReviewBody(e.target.value)}
+                placeholder="Tell others about your experience…"
+                rows={4}
+                maxLength={2000}
+              />
+              <p className="text-xs text-muted-foreground">{reviewBody.length}/2000</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReviewDialogOpen(false)} disabled={submittingReview}>Cancel</Button>
+            <Button onClick={handleSubmitReview} disabled={submittingReview || reviewTitle.trim().length < 3}>
+              {submittingReview ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Submitting…</> : <><Star className="mr-2 h-3.5 w-3.5" /> Submit review</>}
             </Button>
           </DialogFooter>
         </DialogContent>
