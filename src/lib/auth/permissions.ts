@@ -255,6 +255,26 @@ export function homeRouteForRole(role: UserRole): string {
 
 /* ------------------------------------------------------------------ Navigation */
 
+/**
+ * Optional nav-filter context. Built by the role-shell at runtime from
+ * session-derived state (e.g. whether the landlord has any approved
+ * property). Predicates in `NavItem.hideWhen` receive this object.
+ *
+ * All fields are optional so non-landlord roles can call `hideWhen`
+ * predicates without supplying fields they don't use.
+ */
+export interface NavFilterContext {
+  /**
+   * True when the landlord has at least one property whose
+   * `verification_status === 'approved'`. Used to hide the "Get started"
+   * onboarding nav item once the landlord has successfully completed
+   * verification at least once. Note: this does NOT suppress the
+   * per-property verification step inside the new-property wizard —
+   * that flow runs independently of nav visibility.
+   */
+  landlordVerified?: boolean;
+}
+
 /** Sidebar navigation items per role — see shared/role-shell.tsx for usage. */
 export interface NavItem {
   href: string;
@@ -262,6 +282,12 @@ export interface NavItem {
   icon: string;
   badge?: string;
   tKey?: TranslationKey;
+  /**
+   * Optional predicate. When provided and returns true, the role-shell
+   * skips rendering this nav item. Evaluated against a `NavFilterContext`
+   * built from the live session + a lightweight Supabase count query.
+   */
+  hideWhen?: (ctx: NavFilterContext) => boolean;
 }
 
 /** Optional nav-group label, used to render collapsible groups in the sidebar. */
@@ -294,7 +320,19 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
     case "landlord":
       return [{ items: [
         { href: "/landlord", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.landlord.dashboard" },
-        { href: "/landlord/onboarding", label: "Get started", icon: "Rocket", tKey: "nav.landlord.getStarted" },
+        // "Get started" onboarding checklist. Hidden once the landlord has
+        // at least one approved (verified) property — at that point they've
+        // successfully completed verification at least once and the checklist
+        // is no longer useful. The per-property verification step inside the
+        // new-property wizard (Step 5) is unaffected by this nav-level
+        // visibility toggle.
+        {
+          href: "/landlord/onboarding",
+          label: "Get started",
+          icon: "Rocket",
+          tKey: "nav.landlord.getStarted",
+          hideWhen: (ctx) => ctx.landlordVerified === true,
+        },
         { href: "/landlord/properties", label: "Properties", icon: "Building2", tKey: "nav.landlord.properties" },
         { href: "/landlord/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.landlord.bookings" },
         { href: "/landlord/availability", label: "Availability", icon: "CalendarDays", tKey: "nav.landlord.availability" },

@@ -235,6 +235,32 @@ describe("roleNavGroups(role)", () => {
     // @ts-expect-error — testing runtime behavior for unknown role
     expect(roleNavGroups("nonexistent_role")).toEqual([]);
   });
+
+  // Regression test for the "Get started" nav visibility rule.
+  // The landlord's "Get started" onboarding item must declare a
+  // `hideWhen` predicate that returns true when `landlordVerified === true`.
+  // The role-shell evaluates this against a count of the landlord's
+  // approved properties. The property-creation wizard's per-property
+  // verification step (Step 5 — submitPropertyForVerification) is a
+  // separate code path and must NOT be affected by this toggle.
+  it("landlord 'Get started' nav item hides when landlordVerified is true", () => {
+    const groups = roleNavGroups("landlord");
+    const getStarted = groups[0].items.find((i) => i.href === "/landlord/onboarding");
+    expect(getStarted).toBeDefined();
+    expect(typeof getStarted?.hideWhen).toBe("function");
+    // Unverified landlord → item visible
+    expect(getStarted!.hideWhen!({ landlordVerified: false })).toBe(false);
+    expect(getStarted!.hideWhen!({})).toBe(false); // safe default — unknown => visible
+    // Verified landlord → item hidden
+    expect(getStarted!.hideWhen!({ landlordVerified: true })).toBe(true);
+  });
+
+  it("only the landlord 'Get started' item declares hideWhen (no surprise hiding)", () => {
+    const groups = roleNavGroups("landlord");
+    const withHideWhen = groups[0].items.filter((i) => i.hideWhen);
+    expect(withHideWhen.length).toBe(1);
+    expect(withHideWhen[0].href).toBe("/landlord/onboarding");
+  });
 });
 
 describe("managerHasPermission(permissions, permission)", () => {

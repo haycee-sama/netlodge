@@ -80,6 +80,7 @@ import {
   roleNavItems,
   homeRouteForRole,
 } from "@/lib/auth/permissions";
+import type { NavFilterContext } from "@/lib/auth/permissions";
 import type { UserRole } from "@/lib/types";
 import {
   ADMIN_ROLES,
@@ -111,6 +112,11 @@ export function RoleShell({ role, children }: RoleShellProps) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
 
+  // Nav-filter context — currently only `landlordVerified` is populated.
+  // Fetched once per landlord session via a lightweight count-only query
+  // against the properties table. Other roles leave this empty.
+  const [navFlags, setNavFlags] = React.useState<NavFilterContext>({});
+
   // Redirect to login if not signed in. Redirect to the user's own
   // dashboard if their role doesn't match this shell's role (e.g., a
   // student visiting /admin should be sent to /student). Admin roles
@@ -139,6 +145,41 @@ export function RoleShell({ role, children }: RoleShellProps) {
       router.replace(userHome);
     }
   }, [isLoading, session, role, router, pathname]);
+
+  // Landlord-only: fetch whether the landlord has at least one approved
+  // property, so the role-shell can hide the "Get started" onboarding nav
+  // item via `NavItem.hideWhen`. This is a head/count query — no rows
+  // transferred — and runs once per session. Failures default to
+  // `landlordVerified: false` so the "Get started" item stays visible
+  // (safe fallback: better to show an unneeded checklist than to hide a
+  // needed one).
+  React.useEffect(() => {
+    if (isLoading || !session) return;
+    if (session.role !== "landlord") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { createClient } = await import("@/lib/supabase/client");
+        const supabase = createClient();
+        const { count, error } = await supabase
+          .from("properties")
+          .select("id", { count: "exact", head: true })
+          .eq("landlord_id", session.userId)
+          .eq("verification_status", "approved");
+        if (cancelled) return;
+        if (error) {
+          setNavFlags((prev) => ({ ...prev, landlordVerified: false }));
+          return;
+        }
+        setNavFlags((prev) => ({ ...prev, landlordVerified: (count ?? 0) > 0 }));
+      } catch {
+        if (!cancelled) {
+          setNavFlags((prev) => ({ ...prev, landlordVerified: false }));
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isLoading, session]);
 
   if (isLoading) {
     return (
@@ -255,26 +296,28 @@ export function RoleShell({ role, children }: RoleShellProps) {
                 {group.tKey ? t(group.tKey) : group.label}
               </p>
             )}
-            {group.items.map((item) => {
-              const Icon = iconMap[item.icon] ?? LayoutDashboard;
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                    active
-                      ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                      : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="flex-1">{item.tKey ? t(item.tKey) : item.label}</span>
-                  {item.badge && <Badge variant="secondary" className="h-5 text-xs">{item.badge}</Badge>}
-                </Link>
-              );
-            })}
+            {group.items
+              .filter((item) => !item.hideWhen || !item.hideWhen(navFlags))
+              .map((item) => {
+                const Icon = iconMap[item.icon] ?? LayoutDashboard;
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="flex-1">{item.tKey ? t(item.tKey) : item.label}</span>
+                    {item.badge && <Badge variant="secondary" className="h-5 text-xs">{item.badge}</Badge>}
+                  </Link>
+                );
+              })}
           </div>
         ))}
       </nav>
