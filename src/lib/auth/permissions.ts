@@ -235,7 +235,6 @@ export function homeRouteForRole(role: UserRole): string {
   switch (role) {
     case "landlord":
       return "/landlord";
-    case "property_manager":
     case "manager":
       return "/manager";
     case "agent":
