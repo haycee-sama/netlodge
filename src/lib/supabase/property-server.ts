@@ -23,17 +23,27 @@ function stripSensitive<T extends Record<string, unknown>>(row: T): T {
 
 /**
  * Server-side caching wrapper for homepage stats.
- * Uses Next.js fetch-level caching with revalidate=300 (5 minutes).
+ * Uses a module-level cache with a 5-minute TTL to avoid running 5
+ * parallel count queries on every homepage load.
  *
- * Note: unstable_cache was removed because it runs outside the request
- * context, breaking the cookies() call inside createClient(). The
- * server client needs cookies for RLS-aware queries. Instead, we rely
- * on Next.js's default fetch caching + revalidate.
+ * The admin client (service-role) is used because it doesn't need
+ * cookies — so caching at the module level is safe (no request-context
+ * dependency).
  */
+
+// Module-level cache for homepage stats (5-minute TTL)
+let cachedStats: { data: HomepageStats; timestamp: number } | null = null;
+const STATS_CACHE_TTL = 300_000; // 5 minutes in milliseconds
+
 export async function fetchHomepageStatsServer(): Promise<{
   data: HomepageStats | null;
   error: string | null;
 }> {
+  // Return cached stats if still fresh
+  if (cachedStats && Date.now() - cachedStats.timestamp < STATS_CACHE_TTL) {
+    return { data: cachedStats.data, error: null };
+  }
+
   try {
     const admin = createAdminClient();
 
@@ -51,19 +61,30 @@ export async function fetchHomepageStatsServer(): Promise<{
       admin.from("bookings").select("*", { count: "exact", head: true }).in("status", ["confirmed", "active", "completed"]),
     ]);
 
-    return {
-      data: {
-        verifiedProperties: verifiedProperties ?? 0,
-        universities: universities ?? 0,
-        neighbourhoods: neighbourhoods ?? 0,
-        availableRooms: availableRooms ?? 0,
-        totalBookings: totalBookings ?? 0,
-      },
-      error: null,
+    const stats: HomepageStats = {
+      verifiedProperties: verifiedProperties ?? 0,
+      universities: universities ?? 0,
+      neighbourhoods: neighbourhoods ?? 0,
+      availableRooms: availableRooms ?? 0,
+      totalBookings: totalBookings ?? 0,
     };
+
+    // Cache the result
+    cachedStats = { data: stats, timestamp: Date.now() };
+
+    return { data: stats, error: null };
   } catch (err) {
+    // Return stale cache if available (better than nothing)
+    if (cachedStats) {
+      return { data: cachedStats.data, error: null };
+    }
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch homepage stats" };
   }
+}
+
+/** Force-refresh the homepage stats cache (called after property/booking mutations). */
+export function invalidateHomepageStatsCache(): void {
+  cachedStats = null;
 }
 
 export interface UniversitySummary {

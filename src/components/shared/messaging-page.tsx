@@ -57,13 +57,15 @@ export function MessagingPage({ role }: MessagingProps) {
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
   const isSupabaseAuth = session?.authenticated === true;
 
-  // Load conversations
+  // Load conversations — optimized to avoid N+1 queries
+  // Uses 3 queries total (conversations + all last messages + all unread)
+  // instead of N*2 queries (2 per conversation)
   const loadConversations = React.useCallback(async () => {
     if (!isSupabaseAuth || !session?.userId) { setLoadingList(false); return; }
     const supabase = createClient();
     const myField = role === "student" ? "student_id" : "landlord_id";
-    const otherField = role === "student" ? "landlord_id" : "student_id";
 
+    // Query 1: Fetch all conversations
     const { data, error } = await supabase
       .from("conversations")
       .select(`
@@ -81,43 +83,68 @@ export function MessagingPage({ role }: MessagingProps) {
       return;
     }
 
-    // Fetch last message + unread count for each conversation
-    const enriched = await Promise.all(
-      (data ?? []).map(async (c: any) => {
-        const other = role === "student" ? c.landlord : c.student;
-        const otherName = other ? `${other.first_name} ${other.last_name}`.trim() : "—";
-        const otherId = role === "student" ? c.landlord_id : c.student_id;
+    const conversations = data ?? [];
+    if (conversations.length === 0) {
+      setConversations([]);
+      setLoadingList(false);
+      return;
+    }
 
-        const { data: lastMsg } = await supabase
-          .from("messages")
-          .select("body")
-          .eq("conversation_id", c.id)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+    const conversationIds = conversations.map((c: any) => c.id);
 
-        const { count: unread } = await supabase
-          .from("messages")
-          .select("*", { count: "exact", head: true })
-          .eq("conversation_id", c.id)
-          .neq("sender_id", session.userId)
-          .is("read_at", null);
+    // Query 2: Fetch ALL messages for these conversations in one query
+    // (we'll pick the last one per conversation client-side)
+    const { data: allMessages } = await supabase
+      .from("messages")
+      .select("conversation_id, body, sender_id, read_at, created_at")
+      .in("conversation_id", conversationIds)
+      .order("created_at", { ascending: false });
 
-        return {
-          id: c.id,
-          student_id: c.student_id,
-          landlord_id: c.landlord_id,
-          property_id: c.property_id,
-          last_message_at: c.last_message_at,
-          status: c.status,
-          other_name: otherName,
-          other_id: otherId,
-          property_name: c.properties?.name ?? null,
-          last_message: lastMsg?.body ?? null,
-          unread_count: unread ?? 0,
-        } as Conversation;
-      })
-    );
+    // Query 3: Count unread messages for ALL conversations in one query
+    const { data: unreadMessages } = await supabase
+      .from("messages")
+      .select("conversation_id")
+      .in("conversation_id", conversationIds)
+      .neq("sender_id", session.userId)
+      .is("read_at", null);
+
+    // Build lookup maps (client-side aggregation — avoids N+1 DB queries)
+    const lastMessageMap = new Map<string, string>();
+    if (allMessages) {
+      for (const msg of allMessages) {
+        if (!lastMessageMap.has(msg.conversation_id)) {
+          lastMessageMap.set(msg.conversation_id, msg.body);
+        }
+      }
+    }
+
+    const unreadCountMap = new Map<string, number>();
+    if (unreadMessages) {
+      for (const msg of unreadMessages) {
+        unreadCountMap.set(msg.conversation_id, (unreadCountMap.get(msg.conversation_id) ?? 0) + 1);
+      }
+    }
+
+    // Build enriched conversation list
+    const enriched = conversations.map((c: any) => {
+      const other = role === "student" ? c.landlord : c.student;
+      const otherName = other ? `${other.first_name} ${other.last_name}`.trim() : "—";
+      const otherId = role === "student" ? c.landlord_id : c.student_id;
+
+      return {
+        id: c.id,
+        student_id: c.student_id,
+        landlord_id: c.landlord_id,
+        property_id: c.property_id,
+        last_message_at: c.last_message_at,
+        status: c.status,
+        other_name: otherName,
+        other_id: otherId,
+        property_name: c.properties?.name ?? null,
+        last_message: lastMessageMap.get(c.id) ?? null,
+        unread_count: unreadCountMap.get(c.id) ?? 0,
+      } as Conversation;
+    });
 
     setConversations(enriched);
     setLoadingList(false);
