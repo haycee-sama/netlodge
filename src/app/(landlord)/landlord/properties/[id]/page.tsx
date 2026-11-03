@@ -3,11 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Building2, DoorOpen, Layers, Home, Loader2, Edit2, Settings, Plus, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Building2, DoorOpen, Layers, Home, Loader2, Edit2, Settings, Plus, ShieldCheck, Upload, AlertCircle, CheckCircle2, Clock } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { PageHeader, StatCard, EmptyState } from "@/components/shared/page-components";
 import { PropertyStatusBadge, VerificationBadge, RoomStatusBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
@@ -92,10 +95,13 @@ export default function LandlordPropertyDetailPage() {
         <VerificationBadge status={property.verification_status} />
         <Badge variant="outline" className="capitalize">{property.type?.replace(/_/g, " ")}</Badge>
 
-        {/* Submit for verification button — only for draft/rejected properties */}
-        {(property.status === "draft" || property.status === "rejected") && (
-          <SubmitVerificationButton propertyId={property.id} onSubmitted={fetchData} />
-        )}
+        {/* Submit for verification — always shown, adapts to status */}
+        <SubmitVerificationButton
+          propertyId={property.id}
+          propertyStatus={property.status}
+          verificationStatus={property.verification_status}
+          onSubmitted={fetchData}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -176,35 +182,184 @@ export default function LandlordPropertyDetailPage() {
 }
 
 // ---------------------------------------------------------------------------
-// SubmitVerificationButton — submits a property for verification
-// Only shown when property status is 'draft' or 'rejected'
+// SubmitVerificationButton — opens a modal to submit/resubmit verification.
+// Handles: draft (initial submit), rejected (resubmit with reason shown),
+// info_requested (resubmit with requested info shown), pending/under_review
+// (shows "under review" — button disabled, no resubmit allowed).
+// Duplicate prevention is enforced both in the UI (disabled button) and
+// in the submitPropertyForVerification() service function.
 // ---------------------------------------------------------------------------
 
-function SubmitVerificationButton({ propertyId, onSubmitted }: { propertyId: string; onSubmitted: () => void }) {
+function SubmitVerificationButton({
+  propertyId,
+  propertyStatus,
+  verificationStatus,
+  onSubmitted,
+}: {
+  propertyId: string;
+  propertyStatus: string;
+  verificationStatus: string;
+  onSubmitted: () => void;
+}) {
+  const [open, setOpen] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [notes, setNotes] = React.useState("");
+  const [uploadedFiles, setUploadedFiles] = React.useState<string[]>([]);
+
+  // Determine the UI state based on property + verification status
+  const isDraft = propertyStatus === "draft";
+  const isRejected = verificationStatus === "rejected";
+  const isInfoRequested = verificationStatus === "needs_information";
+  const isPending = ["pending", "under_review"].includes(verificationStatus);
+  const isApproved = verificationStatus === "approved";
+
+  // Button label + variant based on state
+  let buttonLabel = "Submit for verification";
+  let buttonVariant: "default" | "outline" | "secondary" = "default";
+  let buttonDisabled = false;
+  let buttonIcon = <ShieldCheck className="mr-2 h-3.5 w-3.5" />;
+
+  if (isApproved) {
+    return (
+      <Badge variant="outline" className="gap-1.5 border-success/30 bg-success/5 text-success">
+        <CheckCircle2 className="h-3.5 w-3.5" /> Verified
+      </Badge>
+    );
+  }
+  if (isPending) {
+    buttonLabel = "Under review";
+    buttonVariant = "secondary";
+    buttonDisabled = true;
+    buttonIcon = <Clock className="mr-2 h-3.5 w-3.5" />;
+  } else if (isRejected) {
+    buttonLabel = "Resubmit for verification";
+    buttonVariant = "default";
+  } else if (isInfoRequested) {
+    buttonLabel = "Resubmit with updated info";
+    buttonVariant = "default";
+  }
 
   async function handleSubmit() {
-    if (!confirm("Submit this property for verification? A verification officer will review it within 48 hours.")) return;
     setSubmitting(true);
     const result = await submitPropertyForVerification(propertyId);
     if (result.error) {
       toast.error("Failed to submit", { description: result.error });
     } else {
-      toast.success("Property submitted for verification", {
+      toast.success(isDraft ? "Property submitted for verification" : "Property resubmitted for verification", {
         description: "A verification officer will review within 48 hours.",
       });
+      setOpen(false);
       onSubmitted();
     }
     setSubmitting(false);
   }
 
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files) return;
+    for (const file of Array.from(files)) {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("propertyId", propertyId);
+      const res = await fetch("/api/uploads/verification-evidence", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (data.publicUrl || data.signedUrl) {
+        setUploadedFiles((prev) => [...prev, data.publicUrl ?? data.signedUrl]);
+      } else {
+        toast.error(`Failed to upload ${file.name}`, { description: data.error });
+      }
+    }
+  }
+
   return (
-    <Button size="sm" variant="default" onClick={handleSubmit} disabled={submitting}>
-      {submitting ? (
-        <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Submitting…</>
-      ) : (
-        <><ShieldCheck className="mr-2 h-3.5 w-3.5" /> Submit for verification</>
-      )}
-    </Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant={buttonVariant} disabled={buttonDisabled || submitting}>
+          {submitting ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : buttonIcon}
+          {buttonLabel}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {isDraft ? "Submit property for verification" : "Resubmit for verification"}
+          </DialogTitle>
+          <DialogDescription>
+            A verification officer will review your property within 48 hours. Upload your CAC certificate, government-issued ID, and utility bill below.
+          </DialogDescription>
+        </DialogHeader>
+
+        {/* Status-specific messages */}
+        {isRejected && (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-medium">Previous submission rejected</p>
+              <p className="text-xs mt-1">Review the rejection reason (if provided) and upload updated documents before resubmitting.</p>
+            </div>
+          </div>
+        )}
+        {isInfoRequested && (
+          <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning-foreground">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-medium">Additional information requested</p>
+              <p className="text-xs mt-1">The verification officer requested more information. Please upload the requested documents and resubmit.</p>
+            </div>
+          </div>
+        )}
+
+        {/* Document upload */}
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="verification-docs">Verification documents</Label>
+            <div className="rounded-lg border-2 border-dashed border-border p-4 text-center">
+              <Upload className="mx-auto h-8 w-8 text-muted-foreground" />
+              <p className="mt-2 text-sm text-muted-foreground">Click to upload CAC, ID, or utility bill</p>
+              <p className="text-xs text-muted-foreground">JPEG, PNG, or PDF — max 10MB each</p>
+              <input
+                id="verification-docs"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,application/pdf,image/webp"
+                onChange={handleFileUpload}
+                className="mt-2 text-xs"
+              />
+            </div>
+            {uploadedFiles.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {uploadedFiles.map((url, i) => (
+                  <li key={i} className="flex items-center gap-2 text-xs text-success">
+                    <CheckCircle2 className="h-3 w-3" /> Uploaded document {i + 1}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="verification-notes">Additional notes (optional)</Label>
+            <Textarea
+              id="verification-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+              placeholder="Add any context for the verification officer..."
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={handleSubmit} disabled={submitting}>
+            {submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting…</> : "Submit for verification"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

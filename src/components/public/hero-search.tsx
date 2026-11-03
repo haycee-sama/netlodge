@@ -101,8 +101,11 @@ export function HeroSearch({ className, variant = "banner" }: HeroSearchProps) {
             </SelectTrigger>
             <SelectContent>
               {universities.map((u: any) => (
-                <SelectItem key={u.id} value={u.id}>
-                  {u.short_name} — {u.name}
+                <SelectItem key={u.id} value={u.id} className="py-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{u.short_name}</span>
+                    <span className="text-xs text-muted-foreground line-clamp-1">{u.name}</span>
+                  </div>
                 </SelectItem>
               ))}
             </SelectContent>

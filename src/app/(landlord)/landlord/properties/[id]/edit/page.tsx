@@ -260,7 +260,7 @@ export default function EditPropertyPage() {
           {/* Map picker for coordinates */}
           <div className="space-y-1">
             <Label>Property location on map</Label>
-            <p className="text-xs text-muted-foreground">{latitude != null ? "Click the map to update the location." : "Location not set — click the map to set the property's exact location."}</p>
+            <p className="text-xs text-muted-foreground">{latitude != null ? "Click the map to update the location, or type the coordinates manually below." : "Location not set — click the map or enter coordinates manually below."}</p>
             <div className="overflow-hidden rounded-xl border border-border">
               <MapContainer
                 center={latitude != null && longitude != null ? [latitude, longitude] : [6.5157, 3.3898]}
@@ -277,10 +277,42 @@ export default function EditPropertyPage() {
                 )}
               </MapContainer>
             </div>
+            {/* Manual coordinate input — for cases where the landlord knows
+                the exact lat/lng or the map doesn't center on their area. */}
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="space-y-1">
+                <Label htmlFor="manual-lat" className="text-xs">Latitude</Label>
+                <Input
+                  id="manual-lat"
+                  type="number"
+                  step="any"
+                  value={latitude ?? ""}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setLatitude(v === "" ? null : parseFloat(v));
+                  }}
+                  placeholder="e.g. 6.5157"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="manual-lng" className="text-xs">Longitude</Label>
+                <Input
+                  id="manual-lng"
+                  type="number"
+                  step="any"
+                  value={longitude ?? ""}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setLongitude(v === "" ? null : parseFloat(v));
+                  }}
+                  placeholder="e.g. 3.3898"
+                />
+              </div>
+            </div>
             {latitude != null && longitude != null ? (
               <p className="text-xs text-success">✓ Location set: {latitude.toFixed(4)}, {longitude.toFixed(4)}</p>
             ) : (
-              <p className="text-xs text-muted-foreground">No location set — click the map to add one.</p>
+              <p className="text-xs text-muted-foreground">No location set — click the map or enter coordinates above.</p>
             )}
           </div>
           <div className="flex justify-end gap-2 pt-2">

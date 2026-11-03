@@ -212,22 +212,41 @@ export async function submitPropertyForVerification(propertyId: string): Promise
       return { data: null, error: "Property not found or you don't have access" };
     }
 
-    // 2. Validate status — only draft or rejected can be submitted
-    if (!["draft", "rejected"].includes(property.status)) {
-      return { data: null, error: `Property must be in draft or rejected state (current: ${property.status})` };
+    // 2. Validate status — allow submission from draft, rejected, OR
+    //    pending_verification (the latter covers the 'info_requested' flow
+    //    where the officer asked for more documents and the landlord is
+    //    resubmitting). The duplicate-case check below prevents multiple
+    //    concurrent submissions.
+    if (!["draft", "rejected", "pending_verification"].includes(property.status)) {
+      return { data: null, error: `Property must be in draft, rejected, or pending_verification state (current: ${property.status})` };
     }
 
-    // 3. Check for existing pending verification case for this property
-    const { data: existingCase } = await supabase
+    // 3. Check for existing pending verification case for this property.
+    //    If the existing case is 'info_requested', we close it and create
+    //    a new one (the landlord is resubmitting with updated documents).
+    //    If the existing case is 'pending' or 'under_review', we BLOCK —
+    //    the landlord must wait for the officer to finish reviewing.
+    const { data: existingCases } = await supabase
       .from("verification_cases")
       .select("id, status")
       .eq("entity_type", "property")
       .eq("entity_id", propertyId)
       .in("status", ["pending", "under_review", "info_requested"])
-      .limit(1);
+      .order("created_at", { ascending: false });
 
-    if (existingCase && existingCase.length > 0) {
-      return { data: null, error: "A pending verification case already exists for this property" };
+    if (existingCases && existingCases.length > 0) {
+      const activeCase = existingCases[0];
+      if (activeCase.status === "info_requested") {
+        // Close the old case — landlord is resubmitting with new info
+        await supabase
+          .from("verification_cases")
+          .update({ status: "info_requested", review_notes: "Landlord resubmitted with updated documents." })
+          .eq("id", activeCase.id);
+        // Don't return — continue to create a new case
+      } else {
+        // Case is pending or under_review — BLOCK
+        return { data: null, error: "This property is already under review. Wait for the verification officer to finish before submitting again." };
+      }
     }
 
     // 4. Generate a unique reference

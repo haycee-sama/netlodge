@@ -140,6 +140,8 @@ export type TranslationKey =
   | "nav.student.bookings"
   | "nav.student.dashboard"
   | "nav.student.findAccommodation"
+  | "nav.student.kyc"
+  | "nav.student.messages"
   | "nav.student.notifications"
   | "nav.student.payments"
   | "nav.student.profile"
@@ -1730,6 +1732,8 @@ const en: Translations = {
   "nav.manager.rooms": "Rooms",
   "nav.manager.settings": "Settings",
   "nav.student.bookings": "Bookings",
+    "nav.student.kyc": "Verification",
+    "nav.student.messages": "Messages",
   "nav.student.dashboard": "Dashboard",
   "nav.student.findAccommodation": "Find accommodation",
   "nav.student.notifications": "Notifications",
@@ -2637,6 +2641,8 @@ const ig: Translations = {
   "nav.manager.rooms": "Rooms",
   "nav.manager.settings": "Settings",
   "nav.student.bookings": "Bookings",
+    "nav.student.kyc": "Nnyocha",
+    "nav.student.messages": "Ozi",
   "nav.student.dashboard": "Dashboard",
   "nav.student.findAccommodation": "Find accommodation",
   "nav.student.notifications": "Notifications",
@@ -3544,6 +3550,8 @@ const yo: Translations = {
   "nav.manager.rooms": "Rooms",
   "nav.manager.settings": "Settings",
   "nav.student.bookings": "Bookings",
+    "nav.student.kyc": "Ìdánilẹ́kọ̀ọ́",
+    "nav.student.messages": "Àwọn ìfírọ́ṣẹ́",
   "nav.student.dashboard": "Dashboard",
   "nav.student.findAccommodation": "Find accommodation",
   "nav.student.notifications": "Notifications",
@@ -4451,6 +4459,8 @@ const ha: Translations = {
   "nav.manager.rooms": "Rooms",
   "nav.manager.settings": "Settings",
   "nav.student.bookings": "Bookings",
+    "nav.student.kyc": "Tabbatarwa",
+    "nav.student.messages": "Saƙonnin",
   "nav.student.dashboard": "Dashboard",
   "nav.student.findAccommodation": "Find accommodation",
   "nav.student.notifications": "Notifications",
