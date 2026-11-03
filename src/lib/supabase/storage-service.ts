@@ -70,11 +70,33 @@ async function createUserClient(request?: Request): Promise<SupabaseUserClient> 
   return (await createServerClient()) as unknown as SupabaseUserClient;
 }
 
-async function requireAuth(request?: Request): Promise<{ user: User; supabase: SupabaseUserClient } | ServiceResult<never>> {
+async function requireAuth(request?: Request): Promise<{ user: User; supabase: SupabaseUserClient; roles: string[] } | ServiceResult<never>> {
   const supabase = await createUserClient(request);
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return err("Not authenticated", 401);
-  return { user, supabase };
+
+  // Fetch the user's roles for authorization checks (private bucket access)
+  const { data: roleRows } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id);
+  const roles = (roleRows ?? []).map((r: any) => r.role as string);
+
+  return { user, supabase, roles };
+}
+
+// Roles allowed to view private bucket evidence.
+// verification-evidence: VOs + finance (for disputes) + super_admin
+// ticket-attachments: support staff + super_admin
+const PRIVATE_BUCKET_ROLES: Record<string, string[]> = {
+  "verification-evidence": ["verification_officer", "finance_admin", "super_admin"],
+  "ticket-attachments": ["support_staff", "super_admin"],
+};
+
+function canAccessPrivateBucket(bucket: string, roles: string[]): boolean {
+  const allowed = PRIVATE_BUCKET_ROLES[bucket];
+  if (!allowed) return false; // unknown private bucket → deny
+  return roles.some(r => allowed.includes(r));
 }
 
 // Re-export bucket config for routes that reference it (e.g. signed-url validation).
@@ -138,6 +160,7 @@ export async function getSignedUrl(
 ): Promise<ServiceResult<{ signedUrl: string }>> {
   const authResult = await requireAuth(request);
   if ("status" in authResult) return authResult;
+  const { roles } = authResult;
 
   const cfg = BUCKET_CONFIG[bucket];
   if (!cfg) return err(`Unknown bucket: ${bucket}`, 400);
@@ -153,7 +176,14 @@ export async function getSignedUrl(
     return ok({ signedUrl: url });
   }
 
-  // Private bucket — generate a signed URL with expiration
+  // Private bucket — verify the caller has an authorized role.
+  // This prevents IDOR: a student can't request signed URLs for
+  // another user's verification evidence or ticket attachments.
+  if (!canAccessPrivateBucket(bucket, roles)) {
+    return err("Forbidden: you do not have permission to view documents from this bucket", 403);
+  }
+
+  // Generate a signed URL with expiration
   const resourceType = cfg.resourceType === "raw" ? "raw" : "image";
   const signedUrl = cloudinarySignedUrl(path, resourceType, expiresIn);
   return ok({ signedUrl });
