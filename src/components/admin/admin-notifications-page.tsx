@@ -23,11 +23,11 @@ interface Notification {
 }
 
 const TYPE_ICON: Record<string, string> = {
-  booking_update: "📅",
-  payment_update: "💳",
-  verification_update: "✓",
-  message: "💬",
-  system: "🔔",
+  booking_update: "Bookings",
+  payment_update: "Payments",
+  verification_update: "",
+  message: "Messages",
+  system: "System",
   promotion: "🎉" };
 
 /**
@@ -124,7 +124,7 @@ export function AdminNotificationsPage({ roleLabel: _roleLabel }: { roleLabel: s
             <ul className="divide-y divide-border">
               {items.map((n) => (
                 <li key={n.id} className={`flex items-start gap-3 p-4 ${!n.read ? "bg-primary/5" : ""}`}>
-                  <span className="mt-0.5 text-lg" aria-hidden>{TYPE_ICON[n.type] ?? "🔔"}</span>
+                  <span className="mt-0.5 text-xs font-medium" aria-hidden>{TYPE_ICON[n.type] ?? "System"}</span>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2">
                       <p className={`text-sm ${!n.read ? "font-semibold" : "font-medium"}`}>{n.title}</p>

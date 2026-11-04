@@ -29,12 +29,12 @@ interface NotificationItem {
 }
 
 const TYPE_ICON: Record<string, string> = {
-  booking_update: "📅",
-  payment_update: "💳",
-  verification_update: "✓",
-  message: "💬",
-  system: "🔔",
-  promotion: "🎉",
+  booking_update: "Bookings",
+  payment_update: "Payments",
+  verification_update: "",
+  message: "Messages",
+  system: "System",
+  promotion: "Promotions",
 };
 
 export function NotificationBell({ notificationsHref }: { notificationsHref: string }) {
@@ -199,7 +199,7 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
                 {n.href ? (
                   <Link href={n.href}>
                     <div className="flex w-full items-start gap-2">
-                      <span className="mt-0.5 text-base" aria-hidden>{TYPE_ICON[n.type] ?? "🔔"}</span>
+                      <span className="mt-0.5 text-base" aria-hidden>{TYPE_ICON[n.type] ?? "System"}</span>
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-1.5">
                           <p className={cn("text-xs", !n.read && "font-semibold")}>{n.title}</p>
@@ -213,7 +213,7 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
                 ) : (
                   <div>
                     <div className="flex w-full items-start gap-2">
-                      <span className="mt-0.5 text-base" aria-hidden>{TYPE_ICON[n.type] ?? "🔔"}</span>
+                      <span className="mt-0.5 text-base" aria-hidden>{TYPE_ICON[n.type] ?? "System"}</span>
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-1.5">
                           <p className={cn("text-xs", !n.read && "font-semibold")}>{n.title}</p>

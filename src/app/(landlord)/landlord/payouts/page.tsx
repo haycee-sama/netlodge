@@ -94,7 +94,7 @@ export default function LandlordPayoutsPage() {
       if (!res.ok) {
         setBankMsg(data.error || "Verification failed");
       } else {
-        setBankMsg("✅ Bank account verified — ready for payouts.");
+        setBankMsg("Bank account verified — ready for payouts.");
         setBankAccounts(prev => prev.map(a => a.id === bankAccountId ? { ...a, is_verified: true, paystack_resolved_name: data.resolvedName } : a));
       }
     } catch {
@@ -130,7 +130,7 @@ export default function LandlordPayoutsPage() {
       if (!res.ok) {
         setBankMsg(data.error || "Failed to save bank details");
       } else {
-        setBankMsg("✅ Bank details saved! Paystack transfer recipient created.");
+        setBankMsg("Bank details saved! Paystack transfer recipient created.");
         setAccountName(""); setAccountNumber(""); setBankCode("");
         // Refresh bank accounts — add the new one, deactivate old ones
         setBankAccounts(prev => {
@@ -238,7 +238,7 @@ export default function LandlordPayoutsPage() {
               </Select>
             </div>
             {bankMsg && (
-              <p className={`text-sm ${bankMsg.startsWith("✅") ? "text-success" : "text-destructive"}`}>{bankMsg}</p>
+              <p className={`text-sm ${bankMsg.startsWith("") ? "text-success" : "text-destructive"}`}>{bankMsg}</p>
             )}
             <Button onClick={handleSaveBank} disabled={savingBank || !accountName.trim() || !accountNumber.trim() || !bankCode}>
               {savingBank ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</> : <><Save className="mr-2 h-4 w-4" /> Save bank details</>}

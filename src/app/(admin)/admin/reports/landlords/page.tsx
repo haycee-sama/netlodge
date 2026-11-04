@@ -191,7 +191,7 @@ export default function LandlordPerformancePage() {
                           <TableCell className="text-right font-mono text-xs">{formatNgn(l.total_revenue_kobo)}</TableCell>
                           <TableCell className="text-right">
                             {l.avg_rating !== null ? (
-                              <span className="text-xs">⭐ {l.avg_rating}</span>
+                              <span className="text-xs">{l.avg_rating}</span>
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>
                             )}

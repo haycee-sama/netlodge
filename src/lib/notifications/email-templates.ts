@@ -326,7 +326,7 @@ export function verificationResultEmail(params: {
   notes?: string;
 }): string {
   return emailShell({
-    title: params.approved ? "Property Verified ✓" : "Verification Update",
+    title: params.approved ? "Property Verified " : "Verification Update",
     greeting: `Hi ${params.recipientName},`,
     bodyHtml: `
       <p style="margin:0 0 16px;">Your property <strong>${escapeHtml(params.propertyName)}</strong> has been ${params.approved ? "verified and is now publicly listed" : "reviewed and requires attention"}.</p>

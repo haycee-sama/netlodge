@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
         testResponse: testReply,
         baseUrl,
         model: workingModel,
-        message: `✅ Chat widget AI is working! Model: ${workingModel}, endpoint: ${baseUrl}. Set ZAI_MODEL=${workingModel} in Vercel env vars to lock it in.`,
+        message: `Chat widget AI is working! Model: ${workingModel}, endpoint: ${baseUrl}. Set ZAI_MODEL=${workingModel} in Vercel env vars to lock it in.`,
       });
     }
 
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
       baseUrl,
       triedModels: modelNames,
       errors,
-      message: `❌ Tried ${modelNames.length} models at ${baseUrl}. All failed. Errors: ${errors.join(" | ")}`,
+      message: `Tried ${modelNames.length} models at ${baseUrl}. All failed. Errors: ${errors.join(" | ")}`,
     });
   }
 
@@ -83,12 +83,12 @@ export async function GET(request: NextRequest) {
   try {
     const ZAI = (await import("z-ai-web-dev-sdk")).default;
     await ZAI.create();
-    return NextResponse.json({ configured: true, source: "config-file", message: "✅ Configured via .z-ai-config file (local dev only)." });
+    return NextResponse.json({ configured: true, source: "config-file", message: "Configured via .z-ai-config file (local dev only)." });
   } catch {
     return NextResponse.json({
       configured: false,
       source: "none",
-      message: "❌ Set ZAI_API_KEY in Vercel env vars.",
+      message: "Set ZAI_API_KEY in Vercel env vars.",
     });
   }
 }

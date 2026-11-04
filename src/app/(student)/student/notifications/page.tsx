@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, BellOff, Check, CheckCheck, Loader2, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Bell, BellOff, Check, CheckCheck, Loader2, Search, ChevronLeft, ChevronRight, CalendarCheck, CreditCard, BadgeCheck, MessageSquare, Gift } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,9 +20,9 @@ interface Notification {
   href: string | null; read: boolean; created_at: string;
 }
 
-const TYPE_ICON: Record<string, string> = {
-  booking_update: "📅", payment_update: "💳", verification_update: "✓",
-  message: "💬", system: "🔔", promotion: "🎉",
+const TYPE_ICON: Record<string, React.ReactNode> = {
+  booking_update: <CalendarCheck className="h-4 w-4" />, payment_update: <CreditCard className="h-4 w-4" />, verification_update: <BadgeCheck className="h-4 w-4" />,
+  message: <MessageSquare className="h-4 w-4" />, system: <Bell className="h-4 w-4" />, promotion: <Gift className="h-4 w-4" />,
 };
 
 const PAGE_SIZE = 20;
@@ -41,7 +41,10 @@ export default function StudentNotificationsPage() {
   const [page, setPage] = React.useState(1);
 
   const fetchNotifications = React.useCallback(async () => {
-    if (!isSupabaseAuth) { setLoading(false); return; }
+    
+  React.useEffect(() => { setPage(1); }, [q, typeFilter, readFilter]);
+
+if (!isSupabaseAuth) { setLoading(false); return; }
     setLoading(true); setError(null);
     try {
       const res = await fetch("/api/student/notifications", { credentials: "include" });
@@ -83,7 +86,7 @@ export default function StudentNotificationsPage() {
 
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  React.useEffect(() => { setPage(1); }, [q, typeFilter, readFilter]);
+  
 
   if (!isSupabaseAuth) return <div className="mx-auto max-w-3xl space-y-6"><PageHeader eyebrow={t("common.notifications.eyebrow")} title={t("common.notifications.title")} /><Card><CardContent className="p-6 text-center text-sm text-muted-foreground">{t("common.notifications.signInPrompt")}</CardContent></Card></div>;
 
@@ -131,7 +134,7 @@ export default function StudentNotificationsPage() {
               <ul className="divide-y divide-border">
                 {paged.map((n) => (
                   <li key={n.id} className={`flex items-start gap-3 p-4 ${!n.read ? "bg-primary/5" : ""}`}>
-                    <span className="mt-0.5 text-lg" aria-hidden>{TYPE_ICON[n.type] ?? "🔔"}</span>
+                    <span className="mt-0.5" aria-hidden>{TYPE_ICON[n.type] ?? <Bell className="h-4 w-4" />}</span>
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2">
                         <p className={`text-sm ${!n.read ? "font-semibold" : "font-medium"}`}>{n.title}</p>

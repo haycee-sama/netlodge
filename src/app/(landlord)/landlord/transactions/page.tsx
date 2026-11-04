@@ -34,7 +34,10 @@ export default function LandlordTransactionsPage() {
   const [page, setPage] = React.useState(1);
 
   React.useEffect(() => {
-    if (!isSupabaseAuth) { setLoading(false); return; }
+    
+  React.useEffect(() => { setPage(1); }, [q, statusFilter, sort]);
+
+if (!isSupabaseAuth) { setLoading(false); return; }
     fetchLandlordPayments().then((res) => {
       if (res.error) setError(res.error);
       else if (res.data) setPayments(res.data);
@@ -70,7 +73,7 @@ export default function LandlordTransactionsPage() {
 
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  React.useEffect(() => { setPage(1); }, [q, statusFilter, sort]);
+  
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

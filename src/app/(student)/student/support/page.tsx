@@ -75,7 +75,10 @@ export default function StudentSupportPage() {
   const isSupabaseAuth = session?.authenticated === true;
 
   const fetchTickets = React.useCallback(async () => {
-    if (!isSupabaseAuth) { setLoading(false); return; }
+    
+  React.useEffect(() => { setPage(1); }, [q, statusFilter, categoryFilter]);
+
+if (!isSupabaseAuth) { setLoading(false); return; }
     setLoading(true); setError(null);
     try {
       const res = await fetch("/api/student/support/tickets", { credentials: "include" });
@@ -112,7 +115,7 @@ export default function StudentSupportPage() {
   });
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  React.useEffect(() => { setPage(1); }, [q, statusFilter, categoryFilter]);
+  
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">

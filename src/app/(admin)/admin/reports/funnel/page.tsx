@@ -170,16 +170,16 @@ export default function FunnelDashboardPage() {
             </CardHeader>
             <CardContent className="space-y-2 text-sm text-muted-foreground">
               {data.overallConversionRate > 8 && (
-                <p>✅ Conversion rate is above 8% — healthy for a Nigerian marketplace.</p>
+                <p>Conversion rate is above 8% — healthy for a Nigerian marketplace.</p>
               )}
               {data.overallConversionRate < 5 && data.totalAtTop > 100 && (
-                <p>⚠️ Conversion rate is below 5%. Review the funnel stages for the biggest drop-off.</p>
+                <p>Conversion rate is below 5%. Review the funnel stages for the biggest drop-off.</p>
               )}
               {data.totalAtTop < 100 && (
-                <p>ℹ️ Low traffic — funnel data may not be statistically significant yet.</p>
+                <p>Low traffic — funnel data may not be statistically significant yet.</p>
               )}
               {data.stages.find(s => s.stage === "hold placed" && s.count === 0) && (
-                <p>⚠️ No holds placed in this period. Check that the booking flow is working.</p>
+                <p>No holds placed in this period. Check that the booking flow is working.</p>
               )}
             </CardContent>
           </Card>

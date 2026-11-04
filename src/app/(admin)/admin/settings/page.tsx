@@ -278,7 +278,7 @@ export default function AdminSettingsPage() {
                   <p className="text-xs italic text-muted-foreground">Reason: {c.reason}</p>
                   {c.requires_dual_approval && (
                     <p className="text-xs text-warning-foreground">
-                      ⚠ This is a high-impact change — a DIFFERENT super_admin must approve it.
+                      This is a high-impact change — a DIFFERENT super_admin must approve it.
                     </p>
                   )}
                   <div className="flex gap-2 pt-1">
@@ -385,7 +385,7 @@ export default function AdminSettingsPage() {
                   Change <span className="font-mono">{editTarget.key}</span> ({editTarget.label}).
                   {editTarget.requires_reauth && (
                     <span className="block mt-2 text-warning-foreground">
-                      ⚠ High-impact change — a DIFFERENT super_admin must approve this before it's applied.
+                      High-impact change — a DIFFERENT super_admin must approve this before it's applied.
                     </span>
                   )}
                 </>

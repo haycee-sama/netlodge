@@ -350,7 +350,7 @@ export default function EditPropertyPage() {
               </div>
             </div>
             {latitude != null && longitude != null ? (
-              <p className="text-xs text-success">✓ Location set: {latitude.toFixed(4)}, {longitude.toFixed(4)}</p>
+              <p className="text-xs text-success">Location set: {latitude.toFixed(4)}, {longitude.toFixed(4)}</p>
             ) : (
               <p className="text-xs text-muted-foreground">No location set — click the map or enter coordinates above.</p>
             )}

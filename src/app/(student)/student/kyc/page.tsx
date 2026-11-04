@@ -336,7 +336,7 @@ export default function StudentKycPage() {
                 "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
               }
             >
-              <ShieldCheck className="h-3 w-3" aria-hidden /> KYC verified ✓
+              <ShieldCheck className="h-3 w-3" aria-hidden /> KYC verified 
             </Badge>
           ) : null
         }

@@ -34,7 +34,10 @@ export default function StudentPaymentsPage() {
   const PAGE_SIZE = 10;
 
   React.useEffect(() => {
-    if (!isSupabaseAuth) {
+    
+  React.useEffect(() => { setPage(1); }, [q, statusFilter, sort]);
+
+if (!isSupabaseAuth) {
       setLoading(false);
       return;
     }
@@ -84,7 +87,7 @@ export default function StudentPaymentsPage() {
 
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  React.useEffect(() => { setPage(1); }, [q, statusFilter, sort]);
+  
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">

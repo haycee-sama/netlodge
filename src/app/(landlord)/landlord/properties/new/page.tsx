@@ -382,7 +382,7 @@ export default function NewPropertyPage() {
                   </MapContainer>
                 </div>
                 {latitude != null && longitude != null ? (
-                  <p className="text-xs text-success">✓ Location set: {latitude.toFixed(4)}, {longitude.toFixed(4)}</p>
+                  <p className="text-xs text-success">Location set: {latitude.toFixed(4)}, {longitude.toFixed(4)}</p>
                 ) : (
                   <p className="text-xs text-muted-foreground">No location set yet — click the map to add one.</p>
                 )}
@@ -486,7 +486,7 @@ export default function NewPropertyPage() {
                   onChange={(e) => setCacFile(e.target.files?.[0] ?? null)}
                   className="block w-full text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
                 />
-                {cacFile && <p className="text-xs text-success">✓ {cacFile.name}</p>}
+                {cacFile && <p className="text-xs text-success">{cacFile.name}</p>}
               </div>
 
               <div className="space-y-2">
@@ -498,7 +498,7 @@ export default function NewPropertyPage() {
                   onChange={(e) => setIdFile(e.target.files?.[0] ?? null)}
                   className="block w-full text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
                 />
-                {idFile && <p className="text-xs text-success">✓ {idFile.name}</p>}
+                {idFile && <p className="text-xs text-success">{idFile.name}</p>}
               </div>
 
               <div className="space-y-2">
@@ -510,7 +510,7 @@ export default function NewPropertyPage() {
                   onChange={(e) => setUtilityFile(e.target.files?.[0] ?? null)}
                   className="block w-full text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
                 />
-                {utilityFile && <p className="text-xs text-success">✓ {utilityFile.name}</p>}
+                {utilityFile && <p className="text-xs text-success">{utilityFile.name}</p>}
               </div>
             </div>
 
@@ -546,9 +546,9 @@ export default function NewPropertyPage() {
               <div className="sm:col-span-2">
                 <dt className="text-xs uppercase text-muted-foreground">Verification documents</dt>
                 <dd className="mt-1 space-y-1">
-                  <p className="text-xs text-success">✓ CAC Certificate: {cacFile?.name}</p>
-                  <p className="text-xs text-success">✓ Government ID: {idFile?.name}</p>
-                  <p className="text-xs text-success">✓ Utility bill: {utilityFile?.name}</p>
+                  <p className="text-xs text-success">CAC Certificate: {cacFile?.name}</p>
+                  <p className="text-xs text-success">Government ID: {idFile?.name}</p>
+                  <p className="text-xs text-success">Utility bill: {utilityFile?.name}</p>
                 </dd>
               </div>
             </dl>

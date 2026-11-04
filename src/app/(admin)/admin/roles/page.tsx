@@ -48,7 +48,7 @@ export default function AdminRolesPage() {
                     {USER_ROLES.map((r) => (
                       <td key={r} className="px-3 py-2 text-center">
                         {can(r, action) ? (
-                          <Badge variant="outline" className="border-success/30 bg-success/10 text-success">✓</Badge>
+                          <Badge variant="outline" className="border-success/30 bg-success/10 text-success"></Badge>
                         ) : (
                           <span className="text-muted-foreground/40">—</span>
                         )}

@@ -457,18 +457,40 @@ export async function approvePayout(
   if ("status" in authResult) return authResult;
   const { supabase } = authResult;
 
-  // Phase 2A: block payouts to unverified bank accounts
+  // Fetch payout details
   const { data: payoutRow } = await supabase
     .from("payouts")
     .select("id, reference, landlord_id, net_kobo, status, eligibility_flags")
     .eq("id", payoutId).single();
   if (!payoutRow) return err("Payout not found", 404);
   const flags: string[] = (payoutRow as any).eligibility_flags ?? [];
-  if (flags.includes("missing_bank_account")) {
-    return err("Cannot approve: landlord has no bank account on file.", 400);
+
+  // Phase 2A: re-check bank account at approval time (not just stored flags)
+  // The eligibility_flags were set at payout creation time. The landlord may
+  // have added/verified a bank account since then. Re-query to get current state.
+  const { data: currentBankAccount } = await supabase
+    .from("landlord_bank_accounts")
+    .select("id, is_verified, is_active, paystack_recipient_code")
+    .eq("landlord_id", payoutRow.landlord_id)
+    .eq("is_active", true)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const hasActiveBankAccount = !!currentBankAccount;
+  const isVerified = currentBankAccount?.is_verified ?? false;
+
+  if (!hasActiveBankAccount) {
+    return err("Cannot approve: landlord has no active bank account on file. The landlord needs to add bank details before this payout can be approved.", 400);
   }
-  if (flags.includes("unverified_bank_account")) {
-    return err("Cannot approve: landlord's bank account is not verified.", 400);
+  if (!isVerified) {
+    return err("Cannot approve: landlord's bank account is not verified. The landlord needs to verify their account before this payout can be approved.", 400);
+  }
+
+  // Clear stale eligibility flags if the bank account is now valid
+  if (flags.includes("missing_bank_account") || flags.includes("unverified_bank_account")) {
+    const updatedFlags = flags.filter(f => f !== "missing_bank_account" && f !== "unverified_bank_account");
+    await supabase.from("payouts").update({ eligibility_flags: updatedFlags }).eq("id", payoutId);
   }
 
   const { data, error } = await supabase.rpc("approve_payout", {
