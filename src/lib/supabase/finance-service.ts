@@ -96,7 +96,7 @@ export interface PaymentRow {
 }
 
 export async function fetchPayments(
-  filters: { status?: string; q?: string; page?: number; pageSize?: number },
+  filters: { status?: string; q?: string; page?: number; pageSize?: number; from?: string; to?: string; sort?: { column: string; direction: "asc" | "desc" } },
   request?: Request,
 ): Promise<ServiceResult<{ items: PaymentRow[]; total: number }>> {
   const authResult = await requireRole(["finance_admin", "super_admin"], request);
@@ -114,7 +114,11 @@ export async function fetchPayments(
 
   if (filters.status && filters.status !== "all") query = query.eq("status", filters.status);
   if (filters.q) query = query.or(`reference.ilike.%${filters.q}%,gateway_reference.ilike.%${filters.q}%`);
-  query = query.order("initiated_at", { ascending: false }).range(from, to);
+  if (filters.from) query = query.gte("initiated_at", filters.from);
+  if (filters.to) query = query.lte("initiated_at", filters.to);
+  const sortCol = filters.sort?.column ?? "initiated_at";
+  const sortAsc = filters.sort?.direction === "asc";
+  query = query.order(sortCol, { ascending: sortAsc }).range(from, to);
 
   const { data, error, count } = await query;
   if (error) return err(sanitizeMessage(error.message), 500);

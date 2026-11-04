@@ -424,6 +424,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
           { href: "/admin/finance/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.financeAdmin.payouts" },
           { href: "/admin/finance/bank-accounts", label: "Bank accounts", icon: "Building", tKey: "nav.financeAdmin.bankAccounts" },
           { href: "/admin/finance/commissions", label: "Commissions", icon: "Percent", tKey: "nav.financeAdmin.commissions" },
+          { href: "/admin/finance/commissions/list", label: "Commission list", icon: "List", tKey: "nav.financeAdmin.commissionList" },
         ]},
         { label: "Controls", tKey: "nav.group.trustSystem", items: [
           { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale", tKey: "nav.financeAdmin.reconciliation" },
@@ -484,6 +485,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
           { href: "/admin/finance/disputes", label: "Disputes", icon: "AlertTriangle", tKey: "nav.financeAdmin.disputes" },
           { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale", tKey: "nav.financeAdmin.reconciliation" },
           { href: "/admin/finance/commissions", label: "Commissions", icon: "Percent", tKey: "nav.financeAdmin.commissions" },
+          { href: "/admin/finance/commissions/list", label: "Commission list", icon: "List", tKey: "nav.financeAdmin.commissionList" },
           { href: "/admin/finance/reports", label: "Reports", icon: "BarChart3", tKey: "nav.financeAdmin.reports" },
           { href: "/admin/finance/audit", label: "Audit trail", icon: "ScrollText", tKey: "nav.financeAdmin.auditTrail" },
         ]},

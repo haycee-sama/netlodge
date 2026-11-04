@@ -99,6 +99,7 @@ export type TranslationKey =
   | "nav.agent.settings"
   | "nav.financeAdmin.auditTrail"
   | "nav.financeAdmin.bankAccounts"
+  | "nav.financeAdmin.commissionList"
   | "nav.financeAdmin.commissions"
   | "nav.financeAdmin.disputes"
   | "nav.financeAdmin.journal"
@@ -1697,6 +1698,7 @@ const en: Translations = {
   "nav.agent.settings": "Settings",
   "nav.financeAdmin.auditTrail": "Audit trail",
   "nav.financeAdmin.commissions": "Commissions",
+  "nav.financeAdmin.commissionList": "Commission list",
   "nav.financeAdmin.disputes": "Disputes",
   "nav.financeAdmin.journal": "Journal",
   "nav.financeAdmin.modifications": "Modifications",
@@ -2610,6 +2612,7 @@ const ig: Translations = {
   "nav.agent.settings": "Settings",
   "nav.financeAdmin.auditTrail": "Audit trail",
   "nav.financeAdmin.commissions": "Commissions",
+  "nav.financeAdmin.commissionList": "Commission list",
   "nav.financeAdmin.disputes": "Disputes",
   "nav.financeAdmin.journal": "Journal",
   "nav.financeAdmin.modifications": "Modifications",
@@ -3523,6 +3526,7 @@ const yo: Translations = {
   "nav.agent.settings": "Settings",
   "nav.financeAdmin.auditTrail": "Audit trail",
   "nav.financeAdmin.commissions": "Commissions",
+  "nav.financeAdmin.commissionList": "Commission list",
   "nav.financeAdmin.disputes": "Disputes",
   "nav.financeAdmin.journal": "Journal",
   "nav.financeAdmin.modifications": "Modifications",
@@ -4436,6 +4440,7 @@ const ha: Translations = {
   "nav.agent.settings": "Settings",
   "nav.financeAdmin.auditTrail": "Audit trail",
   "nav.financeAdmin.commissions": "Commissions",
+  "nav.financeAdmin.commissionList": "Commission list",
   "nav.financeAdmin.disputes": "Disputes",
   "nav.financeAdmin.journal": "Journal",
   "nav.financeAdmin.modifications": "Modifications",

@@ -199,6 +199,34 @@ export default function FinancePayoutDetailPage() {
           </CardContent>
         </Card>
 
+        {/* Payout approvals (two-person approval audit) */}
+        <Card>
+          <CardContent className="p-0">
+            <p className="p-4 text-sm font-medium">Approval history</p>
+            <div className="px-4 pb-6 space-y-3">
+              {payout.approved_at ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <Badge variant="outline" className="text-success">Approved</Badge>
+                  <span className="text-muted-foreground">at {formatDateTime(payout.approved_at)}</span>
+                  {payout.approved_by && <span className="text-muted-foreground">by {payout.approved_by}</span>}
+                </div>
+              ) : payout.rejection_reason ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <Badge variant="outline" className="text-destructive">Rejected</Badge>
+                  <span className="text-muted-foreground">{payout.rejection_reason}</span>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">No approval action taken yet. Payouts of ₦1,000,000+ require two-person approval.</p>
+              )}
+              {payout.eligibility_flags.length > 0 && (
+                <div className="rounded-md bg-warning/5 p-2 text-xs text-warning-foreground">
+                  Eligibility flags: {payout.eligibility_flags.join(", ")}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardContent className="p-0">
             <p className="p-4 text-sm font-medium">Audit trail</p>

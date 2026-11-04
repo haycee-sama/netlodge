@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Building2, Plus, Loader2, Search, Eye, Pencil, DoorOpen, Layers, Lock } from "lucide-react";
+import { Building2, Plus, Loader2, Search, Eye, Pencil, DoorOpen, Layers, Lock, ChevronLeft, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { PropertyStatusBadge, VerificationBadge } from "@/components/shared/status-badges";
 import { SafeImage } from "@/components/shared/safe-image";
@@ -23,6 +24,10 @@ export default function LandlordPropertiesPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [q, setQ] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState("all");
+  const [sort, setSort] = React.useState("name_asc");
+  const [page, setPage] = React.useState(1);
+  const PAGE_SIZE = 9;
   const isSupabaseAuth = session?.authenticated === true;
 
   React.useEffect(() => {
@@ -34,9 +39,33 @@ export default function LandlordPropertiesPage() {
     });
   }, [isSupabaseAuth]);
 
-  const filtered = q
-    ? properties.filter((p) => `${p.name} ${p.public_address_line} ${p.city}`.toLowerCase().includes(q.toLowerCase()))
-    : properties;
+  const filtered = React.useMemo(() => {
+    let result = [...properties];
+    if (q) {
+      const ql = q.toLowerCase();
+      result = result.filter(p => `${p.name} ${p.public_address_line} ${p.city}`.toLowerCase().includes(ql));
+    }
+    if (statusFilter !== "all") {
+      if (statusFilter === "verified") result = result.filter(p => p.status === "verified");
+      else if (statusFilter === "draft") result = result.filter(p => p.status === "draft");
+      else if (statusFilter === "approved") result = result.filter(p => p.verification_status === "approved");
+      else if (statusFilter === "pending") result = result.filter(p => ["pending", "under_review"].includes(p.verification_status));
+      else if (statusFilter === "rejected") result = result.filter(p => p.verification_status === "rejected");
+    }
+    result.sort((a, b) => {
+      if (sort === "units_desc") return (b.total_units ?? 0) - (a.total_units ?? 0);
+      if (sort === "occupancy_desc") {
+        const ao = (a: any) => a.total_units > 0 ? Math.round(((a.occupied_units ?? 0) / a.total_units) * 100) : 0;
+        return ao(b) - ao(a);
+      }
+      return (a.name ?? "").localeCompare(b.name ?? "");
+    });
+    return result;
+  }, [properties, q, statusFilter, sort]);
+
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  React.useEffect(() => { setPage(1); }, [q, statusFilter, sort]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
@@ -68,14 +97,37 @@ export default function LandlordPropertiesPage() {
         />
       ) : (
         <>
-          <div className="relative max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input type="search" placeholder={t("landlord.properties.searchPlaceholder")} className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1 max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input type="search" placeholder={t("landlord.properties.searchPlaceholder")} className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All properties</SelectItem>
+                <SelectItem value="verified">Verified</SelectItem>
+                <SelectItem value="draft">Draft</SelectItem>
+                <SelectItem value="approved">Approved</SelectItem>
+                <SelectItem value="pending">Pending review</SelectItem>
+                <SelectItem value="rejected">Rejected</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={sort} onValueChange={setSort}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name_asc">Sort: Name A-Z</SelectItem>
+                <SelectItem value="units_desc">Sort: Most units</SelectItem>
+                <SelectItem value="occupancy_desc">Sort: Highest occupancy</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
-          {/* Property cards grid */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((p) => {
+          {paged.length === 0 ? (
+            <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No properties match your filters.</CardContent></Card>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {paged.map((p) => {
               const totalUnits = p.total_units ?? 0;
               const availableUnits = p.available_units ?? 0;
               const occupiedUnits = p.occupied_units ?? 0;
@@ -184,7 +236,20 @@ export default function LandlordPropertiesPage() {
                 </Card>
               );
             })}
-          </div>
+            </div>
+          )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}</p>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="mr-1 h-3.5 w-3.5" /> Prev</Button>
+                <span className="flex items-center px-2 text-sm">{page} / {totalPages}</span>
+                <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Next <ChevronRight className="ml-1 h-3.5 w-3.5" /></Button>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

@@ -4,6 +4,12 @@ import * as React from "react";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Plus, AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DisputeStatusBadge } from "@/components/shared/status-badges";
@@ -76,8 +82,11 @@ export default function FinanceDisputesPage() {
       <AdminPageHeader
         eyebrow="Finance operations"
         title="Disputes"
-        description="Read-only list of disputes raised against bookings. Review and resolve disputes. Click a dispute to view details and transition its state (open investigation, request evidence, resolve, escalate, or close). Refunds and support tickets are tracked separately."
+        description="Review and resolve disputes raised against bookings. Click a dispute to view details and transition its state (open investigation, request evidence, resolve, escalate, or close)."
         breadcrumbs={[{ label: "Finance Admin", href: "/admin/finance" }, { label: "Disputes" }]}
+        actions={
+          <CreateDisputeButton onCreated={fetchPage} />
+        }
       />
 
       <Card>
@@ -171,5 +180,76 @@ export default function FinanceDisputesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function CreateDisputeButton({ onCreated }: { onCreated: () => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [bookingId, setBookingId] = React.useState("");
+  const [subject, setSubject] = React.useState("");
+  const [description, setDescription] = React.useState("");
+  const [submitting, setSubmitting] = React.useState(false);
+
+  async function handleCreate() {
+    if (!bookingId.trim() || !subject.trim() || description.trim().length < 20) {
+      toast.error("Booking ID, subject, and description (min 20 chars) are required");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/finance/disputes/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ bookingId: bookingId.trim(), subject: subject.trim(), description: description.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error("Failed to create dispute", { description: data.error });
+      } else {
+        toast.success("Dispute created", { description: "The dispute has been filed and is now in 'open' state." });
+        setOpen(false);
+        setBookingId(""); setSubject(""); setDescription("");
+        onCreated();
+      }
+    } catch (e) {
+      toast.error("Failed to create dispute", { description: sanitizeError(e) });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm"><Plus className="mr-2 h-4 w-4" /> New dispute</Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Create dispute</DialogTitle>
+          <DialogDescription>File a dispute against a booking. The dispute starts in 'open' state.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          <div className="space-y-1">
+            <Label htmlFor="dispute-booking">Booking ID</Label>
+            <Input id="dispute-booking" placeholder="UUID of the booking" value={bookingId} onChange={(e) => setBookingId(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="dispute-subject">Subject</Label>
+            <Input id="dispute-subject" placeholder="Brief subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="dispute-desc">Description (min 20 chars)</Label>
+            <Textarea id="dispute-desc" rows={3} placeholder="Describe the dispute in detail…" value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={handleCreate} disabled={submitting}>
+            {submitting ? "Creating…" : "Create dispute"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
