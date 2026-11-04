@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Building2, DoorOpen, Layers, Home, Loader2, Edit2, Settings, Plus, ShieldCheck, Upload, AlertCircle, CheckCircle2, Clock } from "lucide-react";
+import { ArrowLeft, Building2, DoorOpen, Layers, Home, Loader2, Edit2, Settings, Plus, ShieldCheck, Upload, AlertCircle, CheckCircle2, Clock, Lock } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -96,6 +97,11 @@ export default function LandlordPropertyDetailPage() {
         <PropertyStatusBadge status={property.status} />
         <VerificationBadge status={property.verification_status} />
         <Badge variant="outline" className="capitalize">{property.type?.replace(/_/g, " ")}</Badge>
+        {property.structure_locked && (
+          <Badge variant="outline" className="border-warning/30 bg-warning/10 text-warning">
+            <Lock className="mr-1 h-3 w-3" /> Structure locked
+          </Badge>
+        )}
 
         {/* Submit for verification — always shown, adapts to status */}
         <SubmitVerificationButton
@@ -105,6 +111,16 @@ export default function LandlordPropertyDetailPage() {
           onSubmitted={fetchData}
         />
       </div>
+
+      {/* Structure lock banner */}
+      {property.structure_locked && (
+        <Alert className="border-warning/30 bg-warning/5">
+          <Lock className="h-4 w-4 text-warning" aria-hidden />
+          <AlertDescription className="text-sm">
+            <strong>Structure locked by verification.</strong> Floors and rooms cannot be added or removed while the property is locked. Contact support to request changes.
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total units" value={property.total_units} icon={<DoorOpen className="h-4 w-4" aria-hidden />} />

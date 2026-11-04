@@ -2,17 +2,18 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Building2, Plus, Loader2, Search } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Building2, Plus, Loader2, Search, Eye, Pencil, DoorOpen, Layers, Lock } from "lucide-react";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { PropertyStatusBadge, VerificationBadge } from "@/components/shared/status-badges";
+import { SafeImage } from "@/components/shared/safe-image";
 import { Price } from "@/components/shared/price";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/context";
 import { fetchLandlordProperties } from "@/lib/supabase/landlord-service";
-import { formatNgn } from "@/lib/utils/format";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function LandlordPropertiesPage() {
@@ -71,32 +72,119 @@ export default function LandlordPropertiesPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input type="search" placeholder={t("landlord.properties.searchPlaceholder")} className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          <Card>
-            <CardContent className="p-0">
-              <ul className="divide-y divide-border">
-                {filtered.map((p) => (
-                  <li key={p.id}>
-                    <Link href={`/landlord/properties/${p.id}`} className="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-medium">{p.name}</p>
-                          <PropertyStatusBadge status={p.status} />
-                          <VerificationBadge status={p.verification_status} />
+
+          {/* Property cards grid */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((p) => {
+              const totalUnits = p.total_units ?? 0;
+              const availableUnits = p.available_units ?? 0;
+              const occupiedUnits = p.occupied_units ?? 0;
+              const occupancyPct = totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0;
+              const coverImage = p.property_images?.[0];
+
+              return (
+                <Card key={p.id} className="group overflow-hidden p-0 transition-all hover:shadow-lg hover:-translate-y-0.5">
+                  {/* Cover image */}
+                  <Link href={`/landlord/properties/${p.id}`} className="block">
+                    <div className="relative aspect-[16/10] overflow-hidden bg-muted">
+                      {coverImage?.public_url ? (
+                        <SafeImage
+                          src={coverImage.public_url}
+                          alt={coverImage.alt_text || p.name}
+                          fill
+                          className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-muted-foreground">
+                          <Building2 className="h-10 w-10" aria-hidden />
                         </div>
-                        <p className="text-xs text-muted-foreground">{p.public_address_line}, {p.city}</p>
-                        <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                          <span>{t("landlord.properties.units", { n: p.total_units })}</span><span>·</span>
-                          <span>{t("landlord.properties.available", { n: p.available_units })}</span><span>·</span>
-                          <span>{t("landlord.properties.floors", { n: p.total_floors })}</span>
+                      )}
+                      {/* Status badges overlay */}
+                      <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                        <PropertyStatusBadge status={p.status} />
+                        <VerificationBadge status={p.verification_status} />
+                      </div>
+                      {/* Lock indicator */}
+                      {p.structure_locked && (
+                        <div className="absolute right-3 top-3">
+                          <Badge variant="outline" className="bg-background/90 backdrop-blur">
+                            <Lock className="mr-1 h-3 w-3" /> Locked
+                          </Badge>
+                        </div>
+                      )}
+                    </div>
+                  </Link>
+
+                  <CardContent className="space-y-3 p-4">
+                    {/* Name + location */}
+                    <div className="space-y-1">
+                      <Link href={`/landlord/properties/${p.id}`} className="font-display text-base font-semibold leading-tight tracking-tight hover:text-primary hover:underline">
+                        {p.name}
+                      </Link>
+                      <p className="text-xs text-muted-foreground">{p.public_address_line}, {p.city}</p>
+                    </div>
+
+                    {/* Quick stats */}
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-lg bg-muted/50 p-2">
+                        <DoorOpen className="mx-auto mb-1 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                        <p className="text-sm font-semibold">{totalUnits}</p>
+                        <p className="text-[10px] text-muted-foreground">Units</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/50 p-2">
+                        <Layers className="mx-auto mb-1 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                        <p className="text-sm font-semibold">{p.total_floors ?? 0}</p>
+                        <p className="text-[10px] text-muted-foreground">Floors</p>
+                      </div>
+                      <div className="rounded-lg bg-muted/50 p-2">
+                        <p className="text-sm font-semibold text-success">{availableUnits}</p>
+                        <p className="text-[10px] text-muted-foreground">Available</p>
+                      </div>
+                    </div>
+
+                    {/* Occupancy bar */}
+                    {totalUnits > 0 && (
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10px] text-muted-foreground">
+                          <span>Occupancy</span>
+                          <span>{occupancyPct}%</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${occupancyPct}%` }} />
                         </div>
                       </div>
-                      <Price kobo={p.price_from_kobo} fromLabel period="/yr" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+                    )}
+
+                    {/* Price range */}
+                    <div className="flex items-center justify-between border-t pt-2">
+                      <Price
+                        minKobo={p.price_from_kobo}
+                        maxKobo={p.price_to_kobo || p.price_from_kobo}
+                        compact
+                        fromLabel
+                        suppressFromOnRange
+                        period="/yr"
+                      />
+                    </div>
+                  </CardContent>
+
+                  {/* Action buttons */}
+                  <CardFooter className="flex gap-2 p-4 pt-0">
+                    <Button asChild variant="default" size="sm" className="flex-1">
+                      <Link href={`/landlord/properties/${p.id}`}>
+                        <Eye className="mr-1.5 h-3.5 w-3.5" /> View
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm" className="flex-1">
+                      <Link href={`/landlord/properties/${p.id}/edit`}>
+                        <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit
+                      </Link>
+                    </Button>
+                  </CardFooter>
+                </Card>
+              );
+            })}
+          </div>
         </>
       )}
     </div>

@@ -339,7 +339,6 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/landlord/properties", label: "Properties", icon: "Building2", tKey: "nav.landlord.properties" },
         { href: "/landlord/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.landlord.bookings" },
         { href: "/landlord/availability", label: "Availability", icon: "CalendarDays", tKey: "nav.landlord.availability" },
-        { href: "/landlord/pricing", label: "Pricing", icon: "Tag", tKey: "nav.landlord.pricing" },
         { href: "/landlord/transactions", label: "Transactions", icon: "Receipt", tKey: "nav.landlord.transactions" },
         { href: "/landlord/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.landlord.payouts" },
         { href: "/landlord/staff", label: "Staff", icon: "Users", tKey: "nav.landlord.staff" },
