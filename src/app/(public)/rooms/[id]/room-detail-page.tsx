@@ -52,6 +52,8 @@ export function RoomDetailPage() {
     cautionDepositKobo: number;
     serviceFeeRatePct: number;
     serviceFeeKobo: number;
+    legalFeeRatePct: number;
+    legalFeeKobo: number;
     totalKobo: number;
     periodDays: number;
     rentalPeriod: string;
@@ -67,10 +69,13 @@ export function RoomDetailPage() {
         return;
       }
       setRoom(res.data);
-      // Fetch the authoritative pricing breakdown from the server. This is
-      // the same computation create_booking() will use, so the displayed
-      // total matches the stored booking amount exactly.
-      const priceRes = await getBookingPricing({ unitId: res.data.id });
+      // Fetch the authoritative pricing breakdown from the server. Pass the
+      // student ID so the pricing engine can exclude one-time fees (caution +
+      // legal) already paid for this property (same-property renewal rule).
+      const priceRes = await getBookingPricing({
+        unitId: res.data.id,
+        studentId: session?.userId,
+      });
       if (priceRes.data) {
         setPricing(priceRes.data);
         setPricingError(null);
@@ -91,6 +96,8 @@ export function RoomDetailPage() {
   const cautionDeposit = pricing?.cautionDepositKobo ?? 0;
   const serviceFeeRatePct = pricing?.serviceFeeRatePct ?? 0;
   const serviceFee = pricing?.serviceFeeKobo ?? 0;
+  const legalFeeRatePct = pricing?.legalFeeRatePct ?? 0;
+  const legalFee = pricing?.legalFeeKobo ?? 0;
   const total = pricing?.totalKobo ?? 0;
 
   const isAvailable = room?.status === "available";
@@ -386,8 +393,13 @@ export function RoomDetailPage() {
                       <span>{t("roomDetail.cautionDeposit")}</span><span>{formatNgn(cautionDeposit)}</span>
                     </div>
                   )}
+                  {legalFee > 0 && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Legal fee ({legalFeeRatePct}%)</span><span>{formatNgn(legalFee)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-muted-foreground">
-                    <span>{t("roomDetail.serviceFee")} ({serviceFeeRatePct}%)</span><span>{formatNgn(serviceFee)}</span>
+                    <span>{t("roomDetail.serviceFee")} ({serviceFeeRatePct}%) <span className="text-xs text-destructive">non-refundable</span></span><span>{formatNgn(serviceFee)}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between font-semibold">

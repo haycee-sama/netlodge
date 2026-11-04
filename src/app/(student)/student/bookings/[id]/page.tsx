@@ -494,7 +494,10 @@ export default function BookingDetailPage() {
               <div className="flex justify-between"><span className="text-muted-foreground">Annual rent</span><span>{formatNgn(booking.base_rent_kobo)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Additional charges</span><span>{formatNgn(booking.additional_charges_kobo)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Caution deposit</span><span>{formatNgn(booking.caution_deposit_kobo)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Service fee</span><span>{formatNgn(booking.service_fee_kobo)}</span></div>
+              {booking.legal_fee_kobo > 0 && (
+                <div className="flex justify-between text-muted-foreground"><span>Legal fee</span><span>{formatNgn(booking.legal_fee_kobo)}</span></div>
+              )}
+              <div className="flex justify-between"><span className="text-muted-foreground">Service fee <span className="text-xs text-destructive">non-refundable</span></span><span>{formatNgn(booking.service_fee_kobo)}</span></div>
               <Separator />
               <div className="flex justify-between font-semibold"><span>Total</span><span>{formatNgn(booking.total_kobo)}</span></div>
               <Separator />

@@ -374,12 +374,15 @@ export async function fetchNeighbourhoods(universityId?: string): Promise<Servic
  */
 export async function getBookingPricing(params: {
   unitId: string;
+  studentId?: string;
 }): Promise<ServiceResult<{
   baseRentKobo: number;
   additionalChargesKobo: number;
   cautionDepositKobo: number;
   serviceFeeRatePct: number;
   serviceFeeKobo: number;
+  legalFeeRatePct: number;
+  legalFeeKobo: number;
   totalKobo: number;
   periodDays: number;
   rentalPeriod: string;
@@ -388,6 +391,7 @@ export async function getBookingPricing(params: {
     const supabase = createClient();
     const { data, error } = await supabase.rpc("get_booking_pricing", {
       p_unit_id: params.unitId,
+      p_student_id: params.studentId ?? null,
     });
 
     if (error) {
@@ -407,6 +411,8 @@ export async function getBookingPricing(params: {
         cautionDepositKobo: Number(row.caution_deposit_kobo),
         serviceFeeRatePct: Number(row.service_fee_rate_pct),
         serviceFeeKobo: Number(row.service_fee_kobo),
+        legalFeeRatePct: Number(row.legal_fee_rate_pct ?? 0),
+        legalFeeKobo: Number(row.legal_fee_kobo ?? 0),
         totalKobo: Number(row.total_kobo),
         periodDays: Number(row.period_days),
         rentalPeriod: String(row.rental_period),
