@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { invalidateCache, CACHE_TAGS } from "@/lib/cache/invalidate-client";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
+import { ImageUploadField, type UploadedFile } from "@/components/shared/image-upload-field";
 
 const UNIT_TYPES = [
   { value: "self_contain", label: "Self-contain" },
@@ -56,6 +57,7 @@ export default function NewRoomPage() {
   const [hasWindow, setHasWindow] = React.useState(true);
   const [hasBalcony, setHasBalcony] = React.useState(false);
   const [bookingTerms, setBookingTerms] = React.useState("");
+  const [roomImages, setRoomImages] = React.useState<UploadedFile[]>([]);
 
   React.useEffect(() => {
     if (!isSupabaseAuth || !propertyId) return;
@@ -106,6 +108,20 @@ export default function NewRoomPage() {
     if (result.error) {
       toast.error("Failed to create room", { description: result.error });
     } else if (result.data) {
+      // Insert room photos if any were uploaded
+      if (roomImages.length > 0) {
+        const supabase = createClient();
+        for (let i = 0; i < roomImages.length; i++) {
+          await supabase.from("unit_images").insert({
+            unit_id: result.data.id,
+            storage_path: roomImages[i].path,
+            public_url: roomImages[i].publicUrl,
+            alt_text: roomImages[i].alt_text || `Room photo ${i + 1}`,
+            position: i,
+            media_type: "image",
+          });
+        }
+      }
       toast.success("Room created");
       await invalidateCache([CACHE_TAGS.PROPERTIES, CACHE_TAGS.UNITS]);
       router.push(`/landlord/properties/${propertyId}/rooms`);
@@ -168,6 +184,20 @@ export default function NewRoomPage() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hasBalcony} onChange={(e) => setHasBalcony(e.target.checked)} /> Has balcony</label>
           </div>
           <div className="space-y-1"><Label htmlFor="bookingTerms">Booking terms</Label><Textarea id="bookingTerms" value={bookingTerms} onChange={(e) => setBookingTerms(e.target.value)} rows={2} placeholder="Optional" /></div>
+          {/* Room photos */}
+          <div className="space-y-2">
+            <Label>Room photos</Label>
+            <ImageUploadField
+              endpoint="/api/uploads/room-photo"
+              contextField="unitId"
+              value={roomImages}
+              onChange={setRoomImages}
+              label="Upload photos"
+              description="JPG, PNG, WebP up to 5MB each. Max 10 photos."
+              maxFiles={10}
+              showAltText
+            />
+          </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" asChild><Link href={propertyId ? `/landlord/properties/${propertyId}/rooms` : "/landlord/properties"}>Cancel</Link></Button>
             <Button onClick={handleSave} disabled={saving}>{saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating…</> : <><Save className="mr-2 h-4 w-4" /> Create room</>}</Button>

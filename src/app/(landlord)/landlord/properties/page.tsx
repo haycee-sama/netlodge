@@ -171,7 +171,7 @@ export default function LandlordPropertiesPage() {
                   {/* Action buttons */}
                   <CardFooter className="flex gap-2 p-4 pt-0">
                     <Button asChild variant="default" size="sm" className="flex-1">
-                      <Link href={`/landlord/properties/${p.id}`}>
+                      <Link href={`/landlord/properties/${p.id}/rooms`}>
                         <Eye className="mr-1.5 h-3.5 w-3.5" /> View
                       </Link>
                     </Button>

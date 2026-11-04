@@ -18,6 +18,8 @@ import { fetchUniversities, fetchNeighbourhoods } from "@/lib/supabase/property-
 import { toast } from "sonner";
 import { invalidateCache, CACHE_TAGS } from "@/lib/cache/invalidate-client";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
+import { ImageUploadField, type UploadedFile } from "@/components/shared/image-upload-field";
+import { createClient } from "@/lib/supabase/client";
 
 // Dynamically import Leaflet components (SSR-safe)
 const MapContainer = dynamic(() => import("react-leaflet").then((m: any) => m.MapContainer), { ssr: false }) as any;
@@ -83,6 +85,7 @@ export default function EditPropertyPage() {
   const [privateAddress, setPrivateAddress] = React.useState("");
   const [latitude, setLatitude] = React.useState<number | null>(null);
   const [longitude, setLongitude] = React.useState<number | null>(null);
+  const [images, setImages] = React.useState<UploadedFile[]>([]);
 
   React.useEffect(() => {
     if (!isSupabaseAuth || !params.id) { setLoading(false); return; }
@@ -108,6 +111,14 @@ export default function EditPropertyPage() {
       setPrivateAddress(p.private_address_line ?? "");
       setLatitude(p.latitude ?? null);
       setLongitude(p.longitude ?? null);
+      // Load existing property images
+      if (p.property_images) {
+        setImages(p.property_images.map((img: any) => ({
+          path: img.storage_path,
+          publicUrl: img.public_url,
+          alt_text: img.alt_text,
+        })));
+      }
 
       if (uniRes.data) setUniversities(uniRes.data);
       if (p.university_id) {
@@ -153,9 +164,37 @@ export default function EditPropertyPage() {
     if (result.error) {
       toast.error("Failed to save", { description: result.error });
     } else {
+      // Save image changes: delete removed, insert new, update alt_text
+      const supabase = createClient();
+      const currentPaths = images.map(img => img.path);
+      // Delete images no longer in the list
+      if (currentPaths.length > 0) {
+        await supabase.from("property_images")
+          .delete()
+          .eq("property_id", property.id)
+          .not("storage_path", "in", `(${currentPaths.map(p => `'${p}'`).join(",")})`);
+      } else {
+        await supabase.from("property_images").delete().eq("property_id", property.id);
+      }
+      // Get existing images to avoid duplicates
+      const { data: existingImgs } = await supabase.from("property_images")
+        .select("storage_path").eq("property_id", property.id);
+      const existingPaths = new Set((existingImgs ?? []).map((img: any) => img.storage_path));
+      // Insert new images
+      const newImages = images.filter(img => !existingPaths.has(img.path));
+      for (let i = 0; i < newImages.length; i++) {
+        await supabase.from("property_images").insert({
+          property_id: property.id,
+          public_url: newImages[i].publicUrl,
+          storage_path: newImages[i].path,
+          alt_text: newImages[i].alt_text || "",
+          position: images.indexOf(newImages[i]),
+        });
+      }
+
       toast.success("Property updated");
       await invalidateCache([CACHE_TAGS.PROPERTIES, CACHE_TAGS.UNITS]);
-      router.push(`/landlord/properties/${property.id}`);
+      router.push(`/landlord/properties/${property.id}/rooms`);
     }
     setSaving(false);
   }
@@ -316,8 +355,24 @@ export default function EditPropertyPage() {
               <p className="text-xs text-muted-foreground">No location set — click the map or enter coordinates above.</p>
             )}
           </div>
+          {/* Property photos */}
+          <div className="space-y-2">
+            <Label>Property photos</Label>
+            <ImageUploadField
+              endpoint="/api/uploads/property-image"
+              contextField="propertyId"
+              contextId={property.id}
+              value={images}
+              onChange={setImages}
+              label="Upload photos"
+              description="JPG, PNG, WebP up to 5MB each. Max 10 photos."
+              maxFiles={10}
+              showAltText
+            />
+          </div>
+
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" asChild><Link href={`/landlord/properties/${property.id}`}>Cancel</Link></Button>
+            <Button variant="outline" asChild><Link href={`/landlord/properties/${property.id}/rooms`}>Cancel</Link></Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</> : <><Save className="mr-2 h-4 w-4" /> Save changes</>}
             </Button>
