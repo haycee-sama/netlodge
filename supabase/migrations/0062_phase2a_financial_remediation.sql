@@ -101,6 +101,7 @@ end;
 $$;
 
 -- 7. create_dispute — fixes 5 bugs + audit
+drop function if exists public.create_dispute(uuid, text, text, bigint) cascade;
 create or replace function public.create_dispute(
   p_booking_id uuid, p_subject text, p_description text, p_amount_kobo bigint default null
 )
@@ -296,6 +297,7 @@ end;
 $$;
 
 -- 10. cancel_booking — fixes audit + ledger debit
+drop function if exists public.cancel_booking(uuid, text) cascade;
 create or replace function public.cancel_booking(p_booking_id uuid, p_reason text)
 returns text
 language plpgsql security definer set search_path = public
