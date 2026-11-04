@@ -422,6 +422,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { label: "Money movement", tKey: "nav.group.operations", items: [
           { href: "/admin/finance/refunds", label: "Refunds", icon: "RotateCcw", tKey: "nav.financeAdmin.refunds" },
           { href: "/admin/finance/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.financeAdmin.payouts" },
+          { href: "/admin/finance/bank-accounts", label: "Bank accounts", icon: "Building", tKey: "nav.financeAdmin.bankAccounts" },
           { href: "/admin/finance/commissions", label: "Commissions", icon: "Percent", tKey: "nav.financeAdmin.commissions" },
         ]},
         { label: "Controls", tKey: "nav.group.trustSystem", items: [

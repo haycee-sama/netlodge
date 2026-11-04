@@ -98,6 +98,7 @@ export type TranslationKey =
   | "nav.agent.referrals"
   | "nav.agent.settings"
   | "nav.financeAdmin.auditTrail"
+  | "nav.financeAdmin.bankAccounts"
   | "nav.financeAdmin.commissions"
   | "nav.financeAdmin.disputes"
   | "nav.financeAdmin.payments"
@@ -1697,6 +1698,7 @@ const en: Translations = {
   "nav.financeAdmin.disputes": "Disputes",
   "nav.financeAdmin.payments": "Payments",
   "nav.financeAdmin.payouts": "Payouts",
+  "nav.financeAdmin.bankAccounts": "Bank accounts",
   "nav.financeAdmin.reconciliation": "Reconciliation",
   "nav.financeAdmin.refunds": "Refunds",
   "nav.financeAdmin.reports": "Reports",
@@ -2607,6 +2609,7 @@ const ig: Translations = {
   "nav.financeAdmin.disputes": "Disputes",
   "nav.financeAdmin.payments": "Payments",
   "nav.financeAdmin.payouts": "Payouts",
+  "nav.financeAdmin.bankAccounts": "Bank accounts",
   "nav.financeAdmin.reconciliation": "Reconciliation",
   "nav.financeAdmin.refunds": "Refunds",
   "nav.financeAdmin.reports": "Reports",
@@ -3517,6 +3520,7 @@ const yo: Translations = {
   "nav.financeAdmin.disputes": "Disputes",
   "nav.financeAdmin.payments": "Payments",
   "nav.financeAdmin.payouts": "Payouts",
+  "nav.financeAdmin.bankAccounts": "Bank accounts",
   "nav.financeAdmin.reconciliation": "Reconciliation",
   "nav.financeAdmin.refunds": "Refunds",
   "nav.financeAdmin.reports": "Reports",
@@ -4427,6 +4431,7 @@ const ha: Translations = {
   "nav.financeAdmin.disputes": "Disputes",
   "nav.financeAdmin.payments": "Payments",
   "nav.financeAdmin.payouts": "Payouts",
+  "nav.financeAdmin.bankAccounts": "Bank accounts",
   "nav.financeAdmin.reconciliation": "Reconciliation",
   "nav.financeAdmin.refunds": "Refunds",
   "nav.financeAdmin.reports": "Reports",
