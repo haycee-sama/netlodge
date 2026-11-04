@@ -416,7 +416,6 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
       return [
         { label: "Workspace", tKey: "nav.group.workspace", items: [
           { href: "/admin/finance", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
-          { href: "/admin/finance/transactions", label: "Transactions", icon: "Receipt", tKey: "nav.financeAdmin.transactions" },
           { href: "/admin/finance/payments", label: "Payments", icon: "CreditCard", tKey: "nav.financeAdmin.payments" },
         ]},
         { label: "Money movement", tKey: "nav.group.operations", items: [
@@ -479,7 +478,6 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { label: "Finance", tKey: "nav.group.trustSystem", items: [
           { href: "/admin/finance", label: "Finance Dashboard", icon: "Wallet", tKey: "nav.superAdmin.finance" },
           { href: "/admin/finance/payments", label: "Payments", icon: "CreditCard", tKey: "nav.financeAdmin.payments" },
-          { href: "/admin/finance/transactions", label: "Transactions", icon: "Receipt", tKey: "nav.financeAdmin.transactions" },
           { href: "/admin/finance/refunds", label: "Refunds", icon: "RotateCcw", tKey: "nav.financeAdmin.refunds" },
           { href: "/admin/finance/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.financeAdmin.payouts" },
           { href: "/admin/finance/disputes", label: "Disputes", icon: "AlertTriangle", tKey: "nav.financeAdmin.disputes" },
@@ -510,7 +508,6 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { label: "Trust & security", tKey: "nav.group.trustSystem", items: [
           { href: "/admin/security", label: "Security center", icon: "ShieldCheck", tKey: "nav.superAdmin.security" },
           { href: "/admin/security/fraud", label: "Fraud detection", icon: "ShieldAlert", tKey: "nav.superAdmin.security" },
-          { href: "/admin/audit-logs", label: "Audit logs", icon: "ScrollText", tKey: "nav.superAdmin.auditLogs" },
           { href: "/admin/integrations", label: "Integrations", icon: "Plug", tKey: "nav.superAdmin.integrations" },
           { href: "/admin/system-health", label: "System health", icon: "Activity", tKey: "nav.superAdmin.systemHealth" },
         ]},
@@ -518,7 +515,6 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         // ─── Configuration ───
         { label: "System", tKey: "nav.group.platform", items: [
           { href: "/admin/facilities", label: "Facilities", icon: "Sparkles", tKey: "nav.superAdmin.facilities" },
-          { href: "/admin/commissions", label: "Commission rates", icon: "Percent", tKey: "nav.superAdmin.commissions" },
           { href: "/admin/testimonials", label: "Testimonials", icon: "MessageSquare", tKey: "nav.superAdmin.testimonials" },
           { href: "/admin/announcements", label: "Announcements", icon: "Megaphone", tKey: "nav.superAdmin.announcements" },
           { href: "/admin/settings", label: "Platform settings", icon: "Settings", tKey: "shell.settings" },

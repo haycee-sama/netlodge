@@ -296,8 +296,11 @@ export async function fetchFinanceMetrics(request?: Request): Promise<ServiceRes
     .from("payments").select("*", { count: "exact", head: true }).eq("status", "failed");
 
   const grossVolume = allPayments.reduce((s, p) => s + Number(p.amount_kobo), 0);
-  const platformRevenue = allPayments.reduce((s, p) => s + Number(p.fee_kobo), 0)
-    + payouts.filter((p) => p.status === "settled").reduce((s, p) => s + Number(p.platform_fee_kobo), 0);
+  // Platform revenue = sum of platform_fee_kobo from ALL payouts (commission + service fee + landlord fee)
+  // Do NOT include payment.fee_kobo — that's Paystack's processing fee, not NetLodge revenue
+  const platformRevenue = payouts
+    .filter((p) => p.status !== "failed" && p.status !== "reversed")
+    .reduce((s, p) => s + Number(p.platform_fee_kobo ?? 0), 0);
   const pendingPayouts = payouts.filter((p) => p.status === "scheduled" || p.status === "in_flight");
   const pendingPayoutsTotal = pendingPayouts.reduce((s, p) => s + Number(p.net_kobo), 0);
   const settledPayoutsTotal = payouts.filter((p) => p.status === "settled").reduce((s, p) => s + Number(p.net_kobo), 0);

@@ -127,8 +127,18 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (insertError) {
-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+    return NextResponse.json({ error: sanitizeMessage(insertError.message) }, { status: 500 });
   }
+
+  // Auto-update pending payouts with the new bank account info
+  await supabase
+    .from("payouts")
+    .update({
+      bank_account_masked: masked,
+      eligibility_flags: [], // Clear all flags — bank account now exists
+    })
+    .eq("landlord_id", user.id)
+    .in("status", ["scheduled", "on_hold"]);
 
   return NextResponse.json({
     success: true,
