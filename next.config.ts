@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "images.unsplash.com" },
     ],
   },
-  allowedDevOrigins: ["*.space-z.ai", "*.chatglm.cn"],
+  allowedDevOrigins: ["*.space-z.ai", "*.chatglm.cn", "127.0.0.1", "localhost"],
   // Security headers — applied to all responses
   async headers() {
     return [
