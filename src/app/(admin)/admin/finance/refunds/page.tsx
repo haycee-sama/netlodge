@@ -65,6 +65,7 @@ export default function FinanceRefundsPage() {
   const [reason, setReason] = React.useState("booking_cancelled_within_24h");
   const [reasonDetail, setReasonDetail] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
+  const [reviewNotes, setReviewNotes] = React.useState("");
 
   const fetchPage = React.useCallback(async () => {
     if (!isSupabaseAuth) { setLoading(false); return; }
@@ -251,10 +252,10 @@ export default function FinanceRefundsPage() {
                                     This will call the Paystack refund API (test mode). The refund will move to "processing" until the provider confirms completion.
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
-                                <Textarea placeholder="Optional review notes…" onChange={(e) => (r.review_notes = e.target.value)} />
+                                <Textarea placeholder="Optional review notes…" onChange={(e) => setReviewNotes(e.target.value)} />
                                 <AlertDialogFooter>
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleReview(r.id, "approve", r.review_notes ?? "")}>
+                                  <AlertDialogAction onClick={() => handleReview(r.id, "approve", reviewNotes)}>
                                     Confirm approval
                                   </AlertDialogAction>
                                 </AlertDialogFooter>
@@ -269,10 +270,10 @@ export default function FinanceRefundsPage() {
                                   <AlertDialogTitle>Reject refund?</AlertDialogTitle>
                                   <AlertDialogDescription>A rejection reason is required.</AlertDialogDescription>
                                 </AlertDialogHeader>
-                                <Textarea placeholder="Reason for rejection…" onChange={(e) => (r.review_notes = e.target.value)} />
+                                <Textarea placeholder="Reason for rejection…" onChange={(e) => setReviewNotes(e.target.value)} />
                                 <AlertDialogFooter>
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleReview(r.id, "reject", r.review_notes ?? "")}>
+                                  <AlertDialogAction onClick={() => handleReview(r.id, "reject", reviewNotes)}>
                                     Confirm rejection
                                   </AlertDialogAction>
                                 </AlertDialogFooter>

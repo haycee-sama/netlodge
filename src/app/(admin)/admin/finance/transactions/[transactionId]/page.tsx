@@ -9,8 +9,10 @@ import { Badge } from "@/components/ui/badge";
 import { PaymentStatusBadge, RefundStatusBadge } from "@/components/shared/status-badges";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatNgn, formatDateTime, formatRelativeTime } from "@/lib/utils/format";
-import { Loader2, ArrowLeft, AlertTriangle, ExternalLink } from "lucide-react";
+import { Loader2, ArrowLeft, AlertTriangle, ExternalLink, RefreshCw } from "lucide-react";
 import { AdminPageHeader, DetailLayout } from "@/components/admin/admin-page-components";
+import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface PaymentDetail {
   payment: {
@@ -75,6 +77,7 @@ export default function FinanceTransactionDetailPage() {
   const [data, setData] = React.useState<PaymentDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [requeries, setRequery] = React.useState(false);
   const isSupabaseAuth = session?.authenticated === true;
 
   React.useEffect(() => {
@@ -86,9 +89,47 @@ export default function FinanceTransactionDetailPage() {
         if (!r.ok) { setError(body.error || `Failed (${r.status})`); setData(null); }
         else { setData(body); setError(null); }
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "Network error"))
+      .catch((e) => setError(sanitizeError(e)))
       .finally(() => setLoading(false));
   }, [isSupabaseAuth, transactionId]);
+
+  async function handleRequery() {
+    if (!transactionId) return;
+    setRequery(true);
+    try {
+      const res = await fetch(`/api/admin/finance/payments/${transactionId}/requery`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error("Requery failed", { description: data.error });
+      } else {
+        const action = data.action || "unknown";
+        if (action === "confirmed_via_requery") {
+          toast.success("Payment confirmed via Paystack requery");
+        } else if (action === "marked_as_failed") {
+          toast.success("Payment marked as failed", { description: "Paystack confirmed this transaction was not completed." });
+        } else if (action === "already_confirmed") {
+          toast.info("Payment was already confirmed");
+        } else {
+          toast.info(`Paystack status: ${data.paystackStatus ?? action}`);
+        }
+        // Refresh the page data
+        setLoading(true);
+        fetch(`/api/admin/finance/payments/${transactionId}`, { credentials: "include" })
+          .then(async (r) => {
+            const body = await r.json();
+            if (r.ok) { setData(body); setError(null); }
+          })
+          .finally(() => setLoading(false));
+      }
+    } catch (e) {
+      toast.error("Requery failed", { description: sanitizeError(e) });
+    } finally {
+      setRequery(false);
+    }
+  }
 
   if (!isSupabaseAuth) {
     return (
@@ -144,9 +185,16 @@ export default function FinanceTransactionDetailPage() {
           { label: payment.reference },
         ]}
         actions={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/admin/finance/transactions"><ArrowLeft className="mr-2 h-3.5 w-3.5" /> Back</Link>
-          </Button>
+          <div className="flex gap-2">
+            {(payment.status === "initiated" || payment.status === "pending") && (
+              <Button variant="default" size="sm" disabled={requeries} onClick={handleRequery}>
+                {requeries ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Querying…</> : <><RefreshCw className="mr-2 h-3.5 w-3.5" /> Requery Paystack</>}
+              </Button>
+            )}
+            <Button asChild variant="outline" size="sm">
+              <Link href="/admin/finance/transactions"><ArrowLeft className="mr-2 h-3.5 w-3.5" /> Back</Link>
+            </Button>
+          </div>
         }
       />
 

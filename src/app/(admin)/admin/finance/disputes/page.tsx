@@ -76,7 +76,7 @@ export default function FinanceDisputesPage() {
       <AdminPageHeader
         eyebrow="Finance operations"
         title="Disputes"
-        description="Read-only list of disputes raised against bookings. The dispute workflow is currently read-only — there is no resolution RPC or UI mutation yet. Refunds and support tickets are tracked separately."
+        description="Read-only list of disputes raised against bookings. Review and resolve disputes. Click a dispute to view details and transition its state (open investigation, request evidence, resolve, escalate, or close). Refunds and support tickets are tracked separately."
         breadcrumbs={[{ label: "Finance Admin", href: "/admin/finance" }, { label: "Disputes" }]}
       />
 

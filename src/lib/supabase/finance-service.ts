@@ -14,6 +14,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { createClient as createSupabaseJsClient } from "@supabase/supabase-js";
 import type { User } from "@supabase/supabase-js";
 import { refundTransaction, verifyTransaction } from "@/lib/paystack/server";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 export interface ServiceResult<T> {
   data: T | null;
@@ -116,7 +117,7 @@ export async function fetchPayments(
   query = query.order("initiated_at", { ascending: false }).range(from, to);
 
   const { data, error, count } = await query;
-  if (error) return err(error.message, 500);
+  if (error) return err(sanitizeMessage(error.message), 500);
   return ok({ items: (data ?? []) as PaymentRow[], total: count ?? 0 });
 }
 
@@ -161,7 +162,7 @@ export async function fetchRefunds(
   query = query.order("created_at", { ascending: false }).range(from, to);
 
   const { data, error, count } = await query;
-  if (error) return err(error.message, 500);
+  if (error) return err(sanitizeMessage(error.message), 500);
   return ok({ items: (data ?? []) as RefundRow[], total: count ?? 0 });
 }
 
@@ -204,7 +205,7 @@ export async function fetchPayouts(
   query = query.order("scheduled_for", { ascending: false }).range(from, to);
 
   const { data, error, count } = await query;
-  if (error) return err(error.message, 500);
+  if (error) return err(sanitizeMessage(error.message), 500);
   return ok({ items: (data ?? []) as PayoutRow[], total: count ?? 0 });
 }
 
@@ -241,7 +242,7 @@ export async function fetchReconciliation(
   query = query.order("created_at", { ascending: false }).range(from, to);
 
   const { data, error, count } = await query;
-  if (error) return err(error.message, 500);
+  if (error) return err(sanitizeMessage(error.message), 500);
   return ok({ items: (data ?? []) as ReconciliationRow[], total: count ?? 0 });
 }
 
@@ -336,11 +337,11 @@ export async function createRefund(
   });
 
   if (error) {
-    if (error.message.includes("Not authenticated")) return err(error.message, 401);
-    if (error.message.includes("Not authorized")) return err(error.message, 403);
-    if (error.message.includes("not found")) return err(error.message, 404);
-    if (error.message.includes("required") || error.message.includes("must be") || error.message.includes("exceeds") || error.message.includes("fully refunded")) return err(error.message, 400);
-    return err(error.message, 500);
+    if (error.message.includes("Not authenticated")) return err(sanitizeMessage(error.message), 401);
+    if (error.message.includes("Not authorized")) return err(sanitizeMessage(error.message), 403);
+    if (error.message.includes("not found")) return err(sanitizeMessage(error.message), 404);
+    if (error.message.includes("required") || error.message.includes("must be") || error.message.includes("exceeds") || error.message.includes("fully refunded")) return err(sanitizeMessage(error.message), 400);
+    return err(sanitizeMessage(error.message), 500);
   }
 
   const refundId = String(data ?? "");
@@ -402,7 +403,7 @@ export async function reviewRefund(
       p_failure_reason: null,
       p_actor_email: null,
     });
-    if (error) return err(error.message, 500);
+    if (error) return err(sanitizeMessage(error.message), 500);
     return ok({ newStatus: String(data ?? "") });
   }
 
@@ -437,7 +438,7 @@ export async function reviewRefund(
     p_actor_email: null,
   });
 
-  if (error) return err(error.message, 500);
+  if (error) return err(sanitizeMessage(error.message), 500);
   return ok({
     newStatus: String(data ?? ""),
     providerReference: paystackResult.refundReference ?? paystackResult.refundId,
@@ -474,12 +475,12 @@ export async function approvePayout(
     p_payout_id: payoutId, p_actor_email: null,
   });
   if (error) {
-    if (error.message.includes("Not authenticated")) return err(error.message, 401);
-    if (error.message.includes("Not authorized")) return err(error.message, 403);
-    if (error.message.includes("Conflict of interest")) return err(error.message, 403);
-    if (error.message.includes("not found")) return err(error.message, 404);
-    if (error.message.includes("not in scheduled status")) return err(error.message, 400);
-    return err(error.message, 500);
+    if (error.message.includes("Not authenticated")) return err(sanitizeMessage(error.message), 401);
+    if (error.message.includes("Not authorized")) return err(sanitizeMessage(error.message), 403);
+    if (error.message.includes("Conflict of interest")) return err(sanitizeMessage(error.message), 403);
+    if (error.message.includes("not found")) return err(sanitizeMessage(error.message), 404);
+    if (error.message.includes("not in scheduled status")) return err(sanitizeMessage(error.message), 400);
+    return err(sanitizeMessage(error.message), 500);
   }
 
   // Phase 2A: optionally initiate Paystack transfer (gated behind PAYOUTS_ENABLED)
@@ -537,11 +538,11 @@ export async function rejectPayout(
   });
 
   if (error) {
-    if (error.message.includes("Not authenticated")) return err(error.message, 401);
-    if (error.message.includes("Not authorized")) return err(error.message, 403);
-    if (error.message.includes("not found")) return err(error.message, 404);
-    if (error.message.includes("required")) return err(error.message, 400);
-    return err(error.message, 500);
+    if (error.message.includes("Not authenticated")) return err(sanitizeMessage(error.message), 401);
+    if (error.message.includes("Not authorized")) return err(sanitizeMessage(error.message), 403);
+    if (error.message.includes("not found")) return err(sanitizeMessage(error.message), 404);
+    if (error.message.includes("required")) return err(sanitizeMessage(error.message), 400);
+    return err(sanitizeMessage(error.message), 500);
   }
   return ok({ newStatus: String(data ?? "") });
 }
@@ -645,11 +646,11 @@ export async function resolveReconciliation(
   });
 
   if (error) {
-    if (error.message.includes("Not authenticated")) return err(error.message, 401);
-    if (error.message.includes("Not authorized")) return err(error.message, 403);
-    if (error.message.includes("not found")) return err(error.message, 404);
-    if (error.message.includes("required")) return err(error.message, 400);
-    return err(error.message, 500);
+    if (error.message.includes("Not authenticated")) return err(sanitizeMessage(error.message), 401);
+    if (error.message.includes("Not authorized")) return err(sanitizeMessage(error.message), 403);
+    if (error.message.includes("not found")) return err(sanitizeMessage(error.message), 404);
+    if (error.message.includes("required")) return err(sanitizeMessage(error.message), 400);
+    return err(sanitizeMessage(error.message), 500);
   }
   return ok({ newStatus: String(data ?? "") });
 }
@@ -696,7 +697,7 @@ export async function fetchPayoutById(
     .single();
   if (error) {
     if (error.code === "PGRST116") return err("Payout not found", 404);
-    return err(error.message, 500);
+    return err(sanitizeMessage(error.message), 500);
   }
   if (!payout) return err("Payout not found", 404);
 
@@ -782,7 +783,7 @@ export async function fetchPaymentById(
     .single();
   if (error) {
     if (error.code === "PGRST116") return err("Transaction not found", 404);
-    return err(error.message, 500);
+    return err(sanitizeMessage(error.message), 500);
   }
   if (!payment) return err("Transaction not found", 404);
 
@@ -866,7 +867,7 @@ export async function fetchDisputes(
   query = query.order("created_at", { ascending: false }).range(from, to);
 
   const { data, error, count } = await query;
-  if (error) return err(error.message, 500);
+  if (error) return err(sanitizeMessage(error.message), 500);
   return ok({ items: (data ?? []) as DisputeRow[], total: count ?? 0 });
 }
 
@@ -913,7 +914,7 @@ export async function fetchDisputeById(
     .select("*")
     .eq("id", disputeId)
     .single();
-  if (error) return err(error.message, 404);
+  if (error) return err(sanitizeMessage(error.message), 404);
 
   const { data: transitions } = await supabase
     .from("dispute_transitions")
@@ -993,7 +994,7 @@ export async function transitionDispute(
 
   if (error) {
     // Extract Postgres error message (raises from the RPC)
-    return err(error.message, 400);
+    return err(sanitizeMessage(error.message), 400);
   }
 
   return ok({ newStatus: data as string });
@@ -1034,7 +1035,7 @@ export async function createDispute(
     p_amount_kobe: input.amountKobo ?? null,
   });
 
-  if (error) return err(error.message, 400);
+  if (error) return err(sanitizeMessage(error.message), 400);
 
   return ok({ disputeId: data as string });
 }

@@ -21,7 +21,7 @@ export default function AdminFinanceAuditPage() {
 
   React.useEffect(() => {
     if (!isSupabaseAuth) { setLoading(false); return; }
-    fetch("/api/admin/audit-logs?category=finance&category=payout&category=refund&pageSize=50", { credentials: "include" })
+    fetch("/api/admin/audit-logs?category=all&pageSize=50", { credentials: "include" })
       .then((r) => r.json())
       .then((data) => {
         if (data.error) setError(data.error);
