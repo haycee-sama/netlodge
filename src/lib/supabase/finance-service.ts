@@ -203,7 +203,7 @@ export async function fetchPayouts(
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
 
-  let query = supabase.from("payouts").select("*", { count: "exact" });
+  let query = supabase.from("payouts").select("*, profiles!landlord_id(first_name, last_name, email)", { count: "exact" });
   if (filters.status && filters.status !== "all") query = query.eq("status", filters.status);
   if (filters.q) query = query.or(`reference.ilike.%${filters.q}%`);
   query = query.order("scheduled_for", { ascending: false }).range(from, to);
@@ -899,7 +899,7 @@ export async function fetchDisputes(
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
 
-  let query = supabase.from("disputes").select("*", { count: "exact" });
+  let query = supabase.from("disputes").select("*, profiles!student_id(first_name, last_name, email), bookings(reference, properties(name))", { count: "exact" });
   if (filters.status && filters.status !== "all") {
     if (filters.status === "chargeback") {
       query = query.ilike("subject", "%Chargeback%");

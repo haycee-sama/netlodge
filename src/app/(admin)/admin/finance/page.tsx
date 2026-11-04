@@ -10,6 +10,9 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { formatNgn } from "@/lib/utils/format";
 import { Banknote, Receipt, RotateCcw, AlertTriangle, CheckCircle2, TrendingUp, Wallet, Loader2 } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-components";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface Metrics {
   gross_volume_kobo: number;
@@ -30,18 +33,23 @@ export default function FinanceDashboardPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const isSupabaseAuth = session?.authenticated === true;
+  const [from, setFrom] = React.useState("");
+  const [to, setTo] = React.useState("");
 
   React.useEffect(() => {
     if (!isSupabaseAuth) { setLoading(false); return; }
-    fetch("/api/admin/finance/metrics", { credentials: "include" })
+    const params = new URLSearchParams();
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    fetch(`/api/admin/finance/metrics?${params}`, { credentials: "include" })
       .then((r) => r.json())
       .then((data) => {
         if (data.error) setError(data.error);
         else setM(data);
         setLoading(false);
       })
-      .catch((e) => { setError(e instanceof Error ? e.message : "Network error"); setLoading(false); });
-  }, [isSupabaseAuth]);
+      .catch((e) => { setError(sanitizeError(e)); setLoading(false); });
+  }, [isSupabaseAuth, from, to]);
 
   if (!isSupabaseAuth) {
     return (
@@ -62,6 +70,13 @@ export default function FinanceDashboardPage() {
         description="Real-time financial metrics — gross volume, platform revenue, payouts, refunds, and reconciliation. All figures derived from verified database records."
         breadcrumbs={[{ label: "Finance Admin", href: "/admin/finance" }, { label: "Dashboard" }]}
       />
+
+      {/* Date range filter */}
+      <div className="flex items-end gap-3">
+        <div className="space-y-1"><Label htmlFor="from" className="text-xs">From</Label><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-40" /></div>
+        <div className="space-y-1"><Label htmlFor="to" className="text-xs">To</Label><Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-40" /></div>
+        {(from || to) && <Button variant="ghost" size="sm" onClick={() => { setFrom(""); setTo(""); }}>Clear</Button>}
+      </div>
 
       {error && (
         <Card className="border-destructive/40 bg-destructive/5">

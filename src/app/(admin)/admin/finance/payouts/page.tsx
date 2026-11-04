@@ -22,6 +22,7 @@ interface Payout {
   id: string;
   reference: string;
   landlord_id: string;
+  profiles?: { first_name: string; last_name: string; email: string } | null;
   booking_id: string;
   gross_kobo: number;
   platform_fee_kobo: number;
@@ -178,7 +179,7 @@ export default function FinancePayoutsPage() {
                           <PayoutStatusBadge status={p.status as any} />
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          Landlord {p.landlord_id} · Bank {p.bank_account_masked} · Scheduled {formatDateTime(p.scheduled_for)}
+                          Landlord {p.profiles ? `${p.profiles.first_name} ${p.profiles.last_name}`.trim() || p.profiles.email : p.landlord_id.slice(0, 8)} · Bank {p.bank_account_masked} · Scheduled {formatDateTime(p.scheduled_for)}
                           {p.approved_at && ` · Approved ${formatDateTime(p.approved_at)}`}
                         </p>
                         {p.eligibility_flags.length > 0 && (

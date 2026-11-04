@@ -3,6 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { Heart, Search, Trash2, Loader2, ChevronRight } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +42,8 @@ export default function StudentSavedPage() {
   const [saved, setSaved] = React.useState<SavedPropertyRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [q, setQ] = React.useState("");
+  const [sort, setSort] = React.useState("date_desc");
   const isSupabaseAuth = session?.authenticated === true;
 
   const fetchSaved = React.useCallback(async () => {
@@ -122,8 +126,38 @@ export default function StudentSavedPage() {
           action={<Button asChild size="sm"><Link href="/student/search">Browse properties</Link></Button>}
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {saved.map((s) => {
+        <>
+          {/* Filter bar */}
+          <div className="flex items-center gap-3">
+            <div className="relative flex-1 max-w-xs">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" placeholder="Search by name or city…" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <Select value={sort} onValueChange={setSort}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="date_desc">Newest first</SelectItem>
+                <SelectItem value="date_asc">Oldest first</SelectItem>
+                <SelectItem value="price_asc">Lowest price</SelectItem>
+                <SelectItem value="price_desc">Highest price</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {(() => {
+            const filtered = saved.filter(s => {
+              if (q) { const ql = q.toLowerCase(); return `${s.properties?.name ?? ""} ${s.properties?.city ?? ""}`.toLowerCase().includes(ql); }
+              return true;
+            }).sort((a, b) => {
+              if (sort === "price_asc") return (a.properties?.price_from_kobo ?? 0) - (b.properties?.price_from_kobo ?? 0);
+              if (sort === "price_desc") return (b.properties?.price_from_kobo ?? 0) - (a.properties?.price_from_kobo ?? 0);
+              if (sort === "date_asc") return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+              return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+            });
+            if (filtered.length === 0) return <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No saved properties match your search.</CardContent></Card>;
+            return (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filtered.map((s) => {
             const p = s.properties;
             if (!p) return null;
             return (
@@ -143,7 +177,10 @@ export default function StudentSavedPage() {
               </Card>
             );
           })}
-        </div>
+              </div>
+            );
+          })()}
+        </>
       )}
 
       {/* Saved Searches section */}

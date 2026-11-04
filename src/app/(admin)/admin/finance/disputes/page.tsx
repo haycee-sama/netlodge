@@ -24,6 +24,8 @@ interface Dispute {
   booking_id: string;
   student_id: string;
   landlord_id: string;
+  profiles?: { first_name: string; last_name: string; email: string } | null;
+  bookings?: { reference: string; properties?: { name: string } | null } | null;
   subject: string;
   description: string;
   status: string;
@@ -146,14 +148,8 @@ export default function FinanceDisputesPage() {
                           <p className="text-xs italic text-muted-foreground">Resolution: {d.resolution_notes}</p>
                         )}
                         <p className="text-xs text-muted-foreground">
-                          Booking{" "}
-                          <Link href={`/admin/bookings?ref=${d.booking_id}`} className="font-mono text-primary hover:underline">
-                            {d.booking_id.slice(0, 8)}…
-                          </Link>
-                          {" · "}Student{" "}
-                          <span className="font-mono">{d.student_id.slice(0, 8)}…</span>
-                          {" · "}Landlord{" "}
-                          <span className="font-mono">{d.landlord_id.slice(0, 8)}…</span>
+                          {d.bookings ? `Booking ${d.bookings.reference} · ${d.bookings.properties?.name ?? ""}` : `Booking ${d.booking_id.slice(0, 8)}`}
+                          {" · "}Student: {d.profiles ? `${d.profiles.first_name} ${d.profiles.last_name}`.trim() || d.profiles.email : d.student_id.slice(0, 8)}
                         </p>
                       </div>
                       <div className="text-right">

@@ -52,9 +52,9 @@ export default function AdminFinancePaymentsPage() {
     <div className="mx-auto max-w-7xl space-y-6">
       <AdminPageHeader eyebrow="Finance operations" title="Payments" description="All payment transactions. Amounts are backend-verified." breadcrumbs={[{ label: "Finance Admin", href: "/admin/finance" }, { label: "Payments" }]} />
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card><CardContent className="space-y-1 p-4"><p className="text-xs text-muted-foreground">Gross (this page)</p><p className="text-xl font-bold">{formatNgn(grossTotal)}</p></CardContent></Card>
-        <Card><CardContent className="space-y-1 p-4"><p className="text-xs text-muted-foreground">Fees (this page)</p><p className="text-xl font-bold text-destructive">−{formatNgn(feeTotal)}</p></CardContent></Card>
-        <Card><CardContent className="space-y-1 p-4"><p className="text-xs text-muted-foreground">Net (this page)</p><p className="text-xl font-bold text-success">{formatNgn(grossTotal - feeTotal)}</p></CardContent></Card>
+        <Card><CardContent className="space-y-1 p-4"><p className="text-xs text-muted-foreground">Gross volume</p><p className="text-xl font-bold">{formatNgn(grossTotal)}</p><p className="text-[10px] text-muted-foreground">{total} total · {rows.length} on page</p></CardContent></Card>
+        <Card><CardContent className="space-y-1 p-4"><p className="text-xs text-muted-foreground">Paystack fees</p><p className="text-xl font-bold text-destructive">−{formatNgn(feeTotal)}</p></CardContent></Card>
+        <Card><CardContent className="space-y-1 p-4"><p className="text-xs text-muted-foreground">Net received</p><p className="text-xl font-bold text-success">{formatNgn(grossTotal - feeTotal)}</p></CardContent></Card>
       </div>
       <Card><CardContent className="flex flex-wrap items-center gap-2 p-4">
         <Input placeholder="Search reference…" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className="h-9 w-48" />
