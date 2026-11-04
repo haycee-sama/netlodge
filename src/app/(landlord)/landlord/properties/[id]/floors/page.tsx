@@ -12,6 +12,7 @@ import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { useAuth } from "@/lib/auth/auth-context";
 import { fetchFloors, createFloor, deleteFloor } from "@/lib/supabase/landlord-service";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function FloorsPage() {
   const params = useParams<{ id: string }>();

@@ -13,6 +13,7 @@ import { updateRoom } from "@/lib/supabase/landlord-service";
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { invalidateCache, CACHE_TAGS } from "@/lib/cache/invalidate-client";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function PricingPage() {
   const { session } = useAuth();

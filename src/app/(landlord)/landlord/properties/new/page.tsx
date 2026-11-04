@@ -55,6 +55,7 @@ import { fetchUniversities, fetchNeighbourhoods } from "@/lib/supabase/property-
 import { FACILITY_LABELS } from "@/lib/types";
 import type { Facility, PropertyType } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 
 const PROPERTY_TYPES: { value: string; label: string }[] = [
@@ -229,7 +230,7 @@ export default function NewPropertyPage() {
             }
           } catch (e) {
             toast.warning("Property created but verification documents failed to upload", {
-              description: e instanceof Error ? e.message : "You can upload from the verification page.",
+              description: sanitizeError(e),
             });
           }
         }

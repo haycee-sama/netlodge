@@ -14,6 +14,7 @@ import { Price } from "@/components/shared/price";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { formatNgn } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function RoomDetailPage() {
   const params = useParams<{ id: string }>();

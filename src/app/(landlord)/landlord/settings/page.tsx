@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/shared/page-components";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { useI18n } from "@/lib/i18n/context";
 import { useNotificationPrefs } from "@/lib/hooks/use-notification-prefs";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function LandlordSettingsPage() {
   const { theme, setTheme } = useTheme();

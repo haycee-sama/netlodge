@@ -17,6 +17,7 @@ import { landlordProfileSchema, type LandlordProfileInput } from "@/lib/validato
 import { initials } from "@/lib/utils/format";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function LandlordProfilePage() {
   const { session } = useAuth();
@@ -50,7 +51,7 @@ export default function LandlordProfilePage() {
       .then(({ data, error }) => {
         if (error && error.code !== "PGRST116") {
           // PGRST116 = no row found yet — not an error, just empty.
-          toast.error(t("common.profile.couldNotLoad"), { description: error.message });
+          toast.error(t("common.profile.couldNotLoad"), { description: sanitizeError(error) });
         }
         if (data) {
           reset({
@@ -84,7 +85,7 @@ export default function LandlordProfilePage() {
       updated_at: new Date().toISOString(),
     });
     if (error) {
-      toast.error(t("common.profile.couldNotSave"), { description: error.message });
+      toast.error(t("common.profile.couldNotSave"), { description: sanitizeError(error) });
     } else {
       toast.success(t("common.profile.saved"));
     }

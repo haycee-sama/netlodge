@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/page-components";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 // Onboarding steps — verification is now integrated into the property
 // wizard (Step 5: upload CAC + ID + utility bill). No separate KYC step.
@@ -76,14 +77,17 @@ export default function LandlordOnboardingPage() {
       .from("properties")
       .select("id", { count: "exact", head: true })
       .eq("landlord_id", session.userId)
-      .then(({ count }) => {
+      .then(({ count, error }) => {
+        if (error) {
+          setChecked(true);
+          return;
+        }
         if ((count ?? 0) > 0) {
-          // Landlord has properties — redirect to dashboard
           router.replace("/landlord");
         } else {
           setChecked(true);
         }
-      });
+      }, () => setChecked(true)); // reject handler — don't hang on network error
   }, [session, router]);
 
   if (!checked) {

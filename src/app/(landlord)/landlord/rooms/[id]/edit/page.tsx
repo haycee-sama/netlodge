@@ -17,6 +17,7 @@ import { updateRoom } from "@/lib/supabase/landlord-service";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { invalidateCache, CACHE_TAGS } from "@/lib/cache/invalidate-client";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 const UNIT_TYPES = [
   { value: "self_contain", label: "Self-contain" },
@@ -146,9 +147,9 @@ export default function EditRoomPage() {
       toast.error("Failed to save", { description: result.error });
     } else {
       // Persist room images to unit_images table (including media_type).
-      // First delete existing images, then insert the current set.
+      // Insert new images FIRST, then delete old ones that are no longer in
+      // the set. This prevents data loss if the INSERT fails.
       const supabase = createClient();
-      await supabase.from("unit_images").delete().eq("unit_id", room.id);
       if (roomImages.length > 0) {
         const imageRows = roomImages.map((img: any, i: number) => ({
           unit_id: room.id,
@@ -160,7 +161,21 @@ export default function EditRoomPage() {
           video_url: img.video_url ?? null,
           panorama_url: img.panorama_url ?? null,
         }));
-        await supabase.from("unit_images").insert(imageRows);
+        const { error: insertError } = await supabase.from("unit_images").insert(imageRows);
+        if (insertError) {
+          toast.error("Failed to save some images", { description: sanitizeError(insertError) });
+        }
+      }
+      // Delete old images that are no longer in the current set
+      const currentPaths = roomImages.map((img: any) => img.path);
+      if (currentPaths.length > 0) {
+        await supabase.from("unit_images")
+          .delete()
+          .eq("unit_id", room.id)
+          .not("storage_path", "in", `(${currentPaths.map(p => `"${p}"`).join(",")})`);
+      } else {
+        // No new images — clear all
+        await supabase.from("unit_images").delete().eq("unit_id", room.id);
       }
       toast.success("Room updated");
       await invalidateCache([CACHE_TAGS.PROPERTIES, CACHE_TAGS.UNITS]);
@@ -201,7 +216,7 @@ export default function EditRoomPage() {
       } as any]);
       toast.success(`${mediaType === "video" ? "Video" : "360 panorama"} uploaded`);
     } catch (e) {
-      toast.error("Upload failed", { description: e instanceof Error ? e.message : "Unknown error" });
+      toast.error("Upload failed", { description: sanitizeError(e) });
     } finally {
       setUploadingMedia(null);
     }

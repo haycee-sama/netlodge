@@ -12,6 +12,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelativeTime } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface Notification {
   id: string;
@@ -45,9 +46,9 @@ export default function LandlordNotificationsPage() {
         .from("notifications").select("*")
         .eq("user_id", session!.userId)
         .order("created_at", { ascending: false }).limit(50);
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(sanitizeError(error));
       setItems((data ?? []) as Notification[]);
-    } catch (e) { setError(e instanceof Error ? e.message : "Failed to load"); }
+    } catch (e) { setError(sanitizeError(e)); }
     finally { setLoading(false); }
   }, [isSupabaseAuth, session]);
 

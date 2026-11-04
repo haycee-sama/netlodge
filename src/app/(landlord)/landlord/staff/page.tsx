@@ -30,6 +30,7 @@ import { createClient } from "@/lib/supabase/client";
 import { fetchLandlordProperties } from "@/lib/supabase/landlord-service";
 import { initials } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface StaffAssignment {
   id: string;
@@ -74,10 +75,10 @@ export default function LandlordStaffPage() {
         .eq("properties.landlord_id", session!.userId)
         .order("assigned_at", { ascending: false });
 
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(sanitizeError(error));
       setAssignments((data ?? []) as unknown as StaffAssignment[]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load staff");
+      setError(sanitizeError(e));
     } finally {
       setLoading(false);
     }
@@ -155,7 +156,7 @@ export default function LandlordStaffPage() {
       fetchStaff(); // refresh the list
     } catch (e) {
       toast.error("Could not assign staff", {
-        description: e instanceof Error ? e.message : "Please try again.",
+        description: sanitizeError(e),
       });
     } finally {
       setAssigning(false);

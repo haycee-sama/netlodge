@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 export interface ServiceResult<T> {
   data: T | null;
@@ -34,7 +35,7 @@ export async function fetchLandlordProperties(): Promise<ServiceResult<any[]>> {
       .eq("landlord_id", user.id)
       .order("created_at", { ascending: false });
 
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch properties" };
@@ -60,7 +61,7 @@ export async function fetchLandlordProperty(propertyId: string): Promise<Service
       .eq("id", propertyId)
       .single();
 
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch property" };
@@ -121,7 +122,7 @@ export async function createProperty(input: {
       .select("id, slug")
       .single();
 
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
 
     // Insert facilities
     if (input.facilities && input.facilities.length > 0) {
@@ -185,7 +186,7 @@ export async function updateProperty(propertyId: string, patch: {
       .update(updateData)
       .eq("id", propertyId);
 
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data: null, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to update property" };
@@ -215,7 +216,7 @@ export async function submitPropertyForVerification(propertyId: string): Promise
     });
 
     if (error) {
-      return { data: null, error: error.message };
+      return { data: null, error: sanitizeMessage(error.message) };
     }
 
     // ─── Notification: property submitted for verification ───
@@ -402,7 +403,7 @@ export async function fetchVerificationEvidence(caseId: string): Promise<Service
       .eq("case_id", caseId)
       .order("uploaded_at", { ascending: true });
 
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data: data ?? [], error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch evidence" };
@@ -425,7 +426,7 @@ export async function fetchFloors(propertyId: string): Promise<ServiceResult<any
       .eq("property_id", propertyId)
       .order("level", { ascending: true });
 
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
 
     // Get room counts per floor
     const floorsWithCounts = await Promise.all(
@@ -474,7 +475,7 @@ export async function createFloor(input: {
       .select("id")
       .single();
 
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data: { id: data.id }, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to create floor" };
@@ -499,7 +500,7 @@ export async function updateFloor(floorId: string, patch: {
     if (patch.description !== undefined) updateData.description = patch.description;
 
     const { error } = await supabase.from("floors").update(updateData).eq("id", floorId);
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data: null, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to update floor" };
@@ -524,7 +525,7 @@ export async function deleteFloor(floorId: string): Promise<ServiceResult<null>>
     }
 
     const { error } = await supabase.from("floors").delete().eq("id", floorId);
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data: null, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to delete floor" };
@@ -558,7 +559,7 @@ export async function fetchRooms(propertyId: string, floorId?: string): Promise<
     }
 
     const { data, error } = await query;
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch rooms" };
@@ -702,7 +703,7 @@ export async function createRoom(input: {
       .select("id")
       .single();
 
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
 
     // Insert unit facilities
     if (input.facilities && input.facilities.length > 0) {
@@ -833,7 +834,7 @@ export async function updateRoom(roomId: string, patch: {
     if (patch.status !== undefined) updateData.status = patch.status;
 
     const { error } = await supabase.from("rentable_units").update(updateData).eq("id", roomId);
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data: null, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to update room" };
@@ -885,7 +886,7 @@ export async function deleteRoom(roomId: string): Promise<ServiceResult<null>> {
     }
 
     const { error } = await supabase.from("rentable_units").delete().eq("id", roomId);
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data: null, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to delete room" };
@@ -978,7 +979,7 @@ export async function bulkCreateRooms(input: {
     }
 
     const { error } = await supabase.from("rentable_units").insert(rooms);
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
 
     return { data: { created: input.count }, error: null };
   } catch (err) {
@@ -1010,7 +1011,7 @@ export async function fetchLandlordBookings(): Promise<ServiceResult<any[]>> {
       .order("created_at", { ascending: false })
       .limit(50);
 
-    if (error) return { data: null, error: error.message };
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
     return { data, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch bookings" };

@@ -19,6 +19,7 @@ import { fetchLandlordProperty, fetchFloors, fetchRooms, submitPropertyForVerifi
 import { UNIT_TYPE_LABELS } from "@/lib/types";
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 const FACILITY_LABELS: Record<string, string> = {
   wifi: "Wi-Fi", power_backup: "Power backup", water_borehole: "Borehole water",

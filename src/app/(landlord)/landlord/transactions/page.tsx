@@ -13,6 +13,7 @@ import { fetchLandlordPayments, type LandlordPaymentWithRelations } from "@/lib/
 import { formatNgn, formatDateTime } from "@/lib/utils/format";
 import { exportPaymentsCsv } from "@/lib/utils/csv-export";
 import { downloadPaymentReceiptPdf } from "@/lib/utils/receipt-pdf";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function LandlordTransactionsPage() {
   const { session } = useAuth();

@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/context";
 import { createClient } from "@/lib/supabase/client";
 import { formatNgn, formatDateTime } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface Payout {
   id: string;
@@ -73,6 +74,35 @@ export default function LandlordPayoutsPage() {
       })
       .catch(() => {});
   }, [isSupabaseAuth]);
+
+  async function handleVerifyBank(bankAccountId: string) {
+    const acctNum = window.prompt("Enter your 10-digit account number to verify:");
+    if (!acctNum || !/^\d{10}$/.test(acctNum.trim())) {
+      if (acctNum !== null) setBankMsg("Account number must be exactly 10 digits");
+      return;
+    }
+    setSavingBank(true);
+    setBankMsg(null);
+    try {
+      const res = await fetch("/api/landlord/bank-details/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ bankAccountId, accountNumber: acctNum.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBankMsg(data.error || "Verification failed");
+      } else {
+        setBankMsg("✅ Bank account verified — ready for payouts.");
+        setBankAccounts(prev => prev.map(a => a.id === bankAccountId ? { ...a, is_verified: true, paystack_resolved_name: data.resolvedName } : a));
+      }
+    } catch {
+      setBankMsg("Network error — please try again");
+    } finally {
+      setSavingBank(false);
+    }
+  }
 
   async function handleSaveBank() {
     if (!accountName.trim() || !accountNumber.trim() || !bankCode) {
@@ -159,7 +189,18 @@ export default function LandlordPayoutsPage() {
                       {a.account_number_masked || `****${(a.account_last_four || "")}`} · {banks.find(b => b.code === a.bank_code)?.name || a.bank_name || a.bank_code}
                     </p>
                   </div>
-                  {a.is_active && <Badge variant="outline" className="text-success">Active</Badge>}
+                  <div className="flex items-center gap-2">
+                    {a.is_verified ? (
+                      <Badge variant="outline" className="text-success"><CheckCircle2 className="mr-1 h-3 w-3" /> Verified</Badge>
+                    ) : a.is_active ? (
+                      <Button size="sm" variant="outline" disabled={savingBank} onClick={() => handleVerifyBank(a.id)}>
+                        {savingBank ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                        Verify
+                      </Button>
+                    ) : null}
+                    {a.is_active && !a.is_verified && <Badge variant="outline" className="text-warning">Unverified</Badge>}
+                    {a.is_active && a.is_verified && <Badge variant="outline" className="text-success">Active</Badge>}
+                  </div>
                 </div>
               ))}
             </div>

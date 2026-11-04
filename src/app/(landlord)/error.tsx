@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/shared/logo";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function LandlordError({
   error,

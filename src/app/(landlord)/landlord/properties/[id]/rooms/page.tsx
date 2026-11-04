@@ -13,6 +13,7 @@ import { Price } from "@/components/shared/price";
 import { useAuth } from "@/lib/auth/auth-context";
 import { fetchRooms } from "@/lib/supabase/landlord-service";
 import { formatNgn } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 const UNIT_TYPE_LABELS: Record<string, string> = {
   self_contain: "Self-contain",

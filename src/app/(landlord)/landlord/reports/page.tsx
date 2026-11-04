@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { formatNgn, formatRelativeTime, formatDateTime } from "@/lib/utils/format";
 import { exportPaymentsCsv } from "@/lib/utils/csv-export";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface BookingRow {
   id: string;
@@ -157,7 +158,7 @@ export default function LandlordReportsPage() {
         description="Revenue, occupancy, and transaction history across your portfolio."
         actions={
           <Button variant="outline" size="sm" onClick={() => {
-            // Export confirmed bookings as CSV
+            // Export confirmed bookings as CSV with proper escaping
             const csvRows = confirmedBookings.map((b) => ({
               reference: b.reference,
               status: b.status,
@@ -170,9 +171,16 @@ export default function LandlordReportsPage() {
               period: b.rental_period,
               createdAt: b.created_at,
             }));
-            // Simple CSV export
+            // CSV with proper escaping — wrap fields containing commas/quotes/newlines in double quotes
+            const escapeCsv = (val: any) => {
+              const s = String(val ?? "");
+              if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+                return `"${s.replace(/"/g, '""')}"`;
+              }
+              return s;
+            };
             const headers = Object.keys(csvRows[0] ?? {});
-            const csv = [headers.join(","), ...csvRows.map((r) => headers.map((h) => (r as any)[h]).join(","))].join("\n");
+            const csv = [headers.join(","), ...csvRows.map((r) => headers.map((h) => escapeCsv((r as any)[h])).join(","))].join("\n");
             const blob = new Blob([csv], { type: "text/csv" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");

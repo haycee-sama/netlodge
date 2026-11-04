@@ -17,6 +17,7 @@ import { fetchLandlordProperty, updateProperty } from "@/lib/supabase/landlord-s
 import { fetchUniversities, fetchNeighbourhoods } from "@/lib/supabase/property-service";
 import { toast } from "sonner";
 import { invalidateCache, CACHE_TAGS } from "@/lib/cache/invalidate-client";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 // Dynamically import Leaflet components (SSR-safe)
 const MapContainer = dynamic(() => import("react-leaflet").then((m: any) => m.MapContainer), { ssr: false }) as any;
