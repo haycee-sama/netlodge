@@ -14,6 +14,8 @@
  * Server-only. Never import from client components.
  */
 
+import "server-only";
+
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import type { SmsCategory } from "./sms-categories";
 

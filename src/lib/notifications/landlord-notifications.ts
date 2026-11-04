@@ -10,6 +10,8 @@
  * Server-only.
  */
 
+import "server-only";
+
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmailNotification } from "@/lib/notifications/email";
 import { sendCriticalSmsToUser } from "@/lib/notifications/sms";

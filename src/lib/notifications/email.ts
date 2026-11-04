@@ -17,6 +17,8 @@
  *   NEXT_PUBLIC_SITE_URL — Used for links in the email
  */
 
+import "server-only";
+
 import { getSiteUrl } from "@/lib/config/site";
 
 interface EmailNotificationParams {

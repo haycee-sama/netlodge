@@ -508,59 +508,10 @@ export async function createBooking(params: {
 
     const bookingId = data as string;
 
-    // ─── Notification: booking created ───
-    // Fire-and-forget — notification failures don't affect the booking.
-    // Student gets: "Your booking has been created"
-    // Landlord gets: "New booking received"
-    try {
-      const { notify } = await import("@/lib/notifications/notify");
-      const { createAdminClient } = await import("@/lib/supabase/admin");
-      const admin = createAdminClient();
-
-      // Get booking details for the notification
-      const { data: booking } = await admin
-        .from("bookings")
-        .select(`reference, rentable_units(identifier, properties(name, slug, landlord_id))`)
-        .eq("id", bookingId)
-        .single();
-
-      if (booking) {
-        const ref = booking.reference;
-        const room = (booking.rentable_units as any)?.identifier ?? "the room";
-        const propName = (booking.rentable_units as any)?.properties?.name ?? "your property";
-        const landlordId = (booking.rentable_units as any)?.properties?.landlord_id;
-
-        // Notify student
-        notify({
-          recipientIds: [params.studentId],
-          type: "booking_update",
-          title: "Booking created",
-          body: `Your booking ${ref} for ${room} at ${propName} has been created. Complete payment to confirm.`,
-          href: `/student/bookings/${bookingId}`,
-          category: "action_required",
-          actorUserId: params.studentId,
-          entityType: "booking",
-          entityId: bookingId,
-        });
-
-        // Notify landlord
-        if (landlordId) {
-          notify({
-            recipientIds: [landlordId],
-            type: "booking_update",
-            title: "New booking received",
-            body: `A student booked ${room} at ${propName}. Booking ref: ${ref}.`,
-            href: `/landlord/bookings/${bookingId}`,
-            category: "action_required",
-            actorUserId: params.studentId,
-            entityType: "booking",
-            entityId: bookingId,
-          });
-        }
-      }
-    } catch {
-      // Non-fatal — booking is already created
-    }
+    // NOTE: Notifications for booking creation are handled server-side by
+    // the create_booking RPC and the /api/payments/initiate route. Do NOT
+    // call notify() from this client-side service — it requires the admin
+    // client (service role key) which must never be exposed to the browser.
 
     return { data: { bookingId }, error: null };
   } catch (err) {
@@ -610,29 +561,9 @@ export async function cancelBooking(bookingId: string, reason: string): Promise<
       return { data: null, error: error.message };
     }
 
-    // Booking cancelled — notify the student
-    try {
-      const { notify } = await import("@/lib/notifications/notify");
-      const { createAdminClient } = await import("@/lib/supabase/admin");
-      const admin = createAdminClient();
-      const { data: booking } = await admin
-        .from("bookings")
-        .select("student_id, reference")
-        .eq("id", bookingId)
-        .single();
-      if (booking) {
-        notify({
-          recipientIds: [booking.student_id],
-          type: "booking_update",
-          title: "Booking cancelled",
-          body: `Your booking ${booking.reference} has been cancelled. The room hold has been released.`,
-          href: "/student/bookings",
-          category: "critical",
-          entityType: "booking",
-          entityId: bookingId,
-        });
-      }
-    } catch { /* Non-fatal */ }
+    // NOTE: Cancellation notifications are handled server-side by the
+    // cancel_booking RPC (migration 0062) which creates the audit log and
+    // the refund record. Do NOT call notify() from this client-side service.
 
     return { data: null, error: null };
   } catch (err) {

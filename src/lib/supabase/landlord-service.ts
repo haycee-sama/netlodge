@@ -219,38 +219,12 @@ export async function submitPropertyForVerification(propertyId: string): Promise
     }
 
     // ─── Notification: property submitted for verification ───
-    // Landlord gets: "Property submitted for verification"
-    // VOs get: "New property verification case"
-    try {
-      const { notify, notifyVerificationOfficers } = await import("@/lib/notifications/notify");
-      const { createAdminClient } = await import("@/lib/supabase/admin");
-      const admin = createAdminClient();
-
-      // Get property name
-      const { data: prop } = await admin.from("properties").select("name, landlord_id").eq("id", propertyId).single();
-      if (prop) {
-        // Notify landlord
-        notify({
-          recipientIds: [prop.landlord_id],
-          type: "property_update",
-          title: "Property submitted for verification",
-          body: `Your property "${prop.name}" has been submitted for verification. A verification officer will review it within 48 hours.`,
-          href: `/landlord/properties/${propertyId}`,
-          category: "action_required",
-          entityType: "property",
-          entityId: propertyId,
-        });
-
-        // Notify all verification officers
-        notifyVerificationOfficers(
-          "New property verification case",
-          `Property "${prop.name}" was submitted for verification.`,
-          "/admin/verification/queue",
-        );
-      }
-    } catch {
-      // Non-fatal — property is already submitted
-    }
+    // NOTE: Notifications are handled server-side by the submit_property_for_verification
+    // RPC (migration 0057) which creates the verification case. The in-app notification
+    // is created via the create_notification RPC called from API routes that process
+    // the verification queue. Do NOT call notify() from this client-side service —
+    // it requires the admin client (service role key) which must never be exposed
+    // to the browser.
 
     return { data: { caseId: String(data ?? "") }, error: null };
   } catch (err) {

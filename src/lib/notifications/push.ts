@@ -16,6 +16,8 @@
  * Server-only.
  */
 
+import "server-only";
+
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createBrowserClient } from "@supabase/ssr";
 

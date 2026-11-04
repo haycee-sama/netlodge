@@ -15,6 +15,8 @@
  * Server-only. Never import from a client component.
  */
 
+import "server-only";
+
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmailNotification } from "@/lib/notifications/email";
 import { sendCriticalSmsToUser } from "@/lib/notifications/sms";
