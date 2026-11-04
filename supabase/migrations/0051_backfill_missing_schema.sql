@@ -85,7 +85,7 @@ begin
 
   return true;
 end;
-$function$
+$function$;
 
 
 -- rls_auto_enable
@@ -119,7 +119,7 @@ BEGIN
      END IF;
   END LOOP;
 END;
-$function$
+$function$;
 
 
 -- schedule_payout_for_payment
@@ -252,7 +252,7 @@ begin
 
   return 'scheduled';
 end;
-$function$
+$function$;
 
 
 -- set_updated_at
@@ -264,7 +264,7 @@ begin
   new.updated_at = now();
   return new;
 end;
-$function$
+$function$;
 
 
 -- update_platform_setting
@@ -315,7 +315,7 @@ begin
 
   return true;
 end;
-$function$
+$function$;
 
 
 -- verify_landlord_bank_account
@@ -366,7 +366,7 @@ begin
 
   return true;
 end;
-$function$
+$function$;
 
 
 -- Triggers using set_updated_at

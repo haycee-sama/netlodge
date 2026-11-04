@@ -23,13 +23,20 @@ alter table public.properties
 -- No GRANT needed — the column inherits the table-level ACL, and the
 -- refresh function runs as SECURITY DEFINER (postgres) which bypasses grants.
 
--- Update the public_properties view to include price_to_kobo
-create or replace view public.public_properties as
+-- Update the public_properties view to include price_to_kobo.
+-- Must DROP+CREATE (not CREATE OR REPLACE) because CREATE OR REPLACE VIEW
+-- cannot insert a new column in the middle of the column list — PostgreSQL
+-- reads it as a column rename and rejects it. Also preserve the
+-- WHERE status='verified' filter added by migration 0031.
+drop view if exists public.public_properties cascade;
+
+create view public.public_properties as
 select
   id, slug, name, description, type, status, verification_status,
   city, state, neighbourhood_id, university_id, public_address_line,
   price_from_kobo, price_to_kobo, total_floors, total_units, created_at, updated_at
-from public.properties;
+from public.properties
+where status = 'verified';
 
 grant select on public.public_properties to anon, authenticated;
 
