@@ -53,6 +53,17 @@ export default function LandlordBookingDetailPage() {
           <div className="flex justify-between"><span className="text-muted-foreground">Check-in</span><span>{formatDate(booking.check_in)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">Check-out</span><span>{formatDate(booking.check_out)}</span></div>
           <Separator className="my-2" />
+          <div className="flex justify-between"><span className="text-muted-foreground">Base rent</span><span>{formatNgn(booking.base_rent_kobo)}</span></div>
+          {booking.caution_deposit_kobo > 0 && (
+            <div className="flex justify-between"><span className="text-muted-foreground">Caution deposit</span><span>{formatNgn(booking.caution_deposit_kobo)}</span></div>
+          )}
+          {booking.legal_fee_kobo > 0 && (
+            <div className="flex justify-between"><span className="text-muted-foreground">Legal fee</span><span>{formatNgn(booking.legal_fee_kobo)}</span></div>
+          )}
+          {booking.service_fee_kobo > 0 && (
+            <div className="flex justify-between text-muted-foreground"><span>Service fee <span className="text-xs text-destructive">non-refundable</span></span><span>{formatNgn(booking.service_fee_kobo)}</span></div>
+          )}
+          <Separator className="my-2" />
           <div className="flex justify-between"><span className="text-muted-foreground">Total</span><span className="font-medium">{formatNgn(booking.total_kobo)}</span></div>
           <div className="flex justify-between text-success"><span className="text-muted-foreground">Paid</span><span>{formatNgn(booking.paid_kobo)}</span></div>
           {booking.outstanding_kobo > 0 && <div className="flex justify-between text-destructive"><span className="text-muted-foreground">Outstanding</span><span>{formatNgn(booking.outstanding_kobo)}</span></div>}
