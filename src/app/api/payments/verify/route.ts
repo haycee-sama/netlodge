@@ -120,6 +120,23 @@ export async function GET(request: NextRequest) {
     const result = String(rpcResult ?? "");
     console.log(`[payments/verify] confirm_payment returned: ${result} for ${reference}`);
 
+    // Phase 2A: Record the ACTUAL provider-reported fee + payment method.
+    if (result === "confirmed" || result === "already_confirmed") {
+      const actualFeeKobo = Number(txn.fees ?? 0);
+      const providerTxnId = txn.id ?? null;
+      const channel = txn.channel ?? "card";
+      const countryCode = (txn as any).authorization?.country_code;
+      const { classifyPaymentMethod } = await import("@/lib/paystack/server");
+      const method = classifyPaymentMethod(channel, countryCode);
+      await adminClient.from("payments").update({
+        fee_kobo: actualFeeKobo,
+        net_kobo: Number(payment.amount_kobo) - actualFeeKobo,
+        payment_method: method,
+        provider_transaction_id: providerTxnId,
+        gateway_reference: txn.reference,
+      }).eq("id", payment.id);
+    }
+
     // Notify the landlord when a booking is confirmed (fire-and-forget)
     if (result === "confirmed") {
       const { notifyLandlordOfBookingConfirmation } = await import("@/lib/notifications/landlord-notifications");

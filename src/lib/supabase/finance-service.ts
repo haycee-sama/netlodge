@@ -451,16 +451,28 @@ export async function reviewRefund(
 export async function approvePayout(
   payoutId: string,
   request?: Request,
-): Promise<ServiceResult<{ newStatus: string }>> {
+): Promise<ServiceResult<{ newStatus: string; transferInitiated?: boolean; transferError?: string }>> {
   const authResult = await requireRole(["finance_admin", "super_admin"], request);
   if ("status" in authResult) return authResult;
   const { supabase } = authResult;
 
-  const { data, error } = await supabase.rpc("approve_payout", {
-    p_payout_id: payoutId,
-    p_actor_email: null,
-  });
+  // Phase 2A: block payouts to unverified bank accounts
+  const { data: payoutRow } = await supabase
+    .from("payouts")
+    .select("id, reference, landlord_id, net_kobo, status, eligibility_flags")
+    .eq("id", payoutId).single();
+  if (!payoutRow) return err("Payout not found", 404);
+  const flags: string[] = (payoutRow as any).eligibility_flags ?? [];
+  if (flags.includes("missing_bank_account")) {
+    return err("Cannot approve: landlord has no bank account on file.", 400);
+  }
+  if (flags.includes("unverified_bank_account")) {
+    return err("Cannot approve: landlord's bank account is not verified.", 400);
+  }
 
+  const { data, error } = await supabase.rpc("approve_payout", {
+    p_payout_id: payoutId, p_actor_email: null,
+  });
   if (error) {
     if (error.message.includes("Not authenticated")) return err(error.message, 401);
     if (error.message.includes("Not authorized")) return err(error.message, 403);
@@ -469,7 +481,42 @@ export async function approvePayout(
     if (error.message.includes("not in scheduled status")) return err(error.message, 400);
     return err(error.message, 500);
   }
-  return ok({ newStatus: String(data ?? "") });
+
+  // Phase 2A: optionally initiate Paystack transfer (gated behind PAYOUTS_ENABLED)
+  let transferInitiated = false;
+  let transferError: string | undefined;
+  if (process.env.PAYOUTS_ENABLED === "true") {
+    try {
+      const { data: bankAccount } = await supabase
+        .from("landlord_bank_accounts")
+        .select("paystack_recipient_code")
+        .eq("landlord_id", payoutRow.landlord_id)
+        .eq("is_active", true).eq("is_verified", true).single();
+      if (!bankAccount?.paystack_recipient_code) {
+        transferError = "No verified bank account with recipient code found";
+      } else {
+        const { initiateTransfer } = await import("@/lib/paystack/server");
+        const transferRef = `NLG-TRF-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+        const transferResult = await initiateTransfer({
+          amountKobo: payoutRow.net_kobo, recipientCode: bankAccount.paystack_recipient_code,
+          reference: transferRef, reason: `NetLodge payout ${payoutRow.reference}`,
+        });
+        if (transferResult.error || !transferResult.data) {
+          transferError = transferResult.error ?? "Transfer initiation failed";
+          await supabase.from("payouts").update({ status: "scheduled", transfer_failure_reason: transferError }).eq("id", payoutId);
+        } else {
+          transferInitiated = true;
+          const { createAdminClient } = await import("@/lib/supabase/admin");
+          await createAdminClient().from("payouts").update({
+            status: "transfer_initiated", transfer_reference: transferRef,
+            transfer_code: transferResult.data.transferCode, transfer_initiated_at: new Date().toISOString(),
+          }).eq("id", payoutId);
+        }
+      }
+    } catch (e: any) { transferError = e.message ?? "Transfer initiation threw"; }
+  }
+
+  return ok({ newStatus: String(data ?? ""), transferInitiated, transferError });
 }
 
 export async function rejectPayout(

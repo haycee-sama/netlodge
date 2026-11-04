@@ -116,14 +116,20 @@ export async function POST(request: NextRequest) {
     // payment as 'failed' but the row stays for audit. This avoids the
     // partial-failure case where Paystack succeeds but the DB write fails
     // (which would orphan the payment and break webhook reconciliation).
+    // Phase 2A: Use method-aware Paystack fee calculation instead of hardcoded 2.35%.
+    // At initiation we don't know the channel yet, so estimate using local-card rate.
+    // The ACTUAL fee is recorded at verification from verify.data.fees.
     const adminClient = createAdminClient();
+    const { estimatePaystackFeeAtInitiation } = await import("@/lib/paystack/server");
+    const feeEstimate = estimatePaystackFeeAtInitiation(amountKobo);
+    const estimatedFeeKobo = feeEstimate.feeKobo;
     const { error: insertPaymentError } = await adminClient.from("payments").insert({
       reference,
       booking_id: bookingId,
       student_id: user.id,
       amount_kobo: amountKobo,
-      fee_kobo: Math.round(amountKobo * 0.0235),
-      net_kobo: amountKobo - Math.round(amountKobo * 0.0235),
+      fee_kobo: estimatedFeeKobo,
+      net_kobo: amountKobo - estimatedFeeKobo,
       currency: "NGN",
       channel: "card",
       status: "initiated",

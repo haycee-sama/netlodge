@@ -105,6 +105,9 @@ export async function POST(request: NextRequest) {
   const masked = `******${lastFour}`;
   const bankName = ""; // Will be resolved from Paystack response
 
+  // Phase 2A: is_verified defaults to FALSE. The landlord must call
+  // POST /api/landlord/bank-details/verify to resolve the account holder name
+  // via Paystack /bank/resolve and match it against their profile name.
   const { data: newAccount, error: insertError } = await supabase
     .from("landlord_bank_accounts")
     .insert({
@@ -115,11 +118,11 @@ export async function POST(request: NextRequest) {
       account_number_masked: masked,
       account_last_four: lastFour,
       paystack_recipient_code: recipientResult.data.recipientCode,
-      paystack_resolved_name: recipientResult.data.recipientCode, // store recipient code as resolved name too
-      is_verified: true,
+      paystack_resolved_name: null,
+      is_verified: false,
       is_active: true,
     })
-    .select("id, account_holder_name, account_number_masked, account_last_four, bank_code, paystack_recipient_code, is_active")
+    .select("id, account_holder_name, account_number_masked, account_last_four, bank_code, paystack_recipient_code, is_active, is_verified")
     .single();
 
   if (insertError) {

@@ -362,3 +362,230 @@ export async function initiateTransfer(params: {
     return { data: null, error: e.message };
   }
 }
+
+// ===========================================================================
+// Phase 2A: Bank account verification (resolve_account)
+// ===========================================================================
+
+export interface ResolveAccountResult {
+  accountNumber: string;
+  accountName: string;
+  bankCode: string;
+}
+
+export async function resolveBankAccount(params: {
+  accountNumber: string;
+  bankCode: string;
+}): Promise<{ data: ResolveAccountResult | null; error: string | null }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+  if (!/^\d{10}$/.test(params.accountNumber)) {
+    return { data: null, error: "Account number must be exactly 10 digits" };
+  }
+  if (!params.bankCode || !/^\d{3}$/.test(params.bankCode)) {
+    return { data: null, error: "Bank code must be exactly 3 digits" };
+  }
+  try {
+    const url = `${PAYSTACK_BASE_URL}/bank/resolve?account_number=${encodeURIComponent(params.accountNumber)}&bank_code=${encodeURIComponent(params.bankCode)}`;
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+    });
+    const json = await res.json();
+    if (!json.status || !json.data) {
+      return { data: null, error: json.message || "Paystack could not resolve this account" };
+    }
+    return {
+      data: {
+        accountNumber: json.data.account_number as string,
+        accountName: json.data.account_name as string,
+        bankCode: params.bankCode,
+      },
+      error: null,
+    };
+  } catch (e: any) {
+    return { data: null, error: e.message || "Network error resolving account" };
+  }
+}
+
+export function namesMatch(nameA: string, nameB: string): boolean {
+  const normalize = (s: string) =>
+    (s || "").toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  const a = normalize(nameA);
+  const b = normalize(nameB);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const tokensA = new Set(a.split(" "));
+  const tokensB = new Set(b.split(" "));
+  const [shorter, longer] = tokensA.size <= tokensB.size ? [tokensA, tokensB] : [tokensB, tokensA];
+  for (const token of shorter) {
+    if (!longer.has(token)) return false;
+  }
+  return true;
+}
+
+// ===========================================================================
+// Phase 2A: Payment-method-aware Paystack fee calculation
+// ===========================================================================
+// Official Paystack Nigeria pricing (verified 2026-11-04 from paystack.com/pricing):
+//
+//   Local cards:        1.5% + ₦100, capped at ₦2,000
+//                        ₦100 flat fee WAIVED for transactions ≤ ₦2,500
+//   International cards: 3.9% + ₦100 (no cap)
+//   Bank transfers:     Flat fee only — NO percentage
+//                        ≤ ₦5,000 → ₦10
+//                        ₦5,001 – ₦50,000 → ₦25
+//                        > ₦50,000 → ₦50
+//   USSD:               1.5% + ₦100, capped at ₦2,000
+//                        ₦100 flat fee WAIVED for transactions ≤ ₦2,500
+//   Mobile money:       Not published by Paystack — use actual verify.data.fees only
+//   Apple Pay:          Not published by Paystack — use actual verify.data.fees only
+//   Bank account debits: Not published by Paystack — use actual verify.data.fees only
+//   EFT:                Not published by Paystack — use actual verify.data.fees only
+//
+// The ACTUAL fee is always taken from Paystack's verify response (data.fees)
+// and stored in payments.actual_fee_kobo. The estimated fee calculated here
+// is stored in payments.estimated_fee_kobo for display + reconciliation.
+
+export const FEE_SCHEDULE_VERSION = "paystack-ng-2026-11";
+
+export type PaystackPaymentMethod =
+  | "card-local"
+  | "card-international"
+  | "bank_transfer"
+  | "ussd"
+  | "mobile_money"
+  | "bank"
+  | "eft"
+  | "apple_pay";
+
+export interface FeeCalcResult {
+  method: PaystackPaymentMethod;
+  feeKobo: number;
+  ratePct: number;
+  flatFeeKobo: number;
+  capped: boolean;
+  version: string;
+}
+
+const FLAT_FEE_KOBO = 10_000;       // ₦100 in kobo
+const CAP_KOBO = 200_000;            // ₦2,000 in kobo
+const SMALL_TXN_THRESHOLD_KOBO = 250_000; // ₦2,500 in kobo — below this, flat fee waived
+
+export function classifyPaymentMethod(
+  channel: string,
+  countryCode?: string,
+): PaystackPaymentMethod {
+  switch ((channel || "").toLowerCase()) {
+    case "bank_transfer": return "bank_transfer";
+    case "ussd": return "ussd";
+    case "mobile_money": return "mobile_money";
+    case "bank": return "bank";
+    case "eft": return "eft";
+    case "apple_pay": return "apple_pay";
+    case "card":
+    default:
+      return countryCode && countryCode.toUpperCase() !== "NG"
+        ? "card-international"
+        : "card-local";
+  }
+}
+
+export function calculatePaystackFee(
+  amountKobo: number,
+  method: PaystackPaymentMethod,
+): FeeCalcResult {
+  switch (method) {
+    case "card-local":
+    case "ussd": {
+      // 1.5% + ₦100, capped at ₦2,000
+      // ₦100 waived for transactions ≤ ₦2,500
+      const pctFee = Math.floor((amountKobo * 15) / 1000); // 1.5%
+      const flatFee = amountKobo <= SMALL_TXN_THRESHOLD_KOBO ? 0 : FLAT_FEE_KOBO;
+      const raw = pctFee + flatFee;
+      const capped = raw > CAP_KOBO;
+      return {
+        method,
+        feeKobo: Math.min(raw, CAP_KOBO),
+        ratePct: 1.5,
+        flatFeeKobo: flatFee,
+        capped,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+
+    case "card-international": {
+      // 3.9% + ₦100, no cap
+      const pctFee = Math.floor((amountKobo * 39) / 1000); // 3.9%
+      return {
+        method,
+        feeKobo: pctFee + FLAT_FEE_KOBO,
+        ratePct: 3.9,
+        flatFeeKobo: FLAT_FEE_KOBO,
+        capped: false,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+
+    case "bank_transfer": {
+      // Flat fee only, no percentage
+      // ≤ ₦5,000 → ₦10 (1,000 kobo)
+      // ₦5,001 – ₦50,000 → ₦25 (2,500 kobo)
+      // > ₦50,000 → ₦50 (5,000 kobo)
+      let flatFee: number;
+      if (amountKobo <= 500_000) {
+        flatFee = 1_000; // ₦10
+      } else if (amountKobo <= 5_000_000) {
+        flatFee = 2_500; // ₦25
+      } else {
+        flatFee = 5_000; // ₦50
+      }
+      return {
+        method,
+        feeKobo: flatFee,
+        ratePct: 0,
+        flatFeeKobo: flatFee,
+        capped: false,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+
+    case "mobile_money":
+    case "bank":
+    case "eft":
+    case "apple_pay": {
+      // Paystack does not publish fees for these channels.
+      // Return 0 estimate — the ACTUAL fee from verify.data.fees will be used.
+      // Reconciliation will flag if the actual fee is significantly different.
+      return {
+        method,
+        feeKobo: 0,
+        ratePct: 0,
+        flatFeeKobo: 0,
+        capped: false,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+
+    default: {
+      // Unknown method — default to local card estimate
+      const pctFee = Math.floor((amountKobo * 15) / 1000);
+      const flatFee = amountKobo <= SMALL_TXN_THRESHOLD_KOBO ? 0 : FLAT_FEE_KOBO;
+      const raw = pctFee + flatFee;
+      return {
+        method: "card-local",
+        feeKobo: Math.min(raw, CAP_KOBO),
+        ratePct: 1.5,
+        flatFeeKobo: flatFee,
+        capped: raw > CAP_KOBO,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+  }
+}
+
+export function estimatePaystackFeeAtInitiation(amountKobo: number): FeeCalcResult {
+  // At initiation we don't know which channel the student will use.
+  // Default to local card rate (most common for Nigerian students).
+  return calculatePaystackFee(amountKobo, "card-local");
+}

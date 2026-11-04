@@ -1,6 +1,7 @@
 import { Client } from "pg";
 import { readFile } from "fs/promises";
-const CONN = "postgresql://postgres.psmjjypiulliudepiurx:oc2v2RvOPhsOITWi@aws-0-eu-west-1.pooler.supabase.com:5432/postgres";
+const CONN = process.env.SUPABASE_DB_URL;
+if (!CONN) { console.error("SUPABASE_DB_URL env var required"); process.exit(1); }
 async function main() {
   const sql = await readFile("supabase/migrations/0058_confirm_payment_schedules_payout.sql", "utf8");
   const client = new Client({ connectionString: CONN });

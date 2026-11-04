@@ -196,6 +196,71 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ status: "ok" }, { status: 200 });
     }
 
+    // Phase 2A: Handle refund events
+    if (eventType === "refund.processed" || eventType === "refund.failed") {
+      const refundRef = (txnData as any).reference || (txnData as any).refund_reference;
+      const providerRef = (txnData as any).integration_reference || (txnData as any).id || refundRef;
+      if (!refundRef) {
+        return NextResponse.json({ status: "ok", message: "Missing refund reference" }, { status: 200 });
+      }
+      const providerStatus = eventType === "refund.processed" ? "success" : "failed";
+      const { data: refundResult, error: refundError } = await adminClient.rpc(
+        "mark_refund_completed_webhook",
+        { p_refund_reference: refundRef, p_provider_reference: String(providerRef), p_provider_status: providerStatus },
+      );
+      if (refundError) {
+        console.error(`[paystack/webhook] mark_refund_completed_webhook failed for ${refundRef}:`, refundError.message);
+      } else {
+        console.log(`[paystack/webhook] refund ${refundRef} marked as ${refundResult}`);
+      }
+      // Notify student
+      try {
+        const { data: refundRow } = await adminClient.from("refunds")
+          .select("booking_id, amount_kobo, student_id").eq("reference", refundRef).single();
+        if (refundRow) {
+          const { notify } = await import("@/lib/notifications/notify");
+          notify({
+            recipientIds: [refundRow.student_id], type: "payment_update",
+            title: eventType === "refund.processed" ? "Refund completed" : "Refund failed",
+            body: eventType === "refund.processed"
+              ? `Your refund of ₦${Math.floor((refundRow.amount_kobo ?? 0) / 100).toLocaleString()} has been completed.`
+              : `Your refund could not be processed. Please contact support.`,
+            href: `/student/bookings/${refundRow.booking_id}`,
+            category: eventType === "refund.processed" ? "informational" : "critical",
+            entityType: "refund", entityId: refundRef,
+          });
+        }
+      } catch { /* Non-fatal */ }
+      return NextResponse.json({ status: "ok", result: refundResult }, { status: 200 });
+    }
+
+    // Phase 2A: Handle transfer events (landlord payouts)
+    if (eventType === "transfer.success" || eventType === "transfer.failed") {
+      const payoutRef = (txnData as any).reference;
+      const providerRef = (txnData as any).integration_reference || (txnData as any).transfer_code || payoutRef;
+      if (!payoutRef) {
+        return NextResponse.json({ status: "ok", message: "Missing payout reference" }, { status: 200 });
+      }
+      if (eventType === "transfer.success") {
+        const transferCode = String((txnData as any).transfer_code ?? "");
+        const { data: payoutResult, error: payoutError } = await adminClient.rpc(
+          "mark_payout_transfer_succeeded",
+          { p_payout_reference: payoutRef, p_provider_reference: String(providerRef), p_transfer_code: transferCode },
+        );
+        if (payoutError) console.error(`[paystack/webhook] mark_payout_transfer_succeeded failed:`, payoutError.message);
+        else console.log(`[paystack/webhook] payout ${payoutRef} marked as ${payoutResult}`);
+      } else {
+        const failureReason = (txnData as any).reason || "Transfer failed by bank";
+        const { data: payoutResult, error: payoutError } = await adminClient.rpc(
+          "mark_payout_transfer_failed",
+          { p_payout_reference: payoutRef, p_provider_reference: String(providerRef), p_failure_reason: String(failureReason) },
+        );
+        if (payoutError) console.error(`[paystack/webhook] mark_payout_transfer_failed failed:`, payoutError.message);
+        else console.log(`[paystack/webhook] payout ${payoutRef} marked as ${payoutResult}`);
+      }
+      return NextResponse.json({ status: "ok" }, { status: 200 });
+    }
+
     // Unhandled event type — acknowledge but don't process
     return NextResponse.json({ status: "ok", message: `Event ${eventType} not handled` }, { status: 200 });
   } catch (err) {

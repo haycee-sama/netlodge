@@ -13,8 +13,10 @@
 
 import { Client } from "pg";
 
-const TEST_URL = process.env.TEST_DATABASE_URL ?? "postgresql://postgres.mmepornkpjfuvsmbzrlg:1234567890Agucollins20@aws-0-eu-west-2.pooler.supabase.com:6543/postgres?pgbouncer=true";
-const PROD_URL = process.env.PROD_DATABASE_URL ?? "postgresql://postgres.psmjjypiulliudepiurx:oc2v2RvOPhsOITWi@aws-0-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true";
+const TEST_URL = process.env.TEST_DATABASE_URL;
+if (!TEST_URL) { console.error("TEST_DATABASE_URL env var required"); process.exit(1); }
+const PROD_URL = process.env.PROD_DATABASE_URL;
+if (!PROD_URL) { console.error("PROD_DATABASE_URL env var required"); process.exit(1); }
 
 async function getSchema(url: string): Promise<{ rpcs: Set<string>; tables: Set<string> }> {
   const c = new Client({ connectionString: url, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 10000 });
@@ -40,8 +42,8 @@ async function main() {
   console.log("Checking migration parity between TEST and PRODUCTION...\n");
 
   const [test, prod] = await Promise.all([
-    getSchema(TEST_URL, ),
-    getSchema(PROD_URL),
+    getSchema(TEST_URL!),
+    getSchema(PROD_URL!),
   ]);
 
   console.log(`Test DB:      ${test.tables.size} tables, ${test.rpcs.size} RPCs`);
