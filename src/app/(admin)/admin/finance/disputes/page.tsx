@@ -93,6 +93,7 @@ export default function FinanceDisputesPage() {
               <SelectItem value="resolved_in_favor_of_student">Resolved for student</SelectItem>
               <SelectItem value="resolved_in_favor_of_landlord">Resolved for landlord</SelectItem>
               <SelectItem value="closed">Closed</SelectItem>
+              <SelectItem value="chargeback">Chargebacks only</SelectItem>
             </SelectContent>
           </Select>
           <Button variant="ghost" size="sm" className="h-9 ml-auto" onClick={fetchPage} disabled={loading}>

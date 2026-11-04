@@ -101,6 +101,8 @@ export type TranslationKey =
   | "nav.financeAdmin.bankAccounts"
   | "nav.financeAdmin.commissions"
   | "nav.financeAdmin.disputes"
+  | "nav.financeAdmin.journal"
+  | "nav.financeAdmin.modifications"
   | "nav.financeAdmin.payments"
   | "nav.financeAdmin.payouts"
   | "nav.financeAdmin.reconciliation"
@@ -1696,6 +1698,8 @@ const en: Translations = {
   "nav.financeAdmin.auditTrail": "Audit trail",
   "nav.financeAdmin.commissions": "Commissions",
   "nav.financeAdmin.disputes": "Disputes",
+  "nav.financeAdmin.journal": "Journal",
+  "nav.financeAdmin.modifications": "Modifications",
   "nav.financeAdmin.payments": "Payments",
   "nav.financeAdmin.payouts": "Payouts",
   "nav.financeAdmin.bankAccounts": "Bank accounts",
@@ -2607,6 +2611,8 @@ const ig: Translations = {
   "nav.financeAdmin.auditTrail": "Audit trail",
   "nav.financeAdmin.commissions": "Commissions",
   "nav.financeAdmin.disputes": "Disputes",
+  "nav.financeAdmin.journal": "Journal",
+  "nav.financeAdmin.modifications": "Modifications",
   "nav.financeAdmin.payments": "Payments",
   "nav.financeAdmin.payouts": "Payouts",
   "nav.financeAdmin.bankAccounts": "Bank accounts",
@@ -3518,6 +3524,8 @@ const yo: Translations = {
   "nav.financeAdmin.auditTrail": "Audit trail",
   "nav.financeAdmin.commissions": "Commissions",
   "nav.financeAdmin.disputes": "Disputes",
+  "nav.financeAdmin.journal": "Journal",
+  "nav.financeAdmin.modifications": "Modifications",
   "nav.financeAdmin.payments": "Payments",
   "nav.financeAdmin.payouts": "Payouts",
   "nav.financeAdmin.bankAccounts": "Bank accounts",
@@ -4429,6 +4437,8 @@ const ha: Translations = {
   "nav.financeAdmin.auditTrail": "Audit trail",
   "nav.financeAdmin.commissions": "Commissions",
   "nav.financeAdmin.disputes": "Disputes",
+  "nav.financeAdmin.journal": "Journal",
+  "nav.financeAdmin.modifications": "Modifications",
   "nav.financeAdmin.payments": "Payments",
   "nav.financeAdmin.payouts": "Payouts",
   "nav.financeAdmin.bankAccounts": "Bank accounts",

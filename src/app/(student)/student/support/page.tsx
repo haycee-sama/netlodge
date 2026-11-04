@@ -21,7 +21,7 @@ import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { SupportTicketStatusBadge, PriorityBadge } from "@/components/shared/status-badges";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatRelativeTime, formatDateTime } from "@/lib/utils/format";
-import { Loader2, LifeBuoy, Plus, MessageSquare, ArrowLeft, Send, XCircle } from "lucide-react";
+import { Loader2, LifeBuoy, Plus, MessageSquare, ArrowLeft, Send, XCircle, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
 
@@ -67,6 +67,11 @@ export default function StudentSupportPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [q, setQ] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState("all");
+  const [categoryFilter, setCategoryFilter] = React.useState("all");
+  const [page, setPage] = React.useState(1);
+  const PAGE_SIZE = 10;
   const isSupabaseAuth = session?.authenticated === true;
 
   const fetchTickets = React.useCallback(async () => {
@@ -98,6 +103,17 @@ export default function StudentSupportPage() {
     return <TicketDetailView ticketId={selectedId} onBack={() => { setSelectedId(null); fetchTickets(); }} />;
   }
 
+  // Client-side filter + paginate
+  const filtered = tickets.filter(t => {
+    if (q && !`${t.subject} ${t.reference}`.toLowerCase().includes(q.toLowerCase())) return false;
+    if (statusFilter !== "all" && t.status !== statusFilter) return false;
+    if (categoryFilter !== "all" && t.category !== categoryFilter) return false;
+    return true;
+  });
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  React.useEffect(() => { setPage(1); }, [q, statusFilter, categoryFilter]);
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
@@ -125,10 +141,39 @@ export default function StudentSupportPage() {
           description="You haven't created any tickets yet. Use the 'New ticket' button above to get help."
         />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <ul className="divide-y divide-border">
-              {tickets.map((t) => (
+        <>
+          {/* Filter bar */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1 max-w-xs">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" placeholder="Search by subject or ref…" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All status</SelectItem>
+                <SelectItem value="open">Open</SelectItem>
+                <SelectItem value="awaiting_response">Awaiting</SelectItem>
+                <SelectItem value="resolved">Resolved</SelectItem>
+                <SelectItem value="closed">Closed</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All categories</SelectItem>
+                {CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {paged.length === 0 ? (
+            <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No tickets match your filters.</CardContent></Card>
+          ) : (
+            <Card>
+              <CardContent className="p-0">
+                <ul className="divide-y divide-border">
+                  {paged.map((t) => (
                 <li key={t.id}>
                   <button
                     type="button"
@@ -153,6 +198,20 @@ export default function StudentSupportPage() {
             </ul>
           </CardContent>
         </Card>
+          )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}</p>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="mr-1 h-3.5 w-3.5" /> Prev</Button>
+                <span className="flex items-center px-2 text-sm">{page} / {totalPages}</span>
+                <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Next <ChevronRight className="ml-1 h-3.5 w-3.5" /></Button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

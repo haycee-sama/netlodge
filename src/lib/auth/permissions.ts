@@ -428,6 +428,8 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { label: "Controls", tKey: "nav.group.trustSystem", items: [
           { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale", tKey: "nav.financeAdmin.reconciliation" },
           { href: "/admin/finance/disputes", label: "Disputes", icon: "AlertTriangle", tKey: "nav.financeAdmin.disputes" },
+          { href: "/admin/finance/modifications", label: "Modifications", icon: "CalendarClock", tKey: "nav.financeAdmin.modifications" },
+          { href: "/admin/finance/accounting", label: "Journal", icon: "BookOpen", tKey: "nav.financeAdmin.journal" },
           { href: "/admin/finance/reports", label: "Reports", icon: "BarChart3", tKey: "nav.financeAdmin.reports" },
           { href: "/admin/finance/audit", label: "Audit trail", icon: "ScrollText", tKey: "nav.financeAdmin.auditTrail" },
           { href: "/admin/finance/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },

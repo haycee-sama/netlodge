@@ -862,7 +862,13 @@ export async function fetchDisputes(
   const to = from + pageSize - 1;
 
   let query = supabase.from("disputes").select("*", { count: "exact" });
-  if (filters.status && filters.status !== "all") query = query.eq("status", filters.status);
+  if (filters.status && filters.status !== "all") {
+    if (filters.status === "chargeback") {
+      query = query.ilike("subject", "%Chargeback%");
+    } else {
+      query = query.eq("status", filters.status);
+    }
+  }
   if (filters.q) query = query.or(`reference.ilike.%${filters.q}%,subject.ilike.%${filters.q}%`);
   query = query.order("created_at", { ascending: false }).range(from, to);
 
