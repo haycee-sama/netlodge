@@ -71,7 +71,14 @@ export default function FinancePayoutsPage() {
         method: "POST", credentials: "include" });
       const data = await res.json();
       if (!res.ok) { toast.error("Approve failed", { description: data.error }); return; }
-      toast.success("Payout approved", { description: "Status moved to in_flight. No live transfer initiated." });
+      const result = data.newStatus || "";
+      if (result === "first_approval_given") {
+        toast.success("First approval given", { description: "A second approval from a different admin is required for payouts ≥ ₦1,000,000." });
+      } else if (result === "approved") {
+        toast.success("Payout fully approved", { description: data.transferInitiated ? "Transfer initiated via Paystack TEST." : "Status moved to in_flight." });
+      } else {
+        toast.success("Payout approved", { description: result });
+      }
       await fetchPage();
     } finally { setSubmitting(false); }
   }

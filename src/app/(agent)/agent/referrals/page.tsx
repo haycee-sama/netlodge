@@ -57,9 +57,9 @@ export default function AgentReferralsPage() {
       });
   }, [session?.userId]);
 
-  const referralCode = stats?.referralCode ?? session?.userId?.slice(0, 8).toUpperCase() ?? "";
+  const referralCode = stats?.referralCode ?? "";
   const siteUrl = getSiteUrl();
-  const referralLink = `${siteUrl}/register?ref=${referralCode}`;
+  const referralLink = referralCode ? `${siteUrl}/register?ref=${referralCode}` : "";
 
   function copy() {
     navigator.clipboard?.writeText(referralLink);
