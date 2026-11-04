@@ -382,8 +382,8 @@ export async function resolveBankAccount(params: {
   if (!/^\d{10}$/.test(params.accountNumber)) {
     return { data: null, error: "Account number must be exactly 10 digits" };
   }
-  if (!params.bankCode || !/^\d{3}$/.test(params.bankCode)) {
-    return { data: null, error: "Bank code must be exactly 3 digits" };
+  if (!params.bankCode || !/^\d{2,6}$/.test(params.bankCode)) {
+    return { data: null, error: "Invalid bank code format" };
   }
   try {
     const url = `${PAYSTACK_BASE_URL}/bank/resolve?account_number=${encodeURIComponent(params.accountNumber)}&bank_code=${encodeURIComponent(params.bankCode)}`;

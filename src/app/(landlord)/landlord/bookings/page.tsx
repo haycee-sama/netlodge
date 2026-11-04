@@ -47,7 +47,7 @@ export default function LandlordBookingsPage() {
       `)
       .order("created_at", { ascending: false })
       .then(({ data, error }) => {
-        if (error) setError(error.message);
+        if (error) setError(sanitizeError(error));
         else setBookings((data as LandlordBooking[]) ?? []);
         setLoading(false);
       });
@@ -93,20 +93,22 @@ export default function LandlordBookingsPage() {
           <CardContent className="p-0">
             <ul className="divide-y divide-border">
               {bookings.map((b) => (
-                <li key={b.id} className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <p className="font-medium">{b.properties?.[0]?.name ?? "Property"}</p>
-                      <BookingStatusBadge status={b.status as any} />
+                <li key={b.id} className="p-0">
+                  <Link href={`/landlord/bookings/${b.id}`} className="flex flex-col gap-1 p-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium">{b.properties?.[0]?.name ?? "Property"}</p>
+                        <BookingStatusBadge status={b.status as any} />
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {b.reference} · {b.rentable_units?.[0]?.identifier ?? t("common.unit")} · {formatRelativeTime(b.created_at)}
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {b.reference} · {b.rentable_units?.[0]?.identifier ?? t("common.unit")} · {formatRelativeTime(b.created_at)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <Price kobo={b.total_kobo} />
-                    <p className="text-xs text-muted-foreground">{b.outstanding_kobo > 0 ? t("student.dashboard.outstanding") : t("student.dashboard.paid")}</p>
-                  </div>
+                    <div className="text-right">
+                      <Price kobo={b.total_kobo} />
+                      <p className="text-xs text-muted-foreground">{b.outstanding_kobo > 0 ? t("student.dashboard.outstanding") : t("student.dashboard.paid")}</p>
+                    </div>
+                  </Link>
                 </li>
               ))}
             </ul>

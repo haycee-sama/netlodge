@@ -25,6 +25,11 @@
  * Replaces with friendly, actionable messages.
  */
 export function sanitizeError(err: unknown): string {
+  // Handle PostgrestError and other Supabase error objects that have a
+  // .message property but are NOT instances of Error
+  if (err && typeof err === "object" && "message" in err && typeof (err as any).message === "string") {
+    return sanitizeMessage((err as any).message);
+  }
   const raw = err instanceof Error ? err.message : String(err ?? "");
   return sanitizeMessage(raw);
 }
