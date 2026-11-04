@@ -29,15 +29,31 @@ export default function FinanceBankAccountsPage() {
     if (!isSupabaseAuth) { setLoading(false); return; }
     const supabase = createClient();
     const table = tab === "landlord" ? "landlord_bank_accounts" : "agent_bank_accounts";
+    const fkColumn = tab === "landlord" ? "landlord_id" : "agent_id";
+    // Use left join (not !inner) so rows without profiles still show
+    // Explicitly specify the FK column to avoid ambiguity
     supabase
       .from(table)
-      .select("*, profiles!inner(first_name, last_name, email)")
+      .select(`*, profiles!${fkColumn}(first_name, last_name, email)`)
       .order("created_at", { ascending: false })
       .limit(100)
       .then(({ data, error: dbError }) => {
-        if (dbError) setError(sanitizeError(dbError));
-        else setAccounts(data ?? []);
-        setLoading(false);
+        if (dbError) {
+          // Fallback: try without the join
+          supabase
+            .from(table)
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(100)
+            .then(({ data: fallbackData, error: fallbackError }) => {
+              if (fallbackError) setError(sanitizeError(fallbackError));
+              else setAccounts(fallbackData ?? []);
+              setLoading(false);
+            });
+        } else {
+          setAccounts(data ?? []);
+          setLoading(false);
+        }
       });
   }, [isSupabaseAuth, tab]);
 

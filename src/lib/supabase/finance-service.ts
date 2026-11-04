@@ -494,7 +494,19 @@ export async function approvePayout(
   // Clear stale eligibility flags if the bank account is now valid
   if (flags.includes("missing_bank_account") || flags.includes("unverified_bank_account")) {
     const updatedFlags = flags.filter(f => f !== "missing_bank_account" && f !== "unverified_bank_account");
-    await supabase.from("payouts").update({ eligibility_flags: updatedFlags }).eq("id", payoutId);
+    // Also update bank_account_masked with the current value
+    const { data: bankAcct } = await supabase
+      .from("landlord_bank_accounts")
+      .select("account_number_masked")
+      .eq("landlord_id", payoutRow.landlord_id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    await supabase.from("payouts").update({
+      eligibility_flags: updatedFlags,
+      bank_account_masked: bankAcct?.account_number_masked ?? payoutRow.bank_account_masked,
+    }).eq("id", payoutId);
   }
 
   const { data, error } = await supabase.rpc("approve_payout", {
