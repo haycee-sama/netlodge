@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   Search, Heart, CalendarCheck, CreditCard, Bell, LifeBuoy,
   ArrowRight, Building2, Sparkles, Loader2, AlertCircle, Wallet,
-  Clock, CheckCircle2, ChevronRight,
+  Clock, CheckCircle2, ChevronRight, Megaphone,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -64,6 +64,7 @@ export default function StudentDashboardPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [kycStatus, setKycStatus] = React.useState<"none" | "pending" | "approved" | "rejected">("none");
+  const [announcements, setAnnouncements] = React.useState<any[]>([]);
   const isSupabaseAuth = session?.authenticated === true;
 
   React.useEffect(() => {
@@ -90,14 +91,22 @@ export default function StudentDashboardPage() {
         .eq("student_id", uid)
         .order("initiated_at", { ascending: false })
         .limit(3),
-      // Also fetch KYC status to show in the guided checklist
       supabase.from("kyc_verifications")
         .select("status")
         .eq("user_id", uid)
         .eq("tier", 2)
         .order("created_at", { ascending: false })
         .limit(1),
-    ]).then(([bRes, nRes, sRes, pRes, kRes]) => {
+      // Fetch active system announcements for students
+      supabase.from("system_announcements")
+        .select("id, title, body, severity")
+        .eq("active", true)
+        .or(`audience.eq.all,audience.eq.students`)
+        .gte("ends_at", new Date().toISOString())
+        .lte("starts_at", new Date().toISOString())
+        .order("created_at", { ascending: false })
+        .limit(3),
+    ]).then(([bRes, nRes, sRes, pRes, kRes, aRes]) => {
       const errors: string[] = [];
 
       if (bRes.status === "fulfilled" && bRes.value.data) {
@@ -125,6 +134,10 @@ export default function StudentDashboardPage() {
       // Set KYC status from the latest verification record
       if (kRes.status === "fulfilled" && kRes.value.data && kRes.value.data.length > 0) {
         setKycStatus(kRes.value.data[0].status as "pending" | "approved" | "rejected");
+      }
+
+      if (aRes.status === "fulfilled" && aRes.value.data) {
+        setAnnouncements(aRes.value.data);
       }
 
       if (errors.length > 0) {
@@ -162,6 +175,19 @@ export default function StudentDashboardPage() {
         title={t("student.dashboard.welcome", { name: session?.firstName ?? "" })}
         description={t("student.dashboard.welcomeDesc")}
       />
+
+      {/* System announcements */}
+      {announcements.length > 0 && announcements.map((a) => (
+        <div key={a.id} className={`rounded-lg border p-4 ${a.severity === "critical" ? "border-destructive/30 bg-destructive/5" : a.severity === "warning" ? "border-warning/30 bg-warning/5" : "border-primary/20 bg-primary/5"}`}>
+          <div className="flex items-start gap-2">
+            <Megaphone className={`mt-0.5 h-4 w-4 shrink-0 ${a.severity === "critical" ? "text-destructive" : a.severity === "warning" ? "text-warning-foreground" : "text-primary"}`} />
+            <div>
+              <p className="text-sm font-medium">{a.title}</p>
+              <p className="text-xs text-muted-foreground">{a.body}</p>
+            </div>
+          </div>
+        </div>
+      ))}
 
       {/* Onboarding gate banner */}
       {onboardingCompleted === false && (

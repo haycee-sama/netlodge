@@ -106,6 +106,7 @@ export interface TicketMessageRow {
   message: string;
   internal: boolean;
   created_at: string;
+  ticket_attachments?: { id: string; file_name: string; storage_path: string; file_size: number; content_type: string }[];
 }
 
 export async function fetchStudentTicketDetail(
@@ -131,7 +132,7 @@ export async function fetchStudentTicketDetail(
   // author — we filter here as defense in depth).
   const { data: messages } = await supabase
     .from("ticket_messages")
-    .select("id, author_id, author_role, author_name, message, internal, created_at")
+    .select("id, author_id, author_role, author_name, message, internal, created_at, ticket_attachments(id, file_name, storage_path, file_size, content_type)")
     .eq("ticket_id", ticketId)
     .order("created_at", { ascending: true });
 

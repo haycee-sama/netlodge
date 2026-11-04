@@ -21,7 +21,7 @@ import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { SupportTicketStatusBadge, PriorityBadge } from "@/components/shared/status-badges";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatRelativeTime, formatDateTime } from "@/lib/utils/format";
-import { Loader2, LifeBuoy, Plus, MessageSquare, ArrowLeft, Send, XCircle, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, LifeBuoy, Plus, MessageSquare, ArrowLeft, Send, XCircle, Search, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
 
@@ -40,7 +40,7 @@ interface Ticket {
 }
 
 interface TicketDetail extends Ticket {
-  messages: { id: string; author_id: string; author_role: string; author_name: string | null; message: string; internal: boolean; created_at: string }[];
+  messages: { id: string; author_id: string; author_role: string; author_name: string | null; message: string; internal: boolean; created_at: string; ticket_attachments?: { id: string; file_name: string; storage_path: string; file_size: number; content_type: string }[] }[];
 }
 
 interface Message {
@@ -51,6 +51,7 @@ interface Message {
   message: string;
   internal: boolean;
   created_at: string;
+  ticket_attachments?: { id: string; file_name: string; storage_path: string; file_size: number; content_type: string }[];
 }
 
 const CATEGORIES = [
@@ -406,6 +407,15 @@ function TicketDetailView({ ticketId, onBack }: { ticketId: string; onBack: () =
                     <p className="text-xs text-muted-foreground">{formatRelativeTime(m.created_at)}</p>
                   </div>
                   <p className="text-sm whitespace-pre-wrap">{m.message}</p>
+                  {m.ticket_attachments && m.ticket_attachments.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {m.ticket_attachments.map((att) => (
+                        <a key={att.id} href={`/api/uploads/signed-url`} onClick={(e) => { e.preventDefault(); window.open(att.storage_path, "_blank"); }} className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs hover:bg-muted/70">
+                          <Paperclip className="h-3 w-3" /> {att.file_name} ({Math.round((att.file_size ?? 0) / 1024)}KB)
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
