@@ -2,18 +2,21 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CalendarCheck, Search, Loader2, ChevronRight } from "lucide-react";
+import { CalendarCheck, Search, Loader2, ChevronRight, ChevronLeft } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { BookingStatusBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/context";
 import { fetchStudentBookings } from "@/lib/supabase/property-service";
-import { formatRelativeTime, formatDate, formatNgn } from "@/lib/utils/format";
+import { formatRelativeTime, formatDate } from "@/lib/utils/format";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
+
+const PAGE_SIZE = 10;
 
 export default function StudentBookingsPage() {
   const { session } = useAuth();
@@ -23,103 +26,153 @@ export default function StudentBookingsPage() {
   const [error, setError] = React.useState<string | null>(null);
   const isSupabaseAuth = session?.authenticated === true;
 
+  // Filter state
+  const [q, setQ] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState("all");
+  const [sort, setSort] = React.useState("date_desc");
+  const [page, setPage] = React.useState(1);
+
   React.useEffect(() => {
-    if (!session?.userId) {
-      setLoading(false);
-      return;
-    }
-    if (!isSupabaseAuth) {
-      setLoading(false);
-      return;
-    }
+    if (!session?.userId || !isSupabaseAuth) { setLoading(false); return; }
     fetchStudentBookings(session.userId).then((res) => {
-      if (res.error) {
-        setError(res.error);
-      } else if (res.data) {
-        setBookings(res.data);
-      }
+      if (res.error) setError(res.error);
+      else if (res.data) setBookings(res.data);
       setLoading(false);
     });
   }, [session, isSupabaseAuth]);
 
+  // Client-side filter + sort + paginate
+  const filtered = React.useMemo(() => {
+    let result = [...bookings];
+
+    // Search
+    if (q) {
+      const ql = q.toLowerCase();
+      result = result.filter(b =>
+        `${b.reference} ${b.properties?.name ?? ""} ${b.rentable_units?.identifier ?? ""}`.toLowerCase().includes(ql)
+      );
+    }
+
+    // Status filter
+    if (statusFilter !== "all") {
+      result = result.filter(b => b.status === statusFilter);
+    }
+
+    // Sort
+    result.sort((a, b) => {
+      switch (sort) {
+        case "date_asc": return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        case "amount_desc": return (b.total_kobo ?? 0) - (a.total_kobo ?? 0);
+        case "amount_asc": return (a.total_kobo ?? 0) - (b.total_kobo ?? 0);
+        case "outstanding_desc": return (b.outstanding_kobo ?? 0) - (a.outstanding_kobo ?? 0);
+        default: return new Date(b.created_at).getTime() - new Date(a.created_at).getTime(); // date_desc
+      }
+    });
+
+    return result;
+  }, [bookings, q, statusFilter, sort]);
+
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  // Reset page when filters change
+  React.useEffect(() => { setPage(1); }, [q, statusFilter, sort]);
+
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <PageHeader
-        eyebrow={t("student.bookings.eyebrow")}
-        title={t("student.bookings.title")}
-        description={t("student.bookings.description")}
-      />
+      <PageHeader eyebrow={t("student.bookings.eyebrow")} title={t("student.bookings.title")} description={t("student.bookings.description")} />
 
       {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
-        </div>
+        <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden /></div>
       ) : !isSupabaseAuth ? (
-        <EmptyState
-          icon={<CalendarCheck className="h-5 w-5" aria-hidden />}
-          title={t("student.dashboard.noBookings.title")}
-          description={t("student.bookings.signInPrompt")}
-          action={<Button asChild><Link href="/login">{t("common.signIn")}</Link></Button>}
-        />
+        <EmptyState icon={<CalendarCheck className="h-5 w-5" aria-hidden />} title={t("student.dashboard.noBookings.title")} description={t("student.bookings.signInPrompt")} action={<Button asChild><Link href="/login">{t("common.signIn")}</Link></Button>} />
       ) : error ? (
-        <EmptyState
-          icon={<CalendarCheck className="h-5 w-5" aria-hidden />}
-          title={t("student.bookings.couldNotLoad")}
-          description={error}
-          action={<Button variant="outline" onClick={() => window.location.reload()}>{t("common.retry")}</Button>}
-        />
+        <EmptyState icon={<CalendarCheck className="h-5 w-5" aria-hidden />} title={t("student.bookings.couldNotLoad")} description={error} action={<Button variant="outline" onClick={() => window.location.reload()}>{t("common.retry")}</Button>} />
       ) : bookings.length === 0 ? (
-        <EmptyState
-          icon={<CalendarCheck className="h-5 w-5" aria-hidden />}
-          title={t("student.dashboard.noBookings.title")}
-          description={t("student.bookings.noBookings.desc")}
-          action={<Button asChild><Link href="/properties">{t("student.dashboard.browseProperties")}</Link></Button>}
-        />
+        <EmptyState icon={<CalendarCheck className="h-5 w-5" aria-hidden />} title={t("student.dashboard.noBookings.title")} description={t("student.bookings.noBookings.desc")} action={<Button asChild><Link href="/properties">{t("student.dashboard.browseProperties")}</Link></Button>} />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <ul className="divide-y divide-border">
-              {bookings.map((b) => (
-                <li key={b.id}>
-                  <Link
-                    href={`/student/bookings/${b.id}`}
-                    className="flex flex-col gap-3 p-4 hover:bg-muted/40 transition-colors sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{b.properties?.name ?? "Property"}</p>
-                        <BookingStatusBadge status={b.status} />
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {b.reference} · {t("student.bookings.bookedAt", { time: formatRelativeTime(b.created_at) })}
-                      </p>
-                      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                        <span>{t("student.bookings.checkIn", { date: formatDate(b.check_in) })}</span>
-                        <span>·</span>
-                        <span>{t("student.bookings.checkOut", { date: formatDate(b.check_out) })}</span>
-                        {b.rentable_units && (
-                          <>
+        <>
+          {/* Filter bar */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1 max-w-xs">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" placeholder="Search by property or ref…" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All status</SelectItem>
+                <SelectItem value="pending_payment">Pending payment</SelectItem>
+                <SelectItem value="payment_initiated">Payment initiated</SelectItem>
+                <SelectItem value="confirmed">Confirmed</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="cancelled">Cancelled</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={sort} onValueChange={setSort}>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="date_desc">Newest first</SelectItem>
+                <SelectItem value="date_asc">Oldest first</SelectItem>
+                <SelectItem value="amount_desc">Highest amount</SelectItem>
+                <SelectItem value="amount_asc">Lowest amount</SelectItem>
+                <SelectItem value="outstanding_desc">Most outstanding</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {paged.length === 0 ? (
+            <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No bookings match your filters.</CardContent></Card>
+          ) : (
+            <Card>
+              <CardContent className="p-0">
+                <ul className="divide-y divide-border">
+                  {paged.map((b) => (
+                    <li key={b.id}>
+                      <Link href={`/student/bookings/${b.id}`} className="flex flex-col gap-3 p-4 hover:bg-muted/40 transition-colors sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-medium">{b.properties?.name ?? "Property"}</p>
+                            <BookingStatusBadge status={b.status} />
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {b.reference} · {t("student.bookings.bookedAt", { time: formatRelativeTime(b.created_at) })}
+                          </p>
+                          <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                            <span>{t("student.bookings.checkIn", { date: formatDate(b.check_in) })}</span>
                             <span>·</span>
-                            <span>{t("common.unit")} {b.rentable_units.identifier}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <Price kobo={b.total_kobo} />
-                        <p className="text-xs text-muted-foreground">
-                          {b.outstanding_kobo > 0 ? t("student.dashboard.outstanding") : t("student.bookings.paidInFull")}
-                        </p>
-                      </div>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+                            <span>{t("student.bookings.checkOut", { date: formatDate(b.check_out) })}</span>
+                            {b.rentable_units && <><span>·</span><span>{t("common.unit")} {b.rentable_units.identifier}</span></>}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <div className="text-right">
+                            <Price kobo={b.total_kobo} />
+                            <p className="text-xs text-muted-foreground">{b.outstanding_kobo > 0 ? t("student.dashboard.outstanding") : t("student.bookings.paidInFull")}</p>
+                          </div>
+                          <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}</p>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="mr-1 h-3.5 w-3.5" /> Prev</Button>
+                <span className="flex items-center px-2 text-sm">{page} / {totalPages}</span>
+                <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Next <ChevronRight className="ml-1 h-3.5 w-3.5" /></Button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

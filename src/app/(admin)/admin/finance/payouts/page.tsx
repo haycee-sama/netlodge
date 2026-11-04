@@ -12,9 +12,11 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { PayoutStatusBadge } from "@/components/shared/status-badges";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatNgn, formatDateTime } from "@/lib/utils/format";
-import { Loader2 } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { AdminPageHeader } from "@/components/admin/admin-page-components";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface Payout {
   id: string;
@@ -44,9 +46,16 @@ export default function FinancePayoutsPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [status, setStatus] = React.useState("all");
   const [page, setPage] = React.useState(1);
+  const [q, setQ] = React.useState("");
+  const [debouncedQ, setDebouncedQ] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const pageSize = 20;
   const isSupabaseAuth = session?.authenticated === true;
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => { setDebouncedQ(q); setPage(1); }, 300);
+    return () => clearTimeout(timer);
+  }, [q]);
 
   const fetchPage = React.useCallback(async () => {
     if (!isSupabaseAuth) { setLoading(false); return; }
@@ -54,13 +63,14 @@ export default function FinancePayoutsPage() {
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
       if (status !== "all") params.set("status", status);
+      if (debouncedQ) params.set("q", debouncedQ);
       const res = await fetch(`/api/admin/finance/payouts?${params}`, { credentials: "include" });
       const data = await res.json();
       if (!res.ok) setError(data.error || "Failed to load");
       else { setRows(data.items ?? []); setTotal(data.total ?? 0); }
-    } catch (e) { setError(e instanceof Error ? e.message : "Network error"); }
+    } catch (e) { setError(sanitizeError(e)); }
     finally { setLoading(false); }
-  }, [isSupabaseAuth, page, pageSize, status]);
+  }, [isSupabaseAuth, page, pageSize, status, debouncedQ]);
 
   React.useEffect(() => { fetchPage(); }, [fetchPage]);
 
@@ -119,6 +129,10 @@ export default function FinancePayoutsPage() {
 
       <Card>
         <CardContent className="flex items-center gap-2 p-4">
+          <div className="relative flex-1 max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input type="search" placeholder="Search by reference or landlord…" className="h-9 pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
           <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
             <SelectTrigger className="h-9 w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
