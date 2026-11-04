@@ -148,7 +148,7 @@ export interface RefundRow {
 }
 
 export async function fetchRefunds(
-  filters: { status?: string; q?: string; page?: number; pageSize?: number },
+  filters: { status?: string; q?: string; page?: number; pageSize?: number; from?: string; to?: string; sort?: { column: string; direction: "asc" | "desc" } },
   request?: Request,
 ): Promise<ServiceResult<{ items: RefundRow[]; total: number }>> {
   const authResult = await requireRole(["finance_admin", "super_admin"], request);
@@ -191,7 +191,7 @@ export interface PayoutRow {
 }
 
 export async function fetchPayouts(
-  filters: { status?: string; q?: string; page?: number; pageSize?: number },
+  filters: { status?: string; q?: string; page?: number; pageSize?: number; from?: string; to?: string; sort?: { column: string; direction: "asc" | "desc" } },
   request?: Request,
 ): Promise<ServiceResult<{ items: PayoutRow[]; total: number }>> {
   const authResult = await requireRole(["finance_admin", "super_admin"], request);
@@ -206,7 +206,11 @@ export async function fetchPayouts(
   let query = supabase.from("payouts").select("*, profiles!landlord_id(first_name, last_name, email)", { count: "exact" });
   if (filters.status && filters.status !== "all") query = query.eq("status", filters.status);
   if (filters.q) query = query.or(`reference.ilike.%${filters.q}%`);
-  query = query.order("scheduled_for", { ascending: false }).range(from, to);
+  if (filters.from) query = query.gte("scheduled_for", filters.from);
+  if (filters.to) query = query.lte("scheduled_for", filters.to);
+  const sortCol = filters.sort?.column ?? "scheduled_for";
+  const sortAsc = filters.sort?.direction === "asc";
+  query = query.order(sortCol, { ascending: sortAsc }).range(from, to);
 
   const { data, error, count } = await query;
   if (error) return err(sanitizeMessage(error.message), 500);
@@ -229,7 +233,7 @@ export interface ReconciliationRow {
 }
 
 export async function fetchReconciliation(
-  filters: { status?: string; page?: number; pageSize?: number },
+  filters: { status?: string; page?: number; pageSize?: number; from?: string; to?: string; sort?: { column: string; direction: "asc" | "desc" } },
   request?: Request,
 ): Promise<ServiceResult<{ items: ReconciliationRow[]; total: number }>> {
   const authResult = await requireRole(["finance_admin", "super_admin"], request);
@@ -243,7 +247,11 @@ export async function fetchReconciliation(
 
   let query = supabase.from("reconciliation_records").select("*", { count: "exact" });
   if (filters.status && filters.status !== "all") query = query.eq("status", filters.status);
-  query = query.order("created_at", { ascending: false }).range(from, to);
+  if (filters.from) query = query.gte("created_at", filters.from);
+  if (filters.to) query = query.lte("created_at", filters.to);
+  const sortCol = filters.sort?.column ?? "created_at";
+  const sortAsc = filters.sort?.direction === "asc";
+  query = query.order(sortCol, { ascending: sortAsc }).range(from, to);
 
   const { data, error, count } = await query;
   if (error) return err(sanitizeMessage(error.message), 500);
@@ -887,7 +895,7 @@ export interface DisputeRow {
 }
 
 export async function fetchDisputes(
-  filters: { status?: string; q?: string; page?: number; pageSize?: number },
+  filters: { status?: string; q?: string; page?: number; pageSize?: number; from?: string; to?: string; sort?: { column: string; direction: "asc" | "desc" } },
   request?: Request,
 ): Promise<ServiceResult<{ items: DisputeRow[]; total: number }>> {
   const authResult = await requireRole(["finance_admin", "super_admin"], request);
@@ -908,7 +916,11 @@ export async function fetchDisputes(
     }
   }
   if (filters.q) query = query.or(`reference.ilike.%${filters.q}%,subject.ilike.%${filters.q}%`);
-  query = query.order("created_at", { ascending: false }).range(from, to);
+  if (filters.from) query = query.gte("created_at", filters.from);
+  if (filters.to) query = query.lte("created_at", filters.to);
+  const sortCol = filters.sort?.column ?? "created_at";
+  const sortAsc = filters.sort?.direction === "asc";
+  query = query.order(sortCol, { ascending: sortAsc }).range(from, to);
 
   const { data, error, count } = await query;
   if (error) return err(sanitizeMessage(error.message), 500);

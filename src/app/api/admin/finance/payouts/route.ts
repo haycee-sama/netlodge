@@ -13,6 +13,9 @@ export async function GET(request: NextRequest) {
     q: sp.get("q") ?? undefined,
     page: sp.get("page") ? Number(sp.get("page")) : 1,
     pageSize: sp.get("pageSize") ? Number(sp.get("pageSize")) : 20,
+    from: sp.get("from") ?? undefined,
+    to: sp.get("to") ?? undefined,
+    sort: sp.get("sort") ? { column: sp.get("sort")!.split(":")[0], direction: sp.get("sort")!.split(":")[1] as "asc" | "desc" } : undefined,
   }, request);
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json(result.data);
