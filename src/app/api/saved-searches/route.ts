@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/server";
 
 /** GET /api/saved-searches — list current user's saved searches */
 /** POST /api/saved-searches — save a new search */
 export async function GET(request: NextRequest) {
   const sec = await securityCheck(request, "saved-search-read", { capacity: 30, refillPerSecond: 2 });
   if (sec) return sec;
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("saved_searches")
     .select("*")
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const sec = await securityCheck(request, "saved-search-create", { capacity: 10, refillPerSecond: 1 });
   if (sec) return sec;
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
 

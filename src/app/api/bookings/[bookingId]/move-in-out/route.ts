@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/server";
 
 /**
  * GET /api/bookings/[bookingId]/move-in-out — returns move-in/out records
@@ -15,7 +15,7 @@ export async function GET(
   if (sec) return sec;
 
   const { bookingId } = await params;
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("move_in_out_records")
     .select("*")
@@ -46,7 +46,7 @@ export async function POST(
     return NextResponse.json({ error: "1-3 photo paths required" }, { status: 400 });
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
 

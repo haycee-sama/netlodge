@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/server";
 
 /**
  * GET /api/rooms/compare?ids=id1,id2,id3
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const ids = idsParam.split(",").map(s => s.trim()).filter(Boolean).slice(0, 3);
   if (ids.length < 2) return NextResponse.json({ error: "At least 2 room IDs required" }, { status: 400 });
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("rentable_units")
     .select(`

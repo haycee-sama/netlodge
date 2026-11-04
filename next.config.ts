@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
       // Allow Supabase Storage URLs for property images
       { protocol: "https", hostname: "*.supabase.co" },
       { protocol: "https", hostname: "*.supabase.in" },
+      // Allow Unsplash URLs — used by seed property images (migration 0016)
+      { protocol: "https", hostname: "images.unsplash.com" },
     ],
   },
   allowedDevOrigins: ["*.space-z.ai", "*.chatglm.cn"],
