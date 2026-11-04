@@ -28,14 +28,45 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Only agents can view referral stats" }, { status: 403 });
     }
 
-    // Get the agent's referral code
+    // Get the agent's referral code from profiles (added in migration 0063,
+    // backfilled from agent_profiles). Do NOT fabricate a fallback code —
+    // if the agent doesn't have one, return an error so they can get one assigned.
     const { data: profile } = await supabase
       .from("profiles")
       .select("referral_code")
       .eq("id", user.id)
       .single();
 
-    const referralCode = profile?.referral_code ?? user.id.slice(0, 8).toUpperCase();
+    const referralCode = profile?.referral_code;
+
+    if (!referralCode) {
+      // Agent doesn't have a referral code — try agent_profiles as fallback
+      const { data: agentProfile } = await supabase
+        .from("agent_profiles")
+        .select("referral_code")
+        .eq("user_id", user.id)
+        .single();
+
+      if (agentProfile?.referral_code) {
+        // Use the agent_profiles code
+        return NextResponse.json({
+          referralCode: agentProfile.referral_code,
+          clicks: 0,
+          signups: 0,
+          booked: 0,
+          completed: 0,
+          totalEarnings: 0,
+          pendingEarnings: 0,
+          recentReferrals: [],
+          message: "Referral code found on agent_profiles. Consider syncing to profiles.",
+        });
+      }
+
+      return NextResponse.json({
+        error: "No referral code found. Contact an administrator to get one assigned.",
+        referralCode: null,
+      }, { status: 404 });
+    }
 
     // Count clicks
     const { count: clicks } = await supabase

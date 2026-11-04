@@ -134,25 +134,47 @@ export async function signUpWithEmail(input: {
 
     // If a referral code was provided and signup succeeded, create
     // a referral record linking the new student to the referring agent.
+    // Server-side validation only — the client cannot choose the agent.
     if (input.referralCode && data.user) {
       try {
-        // Find the agent by their referral code
-        const { data: agent } = await supabase
+        // Use admin client to bypass RLS for agent lookup
+        const { createAdminClient } = await import("@/lib/supabase/admin");
+        const admin = createAdminClient();
+
+        // Find the agent by their referral_code on profiles (added in migration 0063)
+        // Also verify they have an 'agent' role (eligibility check)
+        const { data: agent } = await admin
           .from("profiles")
           .select("id")
           .eq("referral_code", input.referralCode)
           .single();
 
-        if (agent) {
-          await supabase.from("referrals").insert({
-            agent_id: agent.id,
-            student_id: data.user.id,
-            status: "registered",
-            referral_code: input.referralCode,
-          });
+        if (agent && agent.id !== data.user.id) {
+          // Verify the agent has an active 'agent' role
+          const { data: agentRoles } = await admin
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", agent.id);
+          const isAgent = (agentRoles ?? []).some((r: { role: string }) => r.role === "agent");
+
+          if (isAgent) {
+            // Insert referral record — use correct column names:
+            //   referred_user_id (NOT student_id)
+            //   status: 'signed_up' (NOT 'registered' — CHECK constraint)
+            // ON CONFLICT DO NOTHING — prevents duplicate attribution
+            // (unique(agent_id, referred_user_id) constraint)
+            await admin.from("referrals").insert({
+              agent_id: agent.id,
+              referred_user_id: data.user.id,
+              status: "signed_up",
+              referral_code: input.referralCode,
+              signed_up_at: new Date().toISOString(),
+            });
+          }
         }
       } catch {
-        // Non-fatal — don't block registration if referral tracking fails
+        // Non-fatal — don't block registration if referral tracking fails.
+        // The unique(agent_id, referred_user_id) constraint prevents duplicates.
       }
     }
 
