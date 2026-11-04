@@ -32,6 +32,7 @@ import { sanitizeError } from "@/lib/utils/error-sanitize";
 export function RoomDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { session } = useAuth();
   const { t } = useI18n();
   const [room, setRoom] = React.useState<RentableUnitWithRelations | null>(null);
@@ -221,7 +222,6 @@ export function RoomDetailPage() {
     );
   }
 
-  const searchParams = useSearchParams();
   const renewFrom = searchParams?.get("renew_from");
 
   return (

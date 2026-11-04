@@ -3,10 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Building2, DoorOpen, Layers, Home, Loader2, Edit2, Settings, Plus, ShieldCheck, Upload, AlertCircle, CheckCircle2, Clock, Lock } from "lucide-react";
+import { ArrowLeft, Building2, DoorOpen, Layers, Home, Loader2, Edit2, Settings, Plus, ShieldCheck, Upload, AlertCircle, CheckCircle2, Clock, Lock, Eye } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -43,6 +45,14 @@ export default function LandlordPropertyDetailPage() {
   const [rooms, setRooms] = React.useState<any[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [roomSort, setRoomSort] = React.useState<"identifier" | "price" | "status">("identifier");
+  // Bulk pricing state
+  const [bulkRent, setBulkRent] = React.useState("");
+  const [bulkFloorId, setBulkFloorId] = React.useState("");
+  const [bulkFloorRent, setBulkFloorRent] = React.useState("");
+  const [bulkCaution, setBulkCaution] = React.useState("");
+  const [bulkLegalPct, setBulkLegalPct] = React.useState("");
+  const [bulkPricingLoading, setBulkPricingLoading] = React.useState(false);
   const isSupabaseAuth = session?.authenticated === true;
 
   const fetchData = React.useCallback(async () => {
@@ -61,6 +71,30 @@ export default function LandlordPropertyDetailPage() {
   }, [params.id, isSupabaseAuth]);
 
   React.useEffect(() => { fetchData(); }, [fetchData]);
+
+  async function handleBulkPricing(mode: "all" | "floor", data: Record<string, any>) {
+    if (!params.id) return;
+    setBulkPricingLoading(true);
+    try {
+      const res = await fetch(`/api/landlord/properties/${params.id}/bulk-pricing`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ mode, ...data }),
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        toast.error("Failed to update pricing", { description: result.error });
+      } else {
+        toast.success("Pricing updated", { description: result.message });
+        await fetchData(); // Refresh rooms
+      }
+    } catch (e) {
+      toast.error("Failed to update pricing", { description: sanitizeError(e) });
+    } finally {
+      setBulkPricingLoading(false);
+    }
+  }
 
   if (loading) {
     return <div className="mx-auto max-w-5xl"><div className="flex items-center justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden /></div></div>;
@@ -133,18 +167,55 @@ export default function LandlordPropertyDetailPage() {
         <TabsList>
           <TabsTrigger value="rooms">Rooms ({rooms.length})</TabsTrigger>
           <TabsTrigger value="floors">Floors ({floors.length})</TabsTrigger>
+          <TabsTrigger value="pricing">Pricing</TabsTrigger>
           <TabsTrigger value="facilities">Facilities ({facilities.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="rooms" className="space-y-4">
-          <div className="flex items-center justify-between">
+          {/* Mini-analysis */}
+          {rooms.length > 0 && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-lg bg-muted/50 p-3 text-center">
+                <p className="text-2xl font-bold">{rooms.length}</p>
+                <p className="text-xs text-muted-foreground">Total rooms</p>
+              </div>
+              <div className="rounded-lg bg-success/10 p-3 text-center">
+                <p className="text-2xl font-bold text-success">{rooms.filter(r => r.status === "available").length}</p>
+                <p className="text-xs text-muted-foreground">Available</p>
+              </div>
+              <div className="rounded-lg bg-info/10 p-3 text-center">
+                <p className="text-2xl font-bold text-info">{rooms.filter(r => r.status === "occupied").length}</p>
+                <p className="text-xs text-muted-foreground">Occupied</p>
+              </div>
+              <div className="rounded-lg bg-primary/10 p-3 text-center">
+                <p className="text-2xl font-bold text-primary">{formatNgn(Math.round(rooms.reduce((s, r) => s + (r.annual_rent_kobo ?? 0), 0) / rooms.length))}</p>
+                <p className="text-xs text-muted-foreground">Avg rent/yr</p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">{rooms.filter((r) => r.status === "available").length} of {rooms.length} rooms available</p>
-            <Button asChild size="sm"><Link href={`/landlord/properties/${property.id}/rooms`}><DoorOpen className="mr-2 h-4 w-4" aria-hidden />Manage rooms</Link></Button>
+            <div className="flex items-center gap-2">
+              <Select value={roomSort} onValueChange={(v) => setRoomSort(v as any)}>
+                <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="identifier">Sort: Name</SelectItem>
+                  <SelectItem value="price">Sort: Price</SelectItem>
+                  <SelectItem value="status">Sort: Status</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button asChild size="sm"><Link href={`/landlord/properties/${property.id}/rooms`}><DoorOpen className="mr-2 h-4 w-4" aria-hidden />Manage rooms</Link></Button>
+            </div>
           </div>
           <Card>
             <CardContent className="p-0">
               <ul className="divide-y divide-border">
-                {rooms.slice(0, 10).map((r) => (
+                {[...rooms].sort((a, b) => {
+                  if (roomSort === "price") return (a.annual_rent_kobo ?? 0) - (b.annual_rent_kobo ?? 0);
+                  if (roomSort === "status") return (a.status ?? "").localeCompare(b.status ?? "");
+                  return (a.identifier ?? "").localeCompare(b.identifier ?? "");
+                }).slice(0, 20).map((r) => (
                   <li key={r.id} className="flex items-center justify-between p-4">
                     <div>
                       <p className="font-medium">Unit {r.identifier}</p>
@@ -153,6 +224,8 @@ export default function LandlordPropertyDetailPage() {
                     <div className="flex items-center gap-3">
                       <RoomStatusBadge status={r.status} />
                       <span className="text-sm font-medium">{formatNgn(r.annual_rent_kobo)}</span>
+                      <Button asChild size="sm" variant="ghost"><Link href={`/landlord/rooms/${r.id}`}><Eye className="h-3.5 w-3.5" /></Link></Button>
+                      <Button asChild size="sm" variant="ghost"><Link href={`/landlord/rooms/${r.id}/edit`}><Edit2 className="h-3.5 w-3.5" /></Link></Button>
                     </div>
                   </li>
                 ))}
@@ -181,6 +254,95 @@ export default function LandlordPropertyDetailPage() {
               </ul>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="pricing" className="space-y-4">
+          {property.structure_locked ? (
+            <Card className="border-warning/30 bg-warning/5">
+              <CardContent className="p-4 text-sm text-warning">
+                Pricing is locked. Contact verification to make changes.
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              {/* Set rent for entire property */}
+              <Card>
+                <CardHeader><CardTitle className="text-base">Set rent for entire property</CardTitle></CardHeader>
+                <CardContent className="space-y-3">
+                  <p className="text-xs text-muted-foreground">Apply the same annual rent to all {rooms.length} rooms in this property.</p>
+                  <div className="flex items-end gap-3">
+                    <div className="flex-1 space-y-1">
+                      <Label htmlFor="bulk-rent">Annual rent (₦)</Label>
+                      <Input id="bulk-rent" type="number" min={0} placeholder="e.g. 450000" value={bulkRent} onChange={(e) => setBulkRent(e.target.value)} />
+                    </div>
+                    <Button disabled={bulkPricingLoading || !bulkRent} onClick={() => handleBulkPricing("all", { rentNaira: Number(bulkRent) })}>
+                      {bulkPricingLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Apply to all
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Set rent per floor */}
+              <Card>
+                <CardHeader><CardTitle className="text-base">Set rent per floor</CardTitle></CardHeader>
+                <CardContent className="space-y-3">
+                  <p className="text-xs text-muted-foreground">Apply a different rent to all rooms on a specific floor.</p>
+                  <div className="flex items-end gap-3">
+                    <div className="flex-1 space-y-1">
+                      <Label htmlFor="floor-select">Floor</Label>
+                      <Select value={bulkFloorId} onValueChange={setBulkFloorId}>
+                        <SelectTrigger id="floor-select"><SelectValue placeholder="Select floor" /></SelectTrigger>
+                        <SelectContent>
+                          {floors.map((f) => (
+                            <SelectItem key={f.id} value={f.id}>{f.label} (Level {f.level})</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="w-40 space-y-1">
+                      <Label htmlFor="floor-rent">Annual rent (₦)</Label>
+                      <Input id="floor-rent" type="number" min={0} placeholder="e.g. 450000" value={bulkFloorRent} onChange={(e) => setBulkFloorRent(e.target.value)} />
+                    </div>
+                    <Button disabled={bulkPricingLoading || !bulkFloorId || !bulkFloorRent} onClick={() => handleBulkPricing("floor", { floorId: bulkFloorId, rentNaira: Number(bulkFloorRent) })}>
+                      {bulkPricingLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Apply
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Set caution deposit + legal fee for entire property */}
+              <Card>
+                <CardHeader><CardTitle className="text-base">Set caution deposit & legal fee</CardTitle></CardHeader>
+                <CardContent className="space-y-3">
+                  <p className="text-xs text-muted-foreground">Caution deposit and legal fee are the same for all rooms in a property. Enter values in naira and percentage.</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="bulk-caution">Caution deposit (₦)</Label>
+                      <Input id="bulk-caution" type="number" min={0} placeholder="e.g. 50000" value={bulkCaution} onChange={(e) => setBulkCaution(e.target.value)} />
+                      <p className="text-[10px] text-muted-foreground">Refundable at move-out</p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="bulk-legal">Legal fee rate (%)</Label>
+                      <Input id="bulk-legal" type="number" min={0} max={100} step="0.1" placeholder="e.g. 1.5" value={bulkLegalPct} onChange={(e) => setBulkLegalPct(e.target.value)} />
+                      <p className="text-[10px] text-muted-foreground">Tenancy agreement preparation</p>
+                    </div>
+                  </div>
+                  <Button
+                    disabled={bulkPricingLoading || (!bulkCaution && !bulkLegalPct)}
+                    onClick={() => handleBulkPricing("all", {
+                      cautionDepositNaira: bulkCaution ? Number(bulkCaution) : undefined,
+                      legalFeeRatePct: bulkLegalPct ? Number(bulkLegalPct) : undefined,
+                    })}
+                  >
+                    {bulkPricingLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Apply to all rooms
+                  </Button>
+                </CardContent>
+              </Card>
+            </>
+          )}
         </TabsContent>
 
         <TabsContent value="facilities">
