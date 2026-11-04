@@ -26,6 +26,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { formatNgn, formatDate, formatRelativeTime } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 const workflowSteps = [
   { step: "availability_check", label: "Availability check" },
@@ -123,7 +124,7 @@ export default function BookingDetailPage() {
       }
     } catch (e) {
       toast.error("Payment initialization failed", {
-        description: e instanceof Error ? e.message : "Please try again.",
+        description: sanitizeError(e),
       });
     } finally {
       setPaying(false);
@@ -151,7 +152,7 @@ export default function BookingDetailPage() {
         p_reason: "Cancelled by student",
       });
       if (error) {
-        toast.error("Could not cancel booking", { description: error.message });
+        toast.error("Could not cancel booking", { description: sanitizeError(error) });
       } else {
         toast.success("Booking cancelled", { description: refundPct > 0 ? `${refundPct}% refund (${formatNgn(refundAmount)}) will be processed.` : "No refund applicable." });
         router.push("/student/bookings");
@@ -174,7 +175,7 @@ export default function BookingDetailPage() {
       await downloadPaymentReceiptPdf({ ...confirmedPayment, bookings: booking });
       toast.success("Receipt downloaded");
     } catch (e: any) {
-      toast.error("Failed to generate receipt", { description: e.message });
+      toast.error("Failed to generate receipt", { description: sanitizeError(e) });
     } finally {
       setDownloadingReceipt(false);
     }
@@ -212,7 +213,7 @@ export default function BookingDetailPage() {
         setNewCheckIn(""); setNewCheckOut(""); setModifyReason("");
       }
     } catch (e: any) {
-      toast.error("Failed to request modification", { description: e.message });
+      toast.error("Failed to request modification", { description: sanitizeError(e) });
     } finally {
       setSubmittingModify(false);
     }
@@ -249,7 +250,7 @@ export default function BookingDetailPage() {
         setMoveNotes(""); setMovePhotos([]);
       }
     } catch (e: any) {
-      toast.error(`Failed to record ${moveType === "move_in" ? "move-in" : "move-out"}`, { description: e.message });
+      toast.error(`Failed to record ${moveType === "move_in" ? "move-in" : "move-out"}`, { description: sanitizeError(e) });
     } finally {
       setSubmittingMove(false);
     }
@@ -501,8 +502,9 @@ export default function BookingDetailPage() {
             <CardContent className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-muted-foreground">Annual rent <span className="block text-xs text-muted-foreground/70">Paid to landlord for the rental period</span></span><span>{formatNgn(booking.base_rent_kobo)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Additional charges <span className="block text-xs text-muted-foreground/70">Utility bills and property-specific fees</span></span><span>{formatNgn(booking.additional_charges_kobo)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Caution deposit <span className="block text-xs text-muted-foreground/70">Refundable at move-out, held by landlord</span></span><span>{formatNgn(booking.caution_deposit_kobo)}</span></div>
-              <div className="flex justify-between text-muted-foreground"><span>Legal fee <span className="block text-xs text-muted-foreground/70">Tenancy agreement preparation, non-refundable</span></span><span>{formatNgn(booking.legal_fee_kobo ?? 0)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Caution deposit <span className="block text-xs text-muted-foreground/70">Refundable at move-out</span></span><span>{formatNgn(booking.caution_deposit_kobo)}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>Agent fee ({booking.commission_rate_pct ?? 0}%) <span className="block text-xs text-muted-foreground/70">Finder's fee for locating accommodation</span></span><span>{formatNgn(booking.commission_kobo ?? Math.round(booking.base_rent_kobo * (booking.commission_rate_pct ?? 0) / 100))}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>Legal fee ({booking.legal_fee_rate_pct ?? 0}%) <span className="block text-xs text-muted-foreground/70">Tenancy agreement preparation</span></span><span>{formatNgn(booking.legal_fee_kobo ?? 0)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Service fee <span className="block text-xs text-destructive">Non-refundable platform fee</span></span><span>{formatNgn(booking.service_fee_kobo)}</span></div>
               <Separator />
               <div className="flex justify-between font-semibold"><span>Total</span><span>{formatNgn(booking.total_kobo)}</span></div>
@@ -560,7 +562,7 @@ export default function BookingDetailPage() {
             </Card>
           )}
 
-          {/* B.1: Action buttons — Message landlord, Download receipt, Modify dates */}
+          {/* Action buttons — Message landlord, Download receipt */}
           {isConfirmed && (
             <div className="space-y-2">
               <Button asChild variant="outline" className="w-full">
@@ -568,9 +570,6 @@ export default function BookingDetailPage() {
               </Button>
               <Button variant="outline" className="w-full" onClick={handleDownloadReceipt} disabled={downloadingReceipt || payments.length === 0}>
                 {downloadingReceipt ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating…</> : <><Download className="mr-2 h-4 w-4" /> Download receipt</>}
-              </Button>
-              <Button variant="outline" className="w-full" onClick={() => setModifyDialogOpen(true)}>
-                <Calendar className="mr-2 h-4 w-4" /> Modify dates
               </Button>
             </div>
           )}
@@ -585,13 +584,6 @@ export default function BookingDetailPage() {
                 <LogOut className="mr-2 h-4 w-4" /> Record move-out
               </Button>
             </div>
-          )}
-
-          {/* Cancel — extended to confirmed bookings with refund preview */}
-          {(isCancellable || booking.status === "confirmed") && (
-            <Button variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/10" onClick={handleCancel}>
-              Cancel booking
-            </Button>
           )}
 
           {/* Renew booking — available for active or completed bookings */}

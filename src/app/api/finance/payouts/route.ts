@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/finance/payouts
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
     p_status: status,
   });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 500 });
 
   return NextResponse.json({ payouts: payouts ?? [] });
 }
@@ -65,12 +66,12 @@ export async function POST(request: NextRequest) {
   });
 
   if (error) {
-    if (error.message.includes("Not authenticated")) return NextResponse.json({ error: error.message }, { status: 401 });
-    if (error.message.includes("Not authorized")) return NextResponse.json({ error: error.message }, { status: 403 });
-    if (error.message.includes("Conflict of interest")) return NextResponse.json({ error: error.message }, { status: 403 });
-    if (error.message.includes("already gave the first approval")) return NextResponse.json({ error: error.message }, { status: 403 });
-    if (error.message.includes("not in an approval-eligible")) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error.message.includes("Not authenticated")) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 401 });
+    if (error.message.includes("Not authorized")) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 403 });
+    if (error.message.includes("Conflict of interest")) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 403 });
+    if (error.message.includes("already gave the first approval")) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 403 });
+    if (error.message.includes("not in an approval-eligible")) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 400 });
+    return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 500 });
   }
 
   const status = String(result ?? "");
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
             }).eq("id", body.payoutId);
           }
         } catch (e: any) {
-          transferResult = { error: e.message };
+          transferResult = { error: sanitizeMessage(e.message) };
         }
       } else {
         transferResult = { error: "No verified bank account with recipient code" };

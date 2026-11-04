@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { fetchPlatformSettingChanges } from "@/lib/supabase/admin-service";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/admin/settings/changes

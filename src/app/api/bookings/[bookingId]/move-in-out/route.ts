@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/bookings/[bookingId]/move-in-out — returns move-in/out records
@@ -22,7 +23,7 @@ export async function GET(
     .eq("booking_id", bookingId)
     .order("recorded_at", { ascending: true });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 400 });
   return NextResponse.json({ items: data ?? [] });
 }
 
@@ -103,6 +104,6 @@ export async function POST(
     .select("id")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 400 });
   return NextResponse.json({ success: true, id: record.id }, { status: 201 });
 }

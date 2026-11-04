@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { sendCriticalSmsToUser } from "@/lib/notifications/sms";
 import type { SmsCategory } from "@/lib/notifications/sms-categories";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * POST /api/notifications/sms/send

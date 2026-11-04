@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/context";
 import { formatRelativeTime } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface Notification {
   id: string;
@@ -48,7 +49,7 @@ export default function StudentNotificationsPage() {
       const data = await res.json();
       if (!res.ok) setError(data.error || "Failed to load");
       else { setItems(data.items ?? []); setUnreadCount(data.unread_count ?? 0); }
-    } catch (e) { setError(e instanceof Error ? e.message : "Network error"); }
+    } catch (e) { setError(sanitizeError(e)); }
     finally { setLoading(false); }
   }, [isSupabaseAuth]);
 

@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { fetchStudentPayments, type PaymentWithBooking } from "@/lib/supabase/payment-service";
 import { formatNgn, formatDateTime } from "@/lib/utils/format";
 import { downloadPaymentReceiptPdf } from "@/lib/utils/receipt-pdf";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function StudentPaymentsPage() {
   const { session } = useAuth();

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchTicketDetail } from "@/lib/supabase/support-service";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ ticketId: string }> }) {
   const { ticketId } = await params;

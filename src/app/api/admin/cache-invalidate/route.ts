@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * POST /api/admin/cache-invalidate

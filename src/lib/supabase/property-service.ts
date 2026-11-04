@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/client";
 import type { Database } from "@/lib/supabase/database.types";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 type SupabaseClient = ReturnType<typeof createClient>;
 
@@ -379,6 +380,8 @@ export async function getBookingPricing(params: {
   baseRentKobo: number;
   additionalChargesKobo: number;
   cautionDepositKobo: number;
+  commissionRatePct: number;
+  commissionKobo: number;
   serviceFeeRatePct: number;
   serviceFeeKobo: number;
   legalFeeRatePct: number;
@@ -395,7 +398,7 @@ export async function getBookingPricing(params: {
     });
 
     if (error) {
-      return { data: null, error: error.message };
+      return { data: null, error: sanitizeMessage(error.message) };
     }
 
     // RPC returns an array of rows (one row expected)
@@ -409,6 +412,8 @@ export async function getBookingPricing(params: {
         baseRentKobo: Number(row.base_rent_kobo),
         additionalChargesKobo: Number(row.additional_charges_kobo),
         cautionDepositKobo: Number(row.caution_deposit_kobo),
+        commissionRatePct: Number(row.commission_rate_pct ?? 0),
+        commissionKobo: Number(row.commission_kobo ?? 0),
         serviceFeeRatePct: Number(row.service_fee_rate_pct),
         serviceFeeKobo: Number(row.service_fee_kobo),
         legalFeeRatePct: Number(row.legal_fee_rate_pct ?? 0),

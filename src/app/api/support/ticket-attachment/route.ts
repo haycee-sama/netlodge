@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { uploadFile } from "@/lib/supabase/storage-service";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 export async function POST(request: NextRequest) {
   const sec = await securityCheck(request, "ticket-attachment", { capacity: 10, refillPerSecond: 1 });

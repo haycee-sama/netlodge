@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 import {
   submitSettingChange,
   reauthenticateWithPassword,

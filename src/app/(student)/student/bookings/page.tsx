@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/context";
 import { fetchStudentBookings } from "@/lib/supabase/property-service";
 import { formatRelativeTime, formatDate, formatNgn } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function StudentBookingsPage() {
   const { session } = useAuth();

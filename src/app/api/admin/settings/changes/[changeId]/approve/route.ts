@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { approveSettingChange } from "@/lib/supabase/admin-service";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * POST /api/admin/settings/changes/[changeId]/approve

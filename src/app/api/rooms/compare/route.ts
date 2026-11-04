@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/rooms/compare?ids=id1,id2,id3
@@ -26,6 +27,6 @@ export async function GET(request: NextRequest) {
     `)
     .in("id", ids);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 400 });
   return NextResponse.json({ items: data ?? [] });
 }

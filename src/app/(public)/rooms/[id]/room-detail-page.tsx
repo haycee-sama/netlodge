@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -27,6 +27,7 @@ import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS, FACILITY_LABELS } from "@/lib/t
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export function RoomDetailPage() {
   const params = useParams<{ id: string }>();
@@ -50,6 +51,8 @@ export function RoomDetailPage() {
     baseRentKobo: number;
     additionalChargesKobo: number;
     cautionDepositKobo: number;
+    commissionRatePct: number;
+    commissionKobo: number;
     serviceFeeRatePct: number;
     serviceFeeKobo: number;
     legalFeeRatePct: number;
@@ -94,6 +97,8 @@ export function RoomDetailPage() {
   const baseRent = pricing?.baseRentKobo ?? 0;
   const additionalCharges = pricing?.additionalChargesKobo ?? 0;
   const cautionDeposit = pricing?.cautionDepositKobo ?? 0;
+  const commissionRatePct = pricing?.commissionRatePct ?? 0;
+  const commissionKobo = pricing?.commissionKobo ?? 0;
   const serviceFeeRatePct = pricing?.serviceFeeRatePct ?? 0;
   const serviceFee = pricing?.serviceFeeKobo ?? 0;
   const legalFeeRatePct = pricing?.legalFeeRatePct ?? 0;
@@ -214,11 +219,29 @@ export function RoomDetailPage() {
     );
   }
 
+  const searchParams = useSearchParams();
+  const renewFrom = searchParams?.get("renew_from");
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <Button asChild variant="ghost" size="sm" className="mb-4">
         <Link href="/properties"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> {t("roomDetail.backToProperty")}</Link>
       </Button>
+
+      {renewFrom && (
+        <div className="mb-6 rounded-lg border border-primary/20 bg-primary/5 p-4">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-primary" aria-hidden />
+            <div>
+              <p className="font-medium text-primary">Renewing your booking</p>
+              <p className="text-sm text-muted-foreground">
+                You're booking this room as a renewal. Your previous booking details will be carried over
+                once payment is confirmed.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
@@ -401,10 +424,13 @@ export function RoomDetailPage() {
                     </div>
                   ))}
                   <div className="flex justify-between text-muted-foreground">
-                    <span>{t("roomDetail.cautionDeposit")} <span className="block text-xs text-muted-foreground/70">Refundable at move-out, held by landlord</span></span><span>{formatNgn(cautionDeposit)}</span>
+                    <span>{t("roomDetail.cautionDeposit")} <span className="block text-xs text-muted-foreground/70">Refundable at move-out</span></span><span>{formatNgn(cautionDeposit)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
-                    <span>Legal fee ({legalFeeRatePct}%) <span className="block text-xs text-muted-foreground/70">Tenancy agreement preparation, non-refundable</span></span><span>{formatNgn(legalFee)}</span>
+                    <span>Agent fee ({commissionRatePct}%) <span className="block text-xs text-muted-foreground/70">Finder's fee for locating accommodation</span></span><span>{formatNgn(commissionKobo)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Legal fee ({legalFeeRatePct}%) <span className="block text-xs text-muted-foreground/70">Tenancy agreement preparation</span></span><span>{formatNgn(legalFee)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
                     <span>{t("roomDetail.serviceFee")} ({serviceFeeRatePct}%) <span className="block text-xs text-destructive">Non-refundable platform fee</span></span><span>{formatNgn(serviceFee)}</span>

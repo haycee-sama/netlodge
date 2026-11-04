@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { fetchUniversities } from "@/lib/supabase/property-service";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 const onboardingSchema = z.object({
   universityId: z.string().min(1, "Select your university"),
@@ -109,7 +110,7 @@ export default function StudentOnboardingPage() {
       router.refresh();
     } catch (e) {
       toast.error("Could not save onboarding", {
-        description: e instanceof Error ? e.message : "Please try again.",
+        description: sanitizeError(e),
       });
     } finally {
       setSaving(false);

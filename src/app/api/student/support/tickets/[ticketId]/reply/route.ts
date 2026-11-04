@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { replyToTicket } from "@/lib/supabase/student-support-service";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ ticketId: string }> }) {
   const { ticketId } = await params;

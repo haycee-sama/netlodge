@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Suspense } from "react";
 import { SearchPageContent } from "@/components/public/search-page-content";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export const metadata = {
   title: "Find accommodation",

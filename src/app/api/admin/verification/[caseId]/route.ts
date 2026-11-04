@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchVerificationCaseDetail } from "@/lib/supabase/admin-service";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/admin/verification/[caseId]

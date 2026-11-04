@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { formatRelativeTime, formatDateTime } from "@/lib/utils/format";
 import { Loader2, LifeBuoy, Plus, MessageSquare, ArrowLeft, Send, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface Ticket {
   id: string;
@@ -76,7 +77,7 @@ export default function StudentSupportPage() {
       const data = await res.json();
       if (!res.ok) setError(data.error || "Failed to load");
       else setTickets(data.items ?? []);
-    } catch (e) { setError(e instanceof Error ? e.message : "Network error"); }
+    } catch (e) { setError(sanitizeError(e)); }
     finally { setLoading(false); }
   }, [isSupabaseAuth]);
 
@@ -252,7 +253,7 @@ function TicketDetailView({ ticketId, onBack }: { ticketId: string; onBack: () =
       const data = await res.json();
       if (!res.ok) setError(data.error || "Failed to load");
       else setTicket(data);
-    } catch (e) { setError(e instanceof Error ? e.message : "Network error"); }
+    } catch (e) { setError(sanitizeError(e)); }
     finally { setLoading(false); }
   }, [ticketId]);
 

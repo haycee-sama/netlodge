@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { changeUserRole } from "@/lib/supabase/admin-service";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * POST /api/admin/users/[userId]/role

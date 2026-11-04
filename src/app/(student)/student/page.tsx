@@ -18,6 +18,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { useOnboardingGate } from "@/lib/hooks/use-onboarding-gate";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelativeTime, formatNgn } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface StudentBooking {
   id: string;

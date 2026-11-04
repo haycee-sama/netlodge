@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchStudentTickets, createTicket, type CreateTicketInput } from "@/lib/supabase/student-support-service";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/student/support/tickets — list the student's own tickets.

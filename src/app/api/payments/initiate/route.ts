@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { initializeTransaction } from "@/lib/paystack/server";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * Paystack rejects emails with invalid TLDs (e.g. `.test`). This helper
@@ -84,18 +85,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Booking hold has expired" }, { status: 400 });
     }
 
-    // Check if there's already an active payment
+    // Check if there's already an active payment — prevent double payment
+    // by blocking new initiation until the previous one resolves (success or fail)
     const { data: existingPayment } = await supabase
       .from("payments")
-      .select("id, reference, status")
+      .select("id, reference, status, initiated_at")
       .eq("booking_id", bookingId)
       .in("status", ["initiated", "pending", "successful"])
       .order("initiated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    if (existingPayment?.status === "successful") {
-      return NextResponse.json({ error: "Booking has already been paid" }, { status: 400 });
+    if (existingPayment) {
+      if (existingPayment.status === "successful") {
+        return NextResponse.json({ error: "Booking has already been paid" }, { status: 400 });
+      }
+      // Block if there's an initiated or pending payment — prevent double debit
+      return NextResponse.json({
+        error: "A payment is already in progress for this booking. Please wait for it to complete or fail before starting a new payment.",
+      }, { status: 409 });
     }
 
     // Derive amount from the booking record — never from client input

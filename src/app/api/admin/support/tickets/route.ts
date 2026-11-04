@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchTickets } from "@/lib/supabase/support-service";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 export async function GET(request: NextRequest) {
   const sec = await securityCheck(request, "support-tickets", { capacity: 30, refillPerSecond: 2 });

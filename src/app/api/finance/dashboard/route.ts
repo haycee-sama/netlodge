@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/finance/dashboard
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
   if (!isAuthorized) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
 
   const { data: metrics, error } = await supabase.rpc("get_finance_dashboard_metrics");
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 500 });
 
   return NextResponse.json({ metrics });
 }

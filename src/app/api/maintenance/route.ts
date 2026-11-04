@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 export async function GET(request: NextRequest) {
   const sec = await securityCheck(request, "maintenance", { capacity: 30, refillPerSecond: 2 });
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
     .select("*")
     .or(`requested_by.eq.${user.id}`)
     .order("created_at", { ascending: false });
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 400 });
   return NextResponse.json({ items: data ?? [] });
 }
 
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
     status: "open",
     requested_by: user.id,
   }).select("id").single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 400 });
 
   // ─── Notification: maintenance request created ───
   try {

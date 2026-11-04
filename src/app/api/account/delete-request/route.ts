@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { requestAccountDeletion, fetchAccountDeletionStatus } from "@/lib/supabase/ndpa-service";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/account/delete-request

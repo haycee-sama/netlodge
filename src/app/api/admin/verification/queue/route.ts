@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 import {
   fetchVerificationQueue,
   type VerificationQueueFilters,

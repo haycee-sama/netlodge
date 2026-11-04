@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /** GET /api/saved-searches — list current user's saved searches */
 /** POST /api/saved-searches — save a new search */
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
     .select("*")
     .eq("is_active", true)
     .order("created_at", { ascending: false });
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 400 });
   return NextResponse.json({ items: data ?? [] });
 }
 
@@ -36,6 +37,6 @@ export async function POST(request: NextRequest) {
     .select("id")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 400 });
   return NextResponse.json({ success: true, id: data.id }, { status: 201 });
 }

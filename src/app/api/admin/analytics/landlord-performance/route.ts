@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { getLandlordPerformance } from "@/lib/analytics/events";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/admin/analytics/landlord-performance?from=YYYY-MM-DD&to=YYYY-MM-DD

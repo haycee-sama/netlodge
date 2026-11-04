@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-components";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface ConsentRecord {
   id: string;
@@ -248,22 +249,53 @@ export default function StudentSettingsPage() {
               size="sm"
               onClick={async () => {
                 try {
-                  const reg = await navigator.serviceWorker?.ready;
-                  const sub = await reg?.pushManager?.subscribe({
+                  // Check if service worker is available
+                  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+                    toast.error("Push not supported", { description: "Your browser doesn't support push notifications." });
+                    return;
+                  }
+
+                  // Request notification permission first
+                  const permission = await Notification.requestPermission();
+                  if (permission !== "granted") {
+                    toast.error("Permission denied", { description: "Please allow notifications in your browser settings to enable push." });
+                    return;
+                  }
+
+                  // Get the service worker registration
+                  const reg = await navigator.serviceWorker.ready;
+                  if (!reg?.pushManager) {
+                    toast.error("Push not available", { description: "Could not access push service. Please try again." });
+                    return;
+                  }
+
+                  // Check if VAPID key is configured
+                  const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+                  if (!vapidKey) {
+                    toast.error("Not configured", { description: "Push notifications are not set up yet. Please contact support." });
+                    return;
+                  }
+
+                  // Subscribe to push
+                  const sub = await reg.pushManager.subscribe({
                     userVisibleOnly: true,
-                    applicationServerKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+                    applicationServerKey: vapidKey,
                   });
+
                   if (sub) {
-                    await fetch("/api/notifications/push/subscribe", {
+                    const res = await fetch("/api/notifications/push/subscribe", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       credentials: "include",
                       body: JSON.stringify({ subscription: sub }),
                     });
-                    toast.success("Push notifications enabled");
+                    if (!res.ok) {
+                      throw new Error("Subscription request failed");
+                    }
+                    toast.success("Push notifications enabled", { description: "You'll now receive browser notifications." });
                   }
-                } catch {
-                  toast.error("Failed to enable push notifications");
+                } catch (e) {
+                  toast.error("Failed to enable push notifications", { description: sanitizeError(e) });
                 }
               }}
             >
@@ -271,14 +303,6 @@ export default function StudentSettingsPage() {
             </Button>
           </div>
           <Separator />
-          {/* SMS notifications */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">SMS notifications</p>
-              <p className="text-xs text-muted-foreground">Receive SMS alerts for critical updates (booking confirmed, payment received).</p>
-            </div>
-            <Badge variant="outline">Coming soon</Badge>
-          </div>
         </CardContent>
       </Card>
 

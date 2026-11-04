@@ -15,6 +15,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { createClient } from "@/lib/supabase/client";
 import { initials } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function StudentProfilePage() {
   const { session } = useAuth();
@@ -52,7 +53,7 @@ export default function StudentProfilePage() {
       updated_at: new Date().toISOString(),
     }).eq("id", session!.userId);
     if (error) {
-      toast.error(t("common.profile.couldNotSave"), { description: error.message });
+      toast.error(t("common.profile.couldNotSave"), { description: sanitizeError(error) });
     } else {
       toast.success(t("common.profile.saved"));
     }

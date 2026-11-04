@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * POST /api/admin/testimonials/[testimonialId]/review
@@ -55,10 +56,10 @@ export async function POST(
   });
 
   if (error) {
-    if (error.message.includes("Not authenticated")) return NextResponse.json({ error: error.message }, { status: 401 });
-    if (error.message.includes("Not authorized")) return NextResponse.json({ error: error.message }, { status: 403 });
-    if (error.message.includes("not found")) return NextResponse.json({ error: error.message }, { status: 404 });
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error.message.includes("Not authenticated")) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 401 });
+    if (error.message.includes("Not authorized")) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 403 });
+    if (error.message.includes("not found")) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 404 });
+    return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 500 });
   }
 
   return NextResponse.json({ action: String(data) });

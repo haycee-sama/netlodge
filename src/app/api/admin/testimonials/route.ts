@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/admin/testimonials
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
   query = query.order("created_at", { ascending: false }).range(from, to);
 
   const { data, error, count } = await query;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 500 });
 
   return NextResponse.json({ items: data ?? [], total: count ?? 0 });
 }
@@ -122,6 +123,6 @@ export async function POST(request: NextRequest) {
     .select("id")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: sanitizeMessage(error.message) }, { status: 500 });
   return NextResponse.json({ id: data.id }, { status: 201 });
 }

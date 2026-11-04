@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { submitReview } from "@/lib/supabase/review-service";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /** POST /api/reviews — submit a review for a completed/active booking */
 export async function POST(request: NextRequest) {

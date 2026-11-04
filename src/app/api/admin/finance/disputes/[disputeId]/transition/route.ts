@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { transitionDispute, type TransitionDisputeInput } from "@/lib/supabase/finance-service";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * POST /api/admin/finance/disputes/[disputeId]/transition

@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { createClient } from "@/lib/supabase/client";
 import { formatNgn, formatRelativeTime } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface SavedPropertyRow {
   id: string;
@@ -54,10 +55,10 @@ export default function StudentSavedPage() {
         `)
         .eq("user_id", session!.userId)
         .order("created_at", { ascending: false });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(sanitizeError(error));
       setSaved((data ?? []) as unknown as SavedPropertyRow[]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load saved properties");
+      setError(sanitizeError(e));
     } finally {
       setLoading(false);
     }
@@ -74,11 +75,11 @@ export default function StudentSavedPage() {
         .delete()
         .eq("id", id)
         .eq("user_id", session!.userId);
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(sanitizeError(error));
       setSaved((s) => s.filter((x) => x.id !== id));
       toast.success(t("student.saved.removedToast"));
     } catch (e) {
-      toast.error(t("student.saved.couldNotRemove"), { description: e instanceof Error ? e.message : "" });
+      toast.error(t("student.saved.couldNotRemove"), { description: sanitizeError(e) });
     }
   }
 

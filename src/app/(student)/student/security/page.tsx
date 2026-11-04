@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function StudentSecurityPage() {
   const { session, signOut } = useAuth();
@@ -37,7 +38,7 @@ export default function StudentSecurityPage() {
         password: newPw,
       });
       if (error) {
-        toast.error("Password update failed", { description: error.message });
+        toast.error("Password update failed", { description: sanitizeError(error) });
       } else {
         toast.success("Password updated", {
           description: "Your password has been changed. Please use the new password next time you sign in.",
@@ -47,7 +48,7 @@ export default function StudentSecurityPage() {
       }
     } catch (e) {
       toast.error("Could not update password", {
-        description: e instanceof Error ? e.message : "Please try again.",
+        description: sanitizeError(e),
       });
     } finally {
       setSubmitting(false);
@@ -79,7 +80,7 @@ export default function StudentSecurityPage() {
       });
     } catch (e) {
       toast.error("Could not sign out other devices", {
-        description: e instanceof Error ? e.message : "Please try again.",
+        description: sanitizeError(e),
       });
     } finally {
       setSubmitting(false);

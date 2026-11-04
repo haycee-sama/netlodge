@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveReconciliation } from "@/lib/supabase/finance-service";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ recordId: string }> }) {
   const { recordId } = await params;

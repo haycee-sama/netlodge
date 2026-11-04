@@ -18,6 +18,7 @@ import { PageHeader } from "@/components/shared/page-components";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 /**
  * Tier 2 KYC submission page for students.
@@ -132,7 +133,7 @@ export default function StudentKycPage() {
           .eq("tier", 2)
           .order("created_at", { ascending: false });
 
-        if (error) throw new Error(error.message);
+        if (error) throw new Error(sanitizeError(error));
         if (cancelled) return;
 
         const latest: Record<KycDocType, KycRecord | null> = {
@@ -164,7 +165,7 @@ export default function StudentKycPage() {
       } catch (e) {
         if (cancelled) return;
         toast.error("Could not load verification status", {
-          description: e instanceof Error ? e.message : "Please try again.",
+          description: sanitizeError(e),
         });
       } finally {
         if (!cancelled) setLoading(false);
@@ -309,7 +310,7 @@ export default function StudentKycPage() {
     } catch (e) {
       setter((prev) => ({ ...prev, uploading: false }));
       toast.error("Upload failed", {
-        description: e instanceof Error ? e.message : "Please try again.",
+        description: sanitizeError(e),
       });
     }
   }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { approvePayout } from "@/lib/supabase/finance-service";
 import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ payoutId: string }> }) {
   const { payoutId } = await params;

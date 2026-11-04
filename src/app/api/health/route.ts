@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/health

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { submitDsar, fetchUserDsarRequests, type DsarRequestType } from "@/lib/supabase/ndpa-service";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/account/dsar

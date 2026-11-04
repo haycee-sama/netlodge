@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { getFunnelData } from "@/lib/analytics/events";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /**
  * GET /api/admin/analytics/funnel?from=YYYY-MM-DD&to=YYYY-MM-DD

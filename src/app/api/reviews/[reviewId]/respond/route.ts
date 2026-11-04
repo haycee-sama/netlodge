@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { securityCheck } from "@/lib/security/api-security";
 import { respondToReview } from "@/lib/supabase/review-service";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 
 /** POST /api/reviews/[reviewId]/respond — landlord responds to a review */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ reviewId: string }> }) {
