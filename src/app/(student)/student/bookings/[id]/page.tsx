@@ -186,6 +186,10 @@ export default function BookingDetailPage() {
       toast.error("New check-in and check-out dates are required");
       return;
     }
+    if (modifyReason.trim().length < 10) {
+      toast.error("Reason required", { description: "Please provide a reason (at least 10 characters) for your modification request." });
+      return;
+    }
     setSubmittingModify(true);
     try {
       const res = await fetch("/api/booking-modifications", {
@@ -194,9 +198,9 @@ export default function BookingDetailPage() {
         credentials: "include",
         body: JSON.stringify({
           bookingId: booking.id,
-          newCheckIn,
-          newCheckOut,
-          reason: modifyReason.trim() || undefined,
+          requestedCheckIn: newCheckIn,
+          requestedCheckOut: newCheckOut,
+          reason: modifyReason.trim(),
         }),
       });
       const data = await res.json();
@@ -218,6 +222,10 @@ export default function BookingDetailPage() {
   async function handleMoveInOut() {
     if (!booking || movePhotos.length < 1) {
       toast.error("At least 1 photo is required for move-in/out evidence");
+      return;
+    }
+    if (movePhotos.length > 3) {
+      toast.error("Too many photos", { description: "Maximum 3 photos are allowed for move-in/out evidence." });
       return;
     }
     setSubmittingMove(true);
@@ -491,13 +499,11 @@ export default function BookingDetailPage() {
           <Card>
             <CardHeader><CardTitle className="text-base">Cost summary</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-muted-foreground">Annual rent</span><span>{formatNgn(booking.base_rent_kobo)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Additional charges</span><span>{formatNgn(booking.additional_charges_kobo)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Caution deposit</span><span>{formatNgn(booking.caution_deposit_kobo)}</span></div>
-              {booking.legal_fee_kobo > 0 && (
-                <div className="flex justify-between text-muted-foreground"><span>Legal fee</span><span>{formatNgn(booking.legal_fee_kobo)}</span></div>
-              )}
-              <div className="flex justify-between"><span className="text-muted-foreground">Service fee <span className="text-xs text-destructive">non-refundable</span></span><span>{formatNgn(booking.service_fee_kobo)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Annual rent <span className="block text-xs text-muted-foreground/70">Paid to landlord for the rental period</span></span><span>{formatNgn(booking.base_rent_kobo)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Additional charges <span className="block text-xs text-muted-foreground/70">Utility bills and property-specific fees</span></span><span>{formatNgn(booking.additional_charges_kobo)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Caution deposit <span className="block text-xs text-muted-foreground/70">Refundable at move-out, held by landlord</span></span><span>{formatNgn(booking.caution_deposit_kobo)}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>Legal fee <span className="block text-xs text-muted-foreground/70">Tenancy agreement preparation, non-refundable</span></span><span>{formatNgn(booking.legal_fee_kobo ?? 0)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Service fee <span className="block text-xs text-destructive">Non-refundable platform fee</span></span><span>{formatNgn(booking.service_fee_kobo)}</span></div>
               <Separator />
               <div className="flex justify-between font-semibold"><span>Total</span><span>{formatNgn(booking.total_kobo)}</span></div>
               <Separator />
@@ -643,8 +649,8 @@ export default function BookingDetailPage() {
               </div>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="modify-reason">Reason (optional)</Label>
-              <Textarea id="modify-reason" value={modifyReason} onChange={(e) => setModifyReason(e.target.value)} rows={3} placeholder="Why are you modifying the dates?" />
+              <Label htmlFor="modify-reason">Reason <span className="text-destructive">*</span></Label>
+              <Textarea id="modify-reason" value={modifyReason} onChange={(e) => setModifyReason(e.target.value)} rows={3} placeholder="Explain why you need to change dates (min 10 characters)" />
             </div>
           </div>
           <DialogFooter>
@@ -678,7 +684,7 @@ export default function BookingDetailPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setMoveDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handleMoveInOut} disabled={submittingMove || movePhotos.length < 1}>
+            <Button onClick={handleMoveInOut} disabled={submittingMove || movePhotos.length < 1 || movePhotos.length > 3}>
               {submittingMove ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</> : `Record ${moveType === "move_in" ? "move-in" : "move-out"}`}
             </Button>
           </DialogFooter>

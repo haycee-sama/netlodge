@@ -142,6 +142,7 @@ export type TranslationKey =
   | "nav.student.findAccommodation"
   | "nav.student.kyc"
   | "nav.student.messages"
+  | "nav.student.maintenance"
   | "nav.student.notifications"
   | "nav.student.payments"
   | "nav.student.profile"
@@ -1734,6 +1735,7 @@ const en: Translations = {
   "nav.student.bookings": "Bookings",
     "nav.student.kyc": "Verification",
     "nav.student.messages": "Messages",
+    "nav.student.maintenance": "Maintenance",
   "nav.student.dashboard": "Dashboard",
   "nav.student.findAccommodation": "Find accommodation",
   "nav.student.notifications": "Notifications",
@@ -2643,6 +2645,7 @@ const ig: Translations = {
   "nav.student.bookings": "Bookings",
     "nav.student.kyc": "Nnyocha",
     "nav.student.messages": "Ozi",
+    "nav.student.maintenance": "Nledo",
   "nav.student.dashboard": "Dashboard",
   "nav.student.findAccommodation": "Find accommodation",
   "nav.student.notifications": "Notifications",
@@ -3552,6 +3555,7 @@ const yo: Translations = {
   "nav.student.bookings": "Bookings",
     "nav.student.kyc": "Ìdánilẹ́kọ̀ọ́",
     "nav.student.messages": "Àwọn ìfírọ́ṣẹ́",
+    "nav.student.maintenance": "Àtúnṣe",
   "nav.student.dashboard": "Dashboard",
   "nav.student.findAccommodation": "Find accommodation",
   "nav.student.notifications": "Notifications",
@@ -4461,6 +4465,7 @@ const ha: Translations = {
   "nav.student.bookings": "Bookings",
     "nav.student.kyc": "Tabbatarwa",
     "nav.student.messages": "Saƙonnin",
+    "nav.student.maintenance": "Kula",
   "nav.student.dashboard": "Dashboard",
   "nav.student.findAccommodation": "Find accommodation",
   "nav.student.notifications": "Notifications",

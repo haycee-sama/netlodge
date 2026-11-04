@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, GraduationCap, ArrowRight, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Loader2, GraduationCap, ArrowRight, ArrowLeft, CheckCircle2, Info, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/shared/page-components";
 import { Logo } from "@/components/shared/logo";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -135,6 +136,17 @@ export default function StudentOnboardingPage() {
           helps landlords verify you as a student.
         </p>
       </div>
+
+      {/* Why onboarding is required */}
+      <Alert className="border-primary/20 bg-primary/5">
+        <ShieldCheck className="h-4 w-4 text-primary" aria-hidden />
+        <AlertDescription className="text-sm">
+          <strong>Why do I need to complete this?</strong> NetLodge verifies every student
+          before they can book accommodation. This protects landlords and ensures a trusted
+          marketplace. You won't be able to place holds or book rooms until your profile is
+          complete — it takes less than 2 minutes.
+        </AlertDescription>
+      </Alert>
 
       {/* Progress indicator */}
       <div className="flex items-center justify-center gap-2">

@@ -48,7 +48,7 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
     occupiedUnits: property.occupied_units ?? 0,
     heldUnits: property.held_units ?? 0,
     priceFromKobo: property.price_from_kobo,
-    priceToKobo: property.price_to_kobo ?? property.price_from_kobo,
+    priceToKobo: property.price_to_kobo || property.price_from_kobo,
     createdAt: property.created_at,
     updatedAt: property.updated_at,
   };
@@ -101,7 +101,7 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
           </Link>
           <Price
             minKobo={property.price_from_kobo}
-            maxKobo={property.price_to_kobo ?? property.price_from_kobo}
+            maxKobo={property.price_to_kobo || property.price_from_kobo}
             compact
             fromLabel
             suppressFromOnRange

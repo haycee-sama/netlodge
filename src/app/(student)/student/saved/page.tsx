@@ -29,6 +29,7 @@ interface SavedPropertyRow {
     status: string;
     verification_status: string;
     price_from_kobo: number;
+    price_to_kobo: number;
   } | null;
 }
 
@@ -49,7 +50,7 @@ export default function StudentSavedPage() {
         .from("saved_properties")
         .select(`
           id, property_id, notes, created_at,
-          properties ( id, name, slug, city, state, status, verification_status, price_from_kobo )
+          properties ( id, name, slug, city, state, status, verification_status, price_from_kobo, price_to_kobo )
         `)
         .eq("user_id", session!.userId)
         .order("created_at", { ascending: false });
@@ -133,7 +134,7 @@ export default function StudentSavedPage() {
                     </Link>
                   </div>
                   <p className="text-xs text-muted-foreground">{p.city}, {p.state}</p>
-                  {p.price_from_kobo > 0 && <Price kobo={p.price_from_kobo} fromLabel period="/yr" />}
+                  {p.price_from_kobo > 0 && <Price minKobo={p.price_from_kobo} maxKobo={p.price_to_kobo || p.price_from_kobo} fromLabel suppressFromOnRange period="/yr" />}
                   <Button variant="ghost" size="sm" onClick={() => removeItem(s.id)} className="text-destructive">
                     <Trash2 className="mr-1 h-3.5 w-3.5" /> Remove
                   </Button>

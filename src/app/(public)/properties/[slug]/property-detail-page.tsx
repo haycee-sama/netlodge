@@ -194,7 +194,7 @@ export function PropertyDetailPage() {
         <div className="flex flex-col items-start gap-2 sm:items-end">
           <Price
             minKobo={property.price_from_kobo}
-            maxKobo={(property as any).price_to_kobo ?? property.price_from_kobo}
+            maxKobo={(property as any).price_to_kobo || property.price_from_kobo}
             fromLabel
             suppressFromOnRange
             period="/yr"

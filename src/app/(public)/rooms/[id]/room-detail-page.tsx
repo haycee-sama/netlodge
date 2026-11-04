@@ -157,7 +157,19 @@ export function RoomDetailPage() {
       });
 
       if (result.error) {
-        toast.error(t("roomDetail.bookingFailed"), { description: result.error });
+        const errLower = result.error.toLowerCase();
+        if (errLower.includes("profile") || errLower.includes("onboarding") || errLower.includes("complete")) {
+          toast.error("Complete your profile first", {
+            description: "You need to complete your student profile before booking. It takes less than 2 minutes.",
+            action: { label: "Go to onboarding", onClick: () => router.push("/student/onboarding") },
+          });
+        } else if (errLower.includes("student") && errLower.includes("role")) {
+          toast.error(t("roomDetail.bookingFailed"), {
+            description: "Only student accounts can book accommodation.",
+          });
+        } else {
+          toast.error(t("roomDetail.bookingFailed"), { description: result.error });
+        }
         setConfirmOpen(false);
       } else if (result.data) {
         toast.success(t("roomDetail.holdPlaced.title"), {
@@ -381,25 +393,21 @@ export function RoomDetailPage() {
                 </div>
               ) : (
                 <>
-                  <div className="flex justify-between"><span className="text-muted-foreground">{t("roomDetail.baseRent")}</span><span>{formatNgn(baseRent)}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">{t("roomDetail.baseRent")} <span className="block text-xs text-muted-foreground/70">Paid to landlord for the rental period</span></span><span>{formatNgn(baseRent)}</span></div>
                   {(room.additional_charges ?? []).map((c) => (
                     <div key={c.id} className="flex justify-between text-muted-foreground">
                       <span>{c.label} <span className="text-xs">({c.frequency})</span></span>
                       <span>{formatNgn(c.amount_kobo)}</span>
                     </div>
                   ))}
-                  {cautionDeposit > 0 && (
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>{t("roomDetail.cautionDeposit")}</span><span>{formatNgn(cautionDeposit)}</span>
-                    </div>
-                  )}
-                  {legalFee > 0 && (
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Legal fee ({legalFeeRatePct}%)</span><span>{formatNgn(legalFee)}</span>
-                    </div>
-                  )}
                   <div className="flex justify-between text-muted-foreground">
-                    <span>{t("roomDetail.serviceFee")} ({serviceFeeRatePct}%) <span className="text-xs text-destructive">non-refundable</span></span><span>{formatNgn(serviceFee)}</span>
+                    <span>{t("roomDetail.cautionDeposit")} <span className="block text-xs text-muted-foreground/70">Refundable at move-out, held by landlord</span></span><span>{formatNgn(cautionDeposit)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Legal fee ({legalFeeRatePct}%) <span className="block text-xs text-muted-foreground/70">Tenancy agreement preparation, non-refundable</span></span><span>{formatNgn(legalFee)}</span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>{t("roomDetail.serviceFee")} ({serviceFeeRatePct}%) <span className="block text-xs text-destructive">Non-refundable platform fee</span></span><span>{formatNgn(serviceFee)}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between font-semibold">

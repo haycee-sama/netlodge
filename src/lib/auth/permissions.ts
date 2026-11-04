@@ -314,6 +314,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/student/kyc", label: "Verification", icon: "BadgeCheck", tKey: "nav.student.kyc" },
         { href: "/student/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
         { href: "/student/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
+        { href: "/student/maintenance", label: "Maintenance", icon: "Wrench", tKey: "nav.student.maintenance" },
         { href: "/student/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
         { href: "/student/profile", label: "Profile", icon: "User", tKey: "nav.student.profile" },
         { href: "/student/security", label: "Security", icon: "ShieldCheck", tKey: "nav.student.security" },
