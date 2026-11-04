@@ -475,17 +475,21 @@ export async function approvePayout(
   // Fetch payout details
   const { data: payoutRow } = await supabase
     .from("payouts")
-    .select("id, reference, landlord_id, net_kobo, status, eligibility_flags")
+    .select("id, reference, landlord_id, net_kobo, status, eligibility_flags, bank_account_masked")
     .eq("id", payoutId).single();
   if (!payoutRow) return err("Payout not found", 404);
   const flags: string[] = (payoutRow as any).eligibility_flags ?? [];
 
-  // Phase 2A: re-check bank account at approval time (not just stored flags)
-  // The eligibility_flags were set at payout creation time. The landlord may
-  // have added/verified a bank account since then. Re-query to get current state.
-  const { data: currentBankAccount } = await supabase
+  // Phase 2A: re-check bank account at approval time (not just stored flags).
+  // Use the admin (service-role) client here so finance admins can read ANY
+  // landlord's bank account — the user's session client is restricted by RLS
+  // to their own rows (correctly), which would block the approval lookup.
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createAdminClient();
+
+  const { data: currentBankAccount } = await admin
     .from("landlord_bank_accounts")
-    .select("id, is_verified, is_active, paystack_recipient_code")
+    .select("id, is_verified, is_active, paystack_recipient_code, account_number_masked")
     .eq("landlord_id", payoutRow.landlord_id)
     .eq("is_active", true)
     .order("created_at", { ascending: false })
@@ -505,18 +509,9 @@ export async function approvePayout(
   // Clear stale eligibility flags if the bank account is now valid
   if (flags.includes("missing_bank_account") || flags.includes("unverified_bank_account")) {
     const updatedFlags = flags.filter(f => f !== "missing_bank_account" && f !== "unverified_bank_account");
-    // Also update bank_account_masked with the current value
-    const { data: bankAcct } = await supabase
-      .from("landlord_bank_accounts")
-      .select("account_number_masked")
-      .eq("landlord_id", payoutRow.landlord_id)
-      .eq("is_active", true)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    await supabase.from("payouts").update({
+    await admin.from("payouts").update({
       eligibility_flags: updatedFlags,
-      bank_account_masked: bankAcct?.account_number_masked ?? payoutRow.bank_account_masked,
+      bank_account_masked: currentBankAccount?.account_number_masked ?? (payoutRow as any).bank_account_masked,
     }).eq("id", payoutId);
   }
 
@@ -537,7 +532,7 @@ export async function approvePayout(
   let transferError: string | undefined;
   if (process.env.PAYOUTS_ENABLED === "true") {
     try {
-      const { data: bankAccount } = await supabase
+      const { data: bankAccount } = await admin
         .from("landlord_bank_accounts")
         .select("paystack_recipient_code")
         .eq("landlord_id", payoutRow.landlord_id)
@@ -553,11 +548,10 @@ export async function approvePayout(
         });
         if (transferResult.error || !transferResult.data) {
           transferError = transferResult.error ?? "Transfer initiation failed";
-          await supabase.from("payouts").update({ status: "scheduled", transfer_failure_reason: transferError }).eq("id", payoutId);
+          await admin.from("payouts").update({ status: "scheduled", transfer_failure_reason: transferError }).eq("id", payoutId);
         } else {
           transferInitiated = true;
-          const { createAdminClient } = await import("@/lib/supabase/admin");
-          await createAdminClient().from("payouts").update({
+          await admin.from("payouts").update({
             status: "transfer_initiated", transfer_reference: transferRef,
             transfer_code: transferResult.data.transferCode, transfer_initiated_at: new Date().toISOString(),
           }).eq("id", payoutId);

@@ -57,6 +57,9 @@ import {
   ShieldAlert,
   Plug,
   Activity,
+  LogIn,
+  FileText,
+  List,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -99,6 +102,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   ListChecks, GraduationCap, ArrowUpCircle, History, Ticket, MessagesSquare,
   BookOpen, RotateCcw, Percent, Scale, AlertTriangle, ScrollText, KeyRound,
   UserCog, Wallet, MapPin, Sparkles, Megaphone, TrendingUp, ShieldAlert, Plug, Activity,
+  LogIn, FileText, List,
 };
 
 interface RoleShellProps {

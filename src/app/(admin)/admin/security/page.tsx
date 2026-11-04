@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { IntegrationStatusBadge, AuditSeverityBadge } from "@/components/shared/status-badges";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatDateTime, formatRelativeTime } from "@/lib/utils/format";
-import { Loader2, ShieldCheck, ShieldAlert, Activity, Server } from "lucide-react";
+import { Loader2, ShieldCheck, ShieldAlert, Activity, Server, LogIn, ChevronRight } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/admin-page-components";
 
 interface SecurityEvent {
@@ -115,6 +116,52 @@ export default function AdminSecurityPage() {
           />
         </div>
       )}
+
+      {/* Quick links: login events & alerts */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link
+          href="/admin/security/login-events"
+          className="group block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <Card className="transition-colors group-hover:border-primary/60">
+            <CardContent className="flex items-start gap-4 p-5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <LogIn className="h-5 w-5" aria-hidden />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <p className="font-semibold">Login events</p>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Audit every login attempt, filter by email/IP/country/success.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link
+          href="/admin/security/login-alerts"
+          className="group block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <Card className="transition-colors group-hover:border-primary/60">
+            <CardContent className="flex items-start gap-4 p-5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-destructive">
+                <ShieldAlert className="h-5 w-5" aria-hidden />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <p className="font-semibold">Login alerts</p>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Review and resolve suspicious-login alerts (brute force, impossible travel, new country).
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+      </div>
 
       {/* Integration breakdown */}
       {!loading && !error && data && (

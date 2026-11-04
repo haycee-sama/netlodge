@@ -507,6 +507,8 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         // ─── Trust, security & fraud detection ───
         { label: "Trust & security", tKey: "nav.group.trustSystem", items: [
           { href: "/admin/security", label: "Security center", icon: "ShieldCheck", tKey: "nav.superAdmin.security" },
+          { href: "/admin/security/login-events", label: "Login events", icon: "LogIn", tKey: "nav.superAdmin.security" },
+          { href: "/admin/security/login-alerts", label: "Login alerts", icon: "ShieldAlert", tKey: "nav.superAdmin.security" },
           { href: "/admin/security/fraud", label: "Fraud detection", icon: "ShieldAlert", tKey: "nav.superAdmin.security" },
           { href: "/admin/integrations", label: "Integrations", icon: "Plug", tKey: "nav.superAdmin.integrations" },
           { href: "/admin/system-health", label: "System health", icon: "Activity", tKey: "nav.superAdmin.systemHealth" },
@@ -517,6 +519,8 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
           { href: "/admin/facilities", label: "Facilities", icon: "Sparkles", tKey: "nav.superAdmin.facilities" },
           { href: "/admin/testimonials", label: "Testimonials", icon: "MessageSquare", tKey: "nav.superAdmin.testimonials" },
           { href: "/admin/announcements", label: "Announcements", icon: "Megaphone", tKey: "nav.superAdmin.announcements" },
+          { href: "/admin/sms-log", label: "SMS log", icon: "MessageSquare", tKey: "nav.superAdmin.announcements" },
+          { href: "/admin/dsar", label: "DSAR requests", icon: "FileText", tKey: "nav.superAdmin.systemHealth" },
           { href: "/admin/settings", label: "Platform settings", icon: "Settings", tKey: "shell.settings" },
           { href: "/admin/profile", label: "Profile", icon: "User", tKey: "shell.profile" },
         ]},
