@@ -389,6 +389,7 @@ export async function getBookingPricing(params: {
   totalKobo: number;
   periodDays: number;
   rentalPeriod: string;
+  isRenewal: boolean;
 }>> {
   try {
     const supabase = createClient();
@@ -421,6 +422,7 @@ export async function getBookingPricing(params: {
         totalKobo: Number(row.total_kobo),
         periodDays: Number(row.period_days),
         rentalPeriod: String(row.rental_period),
+        isRenewal: Boolean(row.is_renewal),
       },
       error: null,
     };

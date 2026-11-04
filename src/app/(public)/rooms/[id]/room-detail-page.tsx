@@ -60,6 +60,7 @@ export function RoomDetailPage() {
     totalKobo: number;
     periodDays: number;
     rentalPeriod: string;
+    isRenewal: boolean;
   } | null>(null);
   const [pricingError, setPricingError] = React.useState<string | null>(null);
 
@@ -99,6 +100,7 @@ export function RoomDetailPage() {
   const cautionDeposit = pricing?.cautionDepositKobo ?? 0;
   const commissionRatePct = pricing?.commissionRatePct ?? 0;
   const commissionKobo = pricing?.commissionKobo ?? 0;
+  const isRenewal = pricing?.isRenewal ?? false;
   const serviceFeeRatePct = pricing?.serviceFeeRatePct ?? 0;
   const serviceFee = pricing?.serviceFeeKobo ?? 0;
   const legalFeeRatePct = pricing?.legalFeeRatePct ?? 0;
@@ -427,7 +429,7 @@ export function RoomDetailPage() {
                     <span>{t("roomDetail.cautionDeposit")} <span className="block text-xs text-muted-foreground/70">Refundable at move-out</span></span><span>{formatNgn(cautionDeposit)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
-                    <span>Agent fee ({commissionRatePct}%) <span className="block text-xs text-muted-foreground/70">Finder's fee for locating accommodation</span></span><span>{formatNgn(commissionKobo)}</span>
+                    <span>Agent fee ({commissionRatePct}%) {isRenewal && <span className="ml-1 rounded bg-success/10 px-1.5 py-0.5 text-xs text-success">Waived — same property</span>} <span className="block text-xs text-muted-foreground/70">{isRenewal ? "No agent fee for renewals or re-bookings at the same property" : "Finder's fee for locating accommodation"}</span></span><span>{formatNgn(commissionKobo)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
                     <span>Legal fee ({legalFeeRatePct}%) <span className="block text-xs text-muted-foreground/70">Tenancy agreement preparation</span></span><span>{formatNgn(legalFee)}</span>
