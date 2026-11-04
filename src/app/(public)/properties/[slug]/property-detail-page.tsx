@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
+import { SafeImage } from "@/components/shared/safe-image";
 import {
   MapPin, Building2, DoorOpen, Layers, Home, Loader2, ChevronRight,
   CheckCircle2, Info, Heart, MessageSquare,
@@ -177,7 +177,7 @@ export function PropertyDetailPage() {
               aria-label={`View image ${idx + 1} of ${allImages.length}`}
               aria-pressed={activeImageIdx === idx}
             >
-              <Image
+              <SafeImage
                 src={img.public_url ?? ""}
                 alt={img.alt_text ?? ""}
                 fill
@@ -256,7 +256,7 @@ export function PropertyDetailPage() {
                         {/* Room image thumbnail */}
                         <div className="relative aspect-[4/3] overflow-hidden bg-muted">
                           {thumb?.public_url ? (
-                            <Image
+                            <SafeImage
                               src={thumb.public_url}
                               alt={thumb.alt_text || `Unit ${room.identifier}`}
                               fill

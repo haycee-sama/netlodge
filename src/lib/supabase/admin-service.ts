@@ -383,7 +383,7 @@ export async function reviewVerificationCase(
               body: approved ? "Your identity verification has been approved."
                 : rejected ? "Your identity verification was rejected. Please resubmit."
                 : "Additional documents are required for your verification.",
-              href: vc.entity_type === "student" ? "/student/kyc" : "/landlord/kyc",
+              href: vc.entity_type === "student" ? "/student/kyc" : "/landlord/verification",
               category: "critical", entityType: "verification_case", entityId: caseId });
           }
         }

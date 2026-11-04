@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { SafeImage } from "@/components/shared/safe-image";
 import {
   Search,
   ShieldCheck,
@@ -272,7 +272,7 @@ export function HomeWhereWeAreSection({ universities }: { universities: Universi
                 className="group relative h-32 w-56 shrink-0 overflow-hidden rounded-xl border border-border transition-all hover:shadow-lg hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {img ? (
-                  <Image
+                  <SafeImage
                     src={img}
                     alt={u.name}
                     fill

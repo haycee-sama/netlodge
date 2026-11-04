@@ -16,6 +16,7 @@ import { PropertyStatusBadge, VerificationBadge, RoomStatusBadge } from "@/compo
 import { Price } from "@/components/shared/price";
 import { useAuth } from "@/lib/auth/auth-context";
 import { fetchLandlordProperty, fetchFloors, fetchRooms, submitPropertyForVerification } from "@/lib/supabase/landlord-service";
+import { createClient } from "@/lib/supabase/client";
 import { UNIT_TYPE_LABELS } from "@/lib/types";
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
@@ -246,10 +247,38 @@ function SubmitVerificationButton({
     if (result.error) {
       toast.error("Failed to submit", { description: result.error });
     } else {
+      // Insert verification_evidence rows for any uploaded files
+      if (uploadedFiles.length > 0) {
+        const supabase = createClient();
+        const { data: { user } } = await supabase.auth.getUser();
+        // Get the latest verification case for this property
+        const { data: caseRow } = await supabase
+          .from("verification_cases")
+          .select("id")
+          .eq("property_id", propertyId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .single();
+
+        if (caseRow?.id && user) {
+          for (const fileUrl of uploadedFiles) {
+            const fileName = fileUrl.split("/").pop() ?? "evidence";
+            await supabase.from("verification_evidence").insert({
+              case_id: caseRow.id,
+              type: "other",
+              label: fileName,
+              file_name: fileName,
+              storage_path: fileUrl,
+              uploaded_by: user.id,
+            });
+          }
+        }
+      }
       toast.success(isDraft ? "Property submitted for verification" : "Property resubmitted for verification", {
         description: "A verification officer will review within 48 hours.",
       });
       setOpen(false);
+      setUploadedFiles([]);
       onSubmitted();
     }
     setSubmitting(false);

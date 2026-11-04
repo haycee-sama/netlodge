@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { SafeImage } from "@/components/shared/safe-image";
 import { MapPin, DoorOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -65,7 +65,7 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
       >
         <div className="relative aspect-[4/3] overflow-hidden bg-muted">
           {coverImage?.public_url ? (
-            <Image
+            <SafeImage
               src={coverImage.public_url}
               alt={coverImage.alt_text || property.name}
               fill

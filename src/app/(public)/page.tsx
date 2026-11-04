@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { SafeImage } from "@/components/shared/safe-image";
 import { BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HeroSearch } from "@/components/public/hero-search";
@@ -67,7 +67,7 @@ export default async function HomePage() {
               <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-card to-muted shadow-xl">
                 {/* Featured property image or clean gradient — no generic icon */}
                 {featured[0]?.property_images?.[0]?.public_url ? (
-                  <Image
+                  <SafeImage
                     src={featured[0].property_images[0].public_url}
                     alt={featured[0].name}
                     fill

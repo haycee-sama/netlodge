@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, MessageSquare, Download, LogIn, LogOut } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -31,11 +31,11 @@ export default function LandlordBookingDetailPage() {
       supabase.from("bookings").select(`*, rentable_units(identifier), properties(name, slug)`).eq("id", params.id).single(),
       supabase.from("payments").select("*").eq("booking_id", params.id).order("initiated_at", { ascending: false }),
     ]).then(([bRes, pRes]) => {
-      if (bRes.error) setError(bRes.error.message);
+      if (bRes.error) setError(sanitizeError(bRes.error));
       else setBooking(bRes.data);
       if (pRes.data) setPayments(pRes.data);
       setLoading(false);
-    });
+    }, () => { setError("Failed to load booking"); setLoading(false); });
   }, [isSupabaseAuth, params.id]);
 
   if (!isSupabaseAuth) return <div className="mx-auto max-w-3xl"><PageHeader title="Booking detail" /><Card><CardContent className="p-6 text-center text-sm text-muted-foreground">Sign in.</CardContent></Card></div>;
@@ -47,6 +47,7 @@ export default function LandlordBookingDetailPage() {
       <Button asChild variant="ghost" size="sm"><Link href="/landlord/bookings"><ArrowLeft className="mr-2 h-4 w-4" /> Back to bookings</Link></Button>
       <PageHeader eyebrow={booking.reference} title="Booking detail" actions={<BookingStatusBadge status={booking.status} />} />
 
+      {/* Cost summary with agent fee */}
       <Card><CardHeader><CardTitle className="text-base">Booking summary</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">
           <div className="flex justify-between"><span className="text-muted-foreground">Property</span><span>{booking.properties?.name ?? "—"}</span></div>
@@ -55,15 +56,10 @@ export default function LandlordBookingDetailPage() {
           <div className="flex justify-between"><span className="text-muted-foreground">Check-out</span><span>{formatDate(booking.check_out)}</span></div>
           <Separator className="my-2" />
           <div className="flex justify-between"><span className="text-muted-foreground">Base rent</span><span>{formatNgn(booking.base_rent_kobo)}</span></div>
-          {booking.caution_deposit_kobo > 0 && (
-            <div className="flex justify-between"><span className="text-muted-foreground">Caution deposit</span><span>{formatNgn(booking.caution_deposit_kobo)}</span></div>
-          )}
-          {booking.legal_fee_kobo > 0 && (
-            <div className="flex justify-between"><span className="text-muted-foreground">Legal fee</span><span>{formatNgn(booking.legal_fee_kobo)}</span></div>
-          )}
-          {booking.service_fee_kobo > 0 && (
-            <div className="flex justify-between text-muted-foreground"><span>Service fee <span className="text-xs text-destructive">non-refundable</span></span><span>{formatNgn(booking.service_fee_kobo)}</span></div>
-          )}
+          <div className="flex justify-between text-muted-foreground"><span>Agent fee ({booking.commission_rate_pct ?? 0}%)</span><span>{formatNgn(booking.commission_kobo ?? 0)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">Caution deposit</span><span>{formatNgn(booking.caution_deposit_kobo ?? 0)}</span></div>
+          <div className="flex justify-between text-muted-foreground"><span>Legal fee ({booking.legal_fee_rate_pct ?? 0}%)</span><span>{formatNgn(booking.legal_fee_kobo ?? 0)}</span></div>
+          <div className="flex justify-between text-muted-foreground"><span>Service fee <span className="text-xs text-destructive">non-refundable</span></span><span>{formatNgn(booking.service_fee_kobo)}</span></div>
           <Separator className="my-2" />
           <div className="flex justify-between"><span className="text-muted-foreground">Total</span><span className="font-medium">{formatNgn(booking.total_kobo)}</span></div>
           <div className="flex justify-between text-success"><span className="text-muted-foreground">Paid</span><span>{formatNgn(booking.paid_kobo)}</span></div>
@@ -71,6 +67,15 @@ export default function LandlordBookingDetailPage() {
           <div className="flex justify-between"><span className="text-muted-foreground">Created</span><span>{formatRelativeTime(booking.created_at)}</span></div>
         </CardContent>
       </Card>
+
+      {/* Action buttons */}
+      {(booking.status === "confirmed" || booking.status === "active") && (
+        <div className="space-y-2">
+          <Button asChild variant="outline" className="w-full">
+            <Link href="/landlord/messages"><MessageSquare className="mr-2 h-4 w-4" /> Message student</Link>
+          </Button>
+        </div>
+      )}
 
       {payments.length > 0 && (
         <Card><CardHeader><CardTitle className="text-base">Payments ({payments.length})</CardTitle></CardHeader>

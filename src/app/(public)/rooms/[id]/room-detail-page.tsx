@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
+import { SafeImage } from "@/components/shared/safe-image";
 import {
   ArrowLeft, DoorOpen, BedDouble, Bath, Users, Maximize, Loader2,
   CheckCircle2, Lock, AlertCircle, Calendar, ChevronLeft, ChevronRight,
@@ -590,7 +590,7 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
           />
         ) : current.public_url ? (
           // Regular image
-          <Image
+          <SafeImage
             src={current.public_url}
             alt={current.alt_text || `Unit ${identifier} — photo ${activeIndex + 1}`}
             fill
@@ -657,7 +657,7 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
               >
                 {thumbUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <Image
+                  <SafeImage
                     src={thumbUrl}
                     alt=""
                     fill

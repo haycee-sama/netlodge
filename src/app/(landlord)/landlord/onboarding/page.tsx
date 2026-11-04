@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/shared/page-components";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 // Onboarding steps — verification is now integrated into the property
 // wizard (Step 5: upload CAC + ID + utility bill). No separate KYC step.
@@ -105,6 +106,16 @@ export default function LandlordOnboardingPage() {
         title={`Welcome to NetLodge${session ? `, ${session.firstName}` : ""}`}
         description="Five steps to your first verified listing and your first booking payout."
       />
+
+      <Alert className="border-primary/20 bg-primary/5">
+        <ShieldCheck className="h-4 w-4 text-primary" aria-hidden />
+        <AlertDescription className="text-sm">
+          <strong>Why do I need to complete this?</strong> NetLodge verifies every landlord
+          before they can list properties or receive bookings. This protects students and ensures
+          a trusted marketplace. You won't be able to create listings, receive bookings, or
+          receive payouts until your first property is verified — it takes about 10 minutes.
+        </AlertDescription>
+      </Alert>
 
       <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-accent/10">
         <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">

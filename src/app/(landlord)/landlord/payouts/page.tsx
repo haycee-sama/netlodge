@@ -57,7 +57,7 @@ export default function LandlordPayoutsPage() {
       .eq("landlord_id", session!.userId)
       .order("scheduled_for", { ascending: false })
       .then(({ data, error }) => {
-        if (error) setError(error.message);
+        if (error) setError(sanitizeError(error));
         else setPayouts((data as Payout[]) ?? []);
         setLoading(false);
       });
