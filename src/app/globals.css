@@ -367,6 +367,8 @@
 }
 
 /* ─── NetLodgeLoader animation ─── */
+
+/* Variant: breathe (Option D) — radial gradient pulses behind static mark */
 @keyframes netlodge-breathe {
   0%, 100% { opacity: 0.08; transform: scale(0.9); }
   50% { opacity: 0.16; transform: scale(1.05); }
@@ -377,25 +379,93 @@
   50% { opacity: 1; }
 }
 
+/* Variant: orbit (Option C — DEFAULT) — arc rotates around static mark */
+@keyframes netlodge-orbit-rotate {
+  to { transform: rotate(360deg); }
+}
+
+/* Variant: draw — N strokes draw themselves in a loop */
+@keyframes netlodge-draw-stroke {
+  0% { stroke-dashoffset: 200; opacity: 0.2; }
+  35% { stroke-dashoffset: 0; opacity: 1; }
+  75% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -200; opacity: 0.2; }
+}
+
 .netlodge-loader {
   position: relative;
 }
 
-.netlodge-loader--animated .netlodge-loader__glow {
+/* ─── breathe variant ─── */
+.netlodge-loader--breathe .netlodge-loader__glow {
   animation: netlodge-breathe 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-.netlodge-loader--animated .netlodge-loader__mark {
+.netlodge-loader--breathe .netlodge-loader__mark {
   animation: netlodge-mark-pulse 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* Reduced motion: static mark, very subtle opacity pulse */
+/* ─── orbit variant (default) ─── */
+.netlodge-loader--orbit .netlodge-loader__orbit {
+  animation: netlodge-orbit-rotate 1.4s linear infinite;
+  transform-origin: 50% 50%;
+}
+
+.netlodge-loader--orbit .netlodge-loader__orbit circle {
+  /* vector-effect: non-scaling-stroke is set in the SVG attribute.
+     stroke-width here is in SCREEN pixels (not viewBox units), so a
+     value of 2 gives a 2px arc at every rendered size. Small loaders
+     get a proportionally heavier arc for visibility. */
+  stroke-width: 2px;
+}
+
+/* At larger sizes, bump the arc to 2.5px for better presence */
+.netlodge-loader[style*="width: 96px"] .netlodge-loader__orbit circle,
+.netlodge-loader[style*="width: 200px"] .netlodge-loader__orbit circle {
+  stroke-width: 2.5px;
+}
+
+.netlodge-loader--orbit .netlodge-loader__mark {
+  /* Mark stays static — only the ring moves. Subtle opacity pulse for life. */
+  animation: netlodge-mark-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* ─── draw variant ─── */
+.netlodge-loader--draw .netlodge-loader__mark svg path {
+  stroke-dasharray: 200;
+  animation: netlodge-draw-stroke 2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.netlodge-loader--draw .netlodge-loader__mark svg path:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.netlodge-loader--draw .netlodge-loader__mark svg path:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* ─── Reduced motion: all variants collapse to a static mark ─── */
 @media (prefers-reduced-motion: reduce) {
-  .netlodge-loader--animated .netlodge-loader__glow {
+  .netlodge-loader--breathe .netlodge-loader__glow,
+  .netlodge-loader--orbit .netlodge-loader__orbit,
+  .netlodge-loader--draw .netlodge-loader__mark svg path {
     animation: none;
+  }
+  .netlodge-loader--breathe .netlodge-loader__glow {
     opacity: 0.08;
   }
-  .netlodge-loader--animated .netlodge-loader__mark {
+  .netlodge-loader--orbit .netlodge-loader__orbit {
+    display: none;
+  }
+  .netlodge-loader--draw .netlodge-loader__mark svg path {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  /* Keep a very subtle mark pulse for all variants so the loader
+     doesn't look frozen. */
+  .netlodge-loader--animated .netlodge-loader__mark,
+  .netlodge-loader--orbit .netlodge-loader__mark,
+  .netlodge-loader--breathe .netlodge-loader__mark {
     animation: netlodge-mark-pulse 2.5s ease-in-out infinite;
   }
 }
