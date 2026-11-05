@@ -22,7 +22,7 @@ export function HeroIntro({ stats }: { stats: HomepageStats }) {
   const { t } = useI18n();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20 sm:pb-0">
       <Badge variant="outline" className="gap-1.5 border-primary/30 bg-primary/5 text-primary">
         <Sparkles className="h-3.5 w-3.5" aria-hidden />
         {t("hero.servingArea")}
@@ -47,18 +47,18 @@ export function HeroIntro({ stats }: { stats: HomepageStats }) {
           </Link>
         </Button>
       </div>
-      <dl className="grid grid-cols-3 gap-4 pt-4 text-sm">
-        <div className="space-y-0.5">
-          <dt className="text-muted-foreground">{t("nav.properties")}</dt>
-          <dd className="font-display text-2xl font-bold tabular-nums">{stats?.verifiedProperties ?? 0}</dd>
+      <dl className="grid grid-cols-3 gap-2 pt-4 text-sm sm:gap-4 sm:text-base">
+        <div className="space-y-0.5 min-w-0">
+          <dt className="text-muted-foreground text-xs sm:text-sm truncate">{t("nav.properties")}</dt>
+          <dd className="font-display text-xl font-bold tabular-nums sm:text-2xl">{stats?.verifiedProperties ?? 0}</dd>
         </div>
-        <div className="space-y-0.5">
-          <dt className="text-muted-foreground">{t("hero.stats.availableRooms")}</dt>
-          <dd className="font-display text-2xl font-bold tabular-nums">{stats?.totalRooms ?? 0}</dd>
+        <div className="space-y-0.5 min-w-0">
+          <dt className="text-muted-foreground text-xs sm:text-sm truncate">{t("hero.stats.availableRooms")}</dt>
+          <dd className="font-display text-xl font-bold tabular-nums sm:text-2xl">{stats?.totalRooms ?? 0}</dd>
         </div>
-        <div className="space-y-0.5">
-          <dt className="text-muted-foreground">{t("nav.universities")}</dt>
-          <dd className="font-display text-2xl font-bold tabular-nums">{stats?.universities ?? 0}</dd>
+        <div className="space-y-0.5 min-w-0">
+          <dt className="text-muted-foreground text-xs sm:text-sm truncate">{t("nav.universities")}</dt>
+          <dd className="font-display text-xl font-bold tabular-nums sm:text-2xl">{stats?.universities ?? 0}</dd>
         </div>
       </dl>
     </div>

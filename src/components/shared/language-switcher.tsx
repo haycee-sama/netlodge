@@ -28,7 +28,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
           aria-label={`Language: ${current?.label ?? "English"}. Click to change.`}
         >
           <Globe className="h-4 w-4" aria-hidden />
-          <span className="text-xs font-medium">{current?.nativeLabel ?? "English"}</span>
+          <span className="text-xs font-medium hidden sm:inline">{current?.nativeLabel ?? "English"}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">

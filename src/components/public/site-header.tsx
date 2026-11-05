@@ -186,15 +186,15 @@ export function SiteHeader() {
         </nav>
 
         {/* Right actions */}
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
           <LanguageSwitcher compact />
           <ThemeToggle compact />
           {session ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" className="gap-1.5">
+                <Button size="sm" className="hidden gap-1.5 sm:inline-flex">
                   <LayoutDashboard className="h-4 w-4" aria-hidden />
-                  <span className="hidden sm:inline">{t("nav.dashboard")}</span>
+                  <span className="hidden md:inline">{t("nav.dashboard")}</span>
                   <ChevronDown className="h-3 w-3 opacity-70" aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
@@ -228,10 +228,10 @@ export function SiteHeader() {
             </DropdownMenu>
           ) : (
             <div className="flex items-center gap-1.5">
-              <Button asChild variant="ghost" size="sm" className="hidden xs:inline-flex sm:inline-flex">
+              <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
                 <Link href="/login">{t("nav.signIn")}</Link>
               </Button>
-              <Button asChild size="sm">
+              <Button asChild size="sm" className="px-2.5 sm:px-4">
                 <Link href="/register">{t("nav.getStarted")}</Link>
               </Button>
             </div>
