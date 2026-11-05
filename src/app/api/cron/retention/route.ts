@@ -14,7 +14,11 @@ import { sanitizeMessage } from "@/lib/utils/error-sanitize";
  *     (moved to cold storage — not deleted)
  *   - Support tickets: delete after 2 years (closed)
  *   - Verification evidence: delete files after 5 years (keep metadata)
+ *   - KYC documents: delete files after 5 years (keep metadata)
  *   - SMS log: delete after 1 year (keep aggregate counts in audit)
+ *   - Login events: delete after 1 year (IP addresses = PII under NDPA)
+ *   - Referral clicks: delete after 1 year (IP addresses = PII)
+ *   - Analytics events: delete after 1 year (behavioral data = PII)
  *
  * Security: CRON_SECRET gated.
  *
@@ -37,6 +41,8 @@ export async function GET(request: NextRequest) {
     oldLoginEventsDeleted: 0,
     oldReferralClicksDeleted: 0,
     oldAnalyticsEventsDeleted: 0,
+    kycFilesDeleted: 0,
+    evidenceFilesDeleted: 0,
     errors: [] as string[],
   };
 
@@ -127,6 +133,78 @@ export async function GET(request: NextRequest) {
       results.oldAnalyticsEventsDeleted = deletedAnalytics?.length ?? 0;
     }
 
+    // 7. Delete KYC document files older than 5 years (keep metadata)
+    // NDPA: identity documents should not be retained indefinitely.
+    // The file is deleted from Cloudinary; the DB row stays with
+    // document_url set to NULL and file_deleted_at set to now().
+    const fiveYearsAgo = new Date(now.getTime() - 5 * 365 * 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: oldKyc } = await supabase
+      .from("kyc_verifications")
+      .select("id, document_url")
+      .lt("created_at", fiveYearsAgo)
+      .is("file_deleted_at", null)
+      .not("document_url", "is", null)
+      .limit(50);
+
+    let kycFilesDeleted = 0;
+    if (oldKyc && oldKyc.length > 0) {
+      const { deleteFromCloudinary } = await import("@/lib/cloudinary/server");
+      for (const kyc of oldKyc) {
+        try {
+          // Extract public_id from the Cloudinary URL
+          const url = kyc.document_url;
+          if (!url) continue;
+          // Cloudinary URLs: https://res.cloudinary.com/{cloud}/image/upload/v{ver}/{public_id}.{ext
+          const match = url.match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.[^.]+)?$/);
+          const publicId = match?.[1];
+          if (publicId) {
+            const { error: delErr } = await deleteFromCloudinary(publicId, "image");
+            if (!delErr) {
+              await supabase.from("kyc_verifications")
+                .update({ document_url: null, file_deleted_at: now.toISOString() })
+                .eq("id", kyc.id);
+              kycFilesDeleted++;
+            }
+          }
+        } catch {
+          // best-effort — continue to next record
+        }
+      }
+    }
+    results.kycFilesDeleted = kycFilesDeleted;
+
+    // 8. Delete verification evidence files older than 5 years (keep metadata)
+    const { data: oldEvidence } = await supabase
+      .from("verification_evidence")
+      .select("id, storage_path")
+      .lt("uploaded_at", fiveYearsAgo)
+      .is("file_deleted_at", null)
+      .not("storage_path", "is", null)
+      .limit(50);
+
+    let evidenceFilesDeleted = 0;
+    if (oldEvidence && oldEvidence.length > 0) {
+      const { deleteFromCloudinary } = await import("@/lib/cloudinary/server");
+      for (const ev of oldEvidence) {
+        try {
+          // storage_path is the Cloudinary public_id
+          if (ev.storage_path) {
+            const { error: delErr } = await deleteFromCloudinary(ev.storage_path, "image");
+            if (!delErr) {
+              await supabase.from("verification_evidence")
+                .update({ storage_path: null, file_deleted_at: now.toISOString() })
+                .eq("id", ev.id);
+              evidenceFilesDeleted++;
+            }
+          }
+        } catch {
+          // best-effort
+        }
+      }
+    }
+    results.evidenceFilesDeleted = evidenceFilesDeleted;
+
     // Audit log the retention run
     await supabase.from("audit_logs").insert({
       actor_id: null, // system
@@ -140,6 +218,8 @@ export async function GET(request: NextRequest) {
         oldLoginEventsDeleted: results.oldLoginEventsDeleted,
         oldReferralClicksDeleted: results.oldReferralClicksDeleted,
         oldAnalyticsEventsDeleted: results.oldAnalyticsEventsDeleted,
+        kycFilesDeleted: results.kycFilesDeleted,
+        evidenceFilesDeleted: results.evidenceFilesDeleted,
         executedAt: now.toISOString(),
       },
       reason: "Daily retention cron",
