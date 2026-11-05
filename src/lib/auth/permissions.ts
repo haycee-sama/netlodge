@@ -316,6 +316,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/student/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
         { href: "/student/maintenance", label: "Maintenance", icon: "Wrench", tKey: "nav.student.maintenance" },
         { href: "/student/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
+        { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.agent.referrals" },
         { href: "/student/profile", label: "Profile", icon: "User", tKey: "nav.student.profile" },
         { href: "/student/security", label: "Security", icon: "ShieldCheck", tKey: "nav.student.security" },
         { href: "/student/settings", label: "Settings", icon: "Settings", tKey: "nav.student.settings" },
@@ -346,6 +347,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/landlord/verification", label: "Verification", icon: "BadgeCheck", tKey: "nav.landlord.verification" },
         { href: "/landlord/reports", label: "Reports", icon: "BarChart3", tKey: "nav.landlord.reports" },
         { href: "/landlord/notifications", label: "Notifications", icon: "Bell", tKey: "nav.landlord.notifications" },
+        { href: "/landlord/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.agent.referrals" },
         { href: "/landlord/profile", label: "Profile", icon: "User", tKey: "nav.landlord.profile" },
         { href: "/landlord/settings", label: "Settings", icon: "Settings", tKey: "nav.landlord.settings" },
       ]}];
