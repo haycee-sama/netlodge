@@ -29,6 +29,8 @@ CREDS = {
     "finance_admin": ("fa.test@netlodge.test", "TestPass123!"),
     "manager": ("manager.test@netlodge.test", "TestPass123!"),
     "verification_officer": ("vo.test@netlodge.test", "TestPass123!"),
+    "super_admin": ("sa.test@netlodge.test", "TestPass123!"),
+    "support_staff": ("ss.test@netlodge.test", "TestPass123!"),
 }
 PAGES = {
     "student": ["/student", "/student/search", "/student/saved", "/student/bookings",
@@ -57,6 +59,24 @@ PAGES = {
         "/admin/verification/escalations", "/admin/verification/history",
         "/admin/verification/notifications", "/admin/verification/profile",
         "/admin/verification/settings"],
+    "super_admin": ["/admin", "/admin/users", "/admin/roles", "/admin/staff",
+        "/admin/verification", "/admin/verification/queue",
+        "/admin/support", "/admin/support/tickets",
+        "/admin/finance", "/admin/finance/payments",
+        "/admin/universities", "/admin/properties", "/admin/rooms", "/admin/bookings",
+        "/admin/reports", "/admin/reports/funnel", "/admin/reports/landlords",
+        "/admin/security", "/admin/security/fraud",
+        "/admin/security/login-events", "/admin/security/login-alerts",
+        "/admin/integrations", "/admin/system-health",
+        "/admin/facilities", "/admin/testimonials",
+        "/admin/announcements", "/admin/sms-log",
+        "/admin/dsar", "/admin/settings", "/admin/profile",
+        "/admin/permissions", "/admin/notifications"],
+    "support_staff": ["/admin/support", "/admin/support/tickets",
+        "/admin/support/conversations", "/admin/support/customers",
+        "/admin/support/escalations", "/admin/support/knowledge-base",
+        "/admin/support/reports", "/admin/support/notifications",
+        "/admin/support/profile", "/admin/support/settings"],
 }
 
 results = []
@@ -109,7 +129,12 @@ with sync_playwright() as p:
             page.goto(f"http://localhost:3000{path}", wait_until="networkidle", timeout=30000)
             page.wait_for_timeout(1500)
             url_after = page.url
-            if "/login" in url_after and path != "/login":
+            # Check for actual login redirect (exact path, not substring —
+            # /admin/security/login-events contains "/login" but is NOT a redirect)
+            from urllib.parse import urlparse
+            parsed_url = urlparse(url_after)
+            is_login_redirect = parsed_url.path == "/login" or parsed_url.path.startswith("/login?")
+            if is_login_redirect:
                 record(path, "FAIL", "redirected to login"); continue
             body = page.evaluate("document.body.innerText")
             has_sign_in = "Sign in with a real" in body[:200] or "Sign in." in body[:200]
