@@ -2,38 +2,53 @@
 
 > Verified student accommodation around Nigerian universities. Book the actual room — not just the building.
 
-NetLodge is a Nigerian student accommodation marketplace where students discover, compare and book individual rentable units (rooms, self-contain units, bed spaces, apartments) around universities. Landlords list properties, organise hundreds of rooms by floor, manage bookings, and receive payouts. Property managers operate assigned properties; agents manage enquiries and referrals.
-
-This repository contains the **complete frontend** — a Next.js 16 application built from scratch with a distinctive emerald-and-amber visual identity, full light/dark theming, role-specific dashboards for students, landlords, managers and agents, and a backend-ready architecture that connects cleanly to Supabase, Cloudinary and Paystack.
+NetLodge is a Nigerian student accommodation marketplace where students discover, compare and book individual rentable units (rooms, self-contain units, bed spaces, apartments) around universities. Landlords list properties, organise hundreds of rooms by floor, manage bookings, and receive payouts. Property managers operate assigned properties; agents manage enquiries and referrals. The platform is fully connected to a live Supabase backend — no mock or fixture mode in production code paths.
 
 ---
 
 ## Status
 
-- **Frontend**: complete — all 50+ routes implemented and interactive.
-- **Backend**: not connected. The app runs in `dev` adapter mode using deterministic, clearly-labelled fixtures. Switch to `prod` adapter mode by implementing the contracts in [`/docs/integration-contracts.md`](./docs/integration-contracts.md).
+**Production-ready.** The application is wired end-to-end to a real Supabase PostgreSQL database, Cloudinary media storage and Paystack (test mode) payments.
+
+- **Pages**: 160 routes implemented across 7 role shells + public marketplace
+- **API routes**: 122 Next.js Route Handlers (`src/app/api/**`)
+- **Migrations**: 87 SQL migrations in `supabase/migrations/` covering schema, RLS, RPCs, triggers, indexes and policies
+- **Database tables**: 77 application tables with row-level security enabled
+- **Tests**: 113 unit tests (Vitest) + 148 browser tests (Playwright)
+- **Security**: 6-stage security audit complete (RLS, rate limiting, CSRF, HMAC webhooks, audit trail, NDPA)
+- **Roles**: 8 fully-implemented roles — student, landlord, agent, manager, verification_officer, support_staff, finance_admin, super_admin
+
+> The legacy "Backend: not connected" status is **outdated and incorrect**. The backend is fully connected. See `docs/ARCHITECTURE.md` for the full system design.
 
 ---
 
 ## Tech stack
 
-- **Framework**: Next.js 16 with App Router, React Server Components by default.
-- **Language**: TypeScript 5 in strict mode.
-- **Styling**: Tailwind CSS 4 with shadcn/ui (New York style) and Radix UI primitives.
-- **Icons**: lucide-react.
-- **Forms**: React Hook Form + Zod.
-- **State**: TanStack Query for server state, React context for auth.
-- **Theming**: next-themes with light/dark/system, anti-flash hydration script.
-- **Fonts**: Plus Jakarta Sans (body + display) + JetBrains Mono (code/mono).
-- **Backend-ready**: typed repository contracts in `src/lib/repositories/contracts.ts`; dev adapter in `src/lib/repositories/dev-adapter.ts`; Supabase + Cloudinary + Paystack integration documented.
+- **Framework**: Next.js 16 with App Router, React Server Components by default, React 19
+- **Language**: TypeScript 5 in strict mode
+- **Styling**: Tailwind CSS 4 with shadcn/ui (New York style) + Radix UI primitives
+- **Icons**: lucide-react
+- **Forms**: React Hook Form + Zod
+- **State**: TanStack Query for server state, React context for auth, `@supabase/ssr` for session management
+- **Theming**: next-themes (light/dark/system) with anti-flash hydration script
+- **Database**: Supabase (PostgreSQL) — RLS policies, SECURITY DEFINER RPCs, triggers, audit log
+- **Media**: Cloudinary for property images, room photos, verification evidence and ticket attachments (signed uploads, global CDN, auto-optimisation)
+- **Payments**: Paystack (test mode `sk_test_*`) — init, verify, webhook (HMAC-SHA512), refunds, transfers/payouts
+- **Caching**: In-memory by default; Upstash Redis optional for distributed rate limiting across replicas
+- **Email**: Resend for transactional notifications
+- **Maps**: react-leaflet for property maps
+- **PDF**: jsPDF for receipt generation
+- **Analytics**: GA4 (optional)
 
 ---
 
-## Getting started
+## Quick start
 
 ### Prerequisites
-- Node.js 18+ (or Bun)
-- A package manager (Bun is used in this repo)
+- Node.js 20+ or Bun
+- A Supabase project (test or production)
+- Paystack test-mode keys
+- A Cloudinary account
 
 ### Install & run
 ```bash
@@ -44,13 +59,31 @@ bun run dev          # http://localhost:3000
 ### Other scripts
 ```bash
 bun run lint         # ESLint
-bun run build        # Production build
-bun run db:push      # Push Prisma schema (used by some server actions)
+bun run typecheck    # tsc --noEmit
+bun run test:unit    # Vitest unit tests
+bun run test:e2e     # Playwright browser tests
+bun run db:push      # Push Prisma schema (used by auxiliary tooling)
 ```
 
-### Environment
-Copy `.env.example` to `.env` and configure for your target environment. The
-default (`NEXT_PUBLIC_REPOSITORY_ADAPTER=dev`) requires no external services.
+### Environment variables
+Copy `.env.example` to `.env` and fill in real values. Required variables:
+
+| Variable | Purpose |
+|----------|---------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase anon/publishable key |
+| `SUPABASE_SECRET_KEY` | Supabase service-role key (server only) |
+| `SUPABASE_DB_PASSWORD` | DB password for the migration runner |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | Cloudinary server credentials |
+| `PAYSTACK_SECRET_KEY` | Must start with `sk_test_` |
+| `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` | Paystack test public key |
+| `NEXT_PUBLIC_SITE_URL` | Deployed site URL (Paystack callback + CSRF) |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Optional — distributed rate limiting |
+| `CRON_SECRET` | Optional — protects `/api/cron/*` endpoints |
+| `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Optional — transactional email |
+
+See `docs/ENVIRONMENT_SETUP.md` for full details.
 
 ---
 
@@ -59,212 +92,114 @@ default (`NEXT_PUBLIC_REPOSITORY_ADAPTER=dev`) requires no external services.
 ```
 src/
 ├── app/
-│   ├── (public)/                 # Public marketplace shell (header + footer)
-│   │   ├── page.tsx              # Homepage
-│   │   ├── universities/
-│   │   ├── search/
-│   │   ├── properties/
-│   │   ├── rooms/[id]/
-│   │   ├── how-it-works/
-│   │   ├── safety/
-│   │   ├── help/
-│   │   ├── contact/
-│   │   ├── terms/
-│   │   ├── privacy/
-│   │   └── cookies/
-│   ├── (auth)/                   # Authentication shell (split-panel layout)
-│   │   ├── login/
-│   │   ├── register/
-│   │   ├── forgot-password/
-│   │   ├── reset-password/
-│   │   └── auth/callback/
-│   ├── (student)/                # Student dashboard shell (sidebar)
-│   │   └── student/
-│   ├── (landlord)/               # Landlord dashboard shell
-│   │   └── landlord/
-│   ├── (manager)/                # Manager dashboard shell
-│   │   └── manager/
-│   ├── (agent)/                  # Agent dashboard shell
-│   │   └── agent/
-│   ├── layout.tsx                # Root layout — providers, fonts, metadata
-│   ├── globals.css               # NetLodge design system (CSS variables)
-│   ├── error.tsx                 # Error boundary
-│   ├── loading.tsx               # Route-level loading
-│   ├── not-found.tsx             # 404 page
-│   ├── sitemap.ts                # Dynamic sitemap
-│   └── robots.ts
+│   ├── (public)/            # Marketplace shell — homepage, search, properties, universities
+│   ├── (auth)/              # Login, register, forgot/reset password, auth callback
+│   ├── (student)/           # Student dashboard
+│   ├── (landlord)/          # Landlord dashboard
+│   ├── (manager)/           # Property manager dashboard
+│   ├── (agent)/             # Agent dashboard
+│   ├── (admin)/             # Shared admin shell — verification, support, finance, super-admin
+│   ├── api/                 # 122 Route Handlers
+│   ├── layout.tsx           # Root layout, providers, fonts, anti-flash theme script
+│   ├── globals.css          # NetLodge design system (CSS variables → Tailwind theme)
+│   ├── sitemap.ts / robots.ts
+│   └── error.tsx / loading.tsx / not-found.tsx
 ├── components/
-│   ├── ui/                       # shadcn/ui primitives (already provided)
-│   ├── shared/                   # Cross-cutting: RoleShell, ThemeToggle, Logo, badges, price, page components
-│   ├── public/                   # SiteHeader, SiteFooter, HeroSearch, PropertyCard, UniversityCard, RoomBookingCard, search content
-│   ├── student/                  # (Reserved for student-specific components)
-│   ├── landlord/                 # (Reserved for landlord-specific components)
-│   ├── manager/
-│   └── agent/
+│   ├── ui/                  # shadcn/ui primitives
+│   ├── shared/              # RoleShell, ThemeToggle, SafeImage, NotificationBell, etc.
+│   ├── public/              # SiteHeader, SiteFooter, HeroSearch, PropertyCard, etc.
+│   ├── admin/               # Admin-page components, commissions view
+│   └── student/, landlord/, manager/, agent/
 ├── lib/
-│   ├── types/                    # Domain types (single source of truth)
-│   ├── data/fixtures.ts          # DEV FIXTURES — clearly labelled, not real
-│   ├── repositories/             # Repository contracts + dev adapter
-│   ├── auth/                     # Auth context (dev) + permissions model
-│   ├── validators/               # Zod schemas for every form
-│   └── utils/                    # format.ts (NGN/kobo, dates, slugs), cn.ts
-└── docs/
-    └── integration-contracts.md  # Supabase/Cloudinary/Paystack contracts
+│   ├── supabase/            # Server + browser clients, 13 service modules (auth, property, booking, payment, finance, NDPA, etc.)
+│   ├── cloudinary/          # Signed upload server
+│   ├── paystack/            # Server-side Paystack client
+│   ├── auth/                # Auth context + permission matrix
+│   ├── security/            | Rate limiting, CSRF, timing-safe compare, fraud rules
+│   ├── cache/               # Tag-based revalidation helpers
+│   ├── notifications/       # Email + SMS + push + in-app bell
+│   ├── validators/          # Zod schemas for every form
+│   ├── types/               # Domain types (single source of truth)
+│   ├── utils/               # format.ts (NGN/kobo), CSV export, receipt PDF, error sanitiser
+│   └── i18n/                # Dictionaries + context (English / Pidgin / Yoruba / Igbo / Hausa)
+supabase/
+├── migrations/              # 87 SQL migrations (0001–0085)
+└── config.toml              # Local Supabase CLI config
+docs/                        # All project documentation
+tests/                       # Vitest unit tests + Playwright e2e tests
+scripts/                     # Bootstrap, migration runner, test helpers
+vercel.json                  # 5 cron jobs (reconciliation, retention, deletions, saved-searches, commissions)
+Dockerfile                   # Multi-stage standalone build
 ```
 
 ---
 
-## Implemented routes
+## Key features
 
-### Public marketplace (16 routes)
-- `/` — Homepage with hero, search, universities, featured listings, manually-controlled carousel, accommodation categories, verification explanation, student benefits, landlord onboarding, FAQs, testimonial, CTA, footer
-- `/universities` — University directory
-- `/universities/[slug]` — University accommodation discovery
-- `/search` — Search results with working filters (university, neighbourhood, budget, unit type, facilities, sort), URL synchronisation, loading/empty/error states
-- `/properties` — Property directory
-- `/properties/[slug]` — Property details with tabs (overview, rooms, facilities, rules) and booking sidebar
-- `/rooms/[id]` — Individual rentable unit details with booking initiator (hold + Paystack handoff)
-- `/how-it-works`, `/safety`, `/help`, `/contact`, `/terms`, `/privacy`, `/cookies`
-
-### Auth (5 routes)
-- `/login` (with quick-access demo accounts for all 8 roles — 4 marketplace + 4 administrative)
-- `/register` (with role selection)
-- `/forgot-password`, `/reset-password`, `/auth/callback`
-
-### Student app (10 routes)
-- `/student` — Dashboard with stats, recent bookings, notifications, saved properties, quick actions
-- `/student/search`, `/student/saved`, `/student/bookings`, `/student/bookings/[id]` (with secure 8-step workflow tracker and Paystack handoff)
-- `/student/payments` (with backend-verified statuses and receipt download)
-- `/student/notifications`, `/student/profile`, `/student/security`, `/student/settings`, `/student/support`
-
-### Landlord app (22 routes)
-- `/landlord` — Dashboard with verification banner, stats, properties, bookings, payouts, quick actions
-- `/landlord/onboarding` — 5-step getting-started guide
-- `/landlord/properties`, `/landlord/properties/new` (6-step property wizard with draft saving)
-- `/landlord/properties/[id]` (with tabs for overview/floors/rooms/bookings/settings)
-- `/landlord/properties/[id]/edit`, `/landlord/properties/[id]/floors`, `/landlord/properties/[id]/rooms`
-- `/landlord/rooms/new`, `/landlord/rooms/[id]`, `/landlord/rooms/[id]/edit`
-- `/landlord/bookings`, `/landlord/bookings/[id]`
-- `/landlord/availability`, `/landlord/pricing` (floor defaults + per-room overrides)
-- `/landlord/transactions`, `/landlord/payouts`, `/landlord/staff`, `/landlord/verification`, `/landlord/reports`, `/landlord/notifications`, `/landlord/profile`, `/landlord/settings`
-
-### Manager app (9 routes)
-- `/manager` — Dashboard scoped to assigned properties
-- `/manager/properties`, `/manager/properties/[id]`, `/manager/rooms`, `/manager/bookings`, `/manager/bookings/[id]`, `/manager/availability`, `/manager/inspections`, `/manager/notifications`, `/manager/profile`, `/manager/settings`
-
-### Agent app (8 routes)
-- `/agent` — Dashboard with assignments, enquiries, referral metrics
-- `/agent/assignments`, `/agent/properties`, `/agent/enquiries`, `/agent/referrals`, `/agent/notifications`, `/agent/profile`, `/agent/settings`
-
-### Administrative roles (60+ routes under `/admin`)
-
-All four administrative roles share the `/admin` route prefix. The layout auto-detects the role from the path and renders the appropriate sidebar.
-
-**Verification Officer** (`/admin/verification/*` — 11 routes):
-- Dashboard with pending/assigned/overdue/escalated counts
-- Review queue (searchable, filterable, sortable, paginated)
-- Student KYC, Landlord, Property, Room evidence filtered queues
-- Case detail with Approve/Reject/Request-info/Escalate/Internal-note actions
-- Escalations, Decision history, Notifications, Profile, Settings
-
-**Support Agent** (`/admin/support/*` — 10 routes):
-- Dashboard with open/unassigned/urgent/overdue/escalated counts and avg response time
-- Ticket queue (searchable, filterable by status/priority/team)
-- Ticket detail with staff reply, internal notes, assign, escalate, status changes
-- Customer directory + customer detail (bookings, payments, tickets)
-- Conversations (unified inbox), Escalations, Knowledge base, Reports, Notifications, Profile, Settings
-
-**Finance Administrator** (`/admin/finance/*` — 13 routes):
-- Dashboard with gross volume, platform revenue, pending/settled payouts, refund totals, success rate
-- Transactions list + detail (with backend-verification status)
-- Payments, Refunds (with approve/reject), Payouts list + detail (with approve/reject/reverse)
-- Commissions, Reconciliation (with run + resolve), Disputes (with resolve)
-- Reports, Audit trail, Notifications, Profile, Settings
-
-**Super Administrator** (`/admin/*` — 25+ routes):
-- Platform overview with user/marketplace/finance/operations/system metrics
-- Users list + detail (with role change, suspend/reactivate, last-super-admin guard)
-- Roles & permissions (full role-permission matrix), Staff management
-- Properties, Rooms, Bookings oversight (read-only cross-platform views)
-- Verifications/Support/Finance cross-links to respective workspaces
-- Universities, Locations, Facilities, Commissions configuration
-- Announcements (create/publish), Reports, Audit logs (immutable), Security center
-- Integrations (enable/disable with reason), System health, Platform settings, Profile, Notifications
+- **Marketplace**: property & rentable-unit listings, university directory, search with URL-synced filters, room comparison, saved searches, reviews & testimonials
+- **Bookings**: hold → Paystack init → webhook confirm → move-in/move-out flow, one-active-booking-per-unit invariant, modification engine
+- **Payments & finance**: Paystack test-mode integration, payment integrity RPCs, refunds (with approve/reject workflow), payouts (24h holding + two-person approval), commissions, reconciliation, double-entry journal, audit trail
+- **Verification**: student KYC (Tier 1 + Tier 2), landlord verification, property & room evidence, verification officer queue with approve/reject/request-info/escalate
+- **Support**: ticketing system, customer directory, conversations inbox, knowledge base, escalations, SLA reports
+- **Referrals**: referral system for **all users** (not just agents) — click tracking, commission engine, payout scheduling
+- **Notifications**: in-app bell, email (Resend), SMS, web push — per-user preferences
+- **NDPA compliance**: consent registry, DSAR workflow, account deletion with retention enforcement, audit logging
+- **8 roles**: student, landlord, agent, manager, verification_officer, support_staff, finance_admin, super_admin — each with deny-by-default permission matrix
+- **i18n**: English + Nigerian languages (Pidgin, Yoruba, Igbo, Hausa)
 
 ---
 
-## Design system
+## Fee structure
 
-The NetLodge visual identity is a premium PropTech look inspired by the Nigerian landscape — deep emerald primary, warm amber accent, cream and charcoal neutrals. Tokens are defined as CSS custom properties in `src/app/globals.css` and mapped into Tailwind's `@theme inline` for utility classes.
-
-- **Primary**: emerald (`oklch(0.45 0.13 165)` light, `oklch(0.7 0.16 160)` dark)
-- **Accent**: warm amber (`oklch(0.94 0.05 80)` light, `oklch(0.32 0.06 65)` dark)
-- **Semantic**: success (green), warning (amber), info (blue), destructive (red) — all in both themes.
-- **Typography**: Plus Jakarta Sans for body and display (weights 400–800), JetBrains Mono for code.
-- **Radii**: 0.75rem base, with sm/md/lg/xl/2xl variants.
-- **Shadows**: subtle, layered.
-- **Patterns**: `bg-grid-pattern` and `bg-dot-pattern` utilities for hero backgrounds.
-
-### Theme support
-- Light, dark and system themes via `next-themes`.
-- Anti-flash inline script in `layout.tsx` applies the persisted theme before paint.
-- Visible theme switcher in the public header and every role shell.
-- Theme persists across sessions via `localStorage["netlodge-theme"]`.
+| Fee | Rate | Notes |
+|-----|------|-------|
+| Student service fee | 5.5% | Added to booking total |
+| Agent fee | 10% | Of booking subtotal, paid via commission engine |
+| Legal fee | Landlord-set | One-time, charged at booking |
+| Caution fee | Landlord-set | One-time, **refundable** at move-out |
+| Landlord service fee | TBD | Configurable in admin finance settings |
+| Payout holding | 24 hours | Cool-off before auto-settlement |
 
 ---
 
-## Domain model
+## Testing
 
-The bookable entity is the **rentable unit**, not the building. A two-bedroom apartment rented as one unit is modelled as a single `RentableUnit` with `unitType: "apartment"` and `bedrooms: 2`, not as two independently bookable rooms.
+```bash
+bun run test:unit          # Vitest — 113 unit tests (permissions, schema integrity, format, finance remediation)
+bun run test:e2e           # Playwright — 148 browser tests (homepage, discovery, auth, booking flow)
+bun run test               # Run both suites
+```
 
-Money is stored as **integer kobo** (1 NGN = 100 kobo) in all backend-facing models. Display helpers in `src/lib/utils/format.ts` convert kobo to NGN strings for the UI.
-
-Full type definitions: `src/lib/types/index.ts`.
-
----
-
-## Security model
-
-### Frontend (this repo)
-- The `useAuth()` hook stores a development session in `localStorage` for UI preview only. It is **not** a security boundary.
-- The `can(role, action)` helper in `src/lib/auth/permissions.ts` decides which UI affordances to show.
-- The booking flow's "secure workflow tracker" (visible on `/student/bookings/[id]`) is purely informational — only the backend can transition between steps.
-- The frontend may render a payment as `initiated` or `pending`, but **never** as `successful` without backend confirmation.
-- The frontend never exposes identity documents, exact room addresses, or payment credentials in public metadata.
-
-### Backend (production — see `docs/integration-contracts.md`)
-- Supabase Row-Level Security (RLS) policies are the source of truth for role-based access.
-- Paystack webhooks (signed with `PAYSTACK_WEBHOOK_SECRET`) confirm payments.
-- Verification can only be approved by a `verification_officer` role — never by the landlord.
+See `docs/CONTRIBUTING.md` for testing requirements for new PRs.
 
 ---
 
-## Data
+## Deployment
 
-All property listings, bookings, payments, and user records are stored in Supabase (PostgreSQL) with row-level security. The application reads from the live database in all environments — there is no demo mode or fixture fallback in production code paths. Test fixtures in `src/lib/data/` are used only by isolated integration test scripts and are never imported by production routes.
+NetLodge deploys to **Vercel** (primary) or any container platform via the included `Dockerfile` (multi-stage, standalone output, non-root user, health check).
 
----
+- `vercel.json` registers 5 daily cron jobs
+- `next.config.ts` sets security headers (HSTS, X-Frame-Options DENY, nosniff, referrer-policy)
+- Standalone output for minimal image size
 
-## Quality
-
-- Lint: `bun run lint` — passes with 0 errors. (Warnings are React Hook Form `watch()` "incompatible library" notices from React Compiler, which do not affect functionality.)
-- Build: `bun run build` — succeeds.
-- Browser-verified: the homepage, property detail, room detail, theme switching, login, and landlord room management pages have all been interacted with in a real browser via Agent Browser.
+See `docs/DEPLOYMENT_GUIDE.md` for the complete deployment walk-through.
 
 ---
 
-## What's next
+## Documentation
 
-The frontend is feature-complete. Outstanding work for a production launch is documented in [`docs/integration-contracts.md`](./docs/integration-contracts.md):
-
-1. Provision Supabase project + database schema.
-2. Implement RLS policies.
-3. Implement server actions for auth, bookings, payments, verification, payouts.
-4. Configure Cloudinary signed uploads.
-5. Configure Paystack webhooks and verification endpoints.
-6. Add email templates for transactional emails.
-7. Add cron jobs for hold expiry and payout settlement.
-8. Have the Terms and Privacy documents reviewed by a qualified Nigerian lawyer.
+| Document | Purpose |
+|----------|---------|
+| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | System design, ACID transactions, caching, indexing, rate limits |
+| [`docs/USER_STORIES.md`](./docs/USER_STORIES.md) | 20+ stories across all 8 roles |
+| [`docs/FUNCTIONAL_REQUIREMENTS.md`](./docs/FUNCTIONAL_REQUIREMENTS.md) | Per-domain functional spec |
+| [`docs/NON_FUNCTIONAL_REQUIREMENTS.md`](./docs/NON_FUNCTIONAL_REQUIREMENTS.md) | Performance, security, NDPA |
+| [`docs/ENVIRONMENT_SETUP.md`](./docs/ENVIRONMENT_SETUP.md) | Local dev + third-party setup |
+| [`docs/DEPLOYMENT_GUIDE.md`](./docs/DEPLOYMENT_GUIDE.md) | Vercel + Docker deployment |
+| [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md) | Code style, branches, PR process |
+| [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) | Detailed post-launch operational guide |
+| [`docs/PRODUCTION_READINESS_CHECKLIST.md`](./docs/PRODUCTION_READINESS_CHECKLIST.md) | Pre-launch checklist |
+| [`docs/archive/`](./docs/archive/) | Historical phase reports, audits, runbooks |
 
 ---
 
