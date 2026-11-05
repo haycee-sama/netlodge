@@ -8,6 +8,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-components";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { formatNgn } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function AdminLocationsPage() {
   const { session } = useAuth();
@@ -20,7 +21,7 @@ export default function AdminLocationsPage() {
     if (!isSupabaseAuth) { setLoading(false); return; }
     const supabase = createClient();
     supabase.from("neighbourhoods").select("id, name, slug, city, state, active, average_annual_rent_kobo, universities(short_name)").order("name").then(({ data, error }) => {
-      if (error) setError(error.message);
+      if (error) setError(sanitizeError(error));
       else setRows(data ?? []);
       setLoading(false);
     });

@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { initials } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function ManagerProfilePage() {
   const { session } = useAuth();
@@ -33,7 +34,7 @@ export default function ManagerProfilePage() {
       .single()
       .then(({ data, error }) => {
         if (error && error.code !== "PGRST116") {
-          toast.error("Could not load profile", { description: error.message });
+          toast.error("Could not load profile", { description: sanitizeError(error) });
         }
         if (data) {
           setFirstName(data.first_name ?? "");

@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { formatRelativeTime } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface FraudSignal {
   id: string;
@@ -46,7 +47,7 @@ export default function FraudSignalsPage() {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) setError(error.message);
+    if (error) setError(sanitizeError(error));
     else setSignals(data ?? []);
     setLoading(false);
   }, [session]);

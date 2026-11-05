@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Logo } from "@/components/shared/logo";
 import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/validators";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function ResetPasswordPage() {
   return (
@@ -47,7 +48,7 @@ function ResetForm() {
         password: values.password,
       });
       if (error) {
-        toast.error("Password update failed", { description: error.message });
+        toast.error("Password update failed", { description: sanitizeError(error) });
         return;
       }
       setDone(true);

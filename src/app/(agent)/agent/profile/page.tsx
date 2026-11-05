@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { initials } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function AgentProfilePage() {
   const { session } = useAuth();
@@ -36,7 +37,7 @@ export default function AgentProfilePage() {
       supabase.from("agent_profiles").select("agency_name, display_name, referral_code").eq("user_id", session.userId).maybeSingle(),
     ]).then(([profileRes, agentRes]) => {
       if (profileRes.error && profileRes.error.code !== "PGRST116") {
-        toast.error("Could not load profile", { description: profileRes.error.message });
+        toast.error("Could not load profile", { description: sanitizeError(profileRes.error) });
       }
       if (profileRes.data) {
         setFirstName(profileRes.data.first_name ?? "");

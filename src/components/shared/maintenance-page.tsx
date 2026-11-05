@@ -21,6 +21,7 @@ import type { TranslationKey } from "@/lib/i18n/dictionaries";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelativeTime, generateReference } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface MaintenanceRequest {
   id: string;
@@ -184,7 +185,7 @@ export function MaintenancePage({ role }: { role: "student" | "landlord" }) {
     }
     const { error } = await supabase.from("maintenance_requests").update(update).eq("id", reqId);
     if (error) {
-      toast.error(t("common.maintenance.couldNotUpdate"), { description: error.message });
+      toast.error(t("common.maintenance.couldNotUpdate"), { description: sanitizeError(error) });
     } else {
       toast.success(t("common.maintenance.markedAs", { status }));
       fetchRequests();

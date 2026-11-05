@@ -34,7 +34,7 @@ export default function RoomDetailPage() {
       .eq("id", params.id)
       .single()
       .then(({ data, error }) => {
-        if (error) setError(error.message);
+        if (error) setError(sanitizeError(error));
         else setRoom(data);
         setLoading(false);
       });

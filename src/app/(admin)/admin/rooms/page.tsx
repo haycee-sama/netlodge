@@ -11,6 +11,7 @@ import { RoomStatusBadge } from "@/components/shared/status-badges";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { formatNgn } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function AdminRoomsPage() {
   const { session } = useAuth();
@@ -28,7 +29,7 @@ export default function AdminRoomsPage() {
     if (status !== "all") query = query.eq("status", status);
     if (q) query = query.or(`identifier.ilike.%${q}%`);
     query.then(({ data, error }) => {
-      if (error) setError(error.message);
+      if (error) setError(sanitizeError(error));
       else setRows(data ?? []);
       setLoading(false);
     });

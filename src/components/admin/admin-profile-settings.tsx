@@ -17,6 +17,7 @@ import { initials } from "@/lib/utils/format";
 import { roleLabel as formatRoleLabel } from "@/lib/types";
 import { toast } from "sonner";
 import { AdminPageHeader } from "@/components/admin/admin-page-components";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export function AdminProfilePage({ roleLabel }: { roleLabel: string }) {
   const { session } = useAuth();
@@ -37,7 +38,7 @@ export function AdminProfilePage({ roleLabel }: { roleLabel: string }) {
       .single()
       .then(({ data, error }) => {
         if (error && error.code !== "PGRST116") {
-          toast.error("Could not load profile", { description: error.message });
+          toast.error("Could not load profile", { description: sanitizeError(error) });
         }
         if (data) {
           setFirstName(data.first_name ?? "");

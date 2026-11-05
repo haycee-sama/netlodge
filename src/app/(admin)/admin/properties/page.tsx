@@ -13,6 +13,7 @@ import { VerificationBadge, PropertyStatusBadge } from "@/components/shared/stat
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { formatNgn, formatRelativeTime } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function AdminPropertiesPage() {
   const router = useRouter();
@@ -33,7 +34,7 @@ export default function AdminPropertiesPage() {
       if (q) query = query.or(`name.ilike.%${q}%,slug.ilike.%${q}%,city.ilike.%${q}%`);
       if (status !== "all") query = query.eq("status", status);
       const { data, error } = await query;
-      if (error) setError(error.message);
+      if (error) setError(sanitizeError(error));
       else setRows(data ?? []);
     } catch (e) { setError(e instanceof Error ? e.message : "Failed to load"); }
     finally { setLoading(false); }

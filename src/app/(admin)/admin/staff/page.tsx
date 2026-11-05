@@ -28,7 +28,7 @@ export default function AdminStaffPage() {
       .order("assigned_at", { ascending: false })
       .limit(100)
       .then(({ data, error }) => {
-        if (error) setError(error.message);
+        if (error) setError(sanitizeError(error));
         else setRows(data ?? []);
         setLoading(false);
       });
@@ -69,3 +69,4 @@ export default function AdminStaffPage() {
 }
 
 import Link from "next/link";
+import { sanitizeError } from "@/lib/utils/error-sanitize";

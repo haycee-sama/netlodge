@@ -71,7 +71,7 @@ export default function EditRoomPage() {
     if (!isSupabaseAuth || !params.id) { setLoading(false); return; }
     const supabase = createClient();
     supabase.from("rentable_units").select("*").eq("id", params.id).single().then(async ({ data, error }) => {
-      if (error) setError(error.message);
+      if (error) setError(sanitizeError(error));
       else {
         setRoom(data);
         setIdentifier(data.identifier ?? "");

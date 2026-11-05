@@ -11,6 +11,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-components";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function AdminUniversitiesPage() {
   const { session } = useAuth();
@@ -30,7 +31,7 @@ export default function AdminUniversitiesPage() {
     if (!isSupabaseAuth) { setLoading(false); return; }
     const supabase = createClient();
     const { data, error } = await supabase.from("universities").select("*").order("name");
-    if (error) setError(error.message);
+    if (error) setError(sanitizeError(error));
     else setRows(data ?? []);
     setLoading(false);
   }, [isSupabaseAuth]);
@@ -49,7 +50,7 @@ export default function AdminUniversitiesPage() {
       slug: newSlug.trim().toLowerCase().replace(/\s+/g, "-"),
       active: true,
     });
-    if (error) toast.error("Failed to create", { description: error.message });
+    if (error) toast.error("Failed to create", { description: sanitizeError(error) });
     else {
       toast.success("University added");
       setNewName(""); setNewShort(""); setNewCity(""); setNewState(""); setNewSlug("");

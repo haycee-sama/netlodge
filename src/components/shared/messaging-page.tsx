@@ -15,6 +15,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelativeTime, initials } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface Conversation {
   id: string;
@@ -78,7 +79,7 @@ export function MessagingPage({ role }: MessagingProps) {
       .order("last_message_at", { ascending: false });
 
     if (error) {
-      toast.error(t("common.messaging.couldNotLoadConversations"), { description: error.message });
+      toast.error(t("common.messaging.couldNotLoadConversations"), { description: sanitizeError(error) });
       setLoadingList(false);
       return;
     }
@@ -167,7 +168,7 @@ export function MessagingPage({ role }: MessagingProps) {
       .limit(100)
       .then(({ data, error }) => {
         if (error) {
-          toast.error(t("common.messaging.couldNotLoadMessages"), { description: error.message });
+          toast.error(t("common.messaging.couldNotLoadMessages"), { description: sanitizeError(error) });
         } else {
           setMessages((data ?? []) as Message[]);
         }
@@ -239,7 +240,7 @@ export function MessagingPage({ role }: MessagingProps) {
     });
 
     if (error) {
-      toast.error(t("common.messaging.couldNotSend"), { description: error.message });
+      toast.error(t("common.messaging.couldNotSend"), { description: sanitizeError(error) });
       setDraft(body); // restore the draft
     } else {
       // Update last_message_at on the conversation

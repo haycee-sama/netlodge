@@ -13,6 +13,7 @@ import { Price } from "@/components/shared/price";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelativeTime } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 export default function AdminBookingsPage() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function AdminBookingsPage() {
     if (status !== "all") query = query.eq("status", status);
     if (q) query = query.or(`reference.ilike.%${q}%`);
     query.then(({ data, error }) => {
-      if (error) setError(error.message);
+      if (error) setError(sanitizeError(error));
       else setRows(data ?? []);
       setLoading(false);
     });

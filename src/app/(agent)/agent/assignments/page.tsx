@@ -11,6 +11,7 @@ import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { useAuth } from "@/lib/auth/auth-context";
 import { createClient } from "@/lib/supabase/client";
 import { initials } from "@/lib/utils/format";
+import { sanitizeError } from "@/lib/utils/error-sanitize";
 
 interface Assignment {
   id: string;
@@ -43,7 +44,7 @@ export default function AgentAssignmentsPage() {
       .order("assigned_at", { ascending: false })
       .then(({ data, error }) => {
         if (error) {
-          setError(error.message);
+          setError(sanitizeError(error));
         } else {
           setAssignments((data ?? []) as unknown as Assignment[]);
         }
