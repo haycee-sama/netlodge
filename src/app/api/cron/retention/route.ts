@@ -34,6 +34,9 @@ export async function GET(request: NextRequest) {
     inactiveAccountsAnonymised: 0,
     oldTicketsDeleted: 0,
     oldSmsDeleted: 0,
+    oldLoginEventsDeleted: 0,
+    oldReferralClicksDeleted: 0,
+    oldAnalyticsEventsDeleted: 0,
     errors: [] as string[],
   };
 
@@ -67,7 +70,7 @@ export async function GET(request: NextRequest) {
       .select("id");
 
     if (ticketError) {
-      results.errors.push(`tickets: ${ticketError.message}`);
+      results.errors.push("ticket cleanup failed");
     } else {
       results.oldTicketsDeleted = deletedTickets?.length ?? 0;
     }
@@ -80,9 +83,48 @@ export async function GET(request: NextRequest) {
       .select("id");
 
     if (smsError) {
-      results.errors.push(`sms: ${smsError.message}`);
+      results.errors.push("sms cleanup failed");
     } else {
       results.oldSmsDeleted = deletedSms?.length ?? 0;
+    }
+
+    // 4. Delete login_events older than 1 year (IP addresses are PII under NDPA)
+    const { data: deletedLoginEvents, error: loginEventsError } = await supabase
+      .from("login_events")
+      .delete()
+      .lt("created_at", oneYearAgo)
+      .select("id");
+
+    if (loginEventsError) {
+      results.errors.push("login_events cleanup failed");
+    } else {
+      results.oldLoginEventsDeleted = deletedLoginEvents?.length ?? 0;
+    }
+
+    // 5. Delete referral_clicks older than 1 year (IP addresses are PII)
+    const { data: deletedClicks, error: clicksError } = await supabase
+      .from("referral_clicks")
+      .delete()
+      .lt("created_at", oneYearAgo)
+      .select("id");
+
+    if (clicksError) {
+      results.errors.push("referral_clicks cleanup failed");
+    } else {
+      results.oldReferralClicksDeleted = deletedClicks?.length ?? 0;
+    }
+
+    // 6. Delete analytics_events older than 1 year (behavioral data is PII)
+    const { data: deletedAnalytics, error: analyticsError } = await supabase
+      .from("analytics_events")
+      .delete()
+      .lt("occurred_at", oneYearAgo)
+      .select("id");
+
+    if (analyticsError) {
+      results.errors.push("analytics_events cleanup failed");
+    } else {
+      results.oldAnalyticsEventsDeleted = deletedAnalytics?.length ?? 0;
     }
 
     // Audit log the retention run
@@ -95,6 +137,9 @@ export async function GET(request: NextRequest) {
         inactiveAccountsFlagged: inactiveCount ?? 0,
         oldTicketsDeleted: results.oldTicketsDeleted,
         oldSmsDeleted: results.oldSmsDeleted,
+        oldLoginEventsDeleted: results.oldLoginEventsDeleted,
+        oldReferralClicksDeleted: results.oldReferralClicksDeleted,
+        oldAnalyticsEventsDeleted: results.oldAnalyticsEventsDeleted,
         executedAt: now.toISOString(),
       },
       reason: "Daily retention cron",
@@ -104,10 +149,10 @@ export async function GET(request: NextRequest) {
       success: true,
       executedAt: now.toISOString(),
       ...results,
-      note: "Inactive accounts flagged for review but not auto-anonymised. Financial records never deleted (7-year CAC/FIRS retention).",
+      note: "Inactive accounts flagged for review but not auto-anonymised. Financial records never deleted (7-year CAC/FIRS retention). Login events, referral clicks, analytics events, and SMS logs purged after 1 year per NDPA.",
     });
-  } catch (err) {
-    results.errors.push(`fatal: ${err instanceof Error ? err.message : String(err)}`);
+  } catch {
+    results.errors.push("fatal retention error");
     return NextResponse.json({ success: false, ...results }, { status: 500 });
   }
 }
