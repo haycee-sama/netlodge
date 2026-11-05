@@ -63,16 +63,31 @@ export async function signInWithEmail(
 
     if (error) {
       recordAuthAttempt("login", false);
+      // Record the failed login event for security analytics
+      fetch("/api/auth/record-login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, success: false }),
+      }).catch(() => {}); // best-effort, never block
       return { success: false, error: error.message };
     }
 
     if (!data.user) {
       recordAuthAttempt("login", false);
+      fetch("/api/auth/record-login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, success: false }),
+      }).catch(() => {});
       return { success: false, error: "No user returned" };
     }
 
     // Success — reset the rate limit counter
     recordAuthAttempt("login", true);
+
+    // Record the successful login event for security analytics
+    fetch("/api/auth/record-login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, userId: data.user.id, success: true }),
+    }).catch(() => {}); // best-effort, never block
 
     // Fetch the user's role from the profiles table
     const { data: profile } = await supabase
