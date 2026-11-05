@@ -26,6 +26,12 @@ export async function POST(request: NextRequest) {
   if (!body.subject || !body.category || !body.message) {
     return NextResponse.json({ error: "subject, category, message are required" }, { status: 400 });
   }
+  if (body.subject.length > 200) {
+    return NextResponse.json({ error: "Subject must be 200 characters or less" }, { status: 400 });
+  }
+  if (body.message.length > 5000) {
+    return NextResponse.json({ error: "Message must be 5000 characters or less" }, { status: 400 });
+  }
 
   const result = await createTicket(body, request);
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });

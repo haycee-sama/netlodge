@@ -27,6 +27,8 @@ export async function POST(request: NextRequest) {
   let body: { title?: string; description?: string; property_id?: string; priority?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (!body.title?.trim()) return NextResponse.json({ error: "title required" }, { status: 400 });
+  if (body.title.length > 200) return NextResponse.json({ error: "Title must be 200 characters or less" }, { status: 400 });
+  if (body.description && body.description.length > 5000) return NextResponse.json({ error: "Description must be 5000 characters or less" }, { status: 400 });
   const { data, error } = await supabase.from("maintenance_requests").insert({
     title: body.title.trim(),
     description: body.description?.trim() ?? "",

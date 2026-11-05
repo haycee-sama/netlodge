@@ -14,6 +14,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
 
   if (!body.message?.trim()) return NextResponse.json({ error: "message is required" }, { status: 400 });
+  if (body.message.length > 5000) return NextResponse.json({ error: "Message must be 5000 characters or less" }, { status: 400 });
 
   const result = await replyToTicket(ticketId, body.message, request);
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });

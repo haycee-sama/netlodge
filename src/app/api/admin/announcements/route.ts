@@ -73,6 +73,8 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
 
   if (!body.title?.trim() || !body.body?.trim()) return NextResponse.json({ error: "title and body are required" }, { status: 400 });
+  if (body.title.length > 200) return NextResponse.json({ error: "Title must be 200 characters or less" }, { status: 400 });
+  if (body.body.length > 10000) return NextResponse.json({ error: "Body must be 10000 characters or less" }, { status: 400 });
 
   const audience = body.audience ?? "all";
   if (!["all", "students", "landlords", "staff", "admins"].includes(audience)) {
