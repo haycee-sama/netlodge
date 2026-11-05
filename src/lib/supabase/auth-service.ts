@@ -32,6 +32,28 @@ export async function signInWithEmail(
     return { success: false, error: `Too many login attempts. Try again in ${retryAfter} seconds.` };
   }
 
+  // Check if the account is locked due to brute-force protection
+  // (R1 rule: ≥5 failed attempts in 10 min → locked 15 min)
+  try {
+    const lockRes = await fetch("/api/auth/check-lockout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    if (lockRes.ok) {
+      const lockData = await lockRes.json();
+      if (lockData.locked) {
+        const mins = lockData.remainingMinutes ?? 15;
+        return {
+          success: false,
+          error: `Account temporarily locked for security. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`,
+        };
+      }
+    }
+  } catch {
+    // If the lockout check fails, proceed with login (fail-open for availability)
+  }
+
   try {
     const supabase = createClient();
     const { data, error } = await supabase.auth.signInWithPassword({
