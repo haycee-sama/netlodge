@@ -456,56 +456,50 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         ]},
 
         // ─── Verification (full VO access + override power) ───
-        // Super admin can approve/reject/escalate AND re-open closed cases
-        // (VOs can only act on open cases; super_admin can override any decision)
         { label: "Verification", tKey: "nav.group.workspace", items: [
-          { href: "/admin/verification", label: "VO Dashboard", icon: "BadgeCheck", tKey: "shell.dashboard" },
+          { href: "/admin/verification", label: "Verification overview", icon: "BadgeCheck", tKey: "shell.dashboard" },
           { href: "/admin/verification/queue", label: "Review queue", icon: "ListChecks", tKey: "nav.verificationOfficer.reviewQueue" },
           { href: "/admin/verification/students", label: "Student KYC", icon: "GraduationCap", tKey: "nav.verificationOfficer.studentKyc" },
-          { href: "/admin/verification/landlords", label: "Landlords", icon: "Building2", tKey: "nav.verificationOfficer.landlords" },
-          { href: "/admin/verification/properties", label: "Properties", icon: "Home", tKey: "nav.verificationOfficer.properties" },
-          { href: "/admin/verification/escalations", label: "Escalations", icon: "ArrowUpCircle", tKey: "nav.verificationOfficer.escalations" },
+          { href: "/admin/verification/landlords", label: "Landlord reviews", icon: "Building2", tKey: "nav.verificationOfficer.landlords" },
+          { href: "/admin/verification/properties", label: "Property reviews", icon: "Home", tKey: "nav.verificationOfficer.properties" },
+          { href: "/admin/verification/escalations", label: "Verification escalations", icon: "ArrowUpCircle", tKey: "nav.verificationOfficer.escalations" },
           { href: "/admin/verification/history", label: "Decision history", icon: "History", tKey: "nav.verificationOfficer.decisionHistory" },
         ]},
 
         // ─── Support (full support staff access + override) ───
-        // Super admin can resolve/escalate tickets AND override staff decisions
         { label: "Support", tKey: "nav.group.operations", items: [
-          { href: "/admin/support", label: "Support Dashboard", icon: "LifeBuoy", tKey: "nav.superAdmin.support" },
+          { href: "/admin/support", label: "Support overview", icon: "LifeBuoy", tKey: "nav.superAdmin.support" },
           { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket", tKey: "nav.supportStaff.tickets" },
           { href: "/admin/support/customers", label: "Customers", icon: "Users", tKey: "nav.supportStaff.customers" },
-          { href: "/admin/support/escalations", label: "Escalations", icon: "ArrowUpCircle", tKey: "nav.supportStaff.escalations" },
+          { href: "/admin/support/escalations", label: "Support escalations", icon: "ArrowUpCircle", tKey: "nav.supportStaff.escalations" },
           { href: "/admin/support/knowledge-base", label: "Knowledge base", icon: "BookOpen", tKey: "nav.supportStaff.knowledgeBase" },
         ]},
 
         // ─── Finance (full finance admin access + override) ───
-        // Super admin can approve/reject payouts, issue refunds, resolve disputes,
-        // AND override finance admin decisions (e.g., force-settle a rejected payout)
         { label: "Finance", tKey: "nav.group.trustSystem", items: [
-          { href: "/admin/finance", label: "Finance Dashboard", icon: "Wallet", tKey: "nav.superAdmin.finance" },
+          { href: "/admin/finance", label: "Finance overview", icon: "Wallet", tKey: "nav.superAdmin.finance" },
           { href: "/admin/finance/payments", label: "Payments", icon: "CreditCard", tKey: "nav.financeAdmin.payments" },
           { href: "/admin/finance/refunds", label: "Refunds", icon: "RotateCcw", tKey: "nav.financeAdmin.refunds" },
           { href: "/admin/finance/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.financeAdmin.payouts" },
           { href: "/admin/finance/disputes", label: "Disputes", icon: "AlertTriangle", tKey: "nav.financeAdmin.disputes" },
           { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale", tKey: "nav.financeAdmin.reconciliation" },
           { href: "/admin/finance/commissions", label: "Commissions", icon: "Percent", tKey: "nav.financeAdmin.commissions" },
-          { href: "/admin/finance/commissions/list", label: "Commission list", icon: "List", tKey: "nav.financeAdmin.commissionList" },
           { href: "/admin/finance/reports", label: "Reports", icon: "BarChart3", tKey: "nav.financeAdmin.reports" },
+          { href: "/admin/finance/settings", label: "Fee configuration", icon: "Settings", tKey: "shell.settings" },
           { href: "/admin/finance/audit", label: "Audit trail", icon: "ScrollText", tKey: "nav.financeAdmin.auditTrail" },
         ]},
 
-        // ─── Marketplace (university → property → room hierarchy) ───
+        // ─── Marketplace (university → properties → rooms drill-down) ───
+        // Properties and Rooms are NOT in the sidebar — they are accessed by
+        // clicking through from Universities (university → properties → rooms)
         { label: "Marketplace", tKey: "nav.group.marketplaceOversight", items: [
           { href: "/admin/universities", label: "Universities", icon: "GraduationCap", tKey: "nav.superAdmin.universities" },
-          { href: "/admin/properties", label: "Properties", icon: "Building2", tKey: "nav.landlord.properties" },
-          { href: "/admin/rooms", label: "Rooms", icon: "DoorOpen", tKey: "nav.manager.rooms" },
           { href: "/admin/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.student.bookings" },
-          { href: "/admin/verifications", label: "All verifications", icon: "BadgeCheck", tKey: "nav.superAdmin.verifications" },
         ]},
 
-        // ─── Analytics & insights (deeper than basic reports) ───
+        // ─── Analytics & insights ───
         { label: "Analytics", tKey: "nav.group.configuration", items: [
-          { href: "/admin/reports", label: "Overview", icon: "BarChart3", tKey: "nav.superAdmin.overview" },
+          { href: "/admin/reports", label: "Analytics overview", icon: "BarChart3", tKey: "nav.superAdmin.overview" },
           { href: "/admin/reports/funnel", label: "Conversion funnel", icon: "Activity", tKey: "nav.superAdmin.systemHealth" },
           { href: "/admin/reports/landlords", label: "Landlord performance", icon: "TrendingUp", tKey: "nav.superAdmin.overview" },
         ]},

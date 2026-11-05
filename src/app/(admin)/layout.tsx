@@ -11,20 +11,13 @@ import { ADMIN_ROLES } from "@/lib/types";
  * Admin layout.
  *
  * All four administrative roles (verification_officer, support_staff,
- * finance_admin, super_admin) live under the /admin route prefix. This layout
- * inspects the current path and the authenticated user's role to decide which
- * RoleShell variant to render.
+ * finance_admin, super_admin) live under the /admin route prefix.
  *
- * Path → role mapping:
- *   /admin/verification/*  → verification_officer
- *   /admin/support/*       → support_staff
- *   /admin/finance/*       → finance_admin
- *   /admin/* (everything else) → super_admin
+ * Super admin ALWAYS gets the super_admin shell — they have oversight
+ * access to all sections and should never see a different role's sidebar.
  *
- * If a non-admin user lands here, the RoleShell's auth guard will redirect
- * them to /login. If an admin user of one role visits another admin role's
- * section, we let them preview it (dev mode) — production enforces real
- * authorisation server-side.
+ * Other admin roles get the shell matching their role when viewing their
+ * own section, or the path-inferred role when previewing another section.
  */
 function inferRoleFromPath(pathname: string | null): UserRole {
   if (!pathname) return "super_admin";
@@ -39,14 +32,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { session, isLoading } = useAuth();
   const pathRole = inferRoleFromPath(pathname);
 
-  // If the user is signed in as an admin role, use their actual role — but
-  // only if it matches the section they're viewing. This prevents a
-  // verification_officer from seeing the super_admin sidebar when previewing
-  // /admin/users, while still allowing dev-mode previewing.
+  // Super admin always gets their own shell — they have oversight access
+  // to all sections (verification, support, finance) and should never see
+  // a different role's sidebar when navigating between sections.
   let shellRole: UserRole = pathRole;
-  if (session && ADMIN_ROLES.includes(session.role)) {
-    // If the signed-in admin is viewing their own section, use their role.
-    // Otherwise, use the path's role (dev preview).
+  if (session && session.role === "super_admin") {
+    shellRole = "super_admin";
+  } else if (session && ADMIN_ROLES.includes(session.role)) {
+    // For other admin roles, use their role when viewing their own section,
+    // otherwise use the path's role (dev preview).
     if (inferRoleFromPath(homeRoute(session.role)) === pathRole) {
       shellRole = session.role;
     }
