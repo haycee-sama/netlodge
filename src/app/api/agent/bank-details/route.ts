@@ -21,6 +21,11 @@ export async function GET(request: NextRequest) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
 
+  // Verify the caller has the agent role (defense-in-depth)
+  const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+  const isAgent = (roles ?? []).some((r: any) => r.role === "agent");
+  if (!isAgent) return NextResponse.json({ error: "Only agents can manage bank details" }, { status: 403 });
+
   const { data: bankAccounts, error: bankError } = await supabase
     .from("agent_bank_accounts")
     .select("*")
@@ -56,6 +61,11 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  // Verify the caller has the agent role (defense-in-depth)
+  const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+  const isAgent = (roles ?? []).some((r: any) => r.role === "agent");
+  if (!isAgent) return NextResponse.json({ error: "Only agents can manage bank details" }, { status: 403 });
 
   let body: { accountName?: string; accountNumber?: string; bankCode?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
