@@ -114,7 +114,7 @@ export default function FinanceDashboardPage() {
             <SectionHeading title="Quick links" />
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { href: "/admin/finance/transactions", icon: Receipt, label: "Transactions" },
+                { href: "/admin/finance/payments", icon: Receipt, label: "Payments" },
                 { href: "/admin/finance/refunds", icon: RotateCcw, label: "Refunds" },
                 { href: "/admin/finance/payouts", icon: Banknote, label: "Payouts" },
                 { href: "/admin/finance/reconciliation", icon: AlertTriangle, label: "Reconciliation" },
