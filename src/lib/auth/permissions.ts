@@ -317,6 +317,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/student/maintenance", label: "Maintenance", icon: "Wrench", tKey: "nav.student.maintenance" },
         { href: "/student/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
         { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.agent.referrals" },
+        { href: "/student/bank-details", label: "Bank details", icon: "Wallet", tKey: "nav.landlord.profile" },
         { href: "/student/profile", label: "Profile", icon: "User", tKey: "nav.student.profile" },
         { href: "/student/security", label: "Security", icon: "ShieldCheck", tKey: "nav.student.security" },
         { href: "/student/settings", label: "Settings", icon: "Settings", tKey: "nav.student.settings" },

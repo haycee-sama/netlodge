@@ -1,0 +1,117 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { listBanks, createTransferRecipient } from "@/lib/paystack/server";
+import { securityCheck } from "@/lib/security/api-security";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
+
+/**
+ * GET /api/bank-details
+ * Returns the authenticated user's saved bank accounts + list of available banks.
+ * Works for ANY authenticated user (student, landlord, agent, etc.).
+ *
+ * POST /api/bank-details
+ * Saves bank details for the user. Creates a Paystack transfer recipient.
+ * is_verified defaults to false — user must verify via /verify endpoint.
+ */
+export async function GET(request: NextRequest) {
+  const sec = await securityCheck(request, "bank-details", { capacity: 10, refillPerSecond: 1 });
+  if (sec) return sec;
+
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  const { data: bankAccounts, error: bankError } = await supabase
+    .from("user_bank_accounts")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (bankError) return NextResponse.json({ error: sanitizeMessage(bankError.message) }, { status: 500 });
+
+  const banksResult = await listBanks();
+  const banks = (banksResult.data ?? []).map(b => ({ name: b.name, code: b.code, longname: b.longname }));
+
+  return NextResponse.json({
+    bankAccounts: (bankAccounts ?? []).map(a => ({
+      id: a.id,
+      account_holder_name: a.account_holder_name,
+      account_number_masked: a.account_number_masked,
+      account_last_four: a.account_last_four,
+      bank_code: a.bank_code,
+      bank_name: a.bank_name,
+      is_active: a.is_active,
+      is_verified: a.is_verified,
+      verified_at: a.verified_at,
+      created_at: a.created_at,
+    })),
+    banks,
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const sec = await securityCheck(request, "bank-details", { capacity: 5, refillPerSecond: 0.5, failClosed: true });
+  if (sec) return sec;
+
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  let body: { accountName?: string; accountNumber?: string; bankCode?: string };
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+
+  if (!body.accountName?.trim() || !body.accountNumber?.trim() || !body.bankCode?.trim()) {
+    return NextResponse.json({ error: "accountName, accountNumber, and bankCode are required" }, { status: 400 });
+  }
+  if (!/^\d{10}$/.test(body.accountNumber)) {
+    return NextResponse.json({ error: "Account number must be exactly 10 digits" }, { status: 400 });
+  }
+
+  // Create Paystack transfer recipient
+  const recipientResult = await createTransferRecipient({
+    accountName: body.accountName.trim(),
+    accountNumber: body.accountNumber.trim(),
+    bankCode: body.bankCode.trim(),
+  });
+
+  if (recipientResult.error || !recipientResult.data) {
+    return NextResponse.json({
+      error: `Failed to create Paystack transfer recipient: ${recipientResult.error}`,
+    }, { status: 500 });
+  }
+
+  // Deactivate existing bank accounts
+  await supabase
+    .from("user_bank_accounts")
+    .update({ is_active: false })
+    .eq("user_id", user.id)
+    .eq("is_active", true);
+
+  const lastFour = body.accountNumber.trim().slice(-4);
+  const masked = `******${lastFour}`;
+
+  const { data: newAccount, error: insertError } = await supabase
+    .from("user_bank_accounts")
+    .insert({
+      user_id: user.id,
+      account_holder_name: body.accountName.trim(),
+      bank_code: body.bankCode.trim(),
+      account_number_masked: masked,
+      account_last_four: lastFour,
+      paystack_recipient_code: recipientResult.data.recipientCode,
+      is_verified: false,
+      is_active: true,
+    })
+    .select("id, account_holder_name, account_number_masked, account_last_four, bank_code, is_active, is_verified")
+    .single();
+
+  if (insertError) return NextResponse.json({ error: sanitizeMessage(insertError.message) }, { status: 500 });
+
+  return NextResponse.json({
+    success: true,
+    bankAccount: newAccount,
+    recipientCode: recipientResult.data.recipientCode,
+    verified: false,
+    message: "Bank details saved. Verify your account to enable referral payouts.",
+  }, { status: 201 });
+}
