@@ -90,6 +90,8 @@ export type TranslationKey =
   | "hero.search.budget"
   | "common.unit"
   | "nav.agent.assignments"
+  | "nav.agent.bankDetails"
+  | "nav.agent.commissions"
   | "nav.agent.dashboard"
   | "nav.agent.enquiries"
   | "nav.agent.notifications"
@@ -1689,6 +1691,8 @@ const en: Translations = {
 
   "common.unit": "Unit",
   "nav.agent.assignments": "Assignments",
+  "nav.agent.bankDetails": "Bank details",
+  "nav.agent.commissions": "Commissions",
   "nav.agent.dashboard": "Dashboard",
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
@@ -2603,6 +2607,8 @@ const ig: Translations = {
 
   "common.unit": "Unit",
   "nav.agent.assignments": "Assignments",
+  "nav.agent.bankDetails": "Bank details",
+  "nav.agent.commissions": "Commissions",
   "nav.agent.dashboard": "Dashboard",
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
@@ -3517,6 +3523,8 @@ const yo: Translations = {
 
   "common.unit": "Unit",
   "nav.agent.assignments": "Assignments",
+  "nav.agent.bankDetails": "Bank details",
+  "nav.agent.commissions": "Commissions",
   "nav.agent.dashboard": "Dashboard",
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
@@ -4431,6 +4439,8 @@ const ha: Translations = {
 
   "common.unit": "Unit",
   "nav.agent.assignments": "Assignments",
+  "nav.agent.bankDetails": "Bank details",
+  "nav.agent.commissions": "Commissions",
   "nav.agent.dashboard": "Dashboard",
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",

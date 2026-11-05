@@ -20,7 +20,7 @@ interface Enquiry {
   status: string;
   priority: string;
   created_at: string;
-  student_profiles?: { first_name: string; last_name: string }[] | null;
+  user?: { first_name: string | null; last_name: string | null }[] | null;
 }
 
 export default function AgentEnquiriesPage() {
@@ -45,7 +45,7 @@ export default function AgentEnquiriesPage() {
         .from("support_tickets")
         .select(`
           id, reference, subject, category, status, priority, created_at,
-          student_profiles(first_name, last_name)
+          user:profiles!support_tickets_user_id_fkey(first_name, last_name)
         `)
         .order("created_at", { ascending: false })
         .limit(50);
@@ -139,7 +139,7 @@ export default function AgentEnquiriesPage() {
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {e.reference} · {e.category} · {formatRelativeTime(e.created_at)}
-                      {e.student_profiles && e.student_profiles[0] && ` · ${e.student_profiles[0].first_name} ${e.student_profiles[0].last_name}`}
+                      {e.user && e.user[0] && (e.user[0].first_name || e.user[0].last_name) ? ` · ${e.user[0].first_name ?? ""} ${e.user[0].last_name ?? ""}`.trim() : ""}
                     </p>
                   </div>
                 </li>

@@ -367,6 +367,8 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/agent/properties", label: "Properties", icon: "Building2", tKey: "nav.agent.properties" },
         { href: "/agent/enquiries", label: "Enquiries", icon: "MessageSquare", tKey: "nav.agent.enquiries" },
         { href: "/agent/referrals", label: "Referrals", icon: "Share2", tKey: "nav.agent.referrals" },
+        { href: "/agent/commissions", label: "Commissions", icon: "Percent", tKey: "nav.agent.commissions" },
+        { href: "/agent/bank-details", label: "Bank details", icon: "Wallet", tKey: "nav.agent.bankDetails" },
         { href: "/agent/notifications", label: "Notifications", icon: "Bell", tKey: "nav.agent.notifications" },
         { href: "/agent/profile", label: "Profile", icon: "User", tKey: "nav.agent.profile" },
         { href: "/agent/settings", label: "Settings", icon: "Settings", tKey: "nav.agent.settings" },
