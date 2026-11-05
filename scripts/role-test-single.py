@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 ROLE = sys.argv[1]  # student | landlord | finance_admin
 
 env = {}
-with open("/home/z/netlodge-clone/.env") as f:
+with open("/home/z/my-project/.env") as f:
     for line in f:
         line = line.strip()
         if "=" in line and not line.startswith("#"):
@@ -27,6 +27,8 @@ CREDS = {
     "student": ("student.test@netlodge.test", "TestPass123!"),
     "landlord": ("landlord.test@netlodge.test", "TestPass123!"),
     "finance_admin": ("fa.test@netlodge.test", "TestPass123!"),
+    "manager": ("manager.test@netlodge.test", "TestPass123!"),
+    "verification_officer": ("vo.test@netlodge.test", "TestPass123!"),
 }
 PAGES = {
     "student": ["/student", "/student/search", "/student/saved", "/student/bookings",
@@ -46,6 +48,15 @@ PAGES = {
         "/admin/finance/accounting", "/admin/finance/bank-accounts",
         "/admin/finance/modifications", "/admin/finance/settings",
         "/admin/finance/notifications", "/admin/finance/profile"],
+    "manager": ["/manager", "/manager/properties", "/manager/rooms",
+        "/manager/bookings", "/manager/availability", "/manager/inspections",
+        "/manager/notifications", "/manager/profile", "/manager/settings"],
+    "verification_officer": ["/admin/verification", "/admin/verification/queue",
+        "/admin/verification/students", "/admin/verification/landlords",
+        "/admin/verification/properties", "/admin/verification/rooms",
+        "/admin/verification/escalations", "/admin/verification/history",
+        "/admin/verification/notifications", "/admin/verification/profile",
+        "/admin/verification/settings"],
 }
 
 results = []
@@ -62,7 +73,7 @@ try:
 except:
     print("Starting server...")
     server_proc = subprocess.Popen(["bun", ".next/standalone/server.js"],
-        cwd="/home/z/netlodge-clone",
+        cwd="/home/z/my-project",
         stdout=open("/tmp/server.log","w"), stderr=subprocess.STDOUT,
         env={**os.environ}, preexec_fn=os.setsid)
     for i in range(15):

@@ -51,6 +51,17 @@ interface PayoutDetail {
     summary: string;
     severity: string;
   }>;
+  approvals: Array<{
+    id: string;
+    approver_email: string;
+    approver_role: string;
+    approval_round: number;
+    decision: string;
+    reason: string | null;
+    amount_snapshot_kobo: number;
+    beneficiary_snapshot: string;
+    created_at: string;
+  }>;
 }
 
 export default function FinancePayoutDetailPage() {
@@ -247,6 +258,37 @@ export default function FinancePayoutDetailPage() {
                     </div>
                     <p className="text-sm">{a.summary}</p>
                     <p className="text-xs text-muted-foreground">By {a.actor_email}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-0">
+            <p className="p-4 text-sm font-medium">Approval history</p>
+            {data.approvals.length === 0 ? (
+              <p className="px-4 pb-6 text-xs text-muted-foreground">No approval decisions recorded yet.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {data.approvals.map((a) => (
+                  <li key={a.id} className="space-y-1 p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={a.decision === "approved" ? "default" : a.decision === "rejected" ? "destructive" : "secondary"} className="text-xs capitalize">
+                        {a.decision}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">Round {a.approval_round}</span>
+                      <span className="text-xs text-muted-foreground">{a.approver_role}</span>
+                      <span className="ml-auto text-xs text-muted-foreground" title={formatDateTime(a.created_at)}>
+                        {formatRelativeTime(a.created_at)}
+                      </span>
+                    </div>
+                    <p className="text-sm">By {a.approver_email}</p>
+                    {a.reason && <p className="text-xs text-muted-foreground">Reason: {a.reason}</p>}
+                    <p className="text-xs text-muted-foreground">
+                      Amount snapshot: {formatNgn(a.amount_snapshot_kobo)} · Beneficiary: {a.beneficiary_snapshot.slice(0, 12)}…
+                    </p>
                   </li>
                 ))}
               </ul>

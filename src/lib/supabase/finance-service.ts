@@ -723,6 +723,17 @@ export interface PayoutDetail {
     summary: string;
     severity: string;
   }>;
+  approvals: Array<{
+    id: string;
+    approver_email: string;
+    approver_role: string;
+    approval_round: number;
+    decision: string;
+    reason: string | null;
+    amount_snapshot_kobo: number;
+    beneficiary_snapshot: string;
+    created_at: string;
+  }>;
 }
 
 export async function fetchPayoutById(
@@ -772,11 +783,21 @@ export async function fetchPayoutById(
     .order("timestamp", { ascending: false })
     .limit(20);
 
+  // Approval history from payout_approvals (who approved/rejected, which round,
+  // amount snapshot, beneficiary snapshot, reason).
+  const { data: approvals } = await supabase
+    .from("payout_approvals")
+    .select("id, approver_email, approver_role, approval_round, decision, reason, amount_snapshot_kobo, beneficiary_snapshot, created_at")
+    .eq("payout_id", payoutId)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
   return ok({
     payout: payout as PayoutRow,
     booking,
     ledger: (ledger ?? []) as PayoutDetail["ledger"],
     audit: (audit ?? []) as PayoutDetail["audit"],
+    approvals: (approvals ?? []) as PayoutDetail["approvals"],
   });
 }
 
