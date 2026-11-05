@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "@/lib/security/timing-safe";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
   }
 
   const authHeader = request.headers.get("authorization") ?? "";
-  if (authHeader !== `Bearer ${cronSecret}`) {
+  if (!timingSafeEqual(authHeader, `Bearer ${cronSecret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

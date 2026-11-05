@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
   });
 
   if (recipientResult.error || !recipientResult.data) {
-    return NextResponse.json({ error: `Failed to create Paystack transfer recipient: ${recipientResult.error}` }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to create bank recipient. Please check your details and try again.' }, { status: 500 });
   }
 
   await supabase

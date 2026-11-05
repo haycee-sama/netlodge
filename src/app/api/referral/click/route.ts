@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { securityCheck } from "@/lib/security/api-security";
 
 /**
  * POST /api/referral/click
@@ -11,11 +12,12 @@ import { createClient } from "@/lib/supabase/server";
  * This is an anonymous endpoint — no auth required. It records the
  * click so the referrer can see traffic stats.
  *
- * Expanded in migration 0081: any user (not just agents) can be a referrer.
- * The referrer_id is recorded regardless of role. Commission eligibility
- * is determined separately at booking-confirmation time.
+ * Rate limited (capacity 20, refill 1/sec) to prevent click spam.
  */
 export async function POST(request: NextRequest) {
+  const sec = await securityCheck(request, "referral-click", { capacity: 20, refillPerSecond: 1 });
+  if (sec) return sec;
+
   try {
     const body = await request.json();
     const { code } = body;

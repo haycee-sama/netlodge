@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "@/lib/security/timing-safe";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sanitizeMessage } from "@/lib/utils/error-sanitize";
@@ -17,8 +18,8 @@ import { sanitizeMessage } from "@/lib/utils/error-sanitize";
  */
 
 export async function GET(request: NextRequest) {
-  const cronSecret = request.headers.get("x-cron-secret") ?? request.nextUrl.searchParams.get("secret");
-  if (cronSecret !== process.env.CRON_SECRET) {
+  const cronSecret = request.headers.get("x-cron-secret") ?? request.nextUrl.searchParams.get("secret") ?? "";
+  if (!timingSafeEqual(cronSecret, process.env.CRON_SECRET || "")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
