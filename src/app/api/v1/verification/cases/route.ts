@@ -1,0 +1,85 @@
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { withErrorHandling, ok, created, fail } from "@/lib/api/response";
+import { requireAccountActive } from "@/lib/auth/authorization";
+import { createTypedClient } from "@/lib/supabase/typed-server";
+import { serviceClient } from "@/lib/api/service-client";
+import { z } from "zod";
+
+export const dynamic = "force-dynamic";
+
+const querySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(50).default(20),
+  status: z.enum(["not_submitted", "pending", "under_review", "approved", "rejected", "resubmission_required", "expired"]).optional(),
+  entity_type: z.enum(["student", "landlord", "agent", "property"]).optional(),
+}).strict();
+
+const createCaseSchema = z.object({
+  entity_type: z.enum(["student", "landlord", "agent"]),
+}).strict();
+
+/** GET /api/v1/verification/cases — list own verification cases. */
+export function GET(request: Request) {
+  return withErrorHandling(async () => {
+    const { profileId } = await requireAccountActive();
+    const rl = await enforceRateLimit(`${profileId}:verification:cases:get`, "read"); if (rl) return rl;
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return ok([], { pagination: { page: 1, perPage: 20, total: 0 } });
+    const supabase = await createTypedClient();
+    const from = (parsed.data.page - 1) * parsed.data.per_page;
+    let query = supabase
+      .from("verification_cases")
+      .select("id, entity_type, status, submitted_at, reviewed_at, decision_notes, created_at", { count: "exact" })
+      .eq("entity_user_id", profileId)
+      .order("created_at", { ascending: false })
+      .range(from, from + parsed.data.per_page - 1);
+    if (parsed.data.status) query = query.eq("status", parsed.data.status);
+    if (parsed.data.entity_type) query = query.eq("entity_type", parsed.data.entity_type);
+    const { data, count } = await query;
+    return ok(data ?? [], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 } });
+  });
+}
+
+/** POST /api/v1/verification/cases — submit a verification case. */
+export function POST(request: Request) {
+  return withErrorHandling(async () => {
+    const { profileId } = await requireAccountActive();
+    const rl = await enforceRateLimit(`${profileId}:verification:cases:post`, "mutation"); if (rl) return rl;
+    const body = await request.json().catch(() => null);
+    if (!body) return fail("invalid_request", "Invalid JSON body");
+    const parsed = createCaseSchema.safeParse(body);
+    if (!parsed.success) return fail("validation_failed", "Validation failed", { details: parsed.error.issues });
+    const supabase = await createTypedClient();
+    // Check for existing active case (not approved/rejected/expired) of the same type
+    const { data: existing } = await supabase
+      .from("verification_cases")
+      .select("id, status")
+      .eq("entity_user_id", profileId)
+      .eq("entity_type", parsed.data.entity_type)
+      .in("status", ["pending", "under_review", "not_submitted", "resubmission_required"])
+      .maybeSingle();
+    if (existing) return fail("conflict", "An active verification case already exists for this category");
+    // Insert (RLS: entity_user_id = self_profile_id())
+    const { data, error } = await supabase
+      .from("verification_cases")
+      .insert({
+        entity_type: parsed.data.entity_type,
+        entity_user_id: profileId,
+        status: "pending",
+        submitted_at: new Date().toISOString(),
+      })
+      .select("id, entity_type, status, submitted_at, created_at")
+      .single();
+    if (error) return fail("internal_error", "Case creation failed");
+    // Audit via service-role (trusted — actor derived from session)
+    const svc = serviceClient();
+    await svc.rpc("log_audit_event", {
+      p_action: "verification.submitted",
+      p_resource_type: "verification_case",
+      p_resource_id: data.id,
+      p_severity: "info",
+      p_actor_user_id: profileId,
+    });
+    return created(data);
+  });
+}

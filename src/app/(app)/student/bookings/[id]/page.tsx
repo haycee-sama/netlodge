@@ -1,0 +1,254 @@
+"use client";
+import * as React from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { Loader2, AlertCircle, ArrowLeft, CreditCard, Download, Calendar, Home, XCircle, Clock } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { PageHeader } from "@/components/shared/page-components";
+import { formatNgn } from "@/lib/utils/format";
+import { toast } from "sonner";
+
+interface BookingDetail {
+  id: string;
+  reference: string;
+  status: string;
+  check_in_date: string;
+  check_out_date: string;
+  rental_period: string;
+  hold_expires_at: string | null;
+  created_at: string;
+  cancelled_at: string | null;
+  cancellation_reason: string | null;
+  property: { id: string; name: string; slug: string } | null;
+  unit: { unit_id: string; unit_name_snapshot: string; unit_type_snapshot: string; rent_kobo_snapshot: number } | null;
+  cost: { total_kobo: number; currency: string } | null;
+}
+
+interface PaymentAttempt {
+  id: string;
+  reference: string;
+  status: string;
+  amount_kobo: number;
+  currency: string;
+  reconciliation_status: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function statusBadge(s: string) {
+  const v = s === "confirmed" ? "default" : s === "cancelled" || s === "expired" ? "destructive" : s === "completed" || s === "checked_out" ? "outline" : "secondary";
+  return <Badge variant={v as "default" | "secondary" | "outline" | "destructive"}>{s.replace(/_/g, " ")}</Badge>;
+}
+
+export default function BookingDetailPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const [booking, setBooking] = React.useState<BookingDetail | null>(null);
+  const [payments, setPayments] = React.useState<PaymentAttempt[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [actionLoading, setActionLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!params.id) return;
+    (async () => {
+      try {
+        const res = await fetch(`/api/v1/student/bookings/${params.id}`, { credentials: "include", headers: { Accept: "application/json" } });
+        const json = (await res.json().catch(() => null)) as { data?: BookingDetail; error?: { message?: string } } | null;
+        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
+        else setBooking(json?.data ?? null);
+
+        // Fetch payment attempts for this booking
+        const payRes = await fetch(`/api/v1/student/bookings/${params.id}/payment`, { credentials: "include", headers: { Accept: "application/json" } });
+        const payJson = (await payRes.json().catch(() => null)) as { data?: PaymentAttempt | { attempts?: PaymentAttempt[] } } | null;
+        if (payRes.ok && payJson?.data) {
+          const d = payJson.data as any;
+          setPayments(Array.isArray(d) ? d : [d]);
+        }
+      } catch { setError("Network error"); }
+      setLoading(false);
+    })();
+  }, [params.id]);
+
+  async function initiatePayment() {
+    if (!booking) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/v1/student/bookings/${booking.id}/payment`, {
+        method: "POST", credentials: "include",
+      });
+      const json = (await res.json().catch(() => null)) as { data?: { authorization_url: string }; error?: { message?: string } } | null;
+      if (res.ok && json?.data?.authorization_url) {
+        // Redirect to Paystack checkout
+        window.location.href = json.data.authorization_url;
+      } else {
+        toast.error("Payment initialization failed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+      }
+    } catch {
+      toast.error("Network error");
+    }
+    setActionLoading(false);
+  }
+
+  async function cancelBooking() {
+    if (!booking) return;
+    if (!confirm("Cancel this booking? The hold will be released and the unit will become available to other students.")) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/v1/student/bookings/${booking.id}/cancel`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Cancelled by student" }),
+      });
+      const json = (await res.json().catch(() => null)) as { data?: any; error?: { message?: string } } | null;
+      if (res.ok) {
+        toast.success("Booking cancelled");
+        router.push("/student/bookings");
+      } else {
+        toast.error("Could not cancel", { description: json?.error?.message });
+      }
+    } catch {
+      toast.error("Network error");
+    }
+    setActionLoading(false);
+  }
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <Button asChild variant="ghost" size="sm" className="mb-2">
+        <Link href="/student/bookings"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> Back to bookings</Link>
+      </Button>
+
+      {error ? (
+        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+      ) : booking ? (
+        <>
+          <PageHeader eyebrow="Booking" title={booking.reference} description={`Booked on ${new Date(booking.created_at).toLocaleDateString()}`} />
+
+          {/* Status + actions */}
+          <Card>
+            <CardContent className="p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold">Status:</span>
+                  {statusBadge(booking.status)}
+                </div>
+              </div>
+
+              {booking.status === "pending_payment" && booking.hold_expires_at && (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+                  <div>
+                    <p className="font-medium text-amber-700 dark:text-amber-500">Payment required</p>
+                    <p className="text-xs text-muted-foreground">
+                      Your hold expires on {new Date(booking.hold_expires_at).toLocaleString()}. Complete payment before then to secure your booking.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                {booking.status === "pending_payment" && (
+                  <>
+                    <Button onClick={initiatePayment} disabled={actionLoading}>
+                      {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <CreditCard className="mr-2 h-4 w-4" aria-hidden />}
+                      Pay now
+                    </Button>
+                    <Button onClick={cancelBooking} disabled={actionLoading} variant="outline">
+                      <XCircle className="mr-2 h-4 w-4" aria-hidden /> Cancel booking
+                    </Button>
+                  </>
+                )}
+                {["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(booking.status) && (
+                  <Button asChild variant="outline">
+                    <a href={`/api/v1/student/bookings/${booking.id}/receipt`} target="_blank" rel="noopener">
+                      <Download className="mr-2 h-4 w-4" aria-hidden /> Download receipt
+                    </a>
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Property + unit info */}
+          <Card>
+            <CardHeader><CardTitle className="text-base">Accommodation</CardTitle></CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              {booking.property && (
+                <div className="flex items-center gap-2">
+                  <Home className="h-4 w-4 text-muted-foreground" aria-hidden />
+                  <Link href={`/properties/${booking.property.slug}`} className="font-medium hover:underline">{booking.property.name}</Link>
+                </div>
+              )}
+              {booking.unit && (
+                <div className="ml-6 space-y-1 text-muted-foreground">
+                  <p>Unit: <span className="font-medium text-foreground">{booking.unit.unit_name_snapshot}</span></p>
+                  <p>Type: <span className="capitalize">{booking.unit.unit_type_snapshot?.replace(/_/g, " ")}</span></p>
+                </div>
+              )}
+              <Separator />
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-muted-foreground" aria-hidden />
+                <span>{new Date(booking.check_in_date).toLocaleDateString()} to {new Date(booking.check_out_date).toLocaleDateString()}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">Rental period: <span className="capitalize">{booking.rental_period}</span></p>
+            </CardContent>
+          </Card>
+
+          {/* Cost breakdown */}
+          {booking.cost && (
+            <Card>
+              <CardHeader><CardTitle className="text-base">Payment summary</CardTitle></CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <div className="flex justify-between font-semibold">
+                  <span>Total paid</span>
+                  <span>{formatNgn(booking.cost.total_kobo)}</span>
+                </div>
+                <p className="text-xs text-muted-foreground">Currency: {booking.cost.currency}</p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Payment history */}
+          {payments.length > 0 && (
+            <Card>
+              <CardHeader><CardTitle className="text-base">Payment history</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                {payments.map((p, i) => (
+                  <div key={p.id} className="rounded-lg border border-border p-3 space-y-1 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">{p.reference}</span>
+                      <Badge variant={p.status === "success" ? "default" : p.status === "failed" ? "destructive" : "secondary"}>{p.status}</Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Amount: {formatNgn(p.amount_kobo)} · {new Date(p.created_at).toLocaleString()}</p>
+                    {p.reconciliation_status && p.reconciliation_status !== "ok" && (
+                      <p className="text-xs text-amber-600">Reconciliation: {p.reconciliation_status}</p>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Cancellation info */}
+          {booking.cancelled_at && (
+            <Card>
+              <CardContent className="p-4 space-y-1 text-sm">
+                <p className="font-medium text-destructive">Booking cancelled</p>
+                <p className="text-xs text-muted-foreground">Cancelled on {new Date(booking.cancelled_at).toLocaleDateString()}</p>
+                {booking.cancellation_reason && <p className="text-xs text-muted-foreground">Reason: {booking.cancellation_reason}</p>}
+              </CardContent>
+            </Card>
+          )}
+        </>
+      ) : (
+        <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">Booking not found.</CardContent></Card>
+      )}
+    </div>
+  );
+}

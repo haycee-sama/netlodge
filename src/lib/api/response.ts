@@ -1,0 +1,84 @@
+/**
+ * NetLodge API — Response helpers.
+ * ===========================================================================
+ * Consistent success/error response shapes with correlation IDs. Never leaks
+ * internal details on errors.
+ */
+import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import {
+  API_ERROR_CODES,
+  statusFor,
+  type ApiErrorCode,
+  type ApiSuccessBody,
+  type ApiErrorBody,
+} from "./errors";
+
+export type { ApiErrorCode, ApiSuccessBody, ApiErrorBody } from "./errors";
+
+function correlationId(): string {
+  return randomUUID();
+}
+
+export function ok<T>(data: T, meta?: ApiSuccessBody<T>["meta"], init?: ResponseInit) {
+  const body: ApiSuccessBody<T> = meta ? { data, meta } : { data };
+  return NextResponse.json(body, { status: 200, ...init });
+}
+
+export function created<T>(data: T, init?: ResponseInit) {
+  return NextResponse.json({ data } as ApiSuccessBody<T>, { status: 201, ...init });
+}
+
+export function noContent(init?: ResponseInit) {
+  return new NextResponse(null, { status: 204, ...init });
+}
+
+export function fail(
+  code: ApiErrorCode,
+  message: string,
+  opts?: { details?: unknown; correlationId?: string; status?: number },
+) {
+  const cid = opts?.correlationId ?? correlationId();
+  const status = opts?.status ?? statusFor(code);
+  const body: ApiErrorBody = {
+    error: {
+      code,
+      // For 404, keep the message generic to avoid leaking existence.
+      message:
+        code === API_ERROR_CODES.NOT_FOUND
+          ? "Resource not available"
+          : message,
+      correlationId: cid,
+      ...(opts?.details ? { details: opts.details } : {}),
+    },
+  };
+  return NextResponse.json(body, { status });
+}
+
+/** Wrap a handler so any thrown AuthError becomes a structured API error. */
+export function withErrorHandling(fn: () => Promise<NextResponse>): Promise<NextResponse> {
+  return fn().catch((err) => {
+    // AuthError from src/lib/auth/authorization.ts carries a numeric .status.
+    if (err && typeof err === "object" && "status" in err && typeof err.status === "number") {
+      const status = err.status as number;
+      const code: ApiErrorCode =
+        status === 401
+          ? API_ERROR_CODES.UNAUTHENTICATED
+          : status === 403
+            ? API_ERROR_CODES.UNAUTHORIZED
+            : status === 404
+              ? API_ERROR_CODES.NOT_FOUND
+              : status === 400
+                ? API_ERROR_CODES.INVALID_REQUEST
+                : API_ERROR_CODES.INTERNAL;
+      return fail(code, err instanceof Error ? err.message : "Request failed");
+    }
+    // ZodError-like validation failure
+    if (err && typeof err === "object" && "issues" in err) {
+      return fail(API_ERROR_CODES.VALIDATION_FAILED, "Validation failed", {
+        details: (err as { issues: unknown }).issues,
+      });
+    }
+    return fail(API_ERROR_CODES.INTERNAL, "Internal server error");
+  });
+}

@@ -1,0 +1,158 @@
+/**
+ * Phase 5.3 — Agent API HTTP integration tests.
+ * Tests authentication, assignment authorization, cross-property denial,
+ * expired/revoked assignment denial, unit-to-property verification, and IDOR.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
+
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const SVC = process.env.SUPABASE_SECRET_KEY!;
+const BASE = "http://localhost:3001";
+const admin = createClient(URL, SVC, { auth: { persistSession: false } });
+let P = 0, F = 0;
+function check(l: string, c: boolean, d = "") { if (c) { P++; console.log(`  PASS  ${l}`); } else { F++; console.log(`  FAIL  ${l}  ${d}`); } }
+
+async function signIn(email: string, pw: string): Promise<string> {
+  const jar = new Map<string, string>();
+  const s = createServerClient(URL, ANON, { cookies: { getAll: () => Array.from(jar.entries()).map(([n, v]) => ({ name: n, value: v })), setAll: (ts) => ts.forEach(({ name, value }) => jar.set(name, value)) } });
+  const { error } = await s.auth.signInWithPassword({ email, password: pw });
+  if (error) throw new Error(`signin: ${error.message}`);
+  return Array.from(jar.entries()).map(([k, v]) => `${k}=${v}`).join("; ");
+}
+async function req(method: string, path: string, cookie: string | null) {
+  const h: Record<string, string> = {};
+  if (cookie) h["cookie"] = cookie;
+  const r = await fetch(`${BASE}${path}`, { method, headers: h });
+  let j: unknown = null; try { j = JSON.parse(await r.text()); } catch {}
+  return { status: r.status, json: j };
+}
+
+async function main() {
+  console.log("=== Phase 5.3 Agent API HTTP Tests ===\n");
+  const ts = Date.now();
+  // Create: agentA (assigned to propA), agentB (assigned to propB), nonAgent (student), suspendedAgent
+  const users: { email: string; pw: string; id: string }[] = [];
+  for (const n of ["agA", "agB", "nonag", "susp"]) {
+    const e = `${n}_${ts}@test.netlodge`;
+    const { data, error } = await admin.auth.admin.createUser({ email: e, password: "Test1234!", email_confirm: true });
+    if (error) { console.log(`FAIL create ${n}: ${error.message}`); process.exit(1); }
+    users.push({ email: e, pw: "Test1234!", id: data.user.id });
+  }
+  const [agA, agB, nonAg, susp] = users;
+  // Setup roles
+  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["agent", "student"]);
+  const agentRoleId = roles?.find((r) => r.name === "agent")?.id;
+  const studentRoleId = roles?.find((r) => r.name === "student")?.id;
+  const profiles: Record<string, string> = {};
+  for (const u of users) {
+    const { data: p } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
+    if (p) {
+      profiles[u.email] = p.id;
+      const isAgent = u !== nonAg;
+      await admin.from("profiles").update({ account_status: u === susp ? "suspended" : "active" }).eq("id", p.id);
+      await admin.from("user_roles").insert({ user_id: p.id, role_id: isAgent ? agentRoleId : studentRoleId, status: "active" });
+      if (isAgent) await admin.from("agent_profiles").upsert({ user_id: p.id, professional_title: "Agent" });
+    }
+  }
+  // Create landlords + properties + assignments
+  const llA = users[0]; // reuse for landlord creation — actually need separate landlord
+  const { data: llData } = await admin.auth.admin.createUser({ email: `ll_${ts}@test.netlodge`, password: "Test1234!", email_confirm: true });
+  const { data: llProf } = await admin.from("profiles").select("id").eq("auth_user_id", llData?.user?.id ?? "").single();
+  if (llProf) {
+    await admin.from("profiles").update({ account_status: "active" }).eq("id", llProf.id);
+    const { data: lr } = await admin.from("roles").select("id").eq("name", "landlord").single();
+    await admin.from("user_roles").insert({ user_id: llProf.id, role_id: lr?.id, status: "active" });
+    await admin.from("landlord_profiles").upsert({ user_id: llProf.id });
+  }
+  const { data: propA } = await admin.from("properties").insert({ name: "AgentPropA", property_type: "hostel_block", status: "published" }).select().single();
+  const { data: propB } = await admin.from("properties").insert({ name: "AgentPropB", property_type: "apartment_building", status: "published" }).select().single();
+  await admin.from("property_ownerships").insert({ property_id: propA?.id, landlord_user_id: llProf?.id });
+  await admin.from("property_ownerships").insert({ property_id: propB?.id, landlord_user_id: llProf?.id });
+  // Units
+  const { data: unitA } = await admin.from("units").insert({ property_id: propA?.id, name: "A-Room1", unit_type: "single_room", rent_kobo: 25000000 }).select().single();
+  const { data: unitB } = await admin.from("units").insert({ property_id: propB?.id, name: "B-Room1", unit_type: "self_contain", rent_kobo: 30000000 }).select().single();
+  // Assignments: agentA→propA (approved), agentB→propB (approved), agentA→propB (expired)
+  const { data: asgA } = await admin.from("property_agent_assignments").insert({
+    property_id: propA?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
+    scope: "property_manager", status: "approved", starts_at: new Date().toISOString().split("T")[0],
+  }).select().single();
+  const { data: asgB } = await admin.from("property_agent_assignments").insert({
+    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agB.email],
+    scope: "property_manager", status: "approved", starts_at: new Date().toISOString().split("T")[0],
+  }).select().single();
+  const { data: asgExpired } = await admin.from("property_agent_assignments").insert({
+    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
+    scope: "listing_agent", status: "expired",
+    starts_at: new Date(Date.now() - 60 * 86400000).toISOString().split("T")[0],
+    expires_at: new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0],
+  }).select().single();
+
+  const cA = await signIn(agA.email, agA.pw);
+  const cB = await signIn(agB.email, agB.pw);
+  const cN = await signIn(nonAg.email, nonAg.pw);
+  const cS = await signIn(susp.email, susp.pw);
+
+  console.log("=== Authentication ===");
+  check("unauthenticated GET agent/profile → 401", (await req("GET", "/api/v1/agent/profile", null)).status === 401);
+  check("non-agent GET agent/overview → 403", (await req("GET", "/api/v1/agent/overview", cN)).status === 403);
+  check("agent A GET agent/profile → 200", (await req("GET", "/api/v1/agent/profile", cA)).status === 200);
+  check("agent A GET agent/account → 200", (await req("GET", "/api/v1/agent/account", cA)).status === 200);
+  check("suspended agent GET agent/profile → 403", (await req("GET", "/api/v1/agent/profile", cS)).status === 403);
+
+  console.log("\n=== Overview ===");
+  const rOv = await req("GET", "/api/v1/agent/overview", cA);
+  check("agent A overview → 200", rOv.status === 200, `got ${rOv.status}`);
+
+  console.log("\n=== Assignments ===");
+  const rAs = await req("GET", "/api/v1/agent/assignments", cA);
+  check("agent A GET assignments → 200", rAs.status === 200);
+  const asgData = (rAs.json as { data?: unknown[] })?.data ?? [];
+  check("agent A sees 2 assignments (approved + expired)", asgData.length === 2, `got ${asgData.length}`);
+  // Assignment detail
+  check("agent A GET own assignment → 200", (await req("GET", `/api/v1/agent/assignments/${asgA?.id}`, cA)).status === 200);
+  // IDOR: agent A tries agent B's assignment
+  check("agent A CANNOT see agent B's assignment → 404", (await req("GET", `/api/v1/agent/assignments/${asgB?.id}`, cA)).status === 404);
+
+  console.log("\n=== Assigned properties ===");
+  const rProps = await req("GET", "/api/v1/agent/properties", cA);
+  check("agent A GET assigned properties → 200", rProps.status === 200);
+  const propData = (rProps.json as { data?: unknown[] })?.data ?? [];
+  check("agent A sees 1 active assigned property", propData.length === 1, `got ${propData.length}`);
+
+  console.log("\n=== Property access (assignment-specific) ===");
+  // Agent A can access propA (has active assignment)
+  check("agent A GET propA → 200", (await req("GET", `/api/v1/agent/properties/${propA?.id}`, cA)).status === 200);
+  // Agent A CANNOT access propB (expired assignment, not active)
+  check("agent A CANNOT access propB (expired) → 403/404", [403, 404].includes((await req("GET", `/api/v1/agent/properties/${propB?.id}`, cA)).status));
+  // Agent B can access propB but NOT propA
+  check("agent B GET propB → 200", (await req("GET", `/api/v1/agent/properties/${propB?.id}`, cB)).status === 200);
+  check("agent B CANNOT access propA → 403/404", [403, 404].includes((await req("GET", `/api/v1/agent/properties/${propA?.id}`, cB)).status));
+
+  console.log("\n=== Unit access ===");
+  // Agent A can list units in propA
+  check("agent A GET propA units → 200", (await req("GET", `/api/v1/agent/properties/${propA?.id}/units`, cA)).status === 200);
+  // Agent A can see unit detail in propA
+  check("agent A GET propA unit detail → 200", (await req("GET", `/api/v1/agent/properties/${propA?.id}/units/${unitA?.id}`, cA)).status === 200);
+  // Agent A CANNOT see propB's units
+  check("agent A CANNOT list propB units → 403/404", [403, 404].includes((await req("GET", `/api/v1/agent/properties/${propB?.id}/units`, cA)).status));
+  // Cross-property: agent A tries to access unitB through propA's URL
+  check("agent A CANNOT access propB's unit via propA URL → 404", (await req("GET", `/api/v1/agent/properties/${propA?.id}/units/${unitB?.id}`, cA)).status === 404);
+
+  console.log("\n=== Profile update (mass-assignment) ===");
+  const rPatch = await req("PATCH", "/api/v1/agent/profile", cA);
+  // PATCH with no body → fail
+  check("PATCH with no body → 400", rPatch.status === 400);
+
+  // Cleanup
+  await admin.from("properties").delete().eq("id", propA?.id);
+  await admin.from("properties").delete().eq("id", propB?.id);
+  for (const u of users) await admin.auth.admin.deleteUser(u.id);
+  await admin.auth.admin.deleteUser(llData?.user?.id ?? "");
+
+  console.log(`\n==== AGENT HTTP RESULT: ${P} passed, ${F} failed ====`);
+  return F === 0;
+}
+
+main().then((ok) => process.exit(ok ? 0 : 1)).catch((e) => { console.error(e); process.exit(1); });

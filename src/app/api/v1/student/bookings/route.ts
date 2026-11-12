@@ -1,0 +1,208 @@
+/**
+ * GET /api/v1/student/bookings — list the authenticated student's bookings.
+ * POST /api/v1/student/bookings — create a booking (atomic, idempotent).
+ * ===========================================================================
+ * Phase 6 §7. Authorization: student.bookings.read_own / student.bookings.create.
+ *
+ * POST body:
+ *   {
+ *     "unit_id": "<uuid>",
+ *     "property_id": "<uuid>",
+ *     "check_in": "YYYY-MM-DD",
+ *     "check_out": "YYYY-MM-DD",
+ *     "rental_period": "annual" | "quarterly" | "semester" | "monthly"
+ *   }
+ * Optional header: Idempotency-Key: <string>  (recommended for create)
+ *
+ * The actor is derived from the authenticated session. The student_id is
+ * NEVER accepted from the request body — the create_booking RPC derives it
+ * from self_profile_id().
+ *
+ * Cost is computed server-side inside the create_booking RPC. The client
+ * cannot override rent, fees, or total.
+ */
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { requirePermission } from "@/lib/auth/authorization";
+import { createTypedClient } from "@/lib/supabase/typed-server";
+import { uuidSchema } from "@/lib/api/validation";
+import { z } from "zod";
+import { createHash } from "node:crypto";
+
+export const dynamic = "force-dynamic";
+
+const listQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(50).default(20),
+  status: z.enum([
+    "draft", "pending_payment", "payment_processing", "confirmed",
+    "checked_in", "occupied", "checked_out", "completed", "cancelled", "expired",
+  ]).optional(),
+}).strict();
+
+const createSchema = z.object({
+  unit_id: uuidSchema,
+  property_id: uuidSchema,
+  check_in: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "check_in must be YYYY-MM-DD"),
+  check_out: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "check_out must be YYYY-MM-DD"),
+  rental_period: z.enum(["annual", "quarterly", "semester", "monthly"]).default("annual"),
+}).strict();
+
+/** GET /api/v1/student/bookings */
+export function GET(request: Request) {
+  return withErrorHandling(async () => {
+    const { profileId } = await requirePermission("student.bookings.read_own");
+    const rl = await enforceRateLimit(`${profileId}:student:bookings:list`, "read");
+    if (rl) return rl;
+
+    const url = new URL(request.url);
+    const parsed = listQuerySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
+    if (!parsed.success) {
+      return fail("validation_failed", "Invalid query parameters", { details: parsed.error.issues });
+    }
+
+    const supabase = await createTypedClient();
+    const from = (parsed.data.page - 1) * parsed.data.per_page;
+    const to = from + parsed.data.per_page - 1;
+
+    // RLS: bookings_select_own_or_manager — student sees only own rows.
+    let query = supabase
+      .from("bookings")
+      .select(`
+        id, reference, status, check_in_date, check_out_date, rental_period,
+        hold_expires_at, created_at, updated_at, cancelled_at,
+        property_id,
+        properties!inner ( id, name, slug ),
+        booking_items ( unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
+        booking_cost_breakdowns ( total_kobo, currency )
+      `, { count: "exact" })
+      .eq("student_id", profileId)
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (parsed.data.status) query = query.eq("status", parsed.data.status);
+
+    const { data, error, count } = await query;
+    if (error) return fail("internal_error", "Lookup failed");
+
+    const items = (data ?? []).map((b: any) => ({
+      id: b.id,
+      reference: b.reference,
+      status: b.status,
+      check_in_date: b.check_in_date,
+      check_out_date: b.check_out_date,
+      rental_period: b.rental_period,
+      hold_expires_at: b.hold_expires_at,
+      created_at: b.created_at,
+      cancelled_at: b.cancelled_at,
+      property: b.properties ? { id: b.properties.id, name: b.properties.name, slug: b.properties.slug } : null,
+      unit: b.booking_items?.[0] ?? null,
+      cost: b.booking_cost_breakdowns?.[0]
+        ? { total_kobo: b.booking_cost_breakdowns[0].total_kobo, currency: b.booking_cost_breakdowns[0].currency }
+        : null,
+    }));
+
+    return ok(items, {
+      pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 },
+    });
+  });
+}
+
+/** POST /api/v1/student/bookings */
+export async function POST(request: Request) {
+  return withErrorHandling(async () => {
+    const { profileId } = await requirePermission("student.bookings.create");
+    const rl = await enforceRateLimit(`${profileId}:student:bookings:create`, "mutation");
+    if (rl) return rl;
+
+    const body = await request.json().catch(() => null);
+    if (!body) return fail("invalid_request", "Invalid JSON body");
+    const parsed = createSchema.safeParse(body);
+    if (!parsed.success) {
+      return fail("validation_failed", "Validation failed", { details: parsed.error.issues });
+    }
+
+    // Idempotency-Key header (optional but recommended).
+    const idempotencyKey = request.headers.get("idempotency-key") || undefined;
+    // Request hash for conflict detection on idempotent replay.
+    const requestHash = createHash("sha256")
+      .update(JSON.stringify(parsed.data))
+      .digest("hex");
+
+    const supabase = await createTypedClient();
+
+    // Phase 4: read the configured hold duration from platform_config_versions
+    // (booking.hold_duration_minutes = 45 in active config). Previously the
+    // create_booking RPC defaulted to 30 minutes because p_hold_minutes was
+    // not passed. Now we read the authoritative config value and pass it.
+    let holdMinutes = 30; // safe fallback
+    const { data: configVal } = await supabase.rpc("get_active_config_value", {
+      p_config_key: "booking.hold_duration_minutes",
+    });
+    const configRow = Array.isArray(configVal) ? configVal?.[0] : configVal;
+    if (configRow != null) {
+      // get_active_config_value returns the jsonb value directly (not wrapped
+      // in {value: ...}). It could be a number, string, or boolean.
+      const numVal = typeof configRow === "object" ? (configRow as any)?.value : configRow;
+      const parsed = Number(numVal);
+      if (Number.isFinite(parsed) && parsed > 0 && parsed <= 1440) {
+        holdMinutes = Math.round(parsed);
+      }
+    }
+
+    // Call the atomic SECURITY DEFINER RPC.
+    const { data, error } = await supabase.rpc("create_booking", {
+      p_unit_id: parsed.data.unit_id,
+      p_property_id: parsed.data.property_id,
+      p_check_in: parsed.data.check_in,
+      p_check_out: parsed.data.check_out,
+      p_rental_period: parsed.data.rental_period,
+      p_idempotency_key: idempotencyKey,
+      p_request_hash: requestHash,
+      p_hold_minutes: holdMinutes,
+    });
+
+    if (error) {
+      const msg = error.message || "";
+      if (/not authenticated/i.test(msg)) return fail("unauthenticated", "Authentication required");
+      if (/account not active/i.test(msg)) return fail("account_suspended", "Account not active");
+      if (/missing permission/i.test(msg)) return fail("missing_permission", msg);
+      if (/property not found/i.test(msg)) return fail("not_found", "Property not found");
+      if (/property is not published/i.test(msg)) return fail("conflict", "Property is not bookable");
+      if (/unit not found/i.test(msg)) return fail("not_found", "Unit not found");
+      if (/does not belong to/i.test(msg)) return fail("conflict", "Unit does not belong to the specified property");
+      if (/not bookable/i.test(msg)) return fail("conflict", msg);
+      if (/not available/i.test(msg)) return fail("conflict", "Unit is not available for the requested dates");
+      if (/check_in_date must be before/i.test(msg)) return fail("validation_failed", "check_in must be before check_out");
+      if (/cannot be in the past/i.test(msg)) return fail("validation_failed", "check_in cannot be in the past");
+      if (/idempotency key conflict/i.test(msg)) return fail("conflict", "Idempotency key conflict — different payload with same key");
+      if (error.code === "23505") return fail("conflict", "Duplicate booking");
+      return fail("internal_error", "Booking creation failed");
+    }
+
+    // Fetch the created/replayed booking for the response.
+    const { data: booking } = await supabase
+      .from("bookings")
+      .select(`
+        id, reference, status, check_in_date, check_out_date, rental_period,
+        hold_expires_at, created_at,
+        properties!inner ( id, name, slug ),
+        booking_items ( unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
+        booking_cost_breakdowns ( rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency, referrer_user_id )
+      `)
+      .eq("id", data)
+      .maybeSingle();
+
+    return ok({
+      booking_id: data,
+      reference: booking?.reference,
+      status: booking?.status,
+      check_in_date: booking?.check_in_date,
+      check_out_date: booking?.check_out_date,
+      hold_expires_at: booking?.hold_expires_at,
+      property: booking?.properties,
+      unit: booking?.booking_items?.[0] ?? null,
+      cost: booking?.booking_cost_breakdowns?.[0] ?? null,
+    });
+  });
+}

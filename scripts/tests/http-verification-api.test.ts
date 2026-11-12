@@ -1,0 +1,144 @@
+/**
+ * Phase 5.4 — Verification API HTTP integration tests.
+ * Tests authentication, case ownership, submission, resubmission, document upload,
+ * cross-user denial, and private evidence isolation.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
+
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const SVC = process.env.SUPABASE_SECRET_KEY!;
+const BASE = "http://localhost:3001";
+const admin = createClient(URL, SVC, { auth: { persistSession: false } });
+let P = 0, F = 0;
+function check(l: string, c: boolean, d = "") { if (c) { P++; console.log(`  PASS  ${l}`); } else { F++; console.log(`  FAIL  ${l}  ${d}`); } }
+
+async function signIn(email: string, pw: string): Promise<string> {
+  const jar = new Map<string, string>();
+  const s = createServerClient(URL, ANON, { cookies: { getAll: () => Array.from(jar.entries()).map(([n, v]) => ({ name: n, value: v })), setAll: (ts) => ts.forEach(({ name, value }) => jar.set(name, value)) } });
+  const { error } = await s.auth.signInWithPassword({ email, password: pw });
+  if (error) throw new Error(`signin: ${error.message}`);
+  return Array.from(jar.entries()).map(([k, v]) => `${k}=${v}`).join("; ");
+}
+async function req(method: string, path: string, cookie: string | null, body?: unknown) {
+  const h: Record<string, string> = {};
+  if (cookie) h["cookie"] = cookie;
+  if (body) h["content-type"] = "application/json";
+  const r = await fetch(`${BASE}${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  let j: unknown = null; try { j = JSON.parse(await r.text()); } catch {}
+  return { status: r.status, json: j };
+}
+
+async function main() {
+  console.log("=== Phase 5.4 Verification API HTTP Tests ===\n");
+  const ts = Date.now();
+  const users: { email: string; pw: string; id: string }[] = [];
+  for (const n of ["verA", "verB", "nonver"]) {
+    const e = `${n}_${ts}@test.netlodge`;
+    const { data, error } = await admin.auth.admin.createUser({ email: e, password: "Test1234!", email_confirm: true });
+    if (error) { console.log(`FAIL create ${n}: ${error.message}`); process.exit(1); }
+    users.push({ email: e, pw: "Test1234!", id: data.user.id });
+  }
+  const [vA, vB, nonV] = users;
+  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["student", "landlord"]);
+  const studentRoleId = roles?.find((r) => r.name === "student")?.id;
+  for (const u of users) {
+    const { data: p } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
+    if (p) {
+      await admin.from("profiles").update({ account_status: "active" }).eq("id", p.id);
+      if (u !== nonV) {
+        await admin.from("user_roles").insert({ user_id: p.id, role_id: studentRoleId, status: "active" });
+        await admin.from("student_profiles").upsert({ user_id: p.id });
+      }
+    }
+  }
+
+  const cA = await signIn(vA.email, vA.pw);
+  const cB = await signIn(vB.email, vB.pw);
+  const cN = await signIn(nonV.email, nonV.pw);
+
+  console.log("=== Authentication ===");
+  check("unauthenticated GET verification → 401", (await req("GET", "/api/v1/verification", null)).status === 401);
+  check("authenticated non-student GET verification → 200", (await req("GET", "/api/v1/verification", cN)).status === 200);
+  check("student A GET verification → 200", (await req("GET", "/api/v1/verification", cA)).status === 200);
+  check("student A GET requirements → 200", (await req("GET", "/api/v1/verification/requirements", cA)).status === 200);
+
+  console.log("\n=== Case submission ===");
+  const rSubmit = await req("POST", "/api/v1/verification/cases", cA, { entity_type: "student" });
+  check("student A POST case → 201", rSubmit.status === 201, `got ${rSubmit.status}`);
+  const caseId = (rSubmit.json as { data?: { id?: string } })?.data?.id;
+  // Duplicate
+  const rDup = await req("POST", "/api/v1/verification/cases", cA, { entity_type: "student" });
+  check("duplicate case → 409", rDup.status === 409, `got ${rDup.status}`);
+
+  console.log("\n=== Case listing + detail ===");
+  check("student A GET cases → 200", (await req("GET", "/api/v1/verification/cases", cA)).status === 200);
+  check("student A GET own case → 200", (await req("GET", `/api/v1/verification/cases/${caseId}`, cA)).status === 200);
+  // IDOR: student B tries student A's case
+  check("student B CANNOT see student A's case → 404", (await req("GET", `/api/v1/verification/cases/${caseId}`, cB)).status === 404);
+
+  console.log("\n=== Documents ===");
+  // Upload auth
+  const rUpload = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+    content_type: "image/png", file_size: 50000, evidence_type: "identity",
+  });
+  check("upload auth → 200", rUpload.status === 200, `got ${rUpload.status}`);
+  const storagePath = (rUpload.json as { data?: { storage_path?: string } })?.data?.storage_path;
+  check("storage_path starts with caseId", storagePath?.startsWith(`${caseId}/`) ?? false, `got ${storagePath}`);
+
+  // Upload actual file to Supabase Storage
+  if (storagePath) {
+    const minPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+    const { error: upErr } = await admin.storage.from("verification-evidence").upload(storagePath, new Uint8Array(minPng), { contentType: "image/png" });
+    check("file uploaded to storage", !upErr, `error: ${upErr?.message}`);
+    // Register
+    const rReg = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+      storage_path: storagePath, evidence_type: "identity",
+    });
+    check("register document → 201", rReg.status === 201, `got ${rReg.status}`);
+    const docId = (rReg.json as { data?: { id?: string } })?.data?.id;
+    // List documents
+    check("list documents → 200", (await req("GET", `/api/v1/verification/cases/${caseId}/documents`, cA)).status === 200);
+    // Cross-user document access
+    check("student B CANNOT list student A's documents → 404", (await req("GET", `/api/v1/verification/cases/${caseId}/documents`, cB)).status === 404);
+    // Signed download URL
+    if (docId) {
+      const rDl = await req("GET", `/api/v1/verification/cases/${caseId}/documents/${docId}`, cA);
+      check("signed download URL → 200", rDl.status === 200, `got ${rDl.status}`);
+      // Cross-user download
+      check("student B CANNOT download student A's doc → 404", (await req("GET", `/api/v1/verification/cases/${caseId}/documents/${docId}`, cB)).status === 404);
+      // Delete document
+      const rDel = await req("DELETE", `/api/v1/verification/cases/${caseId}/documents/${docId}`, cA);
+      check("delete document → 204", rDel.status === 204, `got ${rDel.status}`);
+    }
+  }
+
+  console.log("\n=== Invalid upload ===");
+  // Invalid MIME type
+  const rBadMime = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+    content_type: "image/svg+xml", file_size: 1000, evidence_type: "identity",
+  });
+  check("SVG rejected", rBadMime.status === 400 || rBadMime.status === 422, `got ${rBadMime.status}`);
+  // Oversized
+  const rBig = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+    content_type: "image/png", file_size: 20 * 1024 * 1024, evidence_type: "identity",
+  });
+  check("oversized rejected", rBig.status === 400 || rBig.status === 422, `got ${rBig.status}`);
+
+  console.log("\n=== Resubmission ===");
+  // Can't resubmit a pending case
+  const rResub = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { resubmit: true });
+  check("cannot resubmit pending case → 409", rResub.status === 409, `got ${rResub.status}`);
+
+  // Cleanup
+  if (caseId) {
+    await admin.from("verification_cases").delete().eq("id", caseId);
+  }
+  for (const u of users) await admin.auth.admin.deleteUser(u.id);
+
+  console.log(`\n==== VERIFICATION HTTP RESULT: ${P} passed, ${F} failed ====`);
+  return F === 0;
+}
+
+main().then((ok) => process.exit(ok ? 0 : 1)).catch((e) => { console.error(e); process.exit(1); });

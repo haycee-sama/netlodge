@@ -1,0 +1,591 @@
+/**
+ * Paystack API client — server-only.
+ *
+ * Never import this in a client component. The secret key must never
+ * be exposed to the browser.
+ */
+
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const PAYSTACK_BASE_URL = "https://api.paystack.co";
+
+interface InitializeTxnParams {
+  email: string;
+  amountKobo: number;
+  reference: string;
+  callbackUrl: string;
+  metadata?: Record<string, unknown>;
+}
+
+interface InitializeTxnResponse {
+  status: boolean;
+  message: string;
+  data: {
+    authorization_url: string;
+    access_code: string;
+    reference: string;
+  };
+}
+
+interface VerifyTxnResponse {
+  status: boolean;
+  message: string;
+  data: {
+    id: number;
+    reference: string;
+    amount: number; // total amount charged (includes fees)
+    requested_amount?: number; // amount we originally specified (excludes fees)
+    currency: string;
+    status: string;
+    gateway_response: string;
+    paid_at: string | null;
+    created_at: string;
+    channel: string;
+    fees: number;
+    customer: {
+      email: string;
+    };
+  };
+}
+
+/**
+ * Initialize a Paystack transaction.
+ * Returns the authorization URL the user should be redirected to.
+ */
+export async function initializeTransaction(
+  params: InitializeTxnParams,
+): Promise<{ success: boolean; authorizationUrl?: string; reference?: string; error?: string }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) {
+    return { success: false, error: "PAYSTACK_SECRET_KEY is not configured" };
+  }
+
+  try {
+    const response = await fetch(`${PAYSTACK_BASE_URL}/transaction/initialize`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: params.email,
+        amount: params.amountKobo, // Paystack expects amount in kobo
+        reference: params.reference,
+        callback_url: params.callbackUrl,
+        metadata: params.metadata,
+        channels: ["card", "bank_transfer", "ussd"],
+      }),
+    });
+
+    const data: InitializeTxnResponse = await response.json();
+
+    if (!response.ok || !data.status) {
+      return { success: false, error: data.message || "Paystack initialization failed" };
+    }
+
+    return {
+      success: true,
+      authorizationUrl: data.data.authorization_url,
+      reference: data.data.reference,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Network error during Paystack initialization",
+    };
+  }
+}
+
+/**
+ * Verify a Paystack transaction by reference.
+ * This is the authoritative check — never trust the browser redirect.
+ */
+export async function verifyTransaction(
+  reference: string,
+): Promise<{ success: boolean; data?: VerifyTxnResponse["data"]; error?: string }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) {
+    return { success: false, error: "PAYSTACK_SECRET_KEY is not configured" };
+  }
+
+  try {
+    const response = await fetch(`${PAYSTACK_BASE_URL}/transaction/verify/${encodeURIComponent(reference)}`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+      },
+    });
+
+    const data: VerifyTxnResponse = await response.json();
+
+    if (!response.ok || !data.status) {
+      return { success: false, error: data.message || "Paystack verification failed" };
+    }
+
+    return { success: true, data: data.data };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Network error during Paystack verification",
+    };
+  }
+}
+
+/**
+ * Refund a Paystack transaction.
+ *
+ * Paystack supports full and partial refunds. The amount is in kobo.
+ * If amount is omitted, Paystack refunds the full transaction amount.
+ *
+ * Returns the Paystack refund reference (`data.id` as a string, plus
+ * `data.status` which is usually `pending` immediately after creation).
+ *
+ * IMPORTANT: A successful return here means Paystack accepted the refund
+ * request — the actual money movement may take time to settle. The
+ * webhook will deliver a `refund.processed` event when the refund
+ * completes, or the route handler can poll the verify endpoint.
+ *
+ * Test mode only — never call this with live credentials unless
+ * explicitly authorized.
+ */
+export async function refundTransaction(
+  reference: string,
+  amountKobo?: number,
+): Promise<{
+  success: boolean;
+  refundId?: string;
+  refundStatus?: string;
+  refundReference?: string;
+  error?: string;
+}> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) {
+    return { success: false, error: "PAYSTACK_SECRET_KEY is not configured" };
+  }
+
+  // Safety: refuse to call the live API if the key is not a test key.
+  if (!secretKey.startsWith("sk_test_")) {
+    return {
+      success: false,
+      error: "Refunds are only permitted in Paystack test mode (sk_test_*) in this phase. Live refunds require explicit production authorization.",
+    };
+  }
+
+  try {
+    const body: Record<string, unknown> = { transaction: reference };
+    if (amountKobo !== undefined && amountKobo > 0) {
+      body.amount = amountKobo;
+    }
+
+    const response = await fetch(`${PAYSTACK_BASE_URL}/refund`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.status) {
+      return {
+        success: false,
+        error: data.message || "Paystack refund failed",
+      };
+    }
+
+    return {
+      success: true,
+      refundId: String(data.data?.id ?? ""),
+      refundStatus: String(data.data?.status ?? "pending"),
+      refundReference: String(data.data?.reference ?? ""),
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Network error during Paystack refund",
+    };
+  }
+}
+
+/**
+ * Verify a Paystack webhook signature.
+ * Uses HMAC-SHA512 with the secret key against the raw body.
+ *
+ * Paystack sends the signature in the `x-paystack-signature` header.
+ * The signature is computed as: HMAC-SHA512(secret, rawRequestBody)
+ */
+export function verifyWebhookSignature(
+  rawBody: string,
+  signature: string,
+  secret: string,
+): boolean {
+  try {
+    const expectedSignature = createHmac("sha512", secret)
+      .update(rawBody)
+      .digest("hex")
+      .toLowerCase();
+
+    // Use timing-safe comparison
+    return timingSafeEqual(
+      Buffer.from(expectedSignature, "hex"),
+      Buffer.from(signature.toLowerCase(), "hex"),
+    );
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Transfer API — for landlord payouts
+// These functions use the Paystack Transfer API to send money TO landlords.
+// In test mode (sk_test_*), transfers succeed immediately with no real money.
+// ---------------------------------------------------------------------------
+
+export interface BankListItem {
+  name: string;
+  slug: string;
+  code: string;
+  longname: string;
+  gateway?: string | null;
+  active: boolean;
+}
+
+/**
+ * List all banks supported by Paystack for transfers.
+ * Used to populate the bank dropdown on the landlord's bank details form.
+ */
+export async function listBanks(): Promise<{ data: BankListItem[] | null; error: string | null }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+
+  try {
+    const res = await fetch(`${PAYSTACK_BASE_URL}/bank?country=nigeria&use_cursor=false`, {
+      headers: { Authorization: `Bearer ${secretKey}` },
+    });
+    const json = await res.json();
+    if (!json.status) return { data: null, error: json.message || "Failed to list banks" };
+    return { data: json.data as BankListItem[], error: null };
+  } catch (e: any) {
+    return { data: null, error: e.message };
+  }
+}
+
+export interface CreateRecipientResult {
+  recipientCode: string;
+  recipientId: number;
+}
+
+/**
+ * Create a Paystack transfer recipient for a landlord.
+ * The recipient_code is stored in landlord_bank_accounts and used to
+ * initiate transfers when payouts are processed.
+ */
+export async function createTransferRecipient(params: {
+  accountName: string;
+  accountNumber: string;
+  bankCode: string;
+}): Promise<{ data: CreateRecipientResult | null; error: string | null }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+
+  try {
+    const res = await fetch(`${PAYSTACK_BASE_URL}/transferrecipient`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        type: "nuban",
+        name: params.accountName,
+        account_number: params.accountNumber,
+        bank_code: params.bankCode,
+        currency: "NGN",
+      }),
+    });
+    const json = await res.json();
+    if (!json.status) return { data: null, error: json.message || "Failed to create recipient" };
+    return {
+      data: {
+        recipientCode: json.data.recipient_code as string,
+        recipientId: json.data.id as number,
+      },
+      error: null,
+    };
+  } catch (e: any) {
+    return { data: null, error: e.message };
+  }
+}
+
+/**
+ * Initiate a transfer to a recipient. In test mode, the transfer succeeds
+ * immediately (no real money moves). In live mode, the transfer may be
+ * pending until Paystack processes it.
+ */
+export async function initiateTransfer(params: {
+  amountKobo: number;
+  recipientCode: string;
+  reference: string;
+  reason?: string;
+}): Promise<{ data: { transferCode: string; status: string } | null; error: string | null }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+
+  try {
+    const res = await fetch(`${PAYSTACK_BASE_URL}/transfer`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        source: "balance",
+        amount: params.amountKobo,
+        recipient: params.recipientCode,
+        reference: params.reference,
+        reason: params.reason || "NetLodge payout",
+      }),
+    });
+    const json = await res.json();
+    if (!json.status) return { data: null, error: json.message || "Failed to initiate transfer" };
+    return {
+      data: {
+        transferCode: json.data.transfer_code as string,
+        status: json.data.status as string,
+      },
+      error: null,
+    };
+  } catch (e: any) {
+    return { data: null, error: e.message };
+  }
+}
+
+// ===========================================================================
+// Phase 2A: Bank account verification (resolve_account)
+// ===========================================================================
+
+export interface ResolveAccountResult {
+  accountNumber: string;
+  accountName: string;
+  bankCode: string;
+}
+
+export async function resolveBankAccount(params: {
+  accountNumber: string;
+  bankCode: string;
+}): Promise<{ data: ResolveAccountResult | null; error: string | null }> {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+  if (!/^\d{10}$/.test(params.accountNumber)) {
+    return { data: null, error: "Account number must be exactly 10 digits" };
+  }
+  if (!params.bankCode || !/^\d{2,6}$/.test(params.bankCode)) {
+    return { data: null, error: "Invalid bank code format" };
+  }
+  try {
+    const url = `${PAYSTACK_BASE_URL}/bank/resolve?account_number=${encodeURIComponent(params.accountNumber)}&bank_code=${encodeURIComponent(params.bankCode)}`;
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+    });
+    const json = await res.json();
+    if (!json.status || !json.data) {
+      return { data: null, error: json.message || "Paystack could not resolve this account" };
+    }
+    return {
+      data: {
+        accountNumber: json.data.account_number as string,
+        accountName: json.data.account_name as string,
+        bankCode: params.bankCode,
+      },
+      error: null,
+    };
+  } catch (e: any) {
+    return { data: null, error: e.message || "Network error resolving account" };
+  }
+}
+
+export function namesMatch(nameA: string, nameB: string): boolean {
+  const normalize = (s: string) =>
+    (s || "").toLowerCase().replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  const a = normalize(nameA);
+  const b = normalize(nameB);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const tokensA = new Set(a.split(" "));
+  const tokensB = new Set(b.split(" "));
+  const [shorter, longer] = tokensA.size <= tokensB.size ? [tokensA, tokensB] : [tokensB, tokensA];
+  for (const token of shorter) {
+    if (!longer.has(token)) return false;
+  }
+  return true;
+}
+
+// ===========================================================================
+// Phase 2A: Payment-method-aware Paystack fee calculation
+// ===========================================================================
+// Official Paystack Nigeria pricing (verified 2026-11-04 from paystack.com/pricing):
+//
+//   Local cards:        1.5% + ₦100, capped at ₦2,000
+//                        ₦100 flat fee WAIVED for transactions ≤ ₦2,500
+//   International cards: 3.9% + ₦100 (no cap)
+//   Bank transfers:     Flat fee only — NO percentage
+//                        ≤ ₦5,000 → ₦10
+//                        ₦5,001 – ₦50,000 → ₦25
+//                        > ₦50,000 → ₦50
+//   USSD:               1.5% + ₦100, capped at ₦2,000
+//                        ₦100 flat fee WAIVED for transactions ≤ ₦2,500
+//   Mobile money:       Not published by Paystack — use actual verify.data.fees only
+//   Apple Pay:          Not published by Paystack — use actual verify.data.fees only
+//   Bank account debits: Not published by Paystack — use actual verify.data.fees only
+//   EFT:                Not published by Paystack — use actual verify.data.fees only
+//
+// The ACTUAL fee is always taken from Paystack's verify response (data.fees)
+// and stored in payments.actual_fee_kobo. The estimated fee calculated here
+// is stored in payments.estimated_fee_kobo for display + reconciliation.
+
+export const FEE_SCHEDULE_VERSION = "paystack-ng-2026-11";
+
+export type PaystackPaymentMethod =
+  | "card-local"
+  | "card-international"
+  | "bank_transfer"
+  | "ussd"
+  | "mobile_money"
+  | "bank"
+  | "eft"
+  | "apple_pay";
+
+export interface FeeCalcResult {
+  method: PaystackPaymentMethod;
+  feeKobo: number;
+  ratePct: number;
+  flatFeeKobo: number;
+  capped: boolean;
+  version: string;
+}
+
+const FLAT_FEE_KOBO = 10_000;       // ₦100 in kobo
+const CAP_KOBO = 200_000;            // ₦2,000 in kobo
+const SMALL_TXN_THRESHOLD_KOBO = 250_000; // ₦2,500 in kobo — below this, flat fee waived
+
+export function classifyPaymentMethod(
+  channel: string,
+  countryCode?: string,
+): PaystackPaymentMethod {
+  switch ((channel || "").toLowerCase()) {
+    case "bank_transfer": return "bank_transfer";
+    case "ussd": return "ussd";
+    case "mobile_money": return "mobile_money";
+    case "bank": return "bank";
+    case "eft": return "eft";
+    case "apple_pay": return "apple_pay";
+    case "card":
+    default:
+      return countryCode && countryCode.toUpperCase() !== "NG"
+        ? "card-international"
+        : "card-local";
+  }
+}
+
+export function calculatePaystackFee(
+  amountKobo: number,
+  method: PaystackPaymentMethod,
+): FeeCalcResult {
+  switch (method) {
+    case "card-local":
+    case "ussd": {
+      // 1.5% + ₦100, capped at ₦2,000
+      // ₦100 waived for transactions ≤ ₦2,500
+      const pctFee = Math.floor((amountKobo * 15) / 1000); // 1.5%
+      const flatFee = amountKobo <= SMALL_TXN_THRESHOLD_KOBO ? 0 : FLAT_FEE_KOBO;
+      const raw = pctFee + flatFee;
+      const capped = raw > CAP_KOBO;
+      return {
+        method,
+        feeKobo: Math.min(raw, CAP_KOBO),
+        ratePct: 1.5,
+        flatFeeKobo: flatFee,
+        capped,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+
+    case "card-international": {
+      // 3.9% + ₦100, no cap
+      const pctFee = Math.floor((amountKobo * 39) / 1000); // 3.9%
+      return {
+        method,
+        feeKobo: pctFee + FLAT_FEE_KOBO,
+        ratePct: 3.9,
+        flatFeeKobo: FLAT_FEE_KOBO,
+        capped: false,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+
+    case "bank_transfer": {
+      // Flat fee only, no percentage
+      // ≤ ₦5,000 → ₦10 (1,000 kobo)
+      // ₦5,001 – ₦50,000 → ₦25 (2,500 kobo)
+      // > ₦50,000 → ₦50 (5,000 kobo)
+      let flatFee: number;
+      if (amountKobo <= 500_000) {
+        flatFee = 1_000; // ₦10
+      } else if (amountKobo <= 5_000_000) {
+        flatFee = 2_500; // ₦25
+      } else {
+        flatFee = 5_000; // ₦50
+      }
+      return {
+        method,
+        feeKobo: flatFee,
+        ratePct: 0,
+        flatFeeKobo: flatFee,
+        capped: false,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+
+    case "mobile_money":
+    case "bank":
+    case "eft":
+    case "apple_pay": {
+      // Paystack does not publish fees for these channels.
+      // Return 0 estimate — the ACTUAL fee from verify.data.fees will be used.
+      // Reconciliation will flag if the actual fee is significantly different.
+      return {
+        method,
+        feeKobo: 0,
+        ratePct: 0,
+        flatFeeKobo: 0,
+        capped: false,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+
+    default: {
+      // Unknown method — default to local card estimate
+      const pctFee = Math.floor((amountKobo * 15) / 1000);
+      const flatFee = amountKobo <= SMALL_TXN_THRESHOLD_KOBO ? 0 : FLAT_FEE_KOBO;
+      const raw = pctFee + flatFee;
+      return {
+        method: "card-local",
+        feeKobo: Math.min(raw, CAP_KOBO),
+        ratePct: 1.5,
+        flatFeeKobo: flatFee,
+        capped: raw > CAP_KOBO,
+        version: FEE_SCHEDULE_VERSION,
+      };
+    }
+  }
+}
+
+export function estimatePaystackFeeAtInitiation(amountKobo: number): FeeCalcResult {
+  // At initiation we don't know which channel the student will use.
+  // Default to local card rate (most common for Nigerian students).
+  return calculatePaystackFee(amountKobo, "card-local");
+}

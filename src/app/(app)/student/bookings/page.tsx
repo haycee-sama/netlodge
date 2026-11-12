@@ -1,0 +1,123 @@
+"use client";
+import * as React from "react";
+import Link from "next/link";
+import { Loader2, AlertCircle, Calendar, Download, CreditCard, ChevronRight } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { formatNgn } from "@/lib/utils/format";
+import { toast } from "sonner";
+
+interface Booking {
+  id: string;
+  reference: string;
+  status: string;
+  check_in_date: string;
+  check_out_date: string;
+  rental_period: string;
+  hold_expires_at: string | null;
+  created_at: string;
+  cancelled_at: string | null;
+  property: { id: string; name: string; slug: string } | null;
+  unit: { unit_id: string; unit_name_snapshot: string; unit_type_snapshot: string; rent_kobo_snapshot: number } | null;
+  cost: { total_kobo: number; currency: string } | null;
+}
+
+function statusBadge(s: string) {
+  const v = s === "confirmed" ? "default" : s === "cancelled" || s === "expired" ? "destructive" : s === "completed" || s === "checked_out" ? "outline" : "secondary";
+  return <Badge variant={v as "default" | "secondary" | "outline" | "destructive"}>{s.replace(/_/g, " ")}</Badge>;
+}
+
+export default function StudentBookingsPage() {
+  const [bookings, setBookings] = React.useState<Booking[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [payingId, setPayingId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/v1/student/bookings", { credentials: "include", headers: { Accept: "application/json" } });
+        const json = (await res.json().catch(() => null)) as { data?: Booking[]; error?: { message?: string } } | null;
+        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
+        else setBookings(json?.data ?? []);
+      } catch { setError("Network error"); }
+      setLoading(false);
+    })();
+  }, []);
+
+  async function payNow(bookingId: string) {
+    setPayingId(bookingId);
+    try {
+      const res = await fetch(`/api/v1/student/bookings/${bookingId}/payment`, {
+        method: "POST", credentials: "include",
+      });
+      const json = (await res.json().catch(() => null)) as { data?: { authorization_url: string }; error?: { message?: string } } | null;
+      if (res.ok && json?.data?.authorization_url) {
+        window.location.assign(json.data.authorization_url);
+      } else {
+        toast.error("Payment initialization failed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+      }
+    } catch {
+      toast.error("Network error");
+    }
+    setPayingId(null);
+  }
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader eyebrow="Bookings" title="Your bookings" description="View and manage your accommodation bookings." />
+      {error ? (
+        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+      ) : bookings.length === 0 ? (
+        <EmptyState icon={<Calendar className="h-5 w-5" aria-hidden />} title="No bookings yet" description="Browse properties and book your accommodation." />
+      ) : (
+        <div className="space-y-3">
+          {bookings.map(b => (
+            <Card key={b.id} className="transition-colors hover:bg-muted/20">
+              <CardContent className="flex items-center justify-between gap-3 p-4">
+                <Link href={`/student/bookings/${b.id}`} className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">{b.reference}</span>
+                    {statusBadge(b.status)}
+                  </div>
+                  {b.property && <p className="text-xs text-muted-foreground truncate">{b.property.name}</p>}
+                  <p className="text-xs text-muted-foreground">
+                    {new Date(b.check_in_date).toLocaleDateString()} to {new Date(b.check_out_date).toLocaleDateString()}
+                  </p>
+                  {b.cost && <p className="text-xs font-medium">{formatNgn(b.cost.total_kobo)}</p>}
+                  {b.status === "pending_payment" && b.hold_expires_at && (
+                    <p className="text-xs text-amber-600">Hold expires {new Date(b.hold_expires_at).toLocaleTimeString()}</p>
+                  )}
+                </Link>
+                <div className="flex shrink-0 gap-2">
+                  {b.status === "pending_payment" && (
+                    <Button size="sm" onClick={() => payNow(b.id)} disabled={payingId === b.id}>
+                      {payingId === b.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <CreditCard className="mr-1 h-4 w-4" aria-hidden />}
+                      Pay now
+                    </Button>
+                  )}
+                  {["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(b.status) && (
+                    <Button asChild size="sm" variant="ghost">
+                      <a href={`/api/v1/student/bookings/${b.id}/receipt`} target="_blank" rel="noopener">
+                        <Download className="mr-1 h-4 w-4" aria-hidden /> Receipt
+                      </a>
+                    </Button>
+                  )}
+                  <Button asChild size="sm" variant="ghost">
+                    <Link href={`/student/bookings/${b.id}`}>
+                      <ChevronRight className="h-4 w-4" aria-hidden />
+                    </Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,84 @@
+"use client";
+import * as React from "react";
+import Link from "next/link";
+import { Loader2, AlertCircle, Flag, AlertTriangle, ArrowUpCircle } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-page-components";
+
+interface RiskFlag { id: string; reference: string; category: string; severity: string; status: string; title: string; created_at: string }
+
+export default function RiskDashboardPage() {
+  const [flags, setFlags] = React.useState<RiskFlag[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = React.useState("open");
+
+  const load = React.useCallback(async () => {
+    setLoading(true); setError(null);
+    try {
+      const res = await fetch(`/api/v1/admin/risk/flags?status=${statusFilter}`, { credentials: "include", headers: { Accept: "application/json" } });
+      const json = (await res.json().catch(() => null)) as { data?: RiskFlag[]; error?: { message?: string } } | null;
+      if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
+      else setFlags(json?.data ?? []);
+    } catch { setError("Network error"); }
+    setLoading(false);
+  }, [statusFilter]);
+
+  React.useEffect(() => { load(); }, [load]);
+
+  const counts = {
+    open: flags.filter(f => f.status === "open").length,
+    escalated: flags.filter(f => f.status === "escalated").length,
+    critical: flags.filter(f => f.severity === "critical").length,
+  };
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader eyebrow="Risk" title="Risk dashboard" description="Risk flag overview and investigation queue." />
+      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Card><CardContent className="p-4 flex items-center gap-3"><Flag className="h-5 w-5 text-amber-500" aria-hidden /><div><p className="text-2xl font-bold">{counts.open}</p><p className="text-xs text-muted-foreground">Open flags</p></div></CardContent></Card>
+            <Card><CardContent className="p-4 flex items-center gap-3"><ArrowUpCircle className="h-5 w-5 text-red-500" aria-hidden /><div><p className="text-2xl font-bold">{counts.escalated}</p><p className="text-xs text-muted-foreground">Escalated</p></div></CardContent></Card>
+            <Card><CardContent className="p-4 flex items-center gap-3"><AlertTriangle className="h-5 w-5 text-destructive" aria-hidden /><div><p className="text-2xl font-bold">{counts.critical}</p><p className="text-xs text-muted-foreground">Critical severity</p></div></CardContent></Card>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="rounded border border-input bg-background px-2 py-1 text-sm">
+              <option value="">All</option>
+              <option value="open">Open</option>
+              <option value="investigating">Investigating</option>
+              <option value="escalated">Escalated</option>
+              <option value="resolved">Resolved</option>
+              <option value="dismissed">Dismissed</option>
+            </select>
+          </div>
+
+          {flags.length === 0 ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">No risk flags match this filter.</CardContent></Card> : (
+            <div className="space-y-3">
+              {flags.map(f => (
+                <Card key={f.id}>
+                  <CardContent className="flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium">{f.reference}</span>
+                        <Badge variant={f.severity === "critical" ? "destructive" : f.severity === "high" ? "default" : "secondary"}>{f.severity}</Badge>
+                        <Badge variant={f.status === "escalated" ? "destructive" : f.status === "resolved" || f.status === "dismissed" ? "outline" : "secondary"}>{f.status}</Badge>
+                      </div>
+                      <p className="truncate text-sm">{f.title}</p>
+                      <p className="text-xs text-muted-foreground">{f.category.replace(/_/g," ")} · {new Date(f.created_at).toLocaleString()}</p>
+                    </div>
+                    <Link href={`/admin/risk/flags/${f.id}`} className="text-sm text-primary underline">Open</Link>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,117 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (keep .env.example tracked; ignore real secrets)
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+local-*
+.claude
+.z-ai-config
+*.log
+dev.log
+dev.out.log
+test
+prompt
+
+server.log
+# Skills directory
+/skills/
+
+# Platform infrastructure (not NetLodge code)
+/.zscripts/
+
+# Local SQLite database (app uses Supabase/Postgres)
+/db/
+
+# One-off upload artifacts (processed logos are in public/)
+/upload/
+
+# Tool output dumps
+/tool-results/
+
+# Duplicate migration file (supabase/migrations/ is authoritative)
+/supabase/combined_migration.sql
+
+# Caddy reverse proxy config (not used in Vercel deployment)
+/Caddyfile
+
+# Empty placeholder directory
+/mini-services/
+# Generated deliverables (PDFs, exports)
+/download/
+test-results/
+playwright-report/
+
+# NetLodge rebuild — local-only database backup artifacts (do NOT push to GitHub).
+# Keep only the machine-readable inventory (counts/object names, no secrets) tracked.
+docs/rebuild/backups/*.sql
+docs/rebuild/backups/*_log.txt
+docs/rebuild/backups/restore_log.txt
+docs/rebuild/backups/restore_report.json
+docs/rebuild/backups/reset_report.json
+docs/rebuild/backups/test_inventory.prev.json
+# Local PG restore scratch dir (validate_restore.py)
+/tmp/pg17restore
+/pg17restore/
+supabase/.temp/
+
+# Phase 9.1 execution checkpoints and logs (local-only)
+.phase91-execution-state.md
+.phase91-logs/
+
+# Phase 10 execution checkpoints and logs (local-only)
+.phase10-execution-state.md
+.phase10-logs/
+
+# Phase 11 execution checkpoints and logs (local-only)
+.phase11-execution-state.md
+.phase11-logs/
+
+# Phase 12 execution checkpoints and logs (local-only)
+.phase12-execution-state.md
+.phase12-logs/
+
+# Phase 13 execution checkpoints and logs (local-only)
+.phase13-execution-state.md
+.phase13-logs/
+
+# Tech debt closure execution logs (local-only)
+.phase13-execution-state.md
+.phase13-logs/

@@ -1,0 +1,137 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Loader2, AlertCircle, Wallet, TrendingUp, Banknote, AlertTriangle, Scale, Search } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-page-components";
+
+interface Overview {
+  accounts: { account_code: string; total_debit_kobo: number; total_credit_kobo: number; balance_kobo: number }[];
+  metrics: {
+    gross_booking_value_kobo: number;
+    cash_received_kobo: number;
+    service_fee_revenue_kobo: number;
+    finding_fee_revenue_kobo: number;
+    landlord_payable_kobo: number;
+    legal_fee_payable_kobo: number;
+    caution_fee_liability_kobo: number;
+    referrer_payable_kobo: number;
+    refund_liability_kobo: number;
+    outstanding_payouts_count: number;
+    reconciliation_exceptions_count: number;
+  };
+}
+
+function koboToNaira(k: number) {
+  if (k === 0) return "NGN 0";
+  return (k / 100).toLocaleString("en-NG", { style: "currency", currency: "NGN" });
+}
+
+const ACCOUNT_NAMES: Record<string, string> = {
+  "1000": "Payment Clearing", "2000": "Service Fee Revenue", "2100": "Finding Fee Revenue",
+  "3000": "Landlord Payable", "3100": "Legal Fee Payable", "3200": "Caution Fee Liability",
+  "4000": "Referrer Payable", "5000": "Payout Clearing", "6000": "Refund Liability", "9000": "Adjustment Account",
+};
+
+export default function FinanceDashboardPage() {
+  const [data, setData] = React.useState<Overview | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/v1/admin/finance/overview", { credentials: "include", headers: { Accept: "application/json" } });
+        const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
+        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
+        else setData(json?.data ?? null);
+      } catch { setError("Network error"); }
+      setLoading(false);
+    })();
+  }, []);
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader eyebrow="Finance" title="Finance dashboard" description="Platform financial overview — revenue, liabilities, and balances." />
+
+      {error ? (
+        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+      ) : data ? (
+        <>
+          {/* Key metrics */}
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            <MetricCard icon={<Wallet className="h-4 w-4" aria-hidden />} label="Gross booking value" value={koboToNaira(data.metrics.gross_booking_value_kobo)} />
+            <MetricCard icon={<TrendingUp className="h-4 w-4" aria-hidden />} label="Cash received" value={koboToNaira(data.metrics.cash_received_kobo)} />
+            <MetricCard icon={<TrendingUp className="h-4 w-4" aria-hidden />} label="Service fee revenue" value={koboToNaira(data.metrics.service_fee_revenue_kobo)} />
+            <MetricCard icon={<TrendingUp className="h-4 w-4" aria-hidden />} label="Finding fee revenue" value={koboToNaira(data.metrics.finding_fee_revenue_kobo)} />
+          </div>
+
+          {/* Liabilities */}
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            <MetricCard icon={<Banknote className="h-4 w-4" aria-hidden />} label="Landlord payable" value={koboToNaira(data.metrics.landlord_payable_kobo)} />
+            <MetricCard icon={<Banknote className="h-4 w-4" aria-hidden />} label="Caution fee liability" value={koboToNaira(data.metrics.caution_fee_liability_kobo)} />
+            <MetricCard icon={<Banknote className="h-4 w-4" aria-hidden />} label="Referrer payable" value={koboToNaira(data.metrics.referrer_payable_kobo)} />
+            <MetricCard icon={<Banknote className="h-4 w-4" aria-hidden />} label="Refund liability" value={koboToNaira(data.metrics.refund_liability_kobo)} />
+          </div>
+
+          {/* Alerts */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card><CardContent className="p-4 flex items-center gap-3">
+              <AlertTriangle className="h-5 w-5 text-destructive" aria-hidden />
+              <div><p className="text-2xl font-bold">{data.metrics.reconciliation_exceptions_count}</p><p className="text-xs text-muted-foreground">Reconciliation exceptions</p></div>
+              <Button asChild variant="ghost" size="sm" className="ml-auto"><Link href="/admin/finance/payment-exceptions">Investigate</Link></Button>
+            </CardContent></Card>
+            <Card><CardContent className="p-4 flex items-center gap-3">
+              <Banknote className="h-5 w-5 text-muted-foreground" aria-hidden />
+              <div><p className="text-2xl font-bold">{data.metrics.outstanding_payouts_count}</p><p className="text-xs text-muted-foreground">Pending payout requests</p></div>
+              <Button asChild variant="ghost" size="sm" className="ml-auto"><Link href="/admin/finance/payouts">Review</Link></Button>
+            </CardContent></Card>
+          </div>
+
+          {/* Quick links */}
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            <QuickLink href="/admin/finance/transactions" icon={<Search className="h-4 w-4" aria-hidden />} label="Transaction explorer" />
+            <QuickLink href="/admin/finance/reconciliation" icon={<Scale className="h-4 w-4" aria-hidden />} label="Reconciliation" />
+            <QuickLink href="/admin/finance/payment-exceptions" icon={<AlertTriangle className="h-4 w-4" aria-hidden />} label="Payment exceptions" />
+            <QuickLink href="/admin/finance/ledger" icon={<Wallet className="h-4 w-4" aria-hidden />} label="Ledger" />
+          </div>
+
+          {/* Account balances */}
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold">Account balances</h2>
+            <div className="space-y-2">
+              {data.accounts.map(a => (
+                <Card key={a.account_code}>
+                  <CardContent className="flex items-center justify-between p-3">
+                    <div>
+                      <p className="text-sm font-medium">{a.account_code} — {ACCOUNT_NAMES[a.account_code] ?? "Unknown"}</p>
+                      <p className="text-xs text-muted-foreground">Debit: {koboToNaira(a.total_debit_kobo)} · Credit: {koboToNaira(a.total_credit_kobo)}</p>
+                    </div>
+                    <p className="text-sm font-bold">{koboToNaira(a.balance_kobo)}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function MetricCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <Card><CardContent className="p-3 space-y-1">
+      <div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div>
+      <p className="text-lg font-bold">{value}</p>
+    </CardContent></Card>
+  );
+}
+
+function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
+  return <Link href={href}><Card className="transition-colors hover:bg-muted/40"><CardContent className="flex items-center gap-2 p-3 text-sm font-medium">{icon} {label}</CardContent></Card></Link>;
+}

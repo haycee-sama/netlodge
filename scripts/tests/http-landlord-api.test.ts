@@ -1,0 +1,124 @@
+/**
+ * Phase 5.2 — Landlord API HTTP integration tests.
+ * Creates 2 landlord accounts with properties/units and tests authorization,
+ * ownership enforcement, cross-landlord denial, mass-assignment, and CRUD.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
+
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const SVC = process.env.SUPABASE_SECRET_KEY!;
+const BASE = "http://localhost:3001";
+const admin = createClient(URL, SVC, { auth: { persistSession: false } });
+let P = 0, F = 0;
+function check(l: string, c: boolean, d = "") { if (c) { P++; console.log(`  PASS  ${l}`); } else { F++; console.log(`  FAIL  ${l}  ${d}`); } }
+
+async function signIn(email: string, pw: string): Promise<string> {
+  const jar = new Map<string, string>();
+  const s = createServerClient(URL, ANON, { cookies: { getAll: () => Array.from(jar.entries()).map(([n, v]) => ({ name: n, value: v })), setAll: (ts) => ts.forEach(({ name, value }) => jar.set(name, value)) } });
+  const { error } = await s.auth.signInWithPassword({ email, password: pw });
+  if (error) throw new Error(`signin: ${error.message}`);
+  return Array.from(jar.entries()).map(([k, v]) => `${k}=${v}`).join("; ");
+}
+async function req(method: string, path: string, cookie: string | null, body?: unknown) {
+  const h: Record<string, string> = {};
+  if (cookie) h["cookie"] = cookie;
+  if (body) h["content-type"] = "application/json";
+  const r = await fetch(`${BASE}${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  let j: unknown = null; try { j = JSON.parse(await r.text()); } catch {}
+  return { status: r.status, json: j };
+}
+
+async function main() {
+  console.log("=== Phase 5.2 Landlord API HTTP Integration Tests ===\n");
+  const ts = Date.now();
+  // Create 2 landlords + 1 non-landlord
+  const users: { email: string; pw: string; id: string }[] = [];
+  for (const n of ["llA", "llB", "nonll"]) {
+    const e = `${n}_${ts}@test.netlodge`;
+    const { data, error } = await admin.auth.admin.createUser({ email: e, password: "Test1234!", email_confirm: true });
+    if (error) { console.log(`FAIL create ${n}: ${error.message}`); process.exit(1); }
+    users.push({ email: e, pw: "Test1234!", id: data.user.id });
+  }
+  const [llA, llB, nonll] = users;
+  // Setup roles + profiles
+  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["landlord", "student"]);
+  const landlordRoleId = roles?.find((r) => r.name === "landlord")?.id;
+  const studentRoleId = roles?.find((r) => r.name === "student")?.id;
+  for (const u of users) {
+    const { data: p } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
+    if (p) {
+      await admin.from("profiles").update({ account_status: "active" }).eq("id", p.id);
+      await admin.from("user_roles").insert({ user_id: p.id, role_id: u === nonll ? studentRoleId : landlordRoleId, status: "active" });
+      if (u !== nonll) await admin.from("landlord_profiles").upsert({ user_id: p.id });
+    }
+  }
+  // Create a property for llB (so llA can't access it)
+  const { data: propB } = await admin.from("properties").insert({ name: "PropB", property_type: "hostel_block", status: "published" }).select().single();
+  const { data: llBProfile } = await admin.from("profiles").select("id").eq("auth_user_id", llB.id).single();
+  await admin.from("property_ownerships").insert({ property_id: propB?.id, landlord_user_id: llBProfile?.id });
+
+  const cA = await signIn(llA.email, llA.pw);
+  const cB = await signIn(llB.email, llB.pw);
+  const cN = await signIn(nonll.email, nonll.pw);
+
+  console.log("=== Auth & account status ===");
+  check("unauthenticated GET landlord/properties → 401", (await req("GET", "/api/v1/landlord/properties", null)).status === 401);
+  check("non-landlord GET landlord/properties → 403", (await req("GET", "/api/v1/landlord/properties", cN)).status === 403);
+  check("landlord A GET landlord/properties → 200", (await req("GET", "/api/v1/landlord/properties", cA)).status === 200);
+  check("landlord A GET landlord/overview → 200", (await req("GET", "/api/v1/landlord/overview", cA)).status === 200);
+  check("landlord A GET landlord/profile → 200", (await req("GET", "/api/v1/landlord/profile", cA)).status === 200);
+
+  console.log("\n=== Property CRUD ===");
+  // Create property
+  const rCreate = await req("POST", "/api/v1/landlord/properties", cA, { name: "PropA HTTP", property_type: "hostel_block", address: "123 Test St" });
+  check("landlord A POST property → 201", rCreate.status === 201, `got ${rCreate.status} ${JSON.stringify(rCreate.json).slice(0,200)}`);
+  const propAId = (rCreate.json as { data?: { id?: string } })?.data?.id;
+  check("property created with status=draft", (rCreate.json as { data?: { status?: string } })?.data?.status === "draft", `got ${(rCreate.json as { data?: { status?: string } })?.data?.status}`);
+  // GET own property
+  check("landlord A GET own property → 200", (await req("GET", `/api/v1/landlord/properties/${propAId}`, cA)).status === 200);
+  // GET llB's property → 404 (concealed)
+  check("landlord A GET llB's property → 404", (await req("GET", `/api/v1/landlord/properties/${propB?.id}`, cA)).status === 404);
+  // PATCH own property
+  check("landlord A PATCH own property → 200", (await req("PATCH", `/api/v1/landlord/properties/${propAId}`, cA, { name: "PropA Updated" })).status === 200);
+  // PATCH llB's property → 404
+  check("landlord A PATCH llB's property → 404", (await req("PATCH", `/api/v1/landlord/properties/${propB?.id}`, cA, { name: "hacked" })).status === 404);
+  // Mass assignment: try to set status=published directly
+  const rMassAssign = await req("PATCH", `/api/v1/landlord/properties/${propAId}`, cA, { status: "published" } as unknown as Record<string, unknown>);
+  check("mass-assign status=published rejected (not in allowlist)", rMassAssign.status === 400 || rMassAssign.status === 422, `got ${rMassAssign.status}`);
+
+  console.log("\n=== Unit CRUD ===");
+  // Create unit in own property
+  const rUnit = await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "Room1", unit_type: "single_room", capacity: 1, rent_kobo: 25000000 });
+  check("landlord A POST unit → 201", rUnit.status === 201, `got ${rUnit.status}`);
+  const unitId = (rUnit.json as { data?: { id?: string } })?.data?.id;
+  // GET units in own property
+  check("landlord A GET units → 200", (await req("GET", `/api/v1/landlord/properties/${propAId}/units`, cA)).status === 200);
+  // GET unit detail
+  check("landlord A GET unit detail → 200", (await req("GET", `/api/v1/landlord/properties/${propAId}/units/${unitId}`, cA)).status === 200);
+  // PATCH unit
+  check("landlord A PATCH unit → 200", (await req("PATCH", `/api/v1/landlord/properties/${propAId}/units/${unitId}`, cA, { rent_kobo: 30000000 })).status === 200);
+  // Create unit in llB's property → 404
+  check("landlord A POST unit in llB's property → 404", (await req("POST", `/api/v1/landlord/properties/${propB?.id}/units`, cA, { name: "hack", unit_type: "single_room", capacity: 1, rent_kobo: 100 })).status === 404);
+  // Invalid capacity
+  check("invalid capacity (0) → validation error", (await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "single_room", capacity: 0, rent_kobo: 100 })).status === 400 || (await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "single_room", capacity: 0, rent_kobo: 100 })).status === 422);
+  // Invalid unit type
+  check("invalid unit_type → validation error", (await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "mansion", capacity: 1, rent_kobo: 100 })).status === 400 || (await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "mansion", capacity: 1, rent_kobo: 100 })).status === 422);
+
+  console.log("\n=== Ownership integrity ===");
+  // Verify ownership was created
+  const { data: llAProf } = await admin.from("profiles").select("id").eq("auth_user_id", llA.id).single();
+  const { data: owns } = await admin.from("property_ownerships").select("landlord_user_id").eq("property_id", propAId);
+  check("ownership created for landlord A", owns?.length === 1 && owns[0].landlord_user_id === llAProf?.id, `got ${JSON.stringify(owns)}`);
+
+  // Cleanup
+  await admin.from("properties").delete().eq("id", propAId);
+  await admin.from("properties").delete().eq("id", propB?.id);
+  for (const u of users) await admin.auth.admin.deleteUser(u.id);
+
+  console.log(`\n==== LANDLORD HTTP RESULT: ${P} passed, ${F} failed ====`);
+  return F === 0;
+}
+
+main().then((ok) => process.exit(ok ? 0 : 1)).catch((e) => { console.error(e); process.exit(1); });

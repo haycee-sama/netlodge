@@ -1,0 +1,205 @@
+/**
+ * Phase 5.1 — Student API HTTP integration tests.
+ *
+ * Creates test users via the Supabase Auth admin API, sets up DB fixtures via
+ * the service-role client, signs each user in via the anon client, constructs
+ * the @supabase/ssr session cookie (base64url), starts the Next.js dev server,
+ * and exercises the Student API endpoints via real HTTP requests.
+ *
+ * Run: bun run scripts/tests/http-student-api.test.ts
+ */
+import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const SERVICE_KEY = process.env.SUPABASE_SECRET_KEY!;
+const API_BASE = "http://localhost:3001";
+
+const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+let PASS = 0, FAIL = 0;
+function check(label: string, cond: boolean, detail = "") {
+  if (cond) { PASS++; console.log(`  PASS  ${label}`); }
+  else { FAIL++; console.log(`  FAIL  ${label}  ${detail}`); }
+}
+
+/** Sign in via @supabase/ssr createServerClient with an in-memory cookie jar,
+ *  capturing the exact cookies the library sets (guarantees encoding match). */
+async function signIn(email: string, password: string): Promise<string> {
+  const jar = new Map<string, string>();
+  const supabase = createServerClient(SUPABASE_URL, ANON_KEY, {
+    cookies: {
+      getAll: () => Array.from(jar.entries()).map(([name, value]) => ({ name, value })),
+      setAll: (toSet) => toSet.forEach(({ name, value }) => jar.set(name, value)),
+    },
+  });
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(`sign in failed for ${email}: ${error.message}`);
+  return Array.from(jar.entries()).map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
+async function req(method: string, path: string, cookie: string | null, body?: unknown) {
+  const headers: Record<string, string> = {};
+  if (cookie) headers["cookie"] = cookie;
+  if (body) { headers["content-type"] = "application/json"; }
+  const r = await fetch(`${API_BASE}${path}`, {
+    method, headers, body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await r.text();
+  let json: unknown = null;
+  try { json = JSON.parse(text); } catch {}
+  return { status: r.status, json, text };
+}
+
+async function main() {
+  console.log("=== Phase 5.1 Student API HTTP integration tests ===\n");
+
+  // 1. Create test users via admin API
+  const ts = Date.now();
+  const users = [
+    { email: `studA_${ts}@test.netlodge`, password: "Test1234!", role: "student", name: "StudentA" },
+    { email: `studB_${ts}@test.netlodge`, password: "Test1234!", role: "student", name: "StudentB" },
+    { email: `multi_${ts}@test.netlodge`, password: "Test1234!", role: "student+landlord", name: "MultiRole" },
+    { email: `susp_${ts}@test.netlodge`, password: "Test1234!", role: "student(suspended)", name: "Suspended" },
+  ];
+  const created: { name: string; email: string; id: string; password: string }[] = [];
+  for (const u of users) {
+    const { data, error } = await admin.auth.admin.createUser({
+      email: u.email, password: u.password, email_confirm: true,
+    });
+    if (error) { console.log(`  create ${u.name} failed: ${error.message}`); continue; }
+    created.push({ name: u.name, email: u.email, id: data.user.id, password: u.password });
+  }
+  if (created.length < 4) { console.log("FAIL: could not create all test users"); process.exit(1); }
+
+  const [studA, studB, multi, susp] = created;
+
+  // 2. Set up DB fixtures via service-role client (bypasses RLS)
+  // Assign roles
+  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["student", "landlord"]);
+  const studentRoleId = roles?.find((r) => r.name === "student")?.id;
+  const landlordRoleId = roles?.find((r) => r.name === "landlord")?.id;
+
+  // Get profile IDs
+  const profiles: Record<string, string> = {};
+  for (const u of created) {
+    const { data } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
+    if (data) profiles[u.name] = data.id;
+  }
+
+  // Assign student role to all; landlord to multi
+  for (const [name, pid] of Object.entries(profiles)) {
+    await admin.from("user_roles").insert({ user_id: pid, role_id: studentRoleId, status: "active" });
+  }
+  await admin.from("user_roles").insert({ user_id: profiles["MultiRole"], role_id: landlordRoleId, status: "active" });
+
+  // Activate accounts
+  for (const pid of Object.values(profiles)) {
+    await admin.from("profiles").update({ account_status: "active" }).eq("id", pid);
+  }
+  // Suspend the suspended user
+  await admin.from("profiles").update({ account_status: "suspended" }).eq("id", profiles["Suspended"]);
+
+  // Create student_profiles
+  for (const [name, pid] of Object.entries(profiles)) {
+    await admin.from("student_profiles").upsert({ user_id: pid, department: "CS", faculty: "Engineering" });
+  }
+
+  // Create a property + ownership for StudentB (so StudentA can't access it)
+  const { data: prop } = await admin.from("properties").insert({ name: "TestProp HTTP", property_type: "hostel_block", status: "published" }).select().single();
+  if (prop) {
+    await admin.from("property_ownerships").insert({ property_id: prop.id, landlord_user_id: profiles["MultiRole"] });
+    // Create a unit
+    await admin.from("units").insert({ property_id: prop.id, name: "Room 1", unit_type: "single_room", rent_kobo: 25000000, status: "available" });
+  }
+
+  // 3. Sign in each user
+  const cookieA = await signIn(studA.email, studA.password);
+  const cookieB = await signIn(studB.email, studB.password);
+  const cookieMulti = await signIn(multi.email, multi.password);
+  const cookieSusp = await signIn(susp.email, susp.password);
+
+  // 4. Run HTTP tests
+  console.log("=== Unauthenticated ===");
+  const r0 = await req("GET", "/api/v1/student/profile", null);
+  check("unauthenticated GET profile → 401", r0.status === 401, `got ${r0.status}`);
+
+  console.log("\n=== Authenticated student ===");
+  const r1 = await req("GET", "/api/v1/student/profile", cookieA);
+  check("student GET profile → 200", r1.status === 200, `got ${r0.status} ${JSON.stringify(r1.json).slice(0,100)}`);
+  check("profile contains student's email", (r1.json as { data?: { profile?: { email?: string } } })?.data?.profile?.email?.toLowerCase() === studA.email.toLowerCase(), `expected ${studA.email}, got ${(r1.json as { data?: { profile?: { email?: string } } })?.data?.profile?.email}`);
+
+  const r2 = await req("GET", "/api/v1/student/overview", cookieA);
+  check("student GET overview → 200", r2.status === 200, `got ${r2.status}`);
+
+  const r3 = await req("GET", "/api/v1/student/account", cookieA);
+  check("student GET account → 200", r3.status === 200, `got ${r3.status}`);
+
+  console.log("\n=== Favourites ===");
+  const propId = prop?.id;
+  // POST favourite
+  const r4 = await req("POST", "/api/v1/student/favourites", cookieA, { property_id: propId });
+  check("student POST favourite → 201", r4.status === 201, `got ${r4.status} ${JSON.stringify(r4.json).slice(0,100)}`);
+  // Duplicate → 409
+  const r5 = await req("POST", "/api/v1/student/favourites", cookieA, { property_id: propId });
+  check("duplicate favourite → 409", r5.status === 409, `got ${r5.status}`);
+  // GET favourites
+  const r6 = await req("GET", "/api/v1/student/favourites", cookieA);
+  check("student GET favourites → 200", r6.status === 200, `got ${r6.status}`);
+  const favId = (r6.json as { data?: { id: string }[] })?.data?.[0]?.id;
+  // DELETE own favourite
+  const r7 = await req("DELETE", `/api/v1/student/favourites/${favId}`, cookieA);
+  check("student DELETE own favourite → 204", r7.status === 204, `got ${r7.status}`);
+  // DELETE non-existent → 404
+  const r8 = await req("DELETE", `/api/v1/student/favourites/00000000-0000-0000-0000-000000000000`, cookieA);
+  check("DELETE non-existent favourite → 404", r8.status === 404, `got ${r8.status}`);
+
+  console.log("\n=== Cross-user access (IDOR) ===");
+  // StudentB creates a favourite
+  const r9 = await req("POST", "/api/v1/student/favourites", cookieB, { property_id: propId });
+  const favBId = (r9.json as { id?: string })?.id;
+  // StudentA tries to delete StudentB's favourite → 404
+  if (favBId) {
+    const r10 = await req("DELETE", `/api/v1/student/favourites/${favBId}`, cookieA);
+    check("studentA DELETE studentB's favourite → 404", r10.status === 404, `got ${r10.status}`);
+  }
+
+  console.log("\n=== Suspended user ===");
+  const r11 = await req("GET", "/api/v1/student/profile", cookieSusp);
+  check("suspended GET profile → 403", r11.status === 403, `got ${r11.status}`);
+
+  console.log("\n=== Multi-role user ===");
+  const r12 = await req("GET", "/api/v1/student/profile", cookieMulti);
+  check("multi-role GET student profile → 200", r12.status === 200, `got ${r12.status}`);
+
+  console.log("\n=== Profile update (mass-assignment protection) ===");
+  const r13 = await req("PATCH", "/api/v1/student/profile", cookieA, { first_name: "UpdatedName" });
+  check("PATCH allowed field → 200", r13.status === 200, `got ${r13.status}`);
+  // Try to update privileged field (account_status) — must be rejected
+  const r14 = await req("PATCH", "/api/v1/student/profile", cookieA, { account_status: "active" } as unknown as Record<string, unknown>);
+  check("PATCH privileged field (account_status) → validation_failed", r14.status === 400 || r14.status === 422, `got ${r14.status}`);
+
+  console.log("\n=== Discover ===");
+  const r15 = await req("GET", "/api/v1/student/discover", cookieA);
+  check("student GET discover → 200", r15.status === 200, `got ${r15.status}`);
+
+  console.log("\n=== Invalid input ===");
+  const r16 = await req("POST", "/api/v1/student/favourites", cookieA, { property_id: "not-a-uuid" });
+  check("invalid UUID → 400/422", r16.status === 400 || r16.status === 422, `got ${r16.status}`);
+  const r17 = await req("POST", "/api/v1/student/favourites", cookieA, { property_id: "00000000-0000-0000-0000-000000000000" });
+  check("non-existent property → 404", r17.status === 404, `got ${r17.status}`);
+
+  // 5. Cleanup
+  if (propId) {
+    await admin.from("properties").delete().eq("id", propId); // cascade removes ownerships, units, favourites
+  }
+  for (const u of created) {
+    await admin.auth.admin.deleteUser(u.id);
+  }
+
+  console.log(`\n==== HTTP INTEGRATION RESULT: ${PASS} passed, ${FAIL} failed ====`);
+  return FAIL === 0;
+}
+
+main().then((ok) => process.exit(ok ? 0 : 1)).catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,86 @@
+"use client";
+import * as React from "react";
+import Link from "next/link";
+import { Loader2, AlertCircle, Briefcase, Building2, DoorOpen, Calendar, MessageSquare, Star, Bell, LifeBuoy, BadgeCheck } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/shared/page-components";
+
+interface Overview {
+  agent_profile: { verification_status: string | null; verified_at: string | null; professional_title: string | null; agency_name: string | null } | null;
+  assignments: { total: number; active: number; pending: number; expired: number; revoked: number };
+  assigned_properties: number;
+  assigned_units: number;
+  stats: { bookings: number; conversations_count: number; reviews_count: number; unread_notifications: number; support_tickets_count: number };
+}
+
+export default function AgentDashboardPage() {
+  const [data, setData] = React.useState<Overview | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/v1/agent/overview", { credentials: "include", headers: { Accept: "application/json" } });
+        const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
+        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
+        else setData(json?.data ?? null);
+      } catch { setError("Network error"); }
+      setLoading(false);
+    })();
+  }, []);
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader eyebrow="Dashboard" title="Agent dashboard" description="Your property assignments and activity overview." />
+      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : data ? (
+        <>
+          <Card>
+            <CardContent className="space-y-2 p-4">
+              <p className="text-sm font-semibold">Profile</p>
+              {data.agent_profile ? (
+                <>
+                  <p className="text-lg font-medium">{data.agent_profile.professional_title ?? "Agent"}</p>
+                  {data.agent_profile.agency_name ? <p className="text-sm text-muted-foreground">{data.agent_profile.agency_name}</p> : null}
+                  <Badge variant={data.agent_profile.verification_status === "approved" ? "default" : "secondary"}>
+                    KYC: {data.agent_profile.verification_status ?? "not started"}
+                  </Badge>
+                </>
+              ) : <Badge variant="outline">No agent profile yet</Badge>}
+            </CardContent>
+          </Card>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat icon={<Building2 className="h-4 w-4" />} label="Properties" value={data.assigned_properties} href="/agent/properties" />
+            <Stat icon={<DoorOpen className="h-4 w-4" />} label="Units" value={data.assigned_units} />
+            <Stat icon={<Briefcase className="h-4 w-4" />} label="Active assignments" value={data.assignments.active} href="/agent/assignments" />
+            <Stat icon={<Calendar className="h-4 w-4" />} label="Bookings" value={data.stats.bookings} href="/agent/bookings" />
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat icon={<MessageSquare className="h-4 w-4" />} label="Messages" value={data.stats.conversations_count} href="/agent/messages" />
+            <Stat icon={<Star className="h-4 w-4" />} label="Reviews" value={data.stats.reviews_count} />
+            <Stat icon={<Bell className="h-4 w-4" />} label="Notifications" value={data.stats.unread_notifications} />
+            <Stat icon={<LifeBuoy className="h-4 w-4" />} label="Support" value={data.stats.support_tickets_count} href="/agent/support" />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            <QuickLink href="/agent/assignments" icon={<Briefcase className="h-4 w-4" />} label="Assignments" />
+            <QuickLink href="/agent/properties" icon={<Building2 className="h-4 w-4" />} label="Properties" />
+            <QuickLink href="/agent/messages" icon={<MessageSquare className="h-4 w-4" />} label="Messages" />
+            <QuickLink href="/agent/support" icon={<LifeBuoy className="h-4 w-4" />} label="Support" />
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+function Stat({ icon, label, value, href }: { icon: React.ReactNode; label: string; value: number; href?: string }) {
+  const c = <Card><CardContent className="p-3 space-y-1"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="text-xl font-bold">{value}</p></CardContent></Card>;
+  return href ? <Link href={href}>{c}</Link> : c;
+}
+function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
+  return <Link href={href}><Card className="transition-colors hover:bg-muted/40"><CardContent className="flex items-center gap-2 p-3 text-sm font-medium">{icon} {label}</CardContent></Card></Link>;
+}

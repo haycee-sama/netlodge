@@ -1,0 +1,27 @@
+/** GET /api/v1/referrer/finance/overview — referrer earnings overview. */
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { withErrorHandling, ok } from "@/lib/api/response";
+import { requirePermission } from "@/lib/auth/authorization";
+import { createTypedClient } from "@/lib/supabase/typed-server";
+
+export const dynamic = "force-dynamic";
+
+export function GET() {
+  return withErrorHandling(async () => {
+    const { profileId } = await requirePermission("referrer.finance.read_own");
+    const rl = await enforceRateLimit(`${profileId}:referrer:finance:overview`, "read"); if (rl) return rl;
+    const supabase = await createTypedClient();
+    const { data, error } = await supabase.rpc("get_user_balance", {
+      p_user_id: profileId, p_party_type: "referrer",
+    });
+    if (error) return ok({ gross_allocated_kobo: 0, pending_payout_kobo: 0, approved_payout_kobo: 0, paid_kobo: 0, available_kobo: 0 });
+    const row = Array.isArray(data) ? data[0] : data;
+    return ok({
+      gross_allocated_kobo: Number(row?.gross_allocated_kobo ?? 0),
+      pending_payout_kobo: Number(row?.pending_payout_kobo ?? 0),
+      approved_payout_kobo: Number(row?.approved_payout_kobo ?? 0),
+      paid_kobo: Number(row?.paid_kobo ?? 0),
+      available_kobo: Number(row?.available_kobo ?? 0),
+    });
+  });
+}

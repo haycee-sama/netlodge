@@ -1,0 +1,298 @@
+/**
+ * POST /api/webhooks/paystack — Paystack webhook handler.
+ * ===========================================================================
+ * Phase 7 §8. This is the ONLY path that can transition a booking to
+ * 'confirmed'. The flow:
+ *
+ *   1. Read the raw request body (NOT parsed JSON — needed for signature).
+ *   2. Verify the Paystack signature (HMAC-SHA512, timing-safe comparison).
+ *   3. Parse the verified payload.
+ *   4. Validate the event type (only process 'charge.success' and 'charge.failed').
+ *   5. Look up the payment_attempt by reference.
+ *   6. Record the webhook event (idempotent — unique on (event_type, reference)).
+ *   7. For 'charge.success':
+ *      a. Call Paystack verifyTransaction to independently verify the payment.
+ *      b. Call process_verified_payment RPC with the verified provider data.
+ *         The RPC verifies amount, currency, booking ownership, hold validity,
+ *         and unit availability inside a single transaction. It transitions
+ *         the booking to 'confirmed' only if all checks pass.
+ *   8. For 'charge.failed':
+ *      a. Call record_payment_failure RPC.
+ *   9. Return 200 OK (Paystack expects 200 to stop retrying).
+ *
+ * Security:
+ *   - The signature is verified using timing-safe comparison.
+ *   - The webhook payload is NEVER trusted — we re-verify the transaction
+ *     against Paystack's server-side verify endpoint.
+ *   - The amount is verified against the immutable booking_cost_breakdowns
+ *     snapshot inside the process_verified_payment RPC.
+ *   - Idempotency: webhook_events has UNIQUE(event_type, reference). Duplicate
+ *     deliveries are recorded as 'duplicate' and not re-processed.
+ *   - The process_verified_payment RPC is granted to service_role ONLY — no
+ *     student/landlord/agent can call it.
+ */
+import { verifyTransaction, verifyWebhookSignature } from "@/lib/paystack/server";
+import { serviceClient } from "@/lib/api/service-client";
+import { NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  // 1. Read the raw body.
+  const rawBody = await request.text();
+
+  // 2. Get the signature header.
+  const signature = request.headers.get("x-paystack-signature") || "";
+  if (!signature) {
+    // No signature — reject. But return 200 so Paystack doesn't retry
+    // (a malicious actor without the secret can't forge a valid signature,
+    // and we don't want Paystack to keep retrying invalid deliveries).
+    return NextResponse.json({ status: "ignored", reason: "no signature" }, { status: 200 });
+  }
+
+  // 3. Verify the signature using the Paystack secret key.
+  const secret = process.env.PAYSTACK_SECRET_KEY || "";
+  if (!secret) {
+    return NextResponse.json({ status: "error", reason: "server misconfigured" }, { status: 500 });
+  }
+
+  const signatureValid = verifyWebhookSignature(rawBody, signature, secret);
+  if (!signatureValid) {
+    return NextResponse.json({ status: "ignored", reason: "invalid signature" }, { status: 200 });
+  }
+
+  // 4. Parse the verified payload.
+  let payload: any;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ status: "ignored", reason: "invalid JSON" }, { status: 200 });
+  }
+
+  const eventType: string = payload?.event || "";
+  const txRef: string = payload?.data?.reference || "";
+
+  if (!eventType || !txRef) {
+    return NextResponse.json({ status: "ignored", reason: "missing fields" }, { status: 200 });
+  }
+
+  const svc = serviceClient();
+
+  // 5. Record the webhook event (idempotent).
+  //    If a row with the same (event_type, reference) already exists, this
+  //    insert will fail with a unique violation — we catch it and treat the
+  //    delivery as a duplicate.
+  let webhookId: string = "";
+  let isDuplicate = false;
+  try {
+    const { data: wh, error: whErr } = await svc.from("webhook_events").insert({
+      event_type: eventType,
+      reference: txRef,
+      raw_payload: payload,
+      signature_valid: true,
+    }).select("id").single();
+    if (whErr) {
+      if (whErr.code === "23505") {
+        // Unique violation — duplicate delivery.
+        isDuplicate = true;
+      } else {
+        throw whErr;
+      }
+    } else {
+      webhookId = wh.id;
+    }
+  } catch (e: any) {
+    // If it's a unique violation, treat as duplicate.
+    if (e?.code === "23505" || /duplicate/i.test(e?.message || "")) {
+      isDuplicate = true;
+    } else {
+      console.error("webhook insert error:", e?.message);
+      return NextResponse.json({ status: "error" }, { status: 500 });
+    }
+  }
+
+  if (isDuplicate) {
+    // Mark the existing webhook event as duplicate delivery.
+    await svc.from("webhook_events")
+      .update({ processing_result: "duplicate" })
+      .eq("event_type", eventType)
+      .eq("reference", txRef);
+    return NextResponse.json({ status: "duplicate" }, { status: 200 });
+  }
+
+  // 6. Look up the payment attempt by reference.
+  const { data: attempt } = await svc.from("payment_attempts")
+    .select("id, booking_id, status, amount_kobo")
+    .eq("reference", txRef)
+    .maybeSingle();
+
+  if (!attempt) {
+    // Unknown reference — record + flag for reconciliation.
+    await svc.from("webhook_events")
+      .update({ processing_result: "rejected", processed_at: new Date().toISOString() })
+      .eq("id", webhookId);
+    await svc.from("audit_logs").insert({
+      action: "payment.mismatch",
+      actor_user_id: null,
+      resource_type: "webhook_event",
+      resource_id: webhookId,
+      severity: "warning",
+      new_value: { reference: txRef, reason: "unknown reference" },
+    });
+    return NextResponse.json({ status: "unknown_reference" }, { status: 200 });
+  }
+
+  // Link the webhook event to the payment attempt.
+  await svc.from("webhook_events")
+    .update({ payment_attempt_id: attempt.id })
+    .eq("id", webhookId);
+
+  // 7. Process the event.
+  if (eventType === "charge.success") {
+    // If the attempt is already 'success', no-op (idempotency).
+    if (attempt.status === "success") {
+      await svc.from("webhook_events")
+        .update({ processing_result: "success", processed_at: new Date().toISOString() })
+        .eq("id", webhookId);
+      return NextResponse.json({ status: "ok" }, { status: 200 });
+    }
+
+    // a. Independently verify the transaction with Paystack.
+    const verifyResult = await verifyTransaction(txRef);
+    if (!verifyResult.success || !verifyResult.data) {
+      // Provider verification failed — record + flag.
+      await svc.from("webhook_events")
+        .update({ processing_result: "error", processed_at: new Date().toISOString() })
+        .eq("id", webhookId);
+      await svc.from("audit_logs").insert({
+        action: "payment.mismatch",
+        actor_user_id: null,
+        resource_type: "payment_attempt",
+        resource_id: attempt.id,
+        severity: "critical",
+        new_value: { reference: txRef, reason: "provider verification failed", error: verifyResult.error },
+      });
+      return NextResponse.json({ status: "verification_failed" }, { status: 200 });
+    }
+
+    // b. Check provider status.
+    if (verifyResult.data.status !== "success") {
+      // Not actually successful — treat as failure.
+      await svc.rpc("record_payment_failure", {
+        p_attempt_id: attempt.id,
+        p_failure_reason: `Provider status: ${verifyResult.data.status}`,
+        p_provider_data: {
+          amount: verifyResult.data.amount,
+          currency: verifyResult.data.currency,
+          status: verifyResult.data.status,
+          reference: verifyResult.data.reference,
+          gateway_response: verifyResult.data.gateway_response,
+        } as any,
+      });
+      await svc.from("webhook_events")
+        .update({ processing_result: "failed", processed_at: new Date().toISOString() })
+        .eq("id", webhookId);
+      return NextResponse.json({ status: "failed" }, { status: 200 });
+    }
+
+    // c. Call process_verified_payment RPC — the ONLY path to 'confirmed'.
+    //    §5: Use requested_amount ONLY (not amount which includes fees).
+    //    If requested_amount is missing/null/0, fail closed — do NOT confirm.
+    const requestedAmount = verifyResult.data.requested_amount;
+    if (!requestedAmount || typeof requestedAmount !== 'number' || requestedAmount <= 0) {
+      await svc.rpc("record_payment_failure", {
+        p_attempt_id: attempt.id,
+        p_failure_reason: "Paystack verify response missing valid requested_amount",
+        p_provider_data: {
+          amount: verifyResult.data.amount,
+          currency: verifyResult.data.currency,
+          status: verifyResult.data.status,
+          reference: verifyResult.data.reference,
+          requested_amount: requestedAmount ?? null,
+        } as any,
+      });
+      await svc.from("webhook_events")
+        .update({ processing_result: "error", processed_at: new Date().toISOString() })
+        .eq("id", webhookId);
+      await svc.from("audit_logs").insert({
+        action: "payment.mismatch", actor_user_id: null,
+        resource_type: "payment_attempt", resource_id: attempt.id, severity: "critical",
+        new_value: { reference: txRef, reason: "missing requested_amount", requested_amount: requestedAmount ?? null },
+      });
+      return NextResponse.json({ status: "amount_verification_failed" }, { status: 200 });
+    }
+
+    const providerData = {
+      amount: requestedAmount,
+      currency: verifyResult.data.currency,
+      status: verifyResult.data.status,
+      reference: verifyResult.data.reference,
+      gateway_response: verifyResult.data.gateway_response,
+      paid_at: verifyResult.data.paid_at,
+      channel: verifyResult.data.channel,
+      fees: verifyResult.data.fees,
+      total_charged: verifyResult.data.amount,
+    };
+
+    const { error: procErr } = await svc.rpc("process_verified_payment", {
+      p_attempt_id: attempt.id,
+      p_provider_data: providerData as any,
+    });
+
+    if (procErr) {
+      await svc.from("webhook_events")
+        .update({ processing_result: "error", processed_at: new Date().toISOString() })
+        .eq("id", webhookId);
+      await svc.from("audit_logs").insert({
+        action: "payment.failed",
+        actor_user_id: null,
+        resource_type: "payment_attempt",
+        resource_id: attempt.id,
+        severity: "critical",
+        new_value: { reference: txRef, reason: procErr.message },
+      });
+      return NextResponse.json({ status: "error" }, { status: 200 });
+    }
+
+    await svc.from("webhook_events")
+      .update({ processing_result: "success", processed_at: new Date().toISOString() })
+      .eq("id", webhookId);
+
+    // d. Send a notification (best-effort — don't fail the webhook if it errors).
+    try {
+      const { notify } = await import("@/lib/notifications/notify");
+      const { data: bookingRow } = await svc.from("bookings").select("student_id").eq("id", attempt.booking_id).maybeSingle();
+      if (bookingRow?.student_id) {
+        await notify({
+          user_id: bookingRow.student_id,
+          type: "payment_success" as any,
+          title: "Payment successful",
+          message: `Your payment of ₦${Number(attempt.amount_kobo) / 100} for booking ${attempt.booking_id} has been confirmed.`,
+          metadata: { booking_id: attempt.booking_id, reference: txRef },
+        } as any);
+      }
+    } catch {
+      // Notification failure is non-critical.
+    }
+
+    return NextResponse.json({ status: "ok" }, { status: 200 });
+  }
+
+  if (eventType === "charge.failed") {
+    await svc.rpc("record_payment_failure", {
+      p_attempt_id: attempt.id,
+      p_failure_reason: "Paystack reported charge.failed",
+      p_provider_data: payload?.data as any,
+    });
+    await svc.from("webhook_events")
+      .update({ processing_result: "failed", processed_at: new Date().toISOString() })
+      .eq("id", webhookId);
+    return NextResponse.json({ status: "failed" }, { status: 200 });
+  }
+
+  // Unhandled event type — acknowledge so Paystack doesn't retry.
+  await svc.from("webhook_events")
+    .update({ processing_result: "ignored", processed_at: new Date().toISOString() })
+    .eq("id", webhookId);
+  return NextResponse.json({ status: "ignored" }, { status: 200 });
+}

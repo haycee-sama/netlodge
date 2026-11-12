@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -e
+cd /home/z/my-project/netlodge
+set -a; source .env.local; set +a
+npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
+NEXT_PID=$!
+trap "kill $NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
+echo "waiting for server..."
+for i in $(seq 1 30); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/api/v1/me 2>/dev/null || echo 000)
+  if [ "$code" != "000" ]; then echo "server ready after ${i}s"; break; fi
+  sleep 1
+done
+echo "=== role-management HTTP test ==="
+npx tsx ./scripts/tests/http-role-mgmt.test.ts

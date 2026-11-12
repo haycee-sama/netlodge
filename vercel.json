@@ -1,0 +1,40 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/reconciliation",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/retention",
+      "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/cron/process-deletions",
+      "schedule": "30 5 * * *"
+    },
+    {
+      "path": "/api/cron/saved-searches",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/process-agent-commissions",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron/security-drift",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/notification-worker",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/config-activate",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/cron/risk-scan",
+      "schedule": "0 11 * * *"
+    }
+  ]
+}

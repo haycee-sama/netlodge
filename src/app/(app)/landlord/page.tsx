@@ -1,0 +1,141 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Loader2, AlertCircle, Building2, Calendar, MessageSquare, Star, Bell, Banknote, LifeBuoy, Users } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/shared/page-components";
+
+interface Overview {
+  properties: { total: number; published: number; draft: number; pending_verification: number; unpublished: number };
+  units: number;
+  verification: { verification_status: string | null; verified_at: string | null; payouts_enabled: boolean | null } | null;
+  stats: {
+    bookings: { total: number; active: number; completed: number; pending: number };
+    conversations_count: number;
+    reviews_count: number;
+    pending_payouts: number;
+    unread_notifications: number;
+    support_tickets_count: number;
+    active_agents: number;
+    available_balance_kobo: number;
+  };
+  recent_bookings: { id: string; reference: string; status: string; check_in_date: string }[];
+}
+
+function koboToNaira(k: number) { return (k / 100).toLocaleString("en-NG", { style: "currency", currency: "NGN" }); }
+function statusBadge(s: string) {
+  const v = s === "confirmed" ? "default" : s === "cancelled" ? "destructive" : s === "completed" || s === "checked_out" ? "outline" : "secondary";
+  return <Badge variant={v as "default" | "secondary" | "outline" | "destructive"}>{s.replace(/_/g, " ")}</Badge>;
+}
+
+export default function LandlordDashboardPage() {
+  const [data, setData] = React.useState<Overview | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/v1/landlord/overview", { credentials: "include", headers: { Accept: "application/json" } });
+        const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
+        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
+        else setData(json?.data ?? null);
+      } catch { setError("Network error"); }
+      setLoading(false);
+    })();
+  }, []);
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader eyebrow="Dashboard" title="Landlord dashboard" description="Your property portfolio overview." />
+
+      {error ? (
+        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+      ) : data ? (
+        <>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card>
+              <CardContent className="space-y-2 p-4">
+                <p className="text-sm font-semibold">Verification status</p>
+                {data.verification ? (
+                  <>
+                    <Badge variant={data.verification.verification_status === "approved" ? "default" : "secondary"}>
+                      {data.verification.verification_status ?? "not started"}
+                    </Badge>
+                    {data.verification.payouts_enabled ? <Badge variant="default">Payouts enabled</Badge> : <Badge variant="outline">Payouts disabled</Badge>}
+                  </>
+                ) : <Badge variant="outline">Not started</Badge>}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-sm font-semibold">Available balance</p>
+                <p className="text-2xl font-bold">{koboToNaira(data.stats.available_balance_kobo)}</p>
+                {data.stats.pending_payouts > 0 ? <p className="text-xs text-muted-foreground">{data.stats.pending_payouts} pending payout request(s)</p> : null}
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            <StatCard icon={<Building2 className="h-4 w-4" aria-hidden />} label="Properties" value={data.properties.total} sub={`${data.properties.published} published`} href="/landlord/properties" />
+            <StatCard icon={<Building2 className="h-4 w-4" aria-hidden />} label="Units" value={data.units} />
+            <StatCard icon={<Calendar className="h-4 w-4" aria-hidden />} label="Bookings" value={data.stats.bookings.total} sub={`${data.stats.bookings.active} active`} />
+            <StatCard icon={<Users className="h-4 w-4" aria-hidden />} label="Agents" value={data.stats.active_agents} />
+            <StatCard icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" value={data.stats.conversations_count} href="/landlord/messages" />
+            <StatCard icon={<Star className="h-4 w-4" aria-hidden />} label="Reviews" value={data.stats.reviews_count} href="/landlord/reviews" />
+            <StatCard icon={<Bell className="h-4 w-4" aria-hidden />} label="Notifications" value={data.stats.unread_notifications} />
+            <StatCard icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" value={data.stats.support_tickets_count} href="/landlord/support" />
+          </div>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Recent bookings</h2>
+              <Button asChild variant="ghost" size="sm"><Link href="/landlord/bookings">View all</Link></Button>
+            </div>
+            {data.recent_bookings.length === 0 ? (
+              <Card><CardContent className="p-4 text-center text-sm text-muted-foreground">No bookings yet.</CardContent></Card>
+            ) : (
+              <div className="space-y-2">
+                {data.recent_bookings.slice(0, 5).map(b => (
+                  <Card key={b.id}>
+                    <CardContent className="flex items-center justify-between p-3">
+                      <div><p className="text-sm font-medium">{b.reference}</p><p className="text-xs text-muted-foreground">{b.check_in_date}</p></div>
+                      {statusBadge(b.status)}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+            <QuickLink href="/landlord/properties" icon={<Building2 className="h-4 w-4" aria-hidden />} label="Properties" />
+            <QuickLink href="/landlord/bookings" icon={<Calendar className="h-4 w-4" aria-hidden />} label="Bookings" />
+            <QuickLink href="/landlord/messages" icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" />
+            <QuickLink href="/landlord/support" icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" />
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function StatCard({ icon, label, value, sub, href }: { icon: React.ReactNode; label: string; value: number; sub?: string; href?: string }) {
+  const content = (
+    <Card><CardContent className="p-3 space-y-1">
+      <div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div>
+      <p className="text-xl font-bold">{value}</p>
+      {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
+    </CardContent></Card>
+  );
+  return href ? <Link href={href}>{content}</Link> : content;
+}
+
+function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
+  return <Link href={href}><Card className="transition-colors hover:bg-muted/40"><CardContent className="flex items-center gap-2 p-3 text-sm font-medium">{icon} {label}</CardContent></Card></Link>;
+}
