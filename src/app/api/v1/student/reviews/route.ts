@@ -24,10 +24,6 @@ const reviewSchema = z.object({
   property_id: uuidSchema, booking_id: uuidSchema,
   rating: z.number().int().min(1).max(5),
   title: z.string().max(200).optional(), body: z.string().max(5000).optional(),
-  image_paths: z.array(z.object({
-    storage_path: z.string().min(1).max(500),
-    cloudinary_public_id: z.string().optional(),
-  })).max(5).optional(),
 }).strict();
 
 export async function POST(request: Request) {
@@ -39,7 +35,7 @@ export async function POST(request: Request) {
     const p = reviewSchema.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
     const supabase = await createTypedClient();
-    const { data: reviewId, error } = await supabase.rpc("submit_review", {
+    const { data, error } = await supabase.rpc("submit_review", {
       p_property_id: p.data.property_id, p_booking_id: p.data.booking_id,
       p_rating: p.data.rating, p_title: p.data.title ?? undefined, p_body: p.data.body ?? undefined,
     });
@@ -52,22 +48,6 @@ export async function POST(request: Request) {
       if (/rating must be/i.test(m)) return fail("validation_failed", "Rating must be 1-5");
       return fail("internal_error", "Could not submit review");
     }
-
-    // Phase 3: register review images if provided
-    if (p.data.image_paths && p.data.image_paths.length > 0 && reviewId) {
-      const svc = (await import("@/lib/api/service-client")).serviceClient();
-      for (let i = 0; i < p.data.image_paths.length; i++) {
-        const img = p.data.image_paths[i];
-        await (svc as any).from("review_images").insert({
-          review_id: reviewId,
-          storage_path: img.storage_path,
-          cloudinary_public_id: img.cloudinary_public_id ?? null,
-          display_order: i,
-          uploaded_by: profileId,
-        });
-      }
-    }
-
-    return ok({ review_id: reviewId });
+    return ok({ review_id: data });
   });
 }
