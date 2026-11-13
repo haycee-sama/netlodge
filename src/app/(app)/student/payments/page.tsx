@@ -102,6 +102,47 @@ export default function StudentPaymentsPage() {
           </div>
         </>
       )}
+
+      {/* Refund requests */}
+      <RefundRequests />
+    </div>
+  );
+}
+
+function RefundRequests() {
+  const [refunds, setRefunds] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    fetch("/api/v1/student/refunds", { credentials: "include" })
+      .then(r => r.json())
+      .then(d => { setRefunds(d.data ?? []); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading || refunds.length === 0) return null;
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-lg font-semibold">Refund requests</h2>
+      {refunds.map((r: any) => (
+        <Card key={r.id}>
+          <CardContent className="flex items-center justify-between gap-3 p-4">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">{r.reference}</span>
+                <Badge variant={r.status === "resolved" || r.status === "closed" ? "default" : "secondary"}>
+                  {r.status.replace(/_/g, " ")}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">{r.subject}</p>
+              {r.booking_reference && <p className="text-xs text-muted-foreground">Booking: {r.booking_reference}</p>}
+              <p className="text-xs text-muted-foreground">Submitted {new Date(r.created_at).toLocaleDateString()}</p>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }
