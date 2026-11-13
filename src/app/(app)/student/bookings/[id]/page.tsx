@@ -223,7 +223,14 @@ export default function BookingDetailPage() {
                   <div key={p.id} className="rounded-lg border border-border p-3 space-y-1 text-sm">
                     <div className="flex items-center justify-between">
                       <span className="font-medium">{p.reference}</span>
-                      <Badge variant={p.status === "success" ? "default" : p.status === "failed" ? "destructive" : "secondary"}>{p.status}</Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={p.status === "success" ? "default" : p.status === "failed" ? "destructive" : "secondary"}>{p.status}</Badge>
+                        {p.status === "failed" && booking.status === "pending_payment" && (
+                          <Button size="sm" variant="outline" onClick={() => initiatePayment()} disabled={actionLoading}>
+                            Retry payment
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <p className="text-xs text-muted-foreground">Amount: {formatNgn(p.amount_kobo)} · {new Date(p.created_at).toLocaleString()}</p>
                     {p.reconciliation_status && p.reconciliation_status !== "ok" && (
