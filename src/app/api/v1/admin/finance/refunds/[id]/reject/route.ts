@@ -1,9 +1,7 @@
 /**
  * POST /api/v1/admin/finance/refunds/[id]/reject — reject a refund request.
  *
- * Maker-checker pattern: fetches the refund's requester and rejects if the
- * rejecter is the same person (prevents self-rejection). Requires a reason
- * and writes an audit event.
+ * Maker-checker pattern: prevents self-rejection. Requires a reason.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
@@ -29,18 +27,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const p = rejectSchema.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
 
-    const svc = serviceClient();
+    const svc = serviceClient() as any;
 
-    const { data: refund, error: fetchErr } = await svc
+    const { data: refund } = await svc
       .from("refunds")
       .select("status, requested_by")
       .eq("id", parsed.data)
       .maybeSingle();
 
-    if (fetchErr || !refund) return fail("not_found", "Refund not found");
+    if (!refund) return fail("not_found", "Refund not found");
     if (refund.status !== "pending") return fail("conflict", "Refund is not pending");
 
-    // Maker-checker: prevent self-rejection
     if (refund.requested_by && refund.requested_by === profileId) {
       return fail("unauthorized", "Cannot reject your own refund request");
     }

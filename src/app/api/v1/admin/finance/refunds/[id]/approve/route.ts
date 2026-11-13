@@ -3,7 +3,7 @@
  *
  * Maker-checker pattern: fetches the refund's requester and rejects if the
  * approver is the same person (prevents self-approval). Also requires a
- * reason and writes an audit event inside the same logical operation.
+ * reason and writes an audit event.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
@@ -29,16 +29,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const p = approveSchema.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
 
-    const svc = serviceClient();
+    const svc = serviceClient() as any;
 
     // Fetch refund with requester identity for self-approval check
-    const { data: refund, error: fetchErr } = await svc
+    const { data: refund } = await svc
       .from("refunds")
       .select("status, booking_id, requested_by")
       .eq("id", parsed.data)
       .maybeSingle();
 
-    if (fetchErr || !refund) return fail("not_found", "Refund not found");
+    if (!refund) return fail("not_found", "Refund not found");
     if (refund.status !== "pending") return fail("conflict", "Refund is not pending");
 
     // Maker-checker: prevent self-approval
@@ -55,11 +55,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         decision_reason: p.data.reason,
       })
       .eq("id", parsed.data)
-      .eq("status", "pending"); // belt-and-braces
+      .eq("status", "pending");
 
     if (updateErr) return fail("internal_error", "Could not approve refund");
 
-    // Audit the decision
     await svc.rpc("log_audit_event", {
       p_action: "refund.approved",
       p_resource_type: "refund",
