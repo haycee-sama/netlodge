@@ -77,6 +77,33 @@ export const BUCKET_CONFIG: Record<string, BucketConfig> = {
     allowedMimeTypes: ["image/jpeg", "image/png", "application/pdf", "image/webp", "text/plain"],
     resourceType: "auto",
   },
+  // Migration 0070 — review images are public (visible on published reviews).
+  // Stored as Cloudinary public_id in review_images.cloudinary_public_id.
+  "review-images": {
+    folderPrefix: "netlodge/review-images",
+    publicRead: true,
+    maxSizeBytes: 5 * 1024 * 1024,
+    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+    resourceType: "image",
+  },
+  // Migration 0070 — message attachments are private (only conversation
+  // participants may retrieve). Stored as Cloudinary public_id (authenticated
+  // access mode) in message_attachments.storage_path.
+  "message-attachments": {
+    folderPrefix: "netlodge/message-attachments",
+    publicRead: false,
+    maxSizeBytes: 10 * 1024 * 1024,
+    allowedMimeTypes: [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "application/pdf",
+      "text/plain",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ],
+    resourceType: "auto",
+  },
 };
 
 export function validateFile(bucket: string, file: { size: number; type: string }): string | null {
@@ -102,6 +129,8 @@ export function generatePublicId(bucket: string, userId: string, fileName: strin
   else if (bucket === "verification-evidence") { parts.push(userId); if (contextId) parts.push(contextId); }
   else if (bucket === "property-images" && contextId) parts.push(contextId);
   else if (bucket === "room-photos" && contextId) parts.push(contextId);
+  else if (bucket === "review-images") parts.push(userId);
+  else if (bucket === "message-attachments") { parts.push(userId); if (contextId) parts.push(contextId); }
   else parts.push(userId);
 
   parts.push(`${timestamp}-${random}-${safeName}`);
@@ -268,10 +297,11 @@ export interface SignedUploadParams {
 export function generateSignedUploadParams(
   folder: string,
   publicId: string,
-  options: { allowedFormats?: string[]; maxBytes?: number } = {},
+  options: { allowedFormats?: string[]; maxBytes?: number; resourceType?: "image" | "raw" | "auto" } = {},
 ): SignedUploadParams {
   const timestamp = Math.floor(Date.now() / 1000);
   const expiresIn = 600; // 10 minutes
+  const resourceType = options.resourceType ?? "image";
 
   const paramsToSign: Record<string, string> = {
     timestamp: String(timestamp),
@@ -286,8 +316,14 @@ export function generateSignedUploadParams(
     process.env.CLOUDINARY_API_SECRET ?? "",
   );
 
+  // Cloudinary's upload endpoint is namespaced by resource type:
+  //   /image/upload for images, /raw/upload for non-images (PDFs, docs, text),
+  //   /auto/upload lets Cloudinary pick (used for mixed-content buckets like
+  //   ticket-attachments and message-attachments).
+  const endpoint = resourceType === "image" ? "image" : resourceType === "raw" ? "raw" : "auto";
+
   return {
-    upload_url: `https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload`,
+    upload_url: `https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/${endpoint}/upload`,
     api_key: process.env.CLOUDINARY_API_KEY ?? "",
     timestamp,
     public_id: publicId,
@@ -318,13 +354,16 @@ export interface CloudinaryAssetInfo {
  * Verify a Cloudinary asset exists and retrieve its metadata via the Admin API.
  * Used by the register endpoint to confirm an upload actually succeeded.
  */
-export async function verifyCloudinaryAsset(publicId: string): Promise<{
+export async function verifyCloudinaryAsset(
+  publicId: string,
+  resourceType: "image" | "raw" = "image",
+): Promise<{
   data: CloudinaryAssetInfo | null;
   error: string | null;
 }> {
   try {
     const result = await cloudinary.api.resource(publicId, {
-      resource_type: "image",
+      resource_type: resourceType,
     });
     return {
       data: {
