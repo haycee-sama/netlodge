@@ -386,10 +386,14 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
       return [{ items: [
         { href: "/agent", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.agent.dashboard" },
         { href: "/agent/assignments", label: "Assignments", icon: "Briefcase", tKey: "nav.agent.assignments" },
+        { href: "/agent/properties", label: "Properties", icon: "Building2", tKey: "nav.agent.properties" },
         { href: "/agent/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.agent.bookings" },
         { href: "/agent/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.agent.messages" },
+        { href: "/agent/verification", label: "Verification", icon: "BadgeCheck", tKey: "nav.agent.verification" },
         { href: "/agent/support", label: "Support", icon: "LifeBuoy", tKey: "nav.agent.support" },
+        { href: "/agent/notifications", label: "Notifications", icon: "Bell", tKey: "nav.agent.notifications" },
         { href: "/agent/profile", label: "Profile", icon: "User", tKey: "nav.agent.profile" },
+        { href: "/agent/settings", label: "Settings", icon: "Settings", tKey: "nav.agent.settings" },
       ]}];
     case "verification_officer":
       return [

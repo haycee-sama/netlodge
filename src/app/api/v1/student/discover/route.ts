@@ -28,8 +28,8 @@ const discoverQuerySchema = z.object({
  *  available-unit count. Private ownership/agent/verification info excluded. */
 export function GET(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requireAccountActive();
-    const rl = await enforceRateLimit(`${profileId}:student:discover:get`, "read"); if (rl) return rl;
+    await requireAccountActive();
+    const { profileId } = await requireAccountActive(); const rl = await enforceRateLimit(`${profileId}:student:discover:get`, "read"); if (rl) return rl;
     const parsed = discoverQuerySchema.safeParse(
       Object.fromEntries(new URL(request.url).searchParams),
     );

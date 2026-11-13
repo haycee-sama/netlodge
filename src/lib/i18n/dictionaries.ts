@@ -96,6 +96,7 @@ export type TranslationKey =
   | "nav.agent.enquiries"
   | "nav.agent.notifications"
   | "nav.agent.profile"
+  | "nav.agent.verification"
   | "nav.agent.bookings"
   | "nav.agent.messages"
   | "nav.agent.support"
@@ -1719,6 +1720,7 @@ const en: Translations = {
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
   "nav.agent.profile": "Profile",
+  "nav.agent.verification": "Verification",
   "nav.agent.bookings": "Bookings",
   "nav.agent.messages": "Messages",
   "nav.agent.support": "Support",
@@ -2657,6 +2659,7 @@ const ig: Translations = {
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
   "nav.agent.profile": "Profile",
+  "nav.agent.verification": "Verification",
   "nav.agent.bookings": "Bookings",
   "nav.agent.messages": "Messages",
   "nav.agent.support": "Support",
@@ -3595,6 +3598,7 @@ const yo: Translations = {
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
   "nav.agent.profile": "Profile",
+  "nav.agent.verification": "Verification",
   "nav.agent.bookings": "Bookings",
   "nav.agent.messages": "Messages",
   "nav.agent.support": "Support",
@@ -4533,6 +4537,7 @@ const ha: Translations = {
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
   "nav.agent.profile": "Profile",
+  "nav.agent.verification": "Verification",
   "nav.agent.bookings": "Bookings",
   "nav.agent.messages": "Messages",
   "nav.agent.support": "Support",
