@@ -433,7 +433,11 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket" },
         { href: "/admin/finance", label: "Finance", icon: "Wallet" },
         { href: "/admin/finance/transactions", label: "Transactions", icon: "Search" },
+        { href: "/admin/finance/refunds", label: "Refunds", icon: "RotateCcw" },
+        { href: "/admin/finance/payouts", label: "Payouts", icon: "Banknote" },
+        { href: "/admin/finance/commissions", label: "Commissions", icon: "Percent" },
         { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale" },
+        { href: "/admin/finance/ledger", label: "Ledger", icon: "BookOpen" },
         { href: "/admin/finance/payment-exceptions", label: "Exceptions", icon: "AlertTriangle" },
         { href: "/admin/operations", label: "Operations", icon: "Wrench" },
         { href: "/admin/reviews", label: "Review moderation", icon: "Star" },
@@ -447,7 +451,11 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/admin/finance", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
         { href: "/admin/finance/transactions", label: "Transactions", icon: "Search" },
         { href: "/admin/finance/payment-exceptions", label: "Payment exceptions", icon: "AlertTriangle" },
+        { href: "/admin/finance/refunds", label: "Refunds", icon: "RotateCcw" },
+        { href: "/admin/finance/payouts", label: "Payouts", icon: "Banknote" },
+        { href: "/admin/finance/commissions", label: "Commissions", icon: "Percent" },
         { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale" },
+        { href: "/admin/finance/ledger", label: "Ledger", icon: "BookOpen" },
       ]}];
     default:
       return [];

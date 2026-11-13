@@ -1,0 +1,122 @@
+"use client";
+import * as React from "react";
+import { Loader2, AlertCircle, Banknote, CheckCircle2, XCircle } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { toast } from "sonner";
+
+interface Payout {
+  id: string; amount_kobo: number; status: string; party_type: string;
+  bank_account_ref: string | null; notes: string | null; created_at: string;
+  reviewed_at: string | null; reviewed_by: string | null;
+  request_user_id: string; rejection_reason: string | null;
+}
+
+function koboToNaira(k: number): string {
+  return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(k / 100);
+}
+function statusBadge(s: string) {
+  const map: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
+    approved: "default", executed: "default", pending: "outline", rejected: "destructive", cancelled: "destructive",
+  };
+  return <Badge variant={map[s] ?? "secondary"}>{s}</Badge>;
+}
+function fmtDate(d: string): string { return new Date(d).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" }); }
+
+export default function AdminPayoutsPage() {
+  const [payouts, setPayouts] = React.useState<Payout[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = React.useState("pending");
+  const [actionLoading, setActionLoading] = React.useState<string | null>(null);
+
+  async function load(status: string) {
+    setLoading(true); setError(null);
+    try {
+      const params = status !== "all" ? `?status=${status}` : "";
+      const res = await fetch(`/api/v1/admin/finance/payouts${params}`, { credentials: "include", headers: { Accept: "application/json" } });
+      const json = (await res.json().catch(() => null)) as { data?: Payout[]; error?: { message?: string } } | null;
+      if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
+      else setPayouts(json?.data ?? []);
+    } catch { setError("Network error"); }
+    setLoading(false);
+  }
+
+  React.useEffect(() => { load(statusFilter); }, []);
+
+  async function approve(id: string) {
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/payouts/${id}/approve`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      if (res.ok) { toast.success("Payout approved"); load(statusFilter); }
+      else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Approve failed", { description: j?.error?.message }); }
+    } catch { toast.error("Network error"); }
+    setActionLoading(null);
+  }
+
+  async function reject(id: string) {
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/payouts/${id}/reject`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      if (res.ok) { toast.success("Payout rejected"); load(statusFilter); }
+      else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Reject failed", { description: j?.error?.message }); }
+    } catch { toast.error("Network error"); }
+    setActionLoading(null);
+  }
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader eyebrow="Finance" title="Payout requests" description="Review and approve landlord/agent payout requests." />
+      <div className="flex items-center gap-2">
+        <Select value={statusFilter} onValueChange={v => { setStatusFilter(v); load(v); }}>
+          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="pending">Pending</SelectItem>
+            <SelectItem value="approved">Approved</SelectItem>
+            <SelectItem value="rejected">Rejected</SelectItem>
+            <SelectItem value="executed">Executed</SelectItem>
+            <SelectItem value="all">All</SelectItem>
+          </SelectContent>
+        </Select>
+        <span className="ml-auto text-xs text-muted-foreground">{payouts.length} payouts</span>
+      </div>
+      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> :
+       payouts.length === 0 ? <EmptyState icon={<Banknote className="h-5 w-5" aria-hidden />} title="No payouts" description="No payout requests match this filter." /> :
+       <div className="space-y-3">
+         {payouts.map(p => (
+           <Card key={p.id}>
+             <CardContent className="flex items-center justify-between gap-3 p-4">
+               <div className="min-w-0 flex-1 space-y-1">
+                 <div className="flex items-center gap-2">
+                   <span className="text-sm font-medium">{koboToNaira(p.amount_kobo)}</span>
+                   <Badge variant="outline">{p.party_type}</Badge>
+                   {statusBadge(p.status)}
+                 </div>
+                 {p.bank_account_ref && <p className="text-xs text-muted-foreground truncate">Bank: {p.bank_account_ref}</p>}
+                 {p.notes && <p className="text-xs text-muted-foreground italic">{p.notes}</p>}
+                 <p className="text-xs text-muted-foreground">{fmtDate(p.created_at)}</p>
+               </div>
+               {p.status === "pending" && (
+                 <div className="flex gap-2">
+                   <Button size="sm" onClick={() => approve(p.id)} disabled={actionLoading === p.id}>
+                     {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
+                     Approve
+                   </Button>
+                   <Button size="sm" variant="destructive" onClick={() => reject(p.id)} disabled={actionLoading === p.id}>
+                     {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <XCircle className="h-4 w-4" aria-hidden />}
+                     Reject
+                   </Button>
+                 </div>
+               )}
+             </CardContent>
+           </Card>
+         ))}
+       </div>}
+    </div>
+  );
+}
