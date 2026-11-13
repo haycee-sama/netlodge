@@ -1,24 +1,22 @@
 /**
- * Server-side helper to send an email notification.
+ * Server-side helper for email notification delivery.
  *
- * Phase 5 fix: the previous implementation called fetch("/api/notifications/send-email")
- * which is a route that DOES NOT EXIST. The call was wrapped in try/catch and silently
- * failed. Email delivery is actually handled by the notification worker
- * (/api/internal/notification-worker/route.ts + /api/cron/notification-worker/route.ts)
- * which uses the `resend` library directly with RESEND_API_KEY.
+ * Phase 3: This module provides a configuration check so callers can
+ * determine whether email is operational. The actual email sending is
+ * handled by the notification worker which uses the `resend` library
+ * directly.
  *
- * This module is kept as a no-op stub for backward compatibility with any code
- * that imports sendEmailNotification. It does nothing — the worker is the
- * authoritative email delivery path.
+ * Configuration status:
+ *   - RESEND_API_KEY must be set, start with "re_", and NOT be a placeholder
+ *   - When properly configured, the worker sends emails automatically
+ *   - When not configured, the worker silently skips email delivery
+ *     (in-app notifications still work)
  *
- * Required env vars (checked by the worker, not this stub):
- *   RESEND_API_KEY     — API key from resend.com (currently a placeholder)
- *   RESEND_FROM_EMAIL  — Verified sender address (not set)
- *
- * Status: EMAIL CHANNEL IS NOT OPERATIONAL. RESEND_API_KEY is a placeholder
- * ("re_test_placeholder"). The worker attempts to send via resend but the API
- * call fails. Outbox events are marked as "failed" after max retries.
- * To enable email: set a real RESEND_API_KEY + RESEND_FROM_EMAIL in Vercel env vars.
+ * To enable email:
+ *   1. Get an API key from https://resend.com
+ *   2. Set RESEND_API_KEY in Vercel → Project → Settings → Environment Variables
+ *   3. Optionally set RESEND_FROM_EMAIL for a custom sender address
+ *   4. No code changes needed — the worker checks configuration at runtime
  */
 
 import "server-only";
@@ -32,13 +30,29 @@ interface EmailNotificationParams {
 }
 
 /**
- * No-op stub. Email delivery is handled by the notification worker.
- * See /api/internal/notification-worker/route.ts and
- * /api/cron/notification-worker/route.ts.
+ * Check if the Resend email provider is properly configured.
+ * Returns false if the key is missing, too short, a placeholder, or
+ * doesn't start with "re_" (the Resend key prefix).
+ */
+export function isEmailConfigured(): boolean {
+  const key = process.env.RESEND_API_KEY;
+  return !!(
+    key &&
+    key.length > 10 &&
+    key.startsWith("re_") &&
+    !key.includes("placeholder") &&
+    !key.includes("test_placeholder")
+  );
+}
+
+/**
+ * No-op stub for backward compatibility. Email delivery is handled by the
+ * notification worker. This function does nothing — it exists only so
+ * existing callers that import it don't break.
+ *
+ * When RESEND_API_KEY is properly configured, the worker will send emails
+ * automatically without any code changes.
  */
 export async function sendEmailNotification(_params: EmailNotificationParams): Promise<void> {
-  // Intentionally empty — the notification worker handles email delivery
-  // via the resend library directly. This stub exists only for backward
-  // compatibility with callers that import it.
   return;
 }

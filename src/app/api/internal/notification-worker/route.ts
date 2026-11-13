@@ -255,9 +255,19 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
     }
 
     // Email delivery (Tier 3): send via Resend if email_enabled and
-    // RESEND_API_KEY is configured. Email failure does NOT fail the
-    // outbox event — in-app was already delivered successfully.
-    if (prefs?.email_enabled !== false && recipient?.email && process.env.RESEND_API_KEY) {
+    // RESEND_API_KEY is properly configured (not a placeholder).
+    // Email failure does NOT fail the outbox event — in-app was already
+    // delivered successfully.
+    // Phase 3: gracefully skip when RESEND_API_KEY is missing or is a
+    // placeholder value. When a real key is set in Vercel env vars,
+    // email delivery will work automatically without code changes.
+    const resendKey = process.env.RESEND_API_KEY;
+    const isResendConfigured = resendKey &&
+      resendKey.length > 10 &&
+      !resendKey.includes("placeholder") &&
+      !resendKey.includes("test_placeholder") &&
+      resendKey.startsWith("re_");
+    if (prefs?.email_enabled !== false && recipient?.email && isResendConfigured) {
       try {
         const { Resend } = await import("resend");
         const resend = new Resend(process.env.RESEND_API_KEY);
