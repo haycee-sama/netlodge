@@ -38,11 +38,32 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
-    fetch("/api/referrals", { credentials: "include" })
+    fetch("/api/v1/referrer/profile", { credentials: "include" })
       .then(async (r) => {
-        const data = await r.json();
-        if (!r.ok) throw new Error(data.error || "Failed to load");
-        setStats(data);
+        const json = await r.json();
+        if (!r.ok) throw new Error(json?.error?.message ?? `HTTP ${r.status}`);
+        // Map the API response shape to the component's expected interface
+        const d = json.data;
+        setStats({
+          referralCode: d?.referralCode ?? "",
+          referralLink: d?.referralLink ?? "",
+          clicks: 0,
+          signups: d?.stats?.total_referrals ?? 0,
+          booked: d?.stats?.qualified ?? 0,
+          completed: 0,
+          totalEarnings: d?.commission?.gross_allocated_kobo ?? 0,
+          pendingEarnings: d?.commission?.pending_payout_kobo ?? 0,
+          recentReferrals: (d?.referrals ?? []).map((r: any) => ({
+            id: r.id,
+            status: r.status,
+            commission_kobo: 0,
+            commission_paid: false,
+            signed_up_at: r.created_at,
+            first_booking_at: null,
+            completed_at: null,
+            referred_user_id: r.referred_user_short ?? r.referred_user_id ?? "",
+          })),
+        });
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Network error"))
       .finally(() => setLoading(false));

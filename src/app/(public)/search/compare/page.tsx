@@ -39,13 +39,26 @@ export default function ComparePage() {
       setLoading(false);
       return;
     }
-    fetch(`/api/rooms/compare?ids=${idsParam}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.error) setError(data.error);
-        else setRooms(data.items ?? []);
+    // Phase 1 fix: the original /api/rooms/compare endpoint never existed.
+    // Fetch each unit individually via the public units API and assemble
+    // the comparison client-side.
+    Promise.all(
+      ids.map(async (id) => {
+        try {
+          const res = await fetch(`/api/public/properties/all/units?id=${id}`);
+          if (!res.ok) return null;
+          const json = await res.json();
+          return json.data ?? null;
+        } catch { return null; }
       })
-      .catch(() => setError("Failed to load comparison data"))
+    ).then((results) => {
+      const valid = results.filter(Boolean);
+      if (valid.length < 2) {
+        setError("Could not load enough rooms for comparison. Some units may no longer be available.");
+      } else {
+        setRooms(valid as RoomData[]);
+      }
+    }).catch(() => setError("Failed to load comparison data"))
       .finally(() => setLoading(false));
   }, [idsParam]);
 

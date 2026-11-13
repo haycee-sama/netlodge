@@ -166,9 +166,17 @@ export default function BookingDetailPage() {
                 )}
                 {["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(booking.status) && (
                   <Button asChild variant="outline">
-                    <a href={`/api/v1/student/bookings/${booking.id}/receipt`} target="_blank" rel="noopener">
+                    <button onClick={async () => {
+                      try {
+                        const res = await fetch(`/api/v1/student/bookings/${booking.id}/receipt`, { credentials: "include" });
+                        const json = await res.json();
+                        if (!json.data?.receipt) { toast.error("Could not load receipt"); return; }
+                        const { downloadPaymentReceiptPdf } = await import("@/lib/utils/receipt-pdf");
+                        downloadPaymentReceiptPdf(json.data.receipt as any);
+                      } catch { toast.error("Could not download receipt"); }
+                    }}>
                       <Download className="mr-2 h-4 w-4" aria-hidden /> Download receipt
-                    </a>
+                    </button>
                   </Button>
                 )}
               </div>
