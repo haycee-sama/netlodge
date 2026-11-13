@@ -1,14 +1,16 @@
 "use client";
 import * as React from "react";
-import { Loader2, AlertCircle, Shield, Key, Smartphone, Monitor, LogOut } from "lucide-react";
+import { Loader2, AlertCircle, Shield, Key, Smartphone, Monitor, LogOut, Bell } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { TwoFactorCard } from "@/components/shared/two-factor-card";
 import { PageHeader } from "@/components/shared/page-components";
+import { useNotificationPrefs } from "@/lib/hooks/use-notification-prefs";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -174,8 +176,49 @@ export default function StudentSecurityPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Notification preferences */}
+          <NotificationPrefsCard />
         </>
       ) : null}
     </div>
+  );
+}
+
+function NotificationPrefsCard() {
+  const { prefs, loading, updatePref, savingKey } = useNotificationPrefs();
+
+  if (loading) return null;
+
+  const prefRows: Array<{ key: keyof typeof prefs; label: string; description: string; locked?: boolean }> = [
+    { key: "email_enabled", label: "Email notifications", description: "Receive booking, payment, and verification updates by email" },
+    { key: "sms_enabled", label: "SMS alerts", description: "Critical security alerts via SMS (requires phone verification)" },
+    { key: "push_enabled", label: "Push notifications", description: "Real-time notifications in your browser" },
+    { key: "urgent_alerts", label: "Urgent alerts", description: "Time-sensitive booking and payment deadline alerts" },
+    { key: "daily_digest", label: "Daily digest", description: "A summary of your notifications once per day" },
+  ];
+
+  return (
+    <Card>
+      <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Bell className="h-4 w-4 text-primary" aria-hidden /> Notification preferences</CardTitle></CardHeader>
+      <CardContent className="space-y-1">
+        {prefRows.map((row) => (
+          <div key={row.key} className="flex items-center justify-between py-3">
+            <div className="pr-4">
+              <p className="text-sm font-medium">{row.label}</p>
+              <p className="text-xs text-muted-foreground">{row.description}</p>
+            </div>
+            <Switch
+              checked={prefs[row.key] as boolean}
+              onCheckedChange={(v) => updatePref(row.key, v === true)}
+              disabled={savingKey === row.key}
+              aria-label={row.label}
+            />
+          </div>
+        ))}
+        <Separator className="my-2" />
+        <p className="pt-1 text-xs text-muted-foreground">Security-critical notifications (password changes, MFA, account suspension) are always sent regardless of preferences.</p>
+      </CardContent>
+    </Card>
   );
 }
