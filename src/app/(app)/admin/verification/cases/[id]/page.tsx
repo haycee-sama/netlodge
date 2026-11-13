@@ -1,0 +1,219 @@
+"use client";
+import * as React from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import {
+  Loader2, AlertCircle, ArrowLeft, BadgeCheck, XCircle, Clock,
+  CheckCircle2, FileText, Download, History,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/shared/page-components";
+import { toast } from "sonner";
+
+interface VerificationDoc {
+  id: string; evidence_type: string; storage_path: string; uploaded_by: string; created_at: string;
+}
+interface Decision {
+  decision: string; reason: string; decided_at: string; reviewer: string | null;
+}
+interface CaseDetail {
+  id: string; entity_type: string; entity_user_id: string | null; status: string;
+  submitted_at: string; reviewed_at: string | null; decision_notes: string | null; created_at: string;
+  documents: VerificationDoc[];
+  decisions: Decision[];
+}
+
+const EVIDENCE_LABELS: Record<string, string> = {
+  identity: "Identity document", address: "Address proof", ownership: "Ownership evidence",
+  management_authority: "Management authority", incorporation: "Incorporation certificate",
+  tax_clearance: "Tax clearance", inspection_report: "Inspection report", student_id: "Student ID",
+};
+
+function statusBadge(s: string) {
+  const map: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
+    approved: "default", pending: "outline", under_review: "outline",
+    rejected: "destructive", resubmission_required: "destructive", expired: "destructive",
+  };
+  return <Badge variant={map[s] ?? "secondary"}>{s.replace(/_/g, " ")}</Badge>;
+}
+
+function fmtDate(d: string | null): string {
+  if (!d) return "—";
+  return new Date(d).toLocaleString("en-NG", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+export default function VerificationCaseDetailPage() {
+  const params = useParams<{ id: string }>();
+  const caseId = params.id;
+  const [caseData, setCaseData] = React.useState<CaseDetail | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [actionLoading, setActionLoading] = React.useState<"approve" | "reject" | "correction" | null>(null);
+  const [reason, setReason] = React.useState("");
+
+  async function loadCase() {
+    setLoading(true); setError(null);
+    try {
+      const res = await fetch(`/api/v1/admin/verification/cases/${caseId}`, { credentials: "include", headers: { Accept: "application/json" } });
+      const json = (await res.json().catch(() => null)) as { data?: CaseDetail; error?: { message?: string } } | null;
+      if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
+      else setCaseData(json?.data ?? null);
+    } catch { setError("Network error"); }
+    setLoading(false);
+  }
+
+  React.useEffect(() => { loadCase(); }, [caseId]);
+
+  async function doAction(action: "approve" | "reject" | "correction") {
+    if (!reason.trim()) { toast.error("A reason is required"); return; }
+    setActionLoading(action);
+    try {
+      const endpoint = action === "approve" ? "approve" : action === "reject" ? "reject" : "request-correction";
+      const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/${endpoint}`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      if (res.ok) {
+        toast.success(action === "approve" ? "Verification approved" : action === "reject" ? "Verification rejected" : "Correction requested");
+        setReason("");
+        loadCase();
+      } else {
+        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        toast.error("Action failed", { description: j?.error?.message });
+      }
+    } catch { toast.error("Network error"); }
+    setActionLoading(null);
+  }
+
+  async function downloadDoc(doc: VerificationDoc) {
+    try {
+      const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/documents/${doc.id}`, { credentials: "include" });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data?.signed_url) window.open(json.data.signed_url, "_blank");
+        else toast.error("No download URL returned");
+      } else {
+        toast.error("Download failed");
+      }
+    } catch { toast.error("Network error"); }
+  }
+
+  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (error) return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <Link href="/admin/verification/queue" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
+      <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+    </div>
+  );
+  if (!caseData) return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <Link href="/admin/verification/queue" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
+      <Card><CardContent className="p-6 text-sm text-muted-foreground">Case not found.</CardContent></Card>
+    </div>
+  );
+
+  const canAct = caseData.status === "pending" || caseData.status === "under_review" || caseData.status === "resubmission_required";
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="space-y-1">
+        <Link href="/admin/verification/queue" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight">Verification case</h1>
+          <Badge variant="outline">{caseData.entity_type}</Badge>
+          {statusBadge(caseData.status)}
+        </div>
+        <p className="text-sm text-muted-foreground">Submitted {fmtDate(caseData.submitted_at)}</p>
+      </div>
+
+      {/* Documents */}
+      <Card>
+        <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><FileText className="h-4 w-4" aria-hidden /> Submitted documents ({caseData.documents?.length ?? 0})</CardTitle></CardHeader>
+        <CardContent>
+          {(!caseData.documents || caseData.documents.length === 0) ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">No documents submitted.</p>
+          ) : (
+            <div className="space-y-2">
+              {caseData.documents.map(doc => (
+                <div key={doc.id} className="flex items-center justify-between rounded-lg border p-3">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />
+                    <div>
+                      <p className="text-sm font-medium">{EVIDENCE_LABELS[doc.evidence_type] ?? doc.evidence_type.replace(/_/g, " ")}</p>
+                      <p className="text-xs text-muted-foreground">Uploaded {fmtDate(doc.created_at)}</p>
+                    </div>
+                  </div>
+                  <Button size="sm" variant="ghost" onClick={() => downloadDoc(doc)}>
+                    <Download className="h-4 w-4" aria-hidden /> View
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Decision actions */}
+      {canAct && (
+        <Card>
+          <CardHeader><CardTitle className="text-lg">Review decision</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="reason">Reason / notes (required)</Label>
+              <Textarea id="reason" value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder="Enter your decision reason..." disabled={actionLoading !== null} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => doAction("approve")} disabled={actionLoading !== null || !reason.trim()}>
+                {actionLoading === "approve" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden />}
+                Approve
+              </Button>
+              <Button variant="destructive" onClick={() => doAction("reject")} disabled={actionLoading !== null || !reason.trim()}>
+                {actionLoading === "reject" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <XCircle className="mr-2 h-4 w-4" aria-hidden />}
+                Reject
+              </Button>
+              <Button variant="outline" onClick={() => doAction("correction")} disabled={actionLoading !== null || !reason.trim()}>
+                {actionLoading === "correction" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Clock className="mr-2 h-4 w-4" aria-hidden />}
+                Request correction
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Decision notes */}
+      {caseData.decision_notes && (
+        <Card className="border-muted">
+          <CardHeader><CardTitle className="text-sm">Latest decision notes</CardTitle></CardHeader>
+          <CardContent><p className="text-sm text-muted-foreground">{caseData.decision_notes}</p></CardContent>
+        </Card>
+      )}
+
+      {/* Decision history */}
+      {caseData.decisions && caseData.decisions.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><History className="h-4 w-4" aria-hidden /> Decision history</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {caseData.decisions.map((d, i) => (
+              <div key={i} className="flex gap-3 text-sm">
+                <div className="flex flex-col items-center">
+                  <div className={`h-2 w-2 rounded-full ${d.decision === "approved" ? "bg-green-500" : d.decision === "rejected" ? "bg-destructive" : "bg-amber-500"}`} />
+                  {i < caseData.decisions.length - 1 && <div className="w-px flex-1 bg-border" />}
+                </div>
+                <div className="space-y-0.5 pb-2">
+                  <p className="font-medium capitalize">{d.decision}</p>
+                  <p className="text-xs text-muted-foreground">{fmtDate(d.decided_at)}</p>
+                  {d.reviewer && <p className="text-xs text-muted-foreground">By {d.reviewer}</p>}
+                  {d.reason && <p className="text-xs text-muted-foreground italic">{d.reason}</p>}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

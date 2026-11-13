@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
-import { MapPin, DoorOpen, Share2 } from "lucide-react";
+import { MapPin, DoorOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -86,25 +86,7 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
             )}
           </div>
           {/* Save button overlay */}
-          <div className="absolute right-3 top-3 flex gap-1.5">
-            <button
-              onClick={async (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const url = `${window.location.origin}/properties/${property.slug}`;
-                if (navigator.share) {
-                  try { await navigator.share({ title: property.name, url }); } catch {}
-                } else {
-                  navigator.clipboard?.writeText(url);
-                  const { toast } = await import("sonner");
-                  toast.success("Link copied");
-                }
-              }}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/90 backdrop-blur-sm shadow-sm hover:bg-muted"
-              aria-label="Share property"
-            >
-              <Share2 className="h-4 w-4 text-foreground/70" aria-hidden />
-            </button>
+          <div className="absolute right-3 top-3">
             <SavedButton propertyId={property.id} />
           </div>
         </div>

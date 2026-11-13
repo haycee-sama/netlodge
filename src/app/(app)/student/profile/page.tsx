@@ -27,7 +27,6 @@ interface StudentData {
   department: string | null;
   faculty: string | null;
   level: string | null;
-  date_of_birth: string | null;
   verification_status: string;
   verified_at: string | null;
 }
@@ -58,7 +57,6 @@ export default function StudentProfilePage() {
   const [faculty, setFaculty] = React.useState("");
   const [department, setDepartment] = React.useState("");
   const [level, setLevel] = React.useState<string>("__none__");
-  const [dateOfBirth, setDateOfBirth] = React.useState("");
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -89,7 +87,6 @@ export default function StudentProfilePage() {
             setFaculty(s.faculty ?? "");
             setDepartment(s.department ?? "");
             setLevel(s.level ?? "__none__");
-            setDateOfBirth(s.date_of_birth ?? "");
           }
         }
         if (unisRes.ok) {
@@ -156,7 +153,6 @@ export default function StudentProfilePage() {
       if (faculty.trim()) body.faculty = faculty.trim();
       if (department.trim()) body.department = department.trim();
       if (level !== "__none__") body.level = level;
-      if (dateOfBirth) body.date_of_birth = dateOfBirth;
       body.university_id = universityId === "__none__" ? null : universityId;
 
       const res = await fetch("/api/v1/student/profile", {
@@ -174,7 +170,6 @@ export default function StudentProfilePage() {
           faculty: faculty || null,
           department: department || null,
           level: level === "__none__" ? null : level,
-          date_of_birth: dateOfBirth || null,
         } : s);
       } else {
         const j = (await res.json().catch(()=>null)) as { error?: { message?: string } } | null;
@@ -304,15 +299,10 @@ export default function StudentProfilePage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="dob">Date of birth (optional)</Label>
-                  <Input id="dob" type="date" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} disabled={saving} />
-                  <p className="text-xs text-muted-foreground">Used for eligibility verification only.</p>
+                  <Label htmlFor="matric">Matric / Student ID (optional)</Label>
+                  <Input id="matric" value={matricNumber} onChange={e => setMatricNumber(e.target.value)} placeholder="e.g. CSC/2020/001" disabled={saving} />
+                  <p className="text-xs text-muted-foreground">Never displayed publicly.</p>
                 </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="matric">Matric / Student ID (optional)</Label>
-                <Input id="matric" value={matricNumber} onChange={e => setMatricNumber(e.target.value)} placeholder="e.g. CSC/2020/001" disabled={saving} />
-                <p className="text-xs text-muted-foreground">Never displayed publicly.</p>
               </div>
             </CardContent>
           </Card>

@@ -192,7 +192,7 @@ export async function fetchProperties(params: {
     let query = supabase
       .from("properties")
       .select(
-        `id, slug, name, description, property_type, status, verification_status, lat, lng, address,
+        `id, slug, name, description, property_type, status, lat, lng, address,
          university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
          universities ( id, name, short_name, slug ),
          states ( id, name ),
@@ -281,7 +281,7 @@ export async function fetchPropertyBySlug(slug: string): Promise<ServiceResult<P
     const { data, error } = await supabase
       .from("properties")
       .select(
-        `id, slug, name, description, property_type, status, verification_status, lat, lng, address,
+        `id, slug, name, description, property_type, status, lat, lng, address,
          university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
          universities ( id, name, short_name, slug ),
          states ( id, name ),
@@ -562,7 +562,7 @@ function adaptProperty(p: any, units: { rent_kobo: number; status: string }[]): 
     description: p.description ?? "",
     type: p.property_type,
     status: p.status,
-    verification_status: p.verification_status || "pending", // Phase 3: now uses real verification_status column from migration 0068
+    verification_status: "unverified", // Phase 3: properties table has no verification_status column; do not fake "approved".
     city: p.cities?.name ?? "",
     state: p.states?.name ?? "",
     neighbourhood_id: p.neighbourhood_id ?? null,
