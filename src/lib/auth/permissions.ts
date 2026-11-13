@@ -324,7 +324,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/student/search", label: "Find accommodation", icon: "Search", tKey: "nav.student.findAccommodation" },
         { href: "/student/saved", label: "Saved", icon: "Heart", tKey: "nav.student.saved" },
         { href: "/student/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.student.bookings" },
-        { href: "/student/payments", label: "Payments", icon: "CreditCard" },
+        { href: "/student/payments", label: "Payments", icon: "CreditCard", tKey: "nav.student.payments" },
         { href: "/student/kyc", label: "Verification", icon: "BadgeCheck", tKey: "nav.student.kyc" },
         { href: "/student/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
         { href: "/student/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
@@ -427,6 +427,9 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
     case "super_admin":
       return [{ items: [
         { href: "/admin", label: "Dashboard", icon: "LayoutDashboard" },
+        { href: "/admin/users", label: "Users", icon: "Users" },
+        { href: "/admin/roles", label: "Roles", icon: "KeyRound" },
+        { href: "/admin/audit-logs", label: "Audit logs", icon: "ScrollText" },
         { href: "/admin/verification", label: "Verification", icon: "BadgeCheck" },
         { href: "/admin/verification/queue", label: "Review queue", icon: "ListChecks" },
         { href: "/admin/support", label: "Support", icon: "LifeBuoy" },
