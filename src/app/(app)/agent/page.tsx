@@ -54,7 +54,7 @@ export default function AgentDashboardPage() {
           </Card>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat icon={<Building2 className="h-4 w-4" />} label="Properties" value={data.assigned_properties} href="/agent/properties" />
+            <Stat icon={<Building2 className="h-4 w-4" />} label="Properties" value={data.assigned_properties} href="/agent/assignments" />
             <Stat icon={<DoorOpen className="h-4 w-4" />} label="Units" value={data.assigned_units} />
             <Stat icon={<Briefcase className="h-4 w-4" />} label="Active assignments" value={data.assignments.active} href="/agent/assignments" />
             <Stat icon={<Calendar className="h-4 w-4" />} label="Bookings" value={data.stats.bookings} href="/agent/bookings" />
@@ -68,7 +68,7 @@ export default function AgentDashboardPage() {
 
           <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
             <QuickLink href="/agent/assignments" icon={<Briefcase className="h-4 w-4" />} label="Assignments" />
-            <QuickLink href="/agent/properties" icon={<Building2 className="h-4 w-4" />} label="Properties" />
+            <QuickLink href="/agent/bookings" icon={<Calendar className="h-4 w-4" />} label="Bookings" />
             <QuickLink href="/agent/messages" icon={<MessageSquare className="h-4 w-4" />} label="Messages" />
             <QuickLink href="/agent/support" icon={<LifeBuoy className="h-4 w-4" />} label="Support" />
           </div>

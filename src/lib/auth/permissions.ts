@@ -321,17 +321,21 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
     case "student":
       return [{ items: [
         { href: "/student", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.student.dashboard" },
-        { href: "/search", label: "Find accommodation", icon: "Search", tKey: "nav.student.findAccommodation" },
-        { href: "/student/favourites", label: "Saved", icon: "Heart", tKey: "nav.student.saved" },
+        { href: "/student/search", label: "Find accommodation", icon: "Search", tKey: "nav.student.findAccommodation" },
+        { href: "/student/saved", label: "Saved", icon: "Heart", tKey: "nav.student.saved" },
         { href: "/student/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.student.bookings" },
+        { href: "/student/payments", label: "Payments", icon: "CreditCard", tKey: "nav.student.payments" },
         { href: "/student/kyc", label: "Verification", icon: "BadgeCheck", tKey: "nav.student.kyc" },
         { href: "/student/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
         { href: "/student/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
-        { href: "/student/reviews", label: "Reviews", icon: "Star" },
+        { href: "/student/reviews", label: "Reviews", icon: "Star", tKey: "nav.student.profile" },
+        { href: "/student/maintenance", label: "Maintenance", icon: "Wrench", tKey: "nav.student.maintenance" },
         { href: "/student/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
-        { href: "/student/referrals", label: "Refer friends", icon: "Share2" },
+        { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.agent.referrals" },
+        { href: "/student/bank-details", label: "Bank details", icon: "Wallet", tKey: "nav.agent.bankDetails" },
         { href: "/student/profile", label: "Profile", icon: "User", tKey: "nav.student.profile" },
         { href: "/student/security", label: "Security", icon: "ShieldCheck", tKey: "nav.student.security" },
+        { href: "/student/settings", label: "Settings", icon: "Settings", tKey: "nav.student.settings" },
       ]}];
     case "landlord":
       return [{ items: [
@@ -382,16 +386,10 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
       return [{ items: [
         { href: "/agent", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.agent.dashboard" },
         { href: "/agent/assignments", label: "Assignments", icon: "Briefcase", tKey: "nav.agent.assignments" },
-        { href: "/agent/properties", label: "Properties", icon: "Building2", tKey: "nav.agent.properties" },
-        { href: "/agent/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
-        { href: "/agent/enquiries", label: "Enquiries", icon: "MessageSquare", tKey: "nav.agent.enquiries" },
-        { href: "/agent/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
-        { href: "/agent/referrals", label: "Referrals", icon: "Share2", tKey: "nav.agent.referrals" },
-        { href: "/agent/commissions", label: "Commissions", icon: "Percent", tKey: "nav.agent.commissions" },
-        { href: "/agent/bank-details", label: "Bank details", icon: "Wallet", tKey: "nav.agent.bankDetails" },
-        { href: "/agent/notifications", label: "Notifications", icon: "Bell", tKey: "nav.agent.notifications" },
+        { href: "/agent/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.agent.bookings" },
+        { href: "/agent/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.agent.messages" },
+        { href: "/agent/support", label: "Support", icon: "LifeBuoy", tKey: "nav.agent.support" },
         { href: "/agent/profile", label: "Profile", icon: "User", tKey: "nav.agent.profile" },
-        { href: "/agent/settings", label: "Settings", icon: "Settings", tKey: "nav.agent.settings" },
       ]}];
     case "verification_officer":
       return [

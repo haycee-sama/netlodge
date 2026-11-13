@@ -1,62 +1,55 @@
 "use client";
 
 import * as React from "react";
-import { Share2, Copy, TrendingUp, UserPlus, CheckCircle2, Wallet, Loader2, AlertCircle } from "lucide-react";
+import { Share2, Copy, TrendingUp, MousePointerClick, UserPlus, CheckCircle2, Wallet, Loader2, AlertCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { PageHeader, StatCard, EmptyState } from "@/components/shared/page-components";
 import { formatNgn, formatRelativeTime } from "@/lib/utils/format";
 import { toast } from "sonner";
 
-interface ProfileResponse {
+interface ReferralStats {
   referralCode: string;
   referralLink: string;
-  referralCodeId: string;
-  stats: {
-    total_referrals: number;
-    qualified: number;
-    pending: number;
-  };
-  commission: {
-    gross_allocated_kobo: number;
-    pending_payout_kobo: number;
-    approved_payout_kobo: number;
-    paid_kobo: number;
-    available_kobo: number;
-  };
-  referrals: Array<{
+  clicks: number;
+  signups: number;
+  booked: number;
+  completed: number;
+  totalEarnings: number;
+  pendingEarnings: number;
+  recentReferrals: {
     id: string;
     status: string;
-    attribution_source: string;
-    attributed_at: string;
-    created_at: string;
-    referred_user_short: string | null;
-  }>;
+    commission_kobo: number;
+    commission_paid: boolean;
+    signed_up_at: string;
+    first_booking_at: string | null;
+    completed_at: string | null;
+    referred_user_id: string;
+  }[];
 }
 
 export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
-  const [data, setData] = React.useState<ProfileResponse | null>(null);
+  const [stats, setStats] = React.useState<ReferralStats | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
-    // Phase 6 fix: call the real /api/v1/referrer/profile endpoint
-    // instead of the non-existent /api/referrals route.
-    fetch("/api/v1/referrer/profile", { credentials: "include" })
+    fetch("/api/referrals", { credentials: "include" })
       .then(async (r) => {
-        const json = await r.json();
-        if (!r.ok) throw new Error(json?.error?.message ?? `HTTP ${r.status}`);
-        setData(json.data);
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || "Failed to load");
+        setStats(data);
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Network error"))
       .finally(() => setLoading(false));
   }, []);
 
-  const referralCode = data?.referralCode ?? "";
-  const referralLink = data?.referralLink ?? "";
+  const referralCode = stats?.referralCode ?? "";
+  const referralLink = stats?.referralLink ?? "";
 
   function copy() {
     navigator.clipboard?.writeText(referralLink);
@@ -68,7 +61,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -78,7 +71,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
       <div className="mx-auto max-w-4xl space-y-6">
         <PageHeader eyebrow={eyebrow} title="Your referral programme" />
         <EmptyState
-          icon={<AlertCircle className="h-5 w-5" aria-hidden />}
+          icon={<AlertCircle className="h-5 w-5" />}
           title="Could not load referral stats"
           description={error}
           action={<Button variant="outline" onClick={() => window.location.reload()}>Retry</Button>}
@@ -87,18 +80,12 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
     );
   }
 
-  const commission = data?.commission;
-  const totalEarned = commission?.gross_allocated_kobo ?? 0;
-  const pendingPayout = commission?.pending_payout_kobo ?? 0;
-  const paidOut = commission?.paid_kobo ?? 0;
-  const available = commission?.available_kobo ?? 0;
-
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
         eyebrow={eyebrow}
         title="Your referral programme"
-        description="Share your unique link. When students register and book, you earn a commission."
+        description="Share your unique link. When students register and book, you earn rewards."
       />
 
       {/* Referral link card */}
@@ -120,52 +107,25 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
           </div>
           <p className="text-xs text-muted-foreground">
             When a student registers using your link, their account is tagged with
-            your code. You earn a 10% finding fee commission when they complete their first booking at a property.
+            your code. You earn a commission when they complete a booking.
           </p>
         </CardContent>
       </Card>
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card><CardContent className="p-4">
-          <div className="flex items-center gap-2 text-muted-foreground"><UserPlus className="h-4 w-4" aria-hidden /><span className="text-xs">Total referrals</span></div>
-          <p className="mt-1 text-xl font-bold">{data?.stats?.total_referrals ?? 0}</p>
-        </CardContent></Card>
-        <Card><CardContent className="p-4">
-          <div className="flex items-center gap-2 text-muted-foreground"><TrendingUp className="h-4 w-4" aria-hidden /><span className="text-xs">Qualified</span></div>
-          <p className="mt-1 text-xl font-bold">{data?.stats?.qualified ?? 0}</p>
-        </CardContent></Card>
-        <Card><CardContent className="p-4">
-          <div className="flex items-center gap-2 text-muted-foreground"><Wallet className="h-4 w-4" aria-hidden /><span className="text-xs">Total earned</span></div>
-          <p className="mt-1 text-xl font-bold">{formatNgn(totalEarned)}</p>
-        </CardContent></Card>
-        <Card><CardContent className="p-4">
-          <div className="flex items-center gap-2 text-muted-foreground"><CheckCircle2 className="h-4 w-4" aria-hidden /><span className="text-xs">Available</span></div>
-          <p className="mt-1 text-xl font-bold">{formatNgn(available)}</p>
-          {pendingPayout > 0 && <p className="text-xs text-muted-foreground">{formatNgn(pendingPayout)} pending payout</p>}
-        </CardContent></Card>
+        <StatCard label="Link clicks" value={stats?.clicks ?? 0} icon={<MousePointerClick className="h-4 w-4" />} />
+        <StatCard label="Signups" value={stats?.signups ?? 0} icon={<UserPlus className="h-4 w-4" />} />
+        <StatCard label="Booked" value={stats?.booked ?? 0} icon={<TrendingUp className="h-4 w-4" />} hint={stats && stats.booked > 0 ? `${stats.completed} completed` : undefined} />
+        <StatCard label="Earnings" value={formatNgn(stats?.totalEarnings ?? 0)} icon={<Wallet className="h-4 w-4" />} hint={stats && stats.pendingEarnings > 0 ? `${formatNgn(stats.pendingEarnings)} pending` : undefined} />
       </div>
-
-      {/* Commission breakdown */}
-      {(totalEarned > 0 || paidOut > 0) && (
-        <Card>
-          <CardContent className="space-y-2 p-5 text-sm">
-            <p className="font-semibold">Commission breakdown</p>
-            <div className="flex justify-between"><span className="text-muted-foreground">Total earned</span><span className="font-medium">{formatNgn(totalEarned)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Pending payout</span><span>{formatNgn(pendingPayout)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Paid out</span><span>{formatNgn(paidOut)}</span></div>
-            <div className="flex justify-between border-t pt-2 font-semibold"><span>Available</span><span>{formatNgn(available)}</span></div>
-            <p className="pt-1 text-xs text-muted-foreground">Payouts are currently disabled. Your earned commissions will be available for withdrawal when payouts are enabled.</p>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Recent referrals */}
       <section>
         <h2 className="mb-3 font-display text-lg font-semibold">Recent referrals</h2>
-        {!data?.referrals || data.referrals.length === 0 ? (
+        {!stats?.recentReferrals || stats.recentReferrals.length === 0 ? (
           <EmptyState
-            icon={<UserPlus className="h-5 w-5" aria-hidden />}
+            icon={<UserPlus className="h-5 w-5" />}
             title="No referrals yet"
             description="Share your referral link with students to start earning."
           />
@@ -173,23 +133,33 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
           <Card>
             <CardContent className="p-0">
               <ul className="divide-y divide-border">
-                {data.referrals.map((r) => (
+                {stats.recentReferrals.map((r) => (
                   <li key={r.id} className="flex items-center justify-between gap-3 p-4">
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
-                        <p className="font-medium">User {r.referred_user_short ?? "—"}…</p>
+                        <p className="font-medium">{r.referred_user_id.slice(0, 8)}…</p>
                         <Badge
-                          variant={r.status === "qualified" ? "default" : r.status === "pending" ? "secondary" : "outline"}
+                          variant={r.status === "completed" ? "default" : r.status === "booked" ? "outline" : "secondary"}
                           className="capitalize text-xs"
                         >
                           {r.status.replace(/_/g, " ")}
                         </Badge>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {formatRelativeTime(r.created_at)}
-                        {r.attribution_source && ` · via ${r.attribution_source.replace(/_/g, " ")}`}
+                        Signed up {formatRelativeTime(r.signed_up_at)}
+                        {r.first_booking_at && ` · First booking ${formatRelativeTime(r.first_booking_at)}`}
                       </p>
                     </div>
+                    {r.commission_kobo > 0 && (
+                      <div className="text-right">
+                        <p className={`text-sm font-medium ${r.commission_paid ? "text-success" : "text-muted-foreground"}`}>
+                          {formatNgn(r.commission_kobo)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {r.commission_paid ? "Paid" : "Pending"}
+                        </p>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -205,9 +175,8 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
           <ol className="ml-4 list-decimal space-y-1.5 text-sm text-muted-foreground">
             <li>Share your unique referral link with students.</li>
             <li>When they register via your link, their account is tagged with your code.</li>
-            <li>When they complete their first booking at a property and payment is confirmed, you earn a 10% finding fee commission.</li>
-            <li>Renewals and repeat bookings at the same property do not generate additional commission.</li>
-            <li>Track your referrals and earnings right here.</li>
+            <li>When they complete a booking and payment is confirmed, you earn a commission.</li>
+            <li>Track your clicks, signups, and earnings right here.</li>
           </ol>
         </CardContent>
       </Card>

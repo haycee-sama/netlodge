@@ -5,7 +5,31 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 
-interface Assignment { id: string; status: string; scope: string; property_id: string; starts_at: string; expires_at: string | null; properties: { name: string; slug: string } | null }
+interface Assignment {
+  assignment_id: string;
+  property_id: string;
+  property_name: string | null;
+  property_type: string | null;
+  property_status: string | null;
+  scope: string;
+  status: string;
+  starts_at: string;
+  expires_at: string | null;
+  approved_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+const SCOPE_LABELS: Record<string, string> = {
+  listing_agent: "Listing Agent",
+  property_manager: "Property Manager",
+  full_authorized_manager: "Full Authorized Manager",
+};
+
+function fmtDate(d: string | null): string {
+  if (!d) return "—";
+  return new Date(d).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" });
+}
 
 export default function AgentAssignmentsPage() {
   const [assignments, setAssignments] = React.useState<Assignment[]>([]);
@@ -33,14 +57,14 @@ export default function AgentAssignmentsPage() {
        assignments.length === 0 ? <EmptyState icon={<Briefcase className="h-5 w-5" aria-hidden />} title="No assignments" description="Ask a landlord to assign you to their property." /> :
        <div className="space-y-3">
          {assignments.map(a => (
-           <Card key={a.id}>
+           <Card key={a.assignment_id}>
              <CardContent className="flex items-center justify-between gap-3 p-4">
-               <div className="min-w-0 flex-1">
-                 <p className="text-sm font-medium">{a.properties?.name ?? "Property"}</p>
-                 <p className="text-xs text-muted-foreground">{a.scope.replace(/_/g," ")} · Since {a.starts_at}</p>
-                 {a.expires_at ? <p className="text-xs text-muted-foreground">Expires: {a.expires_at}</p> : null}
+               <div className="min-w-0 flex-1 space-y-0.5">
+                 <p className="text-sm font-medium">{a.property_name ?? "Unknown property"}</p>
+                 <p className="text-xs text-muted-foreground">{SCOPE_LABELS[a.scope] ?? a.scope.replace(/_/g, " ")} &middot; Since {fmtDate(a.starts_at)}</p>
+                 {a.expires_at && <p className="text-xs text-muted-foreground">Expires: {fmtDate(a.expires_at)}</p>}
                </div>
-               <Badge variant={a.status === "approved" ? "default" : a.status === "revoked" ? "destructive" : "secondary"}>{a.status}</Badge>
+               <Badge variant={a.status === "approved" ? "default" : a.status === "revoked" || a.status === "rejected" ? "destructive" : "secondary"}>{a.status}</Badge>
              </CardContent>
            </Card>
          ))}

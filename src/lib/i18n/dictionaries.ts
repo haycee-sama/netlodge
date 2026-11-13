@@ -96,6 +96,9 @@ export type TranslationKey =
   | "nav.agent.enquiries"
   | "nav.agent.notifications"
   | "nav.agent.profile"
+  | "nav.agent.bookings"
+  | "nav.agent.messages"
+  | "nav.agent.support"
   | "nav.agent.properties"
   | "nav.agent.referrals"
   | "nav.agent.settings"
@@ -1716,6 +1719,9 @@ const en: Translations = {
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
   "nav.agent.profile": "Profile",
+  "nav.agent.bookings": "Bookings",
+  "nav.agent.messages": "Messages",
+  "nav.agent.support": "Support",
   "nav.agent.properties": "Properties",
   "nav.agent.referrals": "Referrals",
   "nav.agent.settings": "Settings",
@@ -2651,6 +2657,9 @@ const ig: Translations = {
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
   "nav.agent.profile": "Profile",
+  "nav.agent.bookings": "Bookings",
+  "nav.agent.messages": "Messages",
+  "nav.agent.support": "Support",
   "nav.agent.properties": "Properties",
   "nav.agent.referrals": "Referrals",
   "nav.agent.settings": "Settings",
@@ -3586,6 +3595,9 @@ const yo: Translations = {
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
   "nav.agent.profile": "Profile",
+  "nav.agent.bookings": "Bookings",
+  "nav.agent.messages": "Messages",
+  "nav.agent.support": "Support",
   "nav.agent.properties": "Properties",
   "nav.agent.referrals": "Referrals",
   "nav.agent.settings": "Settings",
@@ -4521,6 +4533,9 @@ const ha: Translations = {
   "nav.agent.enquiries": "Enquiries",
   "nav.agent.notifications": "Notifications",
   "nav.agent.profile": "Profile",
+  "nav.agent.bookings": "Bookings",
+  "nav.agent.messages": "Messages",
+  "nav.agent.support": "Support",
   "nav.agent.properties": "Properties",
   "nav.agent.referrals": "Referrals",
   "nav.agent.settings": "Settings",
