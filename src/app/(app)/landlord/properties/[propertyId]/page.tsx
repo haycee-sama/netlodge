@@ -119,6 +119,7 @@ export default function PropertyEditPage() {
 
   const [property, setProperty] = React.useState<PropertyDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [unitsCount, setUnitsCount] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
@@ -199,7 +200,7 @@ export default function PropertyEditPage() {
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="facilities">Facilities</TabsTrigger>
           <TabsTrigger value="photos">Photos</TabsTrigger>
-          <TabsTrigger value="units">Units</TabsTrigger>
+          <TabsTrigger value="units">Units{unitsCount > 0 && ` (${unitsCount})`}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="details">
@@ -215,7 +216,7 @@ export default function PropertyEditPage() {
         </TabsContent>
 
         <TabsContent value="units">
-          <UnitsTab propertyId={propertyId} />
+          <UnitsTab propertyId={propertyId} onCountChange={setUnitsCount} />
         </TabsContent>
       </Tabs>
     </div>
@@ -551,7 +552,7 @@ function PhotosTab({ propertyId }: { propertyId: string }) {
 // Units Tab
 // ───────────────────────────────────────────────────────────────────────────────
 
-function UnitsTab({ propertyId }: { propertyId: string }) {
+function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountChange?: (n: number) => void }) {
   const [units, setUnits] = React.useState<UnitRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -573,7 +574,7 @@ function UnitsTab({ propertyId }: { propertyId: string }) {
       const res = await fetch(`/api/v1/landlord/properties/${propertyId}/units`, { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: UnitRow[]; error?: { message?: string } } | null;
       if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-      else { setUnits(json?.data ?? []); setError(null); }
+      else { const d = json?.data ?? []; setUnits(d); setError(null); onCountChange?.(d.length); }
     } catch { setError("Network error"); }
     setLoading(false);
   }

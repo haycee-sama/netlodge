@@ -43,24 +43,28 @@ export default function LandlordOnboardingPage() {
       title: "Complete your profile",
       description: "Add your name, phone number, and business name.",
       href: "/landlord/profile",
+      actionLabel: "Edit profile",
       done: true, // profile always exists at this point
     },
     {
       title: "Add your first property",
       description: "Create a property listing with photos, facilities, and units.",
       href: "/landlord/properties",
+      actionLabel: "Add property",
       done: (overview?.properties_count ?? 0) > 0,
     },
     {
       title: "Submit for verification",
       description: "Submit your identity and business documents for verification.",
       href: "/landlord/verification",
+      actionLabel: "Start verification",
       done: overview?.verification_status === "approved",
     },
     {
       title: "Enable payouts",
       description: "Once verified, payouts are enabled and you can request withdrawals.",
       href: "/landlord/payouts",
+      actionLabel: "View payouts",
       done: overview?.payouts_enabled,
     },
   ];
@@ -106,7 +110,7 @@ export default function LandlordOnboardingPage() {
               </div>
               {!step.done && (
                 <Button asChild size="sm" variant="ghost">
-                  <Link href={step.href}>Go <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link>
+                  <Link href={step.href}>{step.actionLabel ?? "Go"} <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link>
                 </Button>
               )}
             </CardContent>

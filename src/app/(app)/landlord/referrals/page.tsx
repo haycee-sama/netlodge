@@ -74,12 +74,28 @@ export default function LandlordReferralsPage() {
                   <Gift className="h-4 w-4 text-primary" aria-hidden />
                   <p className="text-sm font-medium">Your referral code</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <code className="rounded-md border bg-background px-3 py-2 text-lg font-bold tracking-wider">{data.referral_code}</code>
                   <Button size="sm" variant="outline" onClick={copyCode}>
                     {copied ? <Check className="h-4 w-4 text-green-600" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
                     {copied ? "Copied" : "Copy"}
                   </Button>
+                  {typeof window !== "undefined" && data.referral_code && (
+                    <>
+                      <Button size="sm" variant="outline" onClick={() => {
+                        const text = `Find your student accommodation on NetLodge! Use my referral code ${data.referral_code} to sign up: ${window.location.origin}/register?ref=${data.referral_code}`;
+                        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+                      }}>
+                        <Share2 className="h-4 w-4" aria-hidden /> WhatsApp
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => {
+                        const text = `Find verified student accommodation in Nigeria on NetLodge. Use my referral code ${data.referral_code}: ${window.location.origin}/register?ref=${data.referral_code}`;
+                        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank");
+                      }}>
+                        <Share2 className="h-4 w-4" aria-hidden /> Twitter
+                      </Button>
+                    </>
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground">Share this code with students. When they register with it and book their first qualifying property, you earn 10% of the rent.</p>
               </CardContent>

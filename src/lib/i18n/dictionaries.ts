@@ -132,6 +132,11 @@ export type TranslationKey =
   | "nav.landlord.reports"
   | "nav.landlord.settings"
   | "nav.landlord.staff"
+  | "nav.landlord.bankDetails"
+  | "nav.landlord.messages"
+  | "nav.landlord.reviews"
+  | "nav.landlord.support"
+  | "nav.landlord.referrals"
   | "nav.landlord.transactions"
   | "nav.landlord.verification"
   | "nav.manager.availability"
@@ -1747,6 +1752,11 @@ const en: Translations = {
   "nav.landlord.reports": "Reports",
   "nav.landlord.settings": "Settings",
   "nav.landlord.staff": "Agents",
+  "nav.landlord.bankDetails": "Bank details",
+  "nav.landlord.messages": "Messages",
+  "nav.landlord.reviews": "Reviews",
+  "nav.landlord.support": "Support",
+  "nav.landlord.referrals": "Refer friends",
   "nav.landlord.transactions": "Transactions",
   "nav.landlord.verification": "Verification",
   "nav.manager.availability": "Availability",
@@ -2677,6 +2687,11 @@ const ig: Translations = {
   "nav.landlord.reports": "Reports",
   "nav.landlord.settings": "Settings",
   "nav.landlord.staff": "Agents",
+  "nav.landlord.bankDetails": "Bank details",
+  "nav.landlord.messages": "Messages",
+  "nav.landlord.reviews": "Reviews",
+  "nav.landlord.support": "Support",
+  "nav.landlord.referrals": "Refer friends",
   "nav.landlord.transactions": "Transactions",
   "nav.landlord.verification": "Verification",
   "nav.manager.availability": "Availability",
@@ -3607,6 +3622,11 @@ const yo: Translations = {
   "nav.landlord.reports": "Reports",
   "nav.landlord.settings": "Settings",
   "nav.landlord.staff": "Agents",
+  "nav.landlord.bankDetails": "Bank details",
+  "nav.landlord.messages": "Messages",
+  "nav.landlord.reviews": "Reviews",
+  "nav.landlord.support": "Support",
+  "nav.landlord.referrals": "Refer friends",
   "nav.landlord.transactions": "Transactions",
   "nav.landlord.verification": "Verification",
   "nav.manager.availability": "Availability",
@@ -4537,6 +4557,11 @@ const ha: Translations = {
   "nav.landlord.reports": "Reports",
   "nav.landlord.settings": "Settings",
   "nav.landlord.staff": "Agents",
+  "nav.landlord.bankDetails": "Bank details",
+  "nav.landlord.messages": "Messages",
+  "nav.landlord.reviews": "Reviews",
+  "nav.landlord.support": "Support",
+  "nav.landlord.referrals": "Refer friends",
   "nav.landlord.transactions": "Transactions",
   "nav.landlord.verification": "Verification",
   "nav.manager.availability": "Availability",

@@ -4,11 +4,21 @@ import { Loader2, AlertCircle, TrendingUp, Building2, CalendarCheck, Banknote, U
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/page-components";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 
 interface OverviewData {
   properties?: { total?: number; published?: number; draft?: number; pending_verification?: number };
   units?: { total?: number };
-  bookings?: { total?: number; active?: number; completed?: number; pending?: number };
+  stats?: {
+    bookings?: { total?: number; active?: number; completed?: number; pending?: number };
+    conversations_count?: number;
+    reviews_count?: number;
+    pending_payouts?: number;
+    unread_notifications?: number;
+    support_tickets_count?: number;
+    active_agents?: number;
+    available_balance_kobo?: number;
+  };
   agents?: { active?: number };
   conversations?: { total?: number };
   reviews?: { total?: number };
@@ -77,10 +87,10 @@ export default function LandlordReportsPage() {
           <div>
             <h2 className="mb-3 text-sm font-medium text-muted-foreground">Bookings</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <StatCard icon={<CalendarCheck className="h-4 w-4" aria-hidden />} label="Total" value={String(data.bookings?.total ?? 0)} />
-              <StatCard icon={<CalendarCheck className="h-4 w-4" aria-hidden />} label="Active" value={String(data.bookings?.active ?? 0)} />
-              <StatCard icon={<CalendarCheck className="h-4 w-4" aria-hidden />} label="Completed" value={String(data.bookings?.completed ?? 0)} />
-              <StatCard icon={<CalendarCheck className="h-4 w-4" aria-hidden />} label="Pending" value={String(data.bookings?.pending ?? 0)} />
+              <StatCard icon={<CalendarCheck className="h-4 w-4" aria-hidden />} label="Total" value={String(data.stats?.bookings?.total ?? 0)} />
+              <StatCard icon={<CalendarCheck className="h-4 w-4" aria-hidden />} label="Active" value={String(data.stats?.bookings?.active ?? 0)} />
+              <StatCard icon={<CalendarCheck className="h-4 w-4" aria-hidden />} label="Completed" value={String(data.stats?.bookings?.completed ?? 0)} />
+              <StatCard icon={<CalendarCheck className="h-4 w-4" aria-hidden />} label="Pending" value={String(data.stats?.bookings?.pending ?? 0)} />
             </div>
           </div>
 
@@ -93,6 +103,47 @@ export default function LandlordReportsPage() {
               <StatCard icon={<Star className="h-4 w-4" aria-hidden />} label="Reviews" value={String(data.reviews?.total ?? 0)} />
               <StatCard icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Unread notifications" value={String(data.notifications?.unread ?? 0)} />
             </div>
+          </div>
+
+          {/* Charts */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Card>
+              <CardHeader><CardTitle className="text-sm">Properties by status</CardTitle></CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={180}>
+                  <BarChart data={[
+                    { name: "Published", count: data.properties?.published ?? 0 },
+                    { name: "Draft", count: data.properties?.draft ?? 0 },
+                    { name: "Pending", count: data.properties?.pending_verification ?? 0 },
+                  ]}>
+                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#5B8DB8" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle className="text-sm">Bookings by status</CardTitle></CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={180}>
+                  <PieChart>
+                    <Pie data={[
+                      { name: "Active", value: data.stats?.bookings?.active ?? 0 },
+                      { name: "Completed", value: data.stats?.bookings?.completed ?? 0 },
+                      { name: "Pending", value: data.stats?.bookings?.pending ?? 0 },
+                    ].filter(d => d.value > 0)} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={60} label={(e: { name: string }) => e.name}>
+                      {[0, 1, 2].map(i => <Cell key={i} fill={["#5B8DB8", "#2E7D32", "#E65100"][i]} />)}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+                {(data.stats?.bookings?.active ?? 0) + (data.stats?.bookings?.completed ?? 0) + (data.stats?.bookings?.pending ?? 0) === 0 && (
+                  <p className="text-center text-xs text-muted-foreground py-8">No bookings data yet</p>
+                )}
+              </CardContent>
+            </Card>
           </div>
 
           {/* Verification status */}

@@ -121,9 +121,12 @@ export default function LandlordSettingsPage() {
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
               <p className="text-sm font-medium">Two-factor authentication</p>
-              <p className="text-xs text-muted-foreground">Add an extra layer of security</p>
+              <p className="text-xs text-muted-foreground">Add an extra layer of security to your account</p>
             </div>
-            <Badge variant="outline">Not enabled</Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline">Not enabled</Badge>
+              <Button size="sm" variant="outline" disabled title="2FA setup coming soon">Enable</Button>
+            </div>
           </div>
         </CardContent>
       </Card>
