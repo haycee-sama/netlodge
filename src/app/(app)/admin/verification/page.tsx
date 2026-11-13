@@ -53,9 +53,6 @@ export default function VerificationDashboardPage() {
             <p className="text-sm font-semibold">Quick links</p>
             <div className="flex flex-wrap gap-2">
               <Link href="/admin/verification/queue" className="text-sm text-primary underline">Review queue</Link>
-              <Link href="/admin/verification/students" className="text-sm text-primary underline">Student KYC</Link>
-              <Link href="/admin/verification/landlords" className="text-sm text-primary underline">Landlords</Link>
-              <Link href="/admin/verification/properties" className="text-sm text-primary underline">Properties</Link>
             </div>
           </CardContent></Card>
         </>

@@ -1,7 +1,7 @@
 /** GET /api/v1/admin/risk/flags — list risk flags. POST — create. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePermission } from "@/lib/auth/authorization";
+import { requirePermission, requirePermissionAnyOf } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
 import { uuidSchema } from "@/lib/api/validation";
@@ -58,7 +58,7 @@ const createSchema = z.object({
 
 export async function POST(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("risk.flags.read");
+    const { profileId } = await requirePermissionAnyOf("risk.flags.read", "risk.flags.investigate");
     const rl = await enforceRateLimit(`${profileId}:risk:flags:create`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");

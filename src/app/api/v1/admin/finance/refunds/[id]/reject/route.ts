@@ -1,4 +1,10 @@
-/** POST /api/v1/admin/finance/refunds/[id]/reject — reject a refund request. */
+/**
+ * POST /api/v1/admin/finance/refunds/[id]/reject — reject a refund request.
+ *
+ * Maker-checker pattern: fetches the refund's requester and rejects if the
+ * rejecter is the same person (prevents self-rejection). Requires a reason
+ * and writes an audit event.
+ */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
@@ -17,18 +23,49 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!parsed.success) return fail("invalid_uuid", "Invalid refund id");
     const { profileId } = await requirePermission("finance.refunds.approve");
     const rl = await enforceRateLimit(`${profileId}:finance:refund:reject`, "mutation"); if (rl) return rl;
+
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
     const p = rejectSchema.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
-    const svc: any = serviceClient();
-    const { data: refund } = await svc.from("refunds").select("status").eq("id", parsed.data).maybeSingle();
-    if (!refund) return fail("not_found", "Refund not found");
+
+    const svc = serviceClient();
+
+    const { data: refund, error: fetchErr } = await svc
+      .from("refunds")
+      .select("status, requested_by")
+      .eq("id", parsed.data)
+      .maybeSingle();
+
+    if (fetchErr || !refund) return fail("not_found", "Refund not found");
     if (refund.status !== "pending") return fail("conflict", "Refund is not pending");
-    const { error } = await svc.from("refunds")
-      .update({ status: "rejected", rejected_by: profileId, rejected_at: new Date().toISOString(), rejection_reason: p.data.reason })
-      .eq("id", parsed.data);
-    if (error) return fail("internal_error", "Could not reject refund");
+
+    // Maker-checker: prevent self-rejection
+    if (refund.requested_by && refund.requested_by === profileId) {
+      return fail("unauthorized", "Cannot reject your own refund request");
+    }
+
+    const now = new Date().toISOString();
+    const { error: updateErr } = await svc.from("refunds")
+      .update({
+        status: "rejected",
+        rejected_by: profileId,
+        rejected_at: now,
+        rejection_reason: p.data.reason,
+      })
+      .eq("id", parsed.data)
+      .eq("status", "pending");
+
+    if (updateErr) return fail("internal_error", "Could not reject refund");
+
+    await svc.rpc("log_audit_event", {
+      p_action: "refund.rejected",
+      p_resource_type: "refund",
+      p_resource_id: parsed.data,
+      p_severity: "warning",
+      p_actor_user_id: profileId,
+    });
+
     return ok({ rejected: true });
   });
 }
