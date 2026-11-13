@@ -203,10 +203,16 @@ export async function requirePropertyManagement(
 /**
  * Require that the current user has an active agent assignment to the property.
  * Checks approved + within validity period (not expired/revoked) via the SQL
- * has_active_assignment() helper.
+ * has_active_assignment() helper. Optionally checks that the assignment scope
+ * meets a minimum level:
+ *   - "listing_agent" can only do listing work (photos, details)
+ *   - "property_manager" can also manage units and availability
+ *   - "full_authorized_manager" can do everything
+ * The scope hierarchy is: listing_agent < property_manager < full_authorized_manager
  */
 export async function requireActiveAssignment(
   propertyId: string,
+  minScope?: "listing_agent" | "property_manager" | "full_authorized_manager",
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
@@ -216,6 +222,23 @@ export async function requireActiveAssignment(
   });
   if (!hasAssignment) {
     throw new AuthError(403, "No active assignment for this property");
+  }
+  // If a minimum scope is specified, check it
+  if (minScope) {
+    const { data: assignment } = await supabase
+      .from("property_agent_assignments")
+      .select("scope")
+      .eq("agent_user_id", profileId)
+      .eq("property_id", propertyId)
+      .eq("status", "approved")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const scopeRank: Record<string, number> = { listing_agent: 1, property_manager: 2, full_authorized_manager: 3 };
+    const agentScope = assignment?.scope ?? "listing_agent";
+    if ((scopeRank[agentScope] ?? 0) < (scopeRank[minScope] ?? 0)) {
+      throw new AuthError(403, `Your assignment scope (${agentScope}) does not permit this action (requires ${minScope})`);
+    }
   }
   return { user, profileId };
 }

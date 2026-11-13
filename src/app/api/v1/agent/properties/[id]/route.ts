@@ -1,12 +1,24 @@
+/**
+ * GET  /api/v1/agent/properties/[id] — assigned property detail.
+ * PATCH /api/v1/agent/properties/[id] — update permitted listing info.
+ *   Requires at least listing_agent scope.
+ */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireActiveAssignment } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/v1/agent/properties/[id] — assigned property detail.
- *  Requires an active, approved assignment for the EXACT property. */
+const updateSchema = z.object({
+  name: z.string().min(1).max(200).optional(),
+  description: z.string().max(5000).optional(),
+  address: z.string().max(500).optional(),
+  house_rules: z.string().max(5000).optional(),
+  contact_phone: z.string().max(30).optional(),
+}).strict();
+
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
     const { id: propertyId } = await params;
@@ -20,5 +32,22 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .maybeSingle();
     if (!data) return fail("not_found", "Resource not available");
     return ok(data);
+  });
+}
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withErrorHandling(async () => {
+    const { id: propertyId } = await params;
+    const { profileId } = await requireActiveAssignment(propertyId, "listing_agent");
+    const rl = await enforceRateLimit(`${profileId}:agent:property:patch`, "mutation"); if (rl) return rl;
+    const body = await request.json().catch(() => null);
+    if (!body) return fail("invalid_request", "Invalid JSON body");
+    const parsed = updateSchema.safeParse(body);
+    if (!parsed.success) return fail("validation_failed", "Validation failed", { details: parsed.error.issues });
+    const supabase = await createTypedClient();
+    const { error } = await supabase.from("properties").update(parsed.data).eq("id", propertyId);
+    if (error) return fail("internal_error", "Update failed");
+    await supabase.rpc("log_audit_event", { p_action: "property.updated", p_resource_type: "property", p_resource_id: propertyId, p_severity: "info" });
+    return ok({ updated: true });
   });
 }
