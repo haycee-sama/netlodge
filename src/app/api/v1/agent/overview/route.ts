@@ -1,7 +1,7 @@
 /** GET /api/v1/agent/overview — comprehensive agent dashboard data. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok } from "@/lib/api/response";
-import { requireAuth } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export function GET() {
   return withErrorHandling(async () => {
-    const { profileId } = await requireAuth();
+    const { profileId } = await requirePermission("agent.assignments.read_own");
     const rl = await enforceRateLimit(`${profileId}:agent:overview:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     const svc = serviceClient();
