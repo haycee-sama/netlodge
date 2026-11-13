@@ -16,15 +16,26 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const { profileId } = await requirePermission("student.messaging.read");
     const rl = await enforceRateLimit(`${profileId}:student:messages:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const { data, error } = await supabase
-      .from("messages").select("id, sender_id, body, status, created_at")
+    const { data, error } = await (supabase as any)
+      .from("messages").select(`
+        id, sender_id, body, status, created_at,
+        message_attachments (id, storage_path, file_name, content_type, file_size )
+      `)
       .eq("conversation_id", parsed.data).order("created_at", { ascending: true }).limit(100);
     if (error) return ok([]);
     return ok(data ?? []);
   });
 }
 
-const sendSchema = z.object({ body: z.string().min(1).max(5000) }).strict();
+const sendSchema = z.object({
+  body: z.string().min(1).max(5000),
+  attachment: z.object({
+    storage_path: z.string().min(1).max(500),
+    file_name: z.string().max(255),
+    content_type: z.string().max(100),
+    file_size: z.number().int().min(1).max(10 * 1024 * 1024),
+  }).optional(),
+}).strict();
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
@@ -38,7 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const p = sendSchema.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
     const supabase = await createTypedClient();
-    const { data, error } = await supabase.rpc("send_message", {
+    const { data: messageId, error } = await supabase.rpc("send_message", {
       p_conversation_id: parsed.data, p_body: p.data.body,
     });
     if (error) {
@@ -49,6 +60,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (/too long/i.test(m)) return fail("validation_failed", "Message too long");
       return fail("internal_error", "Could not send message");
     }
-    return ok({ message_id: data });
+
+    // Phase 3: register attachment if provided
+    if (p.data.attachment && messageId) {
+      const svc = (await import("@/lib/api/service-client")).serviceClient();
+      await (svc as any).from("message_attachments").insert({
+        message_id: messageId,
+        storage_path: p.data.attachment.storage_path,
+        file_name: p.data.attachment.file_name,
+        content_type: p.data.attachment.content_type,
+        file_size: p.data.attachment.file_size,
+        uploaded_by: profileId,
+      });
+    }
+
+    return ok({ message_id: messageId });
   });
 }
