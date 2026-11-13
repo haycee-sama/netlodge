@@ -173,39 +173,7 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
     loadInbox();
     // Poll inbox every 30s for fresh unread counts / new conversations.
     const id = setInterval(loadInbox, 30_000);
-
-    // Phase 2: Add Supabase Realtime subscription for new conversations.
-    // When a new conversation is created or a conversation's last message
-    // changes, the inbox refreshes immediately instead of waiting for the
-    // next poll cycle.
-    let channel: ReturnType<ReturnType<typeof import("@/lib/supabase/client")["createClient"]>["channel"]> | null = null;
-    (async () => {
-      try {
-        const { createClient } = await import("@/lib/supabase/client");
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-        channel = supabase
-          .channel(`inbox:${user.id}`)
-          .on("postgres_changes",
-            { event: "INSERT", schema: "public", table: "messages" },
-            () => { loadInbox(); })
-          .on("postgres_changes",
-            { event: "INSERT", schema: "public", table: "conversations" },
-            () => { loadInbox(); })
-          .subscribe();
-      } catch { /* fall back to polling */ }
-    })();
-
-    return () => {
-      clearInterval(id);
-      if (channel) {
-        (async () => {
-          const { createClient } = await import("@/lib/supabase/client");
-          createClient().removeChannel(channel!);
-        })();
-      }
-    };
+    return () => clearInterval(id);
   }, [loadInbox]);
 
   // ---- Load messages when a conversation is selected ----
@@ -232,35 +200,12 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
   React.useEffect(() => {
     if (!selectedId) return;
     loadMessages(selectedId);
-    // Poll active conversation every 10s for new messages (fallback).
+    // Poll active conversation every 10s for new messages.
     const id = setInterval(() => loadMessages(selectedId), 10_000);
     pollRef.current = id;
-
-    // Phase 2: Add Supabase Realtime subscription for new messages in this
-    // conversation. When a new message is inserted, refresh immediately.
-    let msgChannel: ReturnType<ReturnType<typeof import("@/lib/supabase/client")["createClient"]>["channel"]> | null = null;
-    (async () => {
-      try {
-        const { createClient } = await import("@/lib/supabase/client");
-        const supabase = createClient();
-        msgChannel = supabase
-          .channel(`messages:${selectedId}`)
-          .on("postgres_changes",
-            { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${selectedId}` },
-            () => { loadMessages(selectedId); })
-          .subscribe();
-      } catch { /* fall back to polling */ }
-    })();
-
     return () => {
       clearInterval(id);
       pollRef.current = null;
-      if (msgChannel) {
-        (async () => {
-          const { createClient } = await import("@/lib/supabase/client");
-          createClient().removeChannel(msgChannel!);
-        })();
-      }
     };
   }, [selectedId, loadMessages]);
 

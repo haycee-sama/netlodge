@@ -8,7 +8,6 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/shared/page-components";
-import { TwoFactorCard } from "@/components/shared/two-factor-card";
 import { toast } from "sonner";
 
 interface Prefs {
@@ -119,8 +118,16 @@ export default function LandlordSettingsPage() {
             </div>
             <Button asChild size="sm" variant="ghost"><Link href="/reset-password">Go <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link></Button>
           </div>
-          {/* Phase 2: Wire real TwoFactorCard instead of disabled placeholder */}
-          <TwoFactorCard />
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-medium">Two-factor authentication</p>
+              <p className="text-xs text-muted-foreground">Add an extra layer of security to your account</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline">Not enabled</Badge>
+              <Button size="sm" variant="outline" disabled title="2FA setup coming soon">Enable</Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

@@ -1,9 +1,12 @@
 "use client";
 import * as React from "react";
-import { Loader2, AlertCircle, Share2, Users, Copy, Check, Gift, TrendingUp } from "lucide-react";
+import { Loader2, AlertCircle, Share2, Users, Copy, Check, Gift, TrendingUp, Link2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { toast } from "sonner";
 
@@ -34,6 +37,8 @@ export default function LandlordReferralsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
+  const [copiedLink, setCopiedLink] = React.useState(false);
+  const [shareOpen, setShareOpen] = React.useState(false);
 
   React.useEffect(() => {
     (async () => {
@@ -53,6 +58,16 @@ export default function LandlordReferralsPage() {
       setCopied(true);
       toast.success("Referral code copied", { description: data.referral_code });
       setTimeout(() => setCopied(false), 2000);
+    });
+  }
+
+  function copyLink() {
+    if (!data?.referral_code || typeof window === "undefined") return;
+    const link = `${window.location.origin}/register?ref=${data.referral_code}`;
+    navigator.clipboard.writeText(link).then(() => {
+      setCopiedLink(true);
+      toast.success("Referral link copied", { description: "Paste it anywhere to share" });
+      setTimeout(() => setCopiedLink(false), 2000);
     });
   }
 
@@ -76,26 +91,9 @@ export default function LandlordReferralsPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <code className="rounded-md border bg-background px-3 py-2 text-lg font-bold tracking-wider">{data.referral_code}</code>
-                  <Button size="sm" variant="outline" onClick={copyCode}>
-                    {copied ? <Check className="h-4 w-4 text-green-600" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
-                    {copied ? "Copied" : "Copy"}
+                  <Button size="sm" variant="outline" onClick={() => setShareOpen(true)}>
+                    <Share2 className="h-4 w-4" aria-hidden /> Share
                   </Button>
-                  {typeof window !== "undefined" && data.referral_code && (
-                    <>
-                      <Button size="sm" variant="outline" onClick={() => {
-                        const text = `Find your student accommodation on NetLodge! Use my referral code ${data.referral_code} to sign up: ${window.location.origin}/register?ref=${data.referral_code}`;
-                        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
-                      }}>
-                        <Share2 className="h-4 w-4" aria-hidden /> WhatsApp
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => {
-                        const text = `Find verified student accommodation in Nigeria on NetLodge. Use my referral code ${data.referral_code}: ${window.location.origin}/register?ref=${data.referral_code}`;
-                        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, "_blank");
-                      }}>
-                        <Share2 className="h-4 w-4" aria-hidden /> Twitter
-                      </Button>
-                    </>
-                  )}
                 </div>
                 <p className="text-xs text-muted-foreground">Share this code with students. When they register with it and book their first qualifying property, you earn 10% of the rent.</p>
               </CardContent>
@@ -156,6 +154,40 @@ export default function LandlordReferralsPage() {
           </Card>
         </>
       ) : null}
+
+      {/* Share Dialog */}
+      <Dialog open={shareOpen} onOpenChange={setShareOpen}>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle>Share your referral</DialogTitle>
+            <DialogDescription>Copy your code or link and share it anywhere — WhatsApp, Twitter, email, or any platform you choose.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label>Referral code</Label>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 rounded-md border bg-muted px-3 py-2 text-base font-bold tracking-wider">{data?.referral_code ?? ""}</code>
+                <Button size="sm" variant="outline" onClick={copyCode}>
+                  {copied ? <Check className="h-4 w-4 text-green-600" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Referral link</Label>
+              <div className="flex items-center gap-2">
+                <Input readOnly value={typeof window !== "undefined" && data?.referral_code ? `${window.location.origin}/register?ref=${data.referral_code}` : ""} className="text-sm" />
+                <Button size="sm" variant="outline" onClick={copyLink}>
+                  {copiedLink ? <Check className="h-4 w-4 text-green-600" aria-hidden /> : <Link2 className="h-4 w-4" aria-hidden />}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">Students who register through this link will be automatically attributed to you.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShareOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
