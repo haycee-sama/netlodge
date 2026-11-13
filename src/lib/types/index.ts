@@ -765,6 +765,8 @@ export interface SearchFilters {
   q?: string;
   universityId?: string;
   neighbourhoodId?: string;
+  stateId?: string;
+  cityId?: string;
   /** Min and max annual rent in kobo. */
   minPriceKobo?: number;
   maxPriceKobo?: number;

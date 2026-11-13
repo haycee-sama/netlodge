@@ -134,6 +134,8 @@ export async function fetchProperties(params: {
   q?: string;
   universityId?: string;
   neighbourhoodId?: string;
+  stateId?: string;
+  cityId?: string;
   minPriceKobo?: number;
   maxPriceKobo?: number;
   unitTypes?: string[];
@@ -209,12 +211,14 @@ export async function fetchProperties(params: {
     }
     if (params.universityId) query = query.eq("university_id", params.universityId);
     if (params.neighbourhoodId) query = query.eq("neighbourhood_id", params.neighbourhoodId);
+    if (params.stateId) query = query.eq("state_id", params.stateId);
+    if (params.cityId) query = query.eq("city_id", params.cityId);
     if (propIdFilter) query = query.in("id", propIdFilter);
 
     // Server-side sort for non-price sorts
     if (params.sortBy === "newest") {
       query = query.order("created_at", { ascending: false });
-    } else if (params.sortBy === "relevance" || !params.sortBy) {
+    } else if (params.sortBy === "relevance" || params.sortBy === "newest" || !params.sortBy) {
       // Default: newest first (deterministic secondary sort by id)
       query = query.order("created_at", { ascending: false, nullsFirst: false });
     }

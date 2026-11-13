@@ -35,17 +35,20 @@ export default function StudentBookingsPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [payingId, setPayingId] = React.useState<string | null>(null);
 
+  const [statusFilter, setStatusFilter] = React.useState<string>("all");
+
   React.useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("/api/v1/student/bookings", { credentials: "include", headers: { Accept: "application/json" } });
+        const statusParam = statusFilter !== "all" ? `?status=${statusFilter}` : "";
+        const res = await fetch(`/api/v1/student/bookings${statusParam}`, { credentials: "include", headers: { Accept: "application/json" } });
         const json = (await res.json().catch(() => null)) as { data?: Booking[]; error?: { message?: string } } | null;
         if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
         else setBookings(json?.data ?? []);
       } catch { setError("Network error"); }
       setLoading(false);
     })();
-  }, []);
+  }, [statusFilter]);
 
   async function payNow(bookingId: string) {
     setPayingId(bookingId);
@@ -70,6 +73,20 @@ export default function StudentBookingsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader eyebrow="Bookings" title="Your bookings" description="View and manage your accommodation bookings." />
+
+      {/* Status filter */}
+      <div className="flex flex-wrap gap-2">
+        {["all", "pending_payment", "confirmed", "checked_in", "completed", "cancelled", "expired"].map(s => (
+          <button
+            key={s}
+            onClick={() => setStatusFilter(s)}
+            className={`rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors ${statusFilter === s ? "bg-primary text-primary-foreground" : "border border-border text-muted-foreground hover:bg-muted"}`}
+          >
+            {s.replace(/_/g, " ")}
+          </button>
+        ))}
+      </div>
+
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
       ) : bookings.length === 0 ? (

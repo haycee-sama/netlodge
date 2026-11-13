@@ -74,6 +74,8 @@ export function SearchPageContent() {
   const [q, setQ] = React.useState(searchParams.get("q") ?? "");
   const [universityId, setUniversityId] = React.useState(searchParams.get("universityId") ?? "");
   const [neighbourhoodId, setNeighbourhoodId] = React.useState(searchParams.get("neighbourhoodId") ?? "");
+  const [stateId, setStateId] = React.useState(searchParams.get("stateId") ?? "");
+  const [cityId, setCityId] = React.useState(searchParams.get("cityId") ?? "");
   const [minRentNgn, setMinRentNgn] = React.useState(() => {
     const k = searchParams.get("minPriceKobo");
     return k ? String(Number(k) / 100) : "";
@@ -95,10 +97,23 @@ export function SearchPageContent() {
 
   const [universities, setUniversities] = React.useState<any[]>([]);
   const [neighbourhoods, setNeighbourhoods] = React.useState<any[]>([]);
+  const [states, setStates] = React.useState<any[]>([]);
+  const [cities, setCities] = React.useState<any[]>([]);
 
   React.useEffect(() => {
     fetchUniversities().then((res) => { if (res.data) setUniversities(res.data); });
+    fetch("/api/public/locations").then(r => r.json()).then(d => {
+      if (d.data) {
+        setStates(d.data.states ?? []);
+        setCities(d.data.cities ?? []);
+      }
+    }).catch(() => {});
   }, []);
+
+  const availableCities = React.useMemo(
+    () => stateId ? cities.filter((c: any) => c.state_id === stateId) : cities,
+    [stateId, cities],
+  );
 
   const availableNeighbourhoods = React.useMemo(
     () =>
@@ -120,6 +135,8 @@ export function SearchPageContent() {
       q: q || undefined,
       universityId: universityId || undefined,
       neighbourhoodId: neighbourhoodId || undefined,
+      stateId: stateId || undefined,
+      cityId: cityId || undefined,
       minPriceKobo: minRentNgn ? ngnToKobo(Number(minRentNgn)) : undefined,
       maxPriceKobo: maxRentNgn ? ngnToKobo(Number(maxRentNgn)) : undefined,
       unitTypes: unitTypes.length ? unitTypes : undefined,
@@ -133,6 +150,8 @@ export function SearchPageContent() {
     if (filters.q) params.set("q", filters.q);
     if (filters.universityId) params.set("universityId", filters.universityId);
     if (filters.neighbourhoodId) params.set("neighbourhoodId", filters.neighbourhoodId);
+    if (filters.stateId) params.set("stateId", filters.stateId);
+    if (filters.cityId) params.set("cityId", filters.cityId);
     if (filters.minPriceKobo) params.set("minPriceKobo", String(filters.minPriceKobo));
     if (filters.maxPriceKobo) params.set("maxPriceKobo", String(filters.maxPriceKobo));
     if (filters.unitTypes) params.set("unitTypes", filters.unitTypes.join(","));
@@ -147,6 +166,8 @@ export function SearchPageContent() {
         q: q || undefined,
         universityId: universityId || undefined,
         neighbourhoodId: neighbourhoodId || undefined,
+        stateId: stateId || undefined,
+        cityId: cityId || undefined,
         minPriceKobo: minRentNgn ? ngnToKobo(Number(minRentNgn)) : undefined,
         maxPriceKobo: maxRentNgn ? ngnToKobo(Number(maxRentNgn)) : undefined,
         unitTypes: unitTypes.length ? unitTypes : undefined,
@@ -167,7 +188,7 @@ export function SearchPageContent() {
       });
     }, 180);
     return () => clearTimeout(t);
-  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy]);
+  }, [q, universityId, neighbourhoodId, stateId, cityId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy]);
 
   function toggleArray<T>(arr: T[], v: T): T[] {
     return arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
@@ -177,6 +198,8 @@ export function SearchPageContent() {
     setQ("");
     setUniversityId("");
     setNeighbourhoodId("");
+    setStateId("");
+    setCityId("");
     setMinRentNgn("");
     setMaxRentNgn("");
     setUnitTypes([]);
@@ -188,6 +211,8 @@ export function SearchPageContent() {
     (q ? 1 : 0) +
     (universityId ? 1 : 0) +
     (neighbourhoodId ? 1 : 0) +
+    (stateId ? 1 : 0) +
+    (cityId ? 1 : 0) +
     (minRentNgn ? 1 : 0) +
     (maxRentNgn ? 1 : 0) +
     unitTypes.length +
@@ -232,6 +257,28 @@ export function SearchPageContent() {
                 {n.name}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Separator />
+
+      {/* State + City */}
+      <div className="space-y-2">
+        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">State</Label>
+        <Select value={stateId} onValueChange={(v) => { setStateId(v); setCityId(""); }}>
+          <SelectTrigger aria-label="Filter by state" className="w-full"><SelectValue placeholder="Any state" /></SelectTrigger>
+          <SelectContent>
+            {states.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">City</Label>
+        <Select value={cityId} onValueChange={setCityId} disabled={!stateId && availableCities.length === 0}>
+          <SelectTrigger aria-label="Filter by city" className="w-full"><SelectValue placeholder="Any city" /></SelectTrigger>
+          <SelectContent>
+            {availableCities.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
