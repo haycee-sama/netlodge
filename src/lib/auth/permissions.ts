@@ -400,215 +400,55 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/agent/settings", label: "Settings", icon: "Settings", tKey: "nav.agent.settings" },
       ]}];
     case "verification_officer":
-      return [
-        { label: "Workspace", tKey: "nav.group.workspace", items: [
-          { href: "/admin/verification", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
-          { href: "/admin/verification/queue", label: "Review queue", icon: "ListChecks", tKey: "nav.verificationOfficer.reviewQueue" },
-        ]},
-        { label: "Submissions", tKey: "nav.group.submissions", items: [
-          { href: "/admin/verification/students", label: "Student KYC", icon: "GraduationCap", tKey: "nav.verificationOfficer.studentKyc" },
-          { href: "/admin/verification/landlords", label: "Landlords", icon: "Building2", tKey: "nav.verificationOfficer.landlords" },
-          { href: "/admin/verification/properties", label: "Properties", icon: "Home", tKey: "nav.verificationOfficer.properties" },
-          { href: "/admin/verification/rooms", label: "Room evidence", icon: "DoorOpen", tKey: "nav.verificationOfficer.roomEvidence" },
-        ]},
-        { label: "Operations", tKey: "nav.group.operations", items: [
-          { href: "/admin/verification/escalations", label: "Escalations", icon: "ArrowUpCircle", tKey: "nav.verificationOfficer.escalations" },
-          { href: "/admin/verification/history", label: "Decision history", icon: "History", tKey: "nav.verificationOfficer.decisionHistory" },
-          { href: "/admin/verification/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
-        ]},
-        { label: "Account", tKey: "nav.group.account", items: [
-          { href: "/admin/verification/profile", label: "Profile", icon: "User", tKey: "shell.profile" },
-          { href: "/admin/verification/settings", label: "Settings", icon: "Settings", tKey: "shell.settings" },
-        ]},
-      ];
+      return [{ items: [
+        { href: "/admin/verification", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
+        { href: "/admin/verification/queue", label: "Review queue", icon: "ListChecks", tKey: "nav.verificationOfficer.reviewQueue" },
+      ]}];
     case "support_staff":
-      return [
-        { label: "Workspace", tKey: "nav.group.workspace", items: [
-          { href: "/admin/support", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
-          { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket", tKey: "nav.supportStaff.tickets" },
-          { href: "/admin/support/conversations", label: "Conversations", icon: "MessagesSquare", tKey: "nav.supportStaff.conversations" },
-        ]},
-        { label: "Operations", tKey: "nav.group.operations", items: [
-          { href: "/admin/support/customers", label: "Customers", icon: "Users", tKey: "nav.supportStaff.customers" },
-          { href: "/admin/support/escalations", label: "Escalations", icon: "ArrowUpCircle", tKey: "nav.supportStaff.escalations" },
-          { href: "/admin/support/knowledge-base", label: "Knowledge base", icon: "BookOpen", tKey: "nav.supportStaff.knowledgeBase" },
-          { href: "/admin/support/reports", label: "Reports", icon: "BarChart3", tKey: "nav.supportStaff.reports" },
-          { href: "/admin/support/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
-        ]},
-        { label: "Account", tKey: "nav.group.account", items: [
-          { href: "/admin/support/profile", label: "Profile", icon: "User", tKey: "shell.profile" },
-          { href: "/admin/support/settings", label: "Settings", icon: "Settings", tKey: "shell.settings" },
-        ]},
-      ];
-    case "operations_admin":
-      return [
-        { label: "Workspace", items: [
-          { href: "/admin/operations", label: "Dashboard", icon: "LayoutDashboard" },
-        ]},
-        { label: "Marketplace", items: [
-          { href: "/admin/bookings", label: "Bookings", icon: "CalendarCheck" },
-          { href: "/admin/reviews", label: "Review moderation", icon: "Star" },
-          { href: "/admin/review-reports", label: "Reported reviews", icon: "AlertTriangle" },
-        ]},
-        { label: "Account", items: [
-          { href: "/admin/profile", label: "Profile", icon: "User" },
-        ]},
-      ];
     case "support_supervisor":
-      return [
-        { label: "Workspace", items: [
-          { href: "/admin/support", label: "Dashboard", icon: "LayoutDashboard" },
-          { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket" },
-          { href: "/admin/support/escalations", label: "Escalations", icon: "ArrowUpCircle" },
-        ]},
-        { label: "Risk", items: [
-          { href: "/admin/risk", label: "Risk dashboard", icon: "AlertTriangle" },
-          { href: "/admin/risk/flags", label: "Risk flags", icon: "Flag" },
-        ]},
-        { label: "Account", items: [
-          { href: "/admin/support/profile", label: "Profile", icon: "User" },
-        ]},
-      ];
+      return [{ items: [
+        { href: "/admin/support", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
+        { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket", tKey: "nav.supportStaff.tickets" },
+        { href: "/admin/support/escalations", label: "Escalations", icon: "ArrowUpCircle", tKey: "nav.supportStaff.escalations" },
+        { href: "/admin/support/reports", label: "Reports", icon: "BarChart3", tKey: "nav.supportStaff.reports" },
+      ]}];
+    case "operations_admin":
+      return [{ items: [
+        { href: "/admin/operations", label: "Dashboard", icon: "LayoutDashboard" },
+        { href: "/admin/reviews", label: "Review moderation", icon: "Star" },
+        { href: "/admin/review-reports", label: "Reported reviews", icon: "AlertTriangle" },
+      ]}];
     case "risk_admin":
-      return [
-        { label: "Workspace", items: [
-          { href: "/admin/risk", label: "Dashboard", icon: "LayoutDashboard" },
-          { href: "/admin/risk/flags", label: "Risk flags", icon: "Flag" },
-        ]},
-        { label: "Account", items: [
-          { href: "/admin/profile", label: "Profile", icon: "User" },
-        ]},
-      ];
+      return [{ items: [
+        { href: "/admin/risk", label: "Dashboard", icon: "LayoutDashboard" },
+        { href: "/admin/risk/flags", label: "Risk flags", icon: "Flag" },
+      ]}];
     case "root_admin":
-      return [
-        { label: "Platform", items: [
-          { href: "/admin", label: "Overview", icon: "LayoutDashboard" },
-          { href: "/admin/users", label: "Users", icon: "Users" },
-          { href: "/admin/roles", label: "Roles & permissions", icon: "KeyRound" },
-          { href: "/admin/config", label: "Configuration", icon: "Settings" },
-          { href: "/admin/audit-logs", label: "Audit logs", icon: "ScrollText" },
-        ]},
-        { label: "Trust & security", items: [
-          { href: "/admin/risk", label: "Risk dashboard", icon: "AlertTriangle" },
-          { href: "/admin/risk/flags", label: "Risk flags", icon: "Flag" },
-          { href: "/admin/reviews", label: "Review moderation", icon: "Star" },
-        ]},
-        { label: "Account", items: [
-          { href: "/admin/profile", label: "Profile", icon: "User" },
-        ]},
-      ];
-    case "finance_admin":
-      return [
-        { label: "Workspace", tKey: "nav.group.workspace", items: [
-          { href: "/admin/finance", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
-          { href: "/admin/finance/payments", label: "Payments", icon: "CreditCard", tKey: "nav.financeAdmin.payments" },
-          { href: "/admin/finance/transactions", label: "Transactions", icon: "Search", tKey: "shell.dashboard" },
-          { href: "/admin/finance/payment-exceptions", label: "Payment exceptions", icon: "AlertTriangle", tKey: "shell.dashboard" },
-        ]},
-        { label: "Money movement", tKey: "nav.group.operations", items: [
-          { href: "/admin/finance/refunds", label: "Refunds", icon: "RotateCcw", tKey: "nav.financeAdmin.refunds" },
-          { href: "/admin/finance/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.financeAdmin.payouts" },
-          { href: "/admin/finance/bank-accounts", label: "Bank accounts", icon: "Building", tKey: "nav.financeAdmin.bankAccounts" },
-          { href: "/admin/finance/commissions", label: "Commissions", icon: "Percent", tKey: "nav.financeAdmin.commissions" },
-          { href: "/admin/finance/commissions/list", label: "Commission list", icon: "List", tKey: "nav.financeAdmin.commissionList" },
-        ]},
-        { label: "Controls", tKey: "nav.group.trustSystem", items: [
-          { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale", tKey: "nav.financeAdmin.reconciliation" },
-          { href: "/admin/finance/disputes", label: "Disputes", icon: "AlertTriangle", tKey: "nav.financeAdmin.disputes" },
-          { href: "/admin/finance/modifications", label: "Modifications", icon: "CalendarClock", tKey: "nav.financeAdmin.modifications" },
-          { href: "/admin/finance/accounting", label: "Journal", icon: "BookOpen", tKey: "nav.financeAdmin.journal" },
-          { href: "/admin/finance/reports", label: "Reports", icon: "BarChart3", tKey: "nav.financeAdmin.reports" },
-          { href: "/admin/finance/audit", label: "Audit trail", icon: "ScrollText", tKey: "nav.financeAdmin.auditTrail" },
-          { href: "/admin/finance/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
-        ]},
-        { label: "Account", tKey: "nav.group.account", items: [
-          { href: "/admin/finance/profile", label: "Profile", icon: "User", tKey: "shell.profile" },
-          { href: "/admin/finance/settings", label: "Settings", icon: "Settings", tKey: "shell.settings" },
-        ]},
-      ];
     case "super_admin":
-      return [
-        // ─── Platform ───
-        { label: "Platform", items: [
-          { href: "/admin", label: "Overview", icon: "LayoutDashboard" },
-          { href: "/admin/users", label: "Users", icon: "Users" },
-          { href: "/admin/roles", label: "Roles & permissions", icon: "KeyRound" },
-          { href: "/admin/staff", label: "Staff", icon: "UserCog" },
-        ]},
-
-        // ─── Verification ───
-        { label: "Verification", items: [
-          { href: "/admin/verification", label: "Verification overview", icon: "BadgeCheck" },
-          { href: "/admin/verification/queue", label: "Review queue", icon: "ListChecks" },
-          { href: "/admin/verification/students", label: "Student KYC", icon: "GraduationCap" },
-          { href: "/admin/verification/landlords", label: "Landlord reviews", icon: "Building2" },
-          { href: "/admin/verification/properties", label: "Property reviews", icon: "Home" },
-          { href: "/admin/verification/escalations", label: "Verification escalations", icon: "ArrowUpCircle" },
-          { href: "/admin/verification/history", label: "Decision history", icon: "History" },
-        ]},
-
-        // ─── Support ───
-        { label: "Support", items: [
-          { href: "/admin/support", label: "Support overview", icon: "LifeBuoy" },
-          { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket" },
-          { href: "/admin/support/customers", label: "Customers", icon: "Users" },
-          { href: "/admin/support/escalations", label: "Support escalations", icon: "ArrowUpCircle" },
-          { href: "/admin/support/knowledge-base", label: "Knowledge base", icon: "BookOpen" },
-        ]},
-
-        // ─── Finance ───
-        { label: "Finance", items: [
-          { href: "/admin/finance", label: "Finance overview", icon: "Wallet" },
-          { href: "/admin/finance/payments", label: "Payments", icon: "CreditCard" },
-          { href: "/admin/finance/refunds", label: "Refunds", icon: "RotateCcw" },
-          { href: "/admin/finance/payouts", label: "Payouts", icon: "Banknote" },
-          { href: "/admin/finance/disputes", label: "Disputes", icon: "AlertTriangle" },
-          { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale" },
-          { href: "/admin/finance/commissions", label: "Commissions", icon: "Percent" },
-          { href: "/admin/finance/reports", label: "Reports", icon: "BarChart3" },
-          { href: "/admin/finance/settings", label: "Fee configuration", icon: "Settings" },
-          { href: "/admin/finance/audit", label: "Audit trail", icon: "ScrollText" },
-        ]},
-
-        // ─── Marketplace (university → properties → rooms drill-down) ───
-        { label: "Marketplace", items: [
-          { href: "/admin/universities", label: "Universities", icon: "GraduationCap" },
-          { href: "/admin/bookings", label: "Bookings", icon: "CalendarCheck" },
-        ]},
-
-        // ─── Analytics ───
-        { label: "Analytics", items: [
-          { href: "/admin/reports", label: "Analytics overview", icon: "BarChart3" },
-          { href: "/admin/reports/funnel", label: "Conversion funnel", icon: "Activity" },
-          { href: "/admin/reports/landlords", label: "Landlord performance", icon: "TrendingUp" },
-        ]},
-
-        // ─── Trust & security ───
-        { label: "Trust & security", items: [
-          { href: "/admin/security", label: "Security center", icon: "ShieldCheck" },
-          { href: "/admin/security/login-events", label: "Login events", icon: "LogIn" },
-          { href: "/admin/security/login-alerts", label: "Login alerts", icon: "ShieldAlert" },
-          { href: "/admin/security/fraud", label: "Fraud detection", icon: "ShieldAlert" },
-          { href: "/admin/risk", label: "Risk dashboard", icon: "AlertTriangle" },
-          { href: "/admin/risk/flags", label: "Risk flags", icon: "Flag" },
-          { href: "/admin/reviews", label: "Review moderation", icon: "Star" },
-          { href: "/admin/review-reports", label: "Reported reviews", icon: "AlertTriangle" },
-          { href: "/admin/integrations", label: "Integrations", icon: "Plug" },
-          { href: "/admin/system-health", label: "System health", icon: "Activity" },
-        ]},
-
-        // ─── System ───
-        { label: "System", items: [
-          { href: "/admin/facilities", label: "Facilities", icon: "Sparkles" },
-          { href: "/admin/testimonials", label: "Testimonials", icon: "MessageSquare" },
-          { href: "/admin/announcements", label: "Announcements", icon: "Megaphone" },
-          { href: "/admin/sms-log", label: "SMS log", icon: "MessageSquare" },
-          { href: "/admin/dsar", label: "DSAR requests", icon: "FileText" },
-          { href: "/admin/config", label: "Configuration", icon: "Settings" },
-          { href: "/admin/settings", label: "Platform settings", icon: "Settings" },
-          { href: "/admin/profile", label: "Profile", icon: "User" },
-        ]},
-      ];
+      return [{ items: [
+        { href: "/admin", label: "Dashboard", icon: "LayoutDashboard" },
+        { href: "/admin/verification", label: "Verification", icon: "BadgeCheck" },
+        { href: "/admin/verification/queue", label: "Review queue", icon: "ListChecks" },
+        { href: "/admin/support", label: "Support", icon: "LifeBuoy" },
+        { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket" },
+        { href: "/admin/finance", label: "Finance", icon: "Wallet" },
+        { href: "/admin/finance/transactions", label: "Transactions", icon: "Search" },
+        { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale" },
+        { href: "/admin/finance/payment-exceptions", label: "Exceptions", icon: "AlertTriangle" },
+        { href: "/admin/operations", label: "Operations", icon: "Wrench" },
+        { href: "/admin/reviews", label: "Review moderation", icon: "Star" },
+        { href: "/admin/review-reports", label: "Reported reviews", icon: "AlertTriangle" },
+        { href: "/admin/risk", label: "Risk dashboard", icon: "AlertTriangle" },
+        { href: "/admin/risk/flags", label: "Risk flags", icon: "Flag" },
+        { href: "/admin/config", label: "Configuration", icon: "Settings" },
+      ]}];
+    case "finance_admin":
+      return [{ items: [
+        { href: "/admin/finance", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
+        { href: "/admin/finance/transactions", label: "Transactions", icon: "Search" },
+        { href: "/admin/finance/payment-exceptions", label: "Payment exceptions", icon: "AlertTriangle" },
+        { href: "/admin/finance/reconciliation", label: "Reconciliation", icon: "Scale" },
+      ]}];
     default:
       return [];
   }

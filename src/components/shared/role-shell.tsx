@@ -143,8 +143,8 @@ export function RoleShell({ role, children }: RoleShellProps) {
     // Check if the user's role matches this shell. For admin roles,
     // allow cross-previewing within /admin. For marketplace roles,
     // redirect to the user's own dashboard.
-    const isAdminShell = role === "verification_officer" || role === "support_staff" || role === "finance_admin" || role === "super_admin";
-    const isUserAdmin = session.role === "verification_officer" || session.role === "support_staff" || session.role === "finance_admin" || session.role === "super_admin";
+    const isAdminShell = ADMIN_ROLES.includes(role as UserRole);
+    const isUserAdmin = ADMIN_ROLES.includes(session.role as UserRole);
 
     if (isAdminShell && isUserAdmin) {
       // Admins can preview other admin sections — server-side RLS enforces actual data access.
@@ -206,8 +206,8 @@ export function RoleShell({ role, children }: RoleShellProps) {
   }
 
   // Show a loading state while redirecting mismatched users.
-  const isAdminShell = role === "verification_officer" || role === "support_staff" || role === "finance_admin" || role === "super_admin";
-  const isUserAdmin = session.role === "verification_officer" || session.role === "support_staff" || session.role === "finance_admin" || session.role === "super_admin";
+  const isAdminShell = ADMIN_ROLES.includes(role as UserRole);
+  const isUserAdmin = ADMIN_ROLES.includes(session.role as UserRole);
   const roleMismatch = (isAdminShell && isUserAdmin) ? false : session.role !== role;
   if (roleMismatch) {
     return (

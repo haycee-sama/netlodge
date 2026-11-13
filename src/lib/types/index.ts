@@ -53,8 +53,12 @@ export const MARKETPLACE_ROLES: UserRole[] = [
 export const ADMIN_ROLES: UserRole[] = [
   "verification_officer",
   "support_staff",
+  "support_supervisor",
   "finance_admin",
+  "operations_admin",
+  "risk_admin",
   "super_admin",
+  "root_admin",
 ];
 
 /** Human-readable label for any role, with underscores replaced. */
