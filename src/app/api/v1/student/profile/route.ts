@@ -19,6 +19,7 @@ const profileUpdateSchema = z.object({
   department: z.string().max(200).optional(),
   faculty: z.string().max(200).optional(),
   level: z.string().max(50).optional(),
+  date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   university_id: z.string().uuid().optional().nullable(),
 }).strict().refine((v) => Object.keys(v).length > 0, { message: "no updatable fields provided" });
 
@@ -35,7 +36,7 @@ export function GET() {
       .maybeSingle();
     const { data: student } = await supabase
       .from("student_profiles")
-      .select("university_id, matric_number, department, faculty, level, verification_status, verified_at")
+      .select("university_id, matric_number, department, faculty, level, date_of_birth, verification_status, verified_at")
       .eq("user_id", profileId)
       .maybeSingle();
     return ok({ profile, student_profile: student });
@@ -56,13 +57,13 @@ export function PATCH(request: Request) {
     const supabase = await createTypedClient();
     // Split into profiles vs student_profiles fields (typed).
     type ProfileUpdate = { first_name?: string; last_name?: string; phone?: string; avatar_url?: string };
-    type StudentUpdate = { matric_number?: string; department?: string; faculty?: string; level?: string; university_id?: string | null };
+    type StudentUpdate = { matric_number?: string; department?: string; faculty?: string; level?: string; date_of_birth?: string; university_id?: string | null };
     const profileFields: ProfileUpdate = {};
     const studentFields: StudentUpdate = {};
     for (const [k, v] of Object.entries(parsed.data)) {
       if (k === "first_name" || k === "last_name" || k === "phone") (profileFields as Record<string, string>)[k] = v as string;
       else if (k === "avatar_url") profileFields.avatar_url = v as string;
-      else if (k === "matric_number" || k === "department" || k === "faculty" || k === "level") (studentFields as Record<string, string>)[k] = v as string;
+      else if (k === "matric_number" || k === "department" || k === "faculty" || k === "level" || k === "date_of_birth") (studentFields as Record<string, string>)[k] = v as string;
       else if (k === "university_id") studentFields.university_id = (v as string | null) ?? null;
     }
     if (Object.keys(profileFields).length > 0) {
@@ -76,7 +77,7 @@ export function PATCH(request: Request) {
       // onConflict:'user_id' inserts a new row if none exists, or updates
       // the existing one. The unique index student_profiles_user_id_key
       // backs the conflict target.
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from("student_profiles")
         .upsert({ user_id: profileId, ...studentFields }, { onConflict: "user_id" });
       if (error) {
