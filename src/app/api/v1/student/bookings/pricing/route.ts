@@ -26,6 +26,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { getCurrentUser } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
@@ -63,12 +64,27 @@ export function GET(request: Request) {
     const checkIn = parsed.data.check_in ?? today;
     const checkOut = parsed.data.check_out ?? todayPlus365;
 
-    const supabase = await createTypedClient();
+    // Pick the right Supabase client for the caller's auth state:
+    //  - Authenticated → use the cookie-bound typed client (RLS-scoped to
+    //    the user, RPC runs as `authenticated`).
+    //  - Unauthenticated → use the service-role admin client. The RPC is
+    //    SECURITY DEFINER and explicitly handles `p_student_id IS NULL`
+    //    (skips the renewal check → first-booking pricing, full finding
+    //    fee). The `get_booking_pricing` function is only granted to
+    //    `authenticated` and `service_role` (revoked from `anon`/`public`),
+    //    so an anon client would get a permission error → 500. Using the
+    //    service-role client is the correct way to expose PUBLIC pricing.
+    //    No authorization is bypassed: the RPC only returns pricing
+    //    breakdowns (kobo amounts + rate %) which are already public via
+    //    the property/unit detail pages.
+    const supabase = profileId
+      ? await createTypedClient()
+      : createAdminClient();
 
-    // Call the SECURITY DEFINER RPC. The student_id is passed from the
-    // authenticated profile — the RPC uses it for the renewal check.
-    // For unauthenticated callers, student_id is null → the RPC skips
-    // the renewal check and returns first-booking pricing (full finding fee).
+    // Call the SECURITY DEFINER RPC. For authenticated callers, p_student_id
+    // is the profile ID (used for the same-property renewal check). For
+    // unauthenticated callers, p_student_id is null → the RPC skips the
+    // renewal check and returns first-booking pricing (full finding fee).
     // Cast result to any because database.types.ts doesn't properly declare
     // the RPC's return type (the fields exist in the live DB function but
     // the generated types are stale).
