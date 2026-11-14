@@ -1,0 +1,109 @@
+"use client";
+import * as React from "react";
+import Link from "next/link";
+import { Loader2, AlertCircle, RefreshCw, Receipt } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { PageHeader, EmptyState } from "@/components/shared/page-components";
+
+interface RefundTicket {
+  id: string;
+  reference: string;
+  subject: string;
+  description: string | null;
+  status: string;
+  priority: string;
+  booking_id: string | null;
+  booking_reference: string | null;
+  booking_status: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  closed_at: string | null;
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  open: "secondary",
+  assigned: "secondary",
+  in_progress: "secondary",
+  waiting_for_user: "secondary",
+  escalated: "destructive",
+  resolved: "default",
+  closed: "secondary",
+  reopened: "secondary",
+};
+
+export default function StudentRefundsPage() {
+  const [refunds, setRefunds] = React.useState<RefundTicket[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/student/refunds", { credentials: "include", headers: { Accept: "application/json" } });
+      const json = (await res.json().catch(() => null)) as { data?: RefundTicket[]; error?: { message?: string } } | null;
+      if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
+      else setRefunds(json?.data ?? []);
+    } catch {
+      setError("Network error");
+    }
+    setLoading(false);
+  }, []);
+
+  React.useEffect(() => { load(); }, [load]);
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader
+        eyebrow="Student"
+        title="Refund requests"
+        description="Track your refund-related support tickets."
+        actions={<Button size="sm" variant="ghost" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>}
+      />
+
+      {loading ? (
+        <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>
+      ) : error ? (
+        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+      ) : refunds.length === 0 ? (
+        <EmptyState
+          icon={<Receipt className="h-5 w-5" aria-hidden />}
+          title="No refund requests"
+          description="Your refund-related support tickets will appear here. To request a refund, open a support ticket with the refund enquiry category."
+          action={<Button asChild size="sm"><Link href="/student/support">Open support ticket</Link></Button>}
+        />
+      ) : (
+        <div className="space-y-3">
+          {refunds.map((r) => (
+            <Card key={r.id}>
+              <CardContent className="space-y-2 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{r.subject}</p>
+                    <p className="text-xs text-muted-foreground">{r.reference} · {new Date(r.created_at).toLocaleDateString()}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">{r.priority}</Badge>
+                    <Badge variant={(STATUS_COLORS[r.status] as any) ?? "secondary"}>{r.status.replace(/_/g, " ")}</Badge>
+                  </div>
+                </div>
+                {r.description && <p className="text-sm text-muted-foreground line-clamp-2">{r.description}</p>}
+                {r.booking_reference && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>Booking: {r.booking_reference}</span>
+                    {r.booking_status && <Badge variant="outline">{r.booking_status}</Badge>}
+                  </div>
+                )}
+                {r.resolved_at && (
+                  <p className="text-xs text-muted-foreground">Resolved: {new Date(r.resolved_at).toLocaleDateString()}</p>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
