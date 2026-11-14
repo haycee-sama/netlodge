@@ -15,7 +15,7 @@
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePermission, requirePermissionAnyOf } from "@/lib/auth/authorization";
+import { requirePermission, requirePermissionAnyOf, requireMfaForRootAdminTarget } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
@@ -140,6 +140,18 @@ export async function POST(
       .maybeSingle();
     if (!role) return fail("not_found", "Role not found");
 
+    // Phase 2: MFA enforcement for root_admin targets.
+    // The assign_role RPC also checks this at the DB layer, but this
+    // server-side check provides early-fail + defense-in-depth.
+    try {
+      await requireMfaForRootAdminTarget(role.name);
+    } catch (e: any) {
+      if (e?.status === 403) {
+        return fail("unauthorized", e.message || "MFA verification required to assign root_admin");
+      }
+      throw e;
+    }
+
     // Call the atomic SECURITY DEFINER RPC. Actor is derived inside the
     // function from the authenticated session — we never pass an actor.
     const { data, error } = await supabase.rpc("assign_role", {
@@ -161,6 +173,7 @@ export async function POST(
       if (/not assignable via the api/i.test(msg)) return fail("unauthorized", "Role is not API-assignable");
       if (/role not found/i.test(msg)) return fail("not_found", "Role not found");
       if (/reason is required/i.test(msg)) return fail("validation_failed", "Reason is required");
+      if (/must have verified mfa/i.test(msg)) return fail("unauthorized", "Target user must have verified MFA before root_admin can be assigned");
       // Unique-violation from concurrent attempts (defensive — RPC pre-checks).
       // Supabase JS surfaces this as error.code === "23505" OR via message text.
       if (error.code === "23505" || /duplicate key|unique constraint/i.test(msg)) {

@@ -262,6 +262,49 @@ export async function requireRole(
 }
 
 /**
+ * Require that the current user has verified MFA enrolled.
+ * Calls the has_verified_mfa SQL helper (migration 0072) which checks
+ * auth.mfa_factors for verified factors.
+ *
+ * Used as a defense-in-depth gate for root_admin operations. The DB-level
+ * enforcement (assign_role RPC refuses to assign root_admin without MFA)
+ * prevents the bad state from existing; this server-side check ensures
+ * the user STILL has MFA at use time (not removed after assignment).
+ *
+ * For full AAL2 (current-session-used-MFA) enforcement, the caller should
+ * additionally check the JWT's `aal` claim — this helper verifies
+ * enrollment, not the current session's assurance level.
+ */
+export async function requireMfa(): Promise<AuthenticatedUser> {
+  const { user, profileId } = await requireAccountActive();
+  const supabase = await createClient();
+  const { data: hasMfa } = await supabase.rpc("has_verified_mfa", {
+    p_user: profileId,
+  });
+  if (!hasMfa) {
+    throw new AuthError(403, "MFA verification required for this action");
+  }
+  return { user, profileId };
+}
+
+/**
+ * Require MFA only if the target role is root_admin.
+ * Used in role assign/revoke routes: the RPC enforces MFA at the DB layer,
+ * but this server-side check provides early-fail before the RPC call and
+ * defense-in-depth in case the RPC is bypassed.
+ */
+export async function requireMfaForRootAdminTarget(
+  targetRoleName: string,
+): Promise<AuthenticatedUser | null> {
+  if (targetRoleName === "root_admin") {
+    return requireMfa();
+  }
+  // Non-root target — no MFA requirement. Return the authenticated user
+  // without the MFA check so callers can chain.
+  return requireAccountActive();
+}
+
+/**
  * Convert an AuthError into a Next.js Response with the correct status.
  * Never leak private resource existence through error messages.
  */

@@ -1,12 +1,15 @@
 /**
  * POST /api/v1/admin/finance/refunds/[id]/reject — reject a refund request.
  *
- * Maker-checker pattern: prevents self-rejection. Requires a reason.
+ * Phase 2: now calls the reject_refund_request SECURITY DEFINER RPC
+ * (migration 0072) instead of doing a direct table update via the service
+ * client. The RPC enforces maker-checker (no self-rejection) at the DB
+ * layer, matching the payout pattern from 0037.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
-import { serviceClient } from "@/lib/api/service-client";
+import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
@@ -27,42 +30,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const p = rejectSchema.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
 
-    const svc = serviceClient() as any;
-
-    const { data: refund } = await svc
-      .from("refunds")
-      .select("status, requested_by")
-      .eq("id", parsed.data)
-      .maybeSingle();
-
-    if (!refund) return fail("not_found", "Refund not found");
-    if (refund.status !== "pending") return fail("conflict", "Refund is not pending");
-
-    if (refund.requested_by && refund.requested_by === profileId) {
-      return fail("unauthorized", "Cannot reject your own refund request");
-    }
-
-    const now = new Date().toISOString();
-    const { error: updateErr } = await svc.from("refunds")
-      .update({
-        status: "rejected",
-        rejected_by: profileId,
-        rejected_at: now,
-        rejection_reason: p.data.reason,
-      })
-      .eq("id", parsed.data)
-      .eq("status", "pending");
-
-    if (updateErr) return fail("internal_error", "Could not reject refund");
-
-    await svc.rpc("log_audit_event", {
-      p_action: "refund.rejected",
-      p_resource_type: "refund",
-      p_resource_id: parsed.data,
-      p_severity: "warning",
-      p_actor_user_id: profileId,
+    const supabase = await createTypedClient();
+    const { data, error } = await supabase.rpc("reject_refund_request", {
+      p_refund_id: parsed.data,
+      p_reason: p.data.reason,
     });
 
-    return ok({ rejected: true });
+    if (error) {
+      const m = error.message || "";
+      if (/Cannot reject your own/i.test(m)) return fail("unauthorized", "Cannot reject your own refund request");
+      if (/not pending/i.test(m)) return fail("conflict", "Refund is not pending");
+      if (/not found/i.test(m)) return fail("not_found", "Refund request not found");
+      if (/missing permission/i.test(m)) return fail("missing_permission", m);
+      if (/reason is required/i.test(m)) return fail("validation_failed", "Reason is required");
+      return fail("internal_error", "Could not reject refund");
+    }
+
+    return ok({ refund_id: data, status: "rejected" });
   });
 }

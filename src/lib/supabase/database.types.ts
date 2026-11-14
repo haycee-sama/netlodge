@@ -1243,6 +1243,18 @@ isOneToOne: false
 "cancel_payout_request":
 { Args: { "p_payout_id": string,"p_reason": string }; Returns: string
                            },
+"approve_refund_request":
+{ Args: { "p_refund_id": string,"p_reason": string }; Returns: string
+                           },
+"reject_refund_request":
+{ Args: { "p_refund_id": string,"p_reason": string }; Returns: string
+                           },
+"has_verified_mfa":
+{ Args: { "p_user"?: string }; Returns: boolean
+                           },
+"has_assignment_with_scope":
+{ Args: { "p_user": string,"p_property_id": string,"p_required_scope": Database["public"]['Enums']["assignment_scope"] }; Returns: boolean
+                           },
 "create_conversation":
 { Args: { "p_property_id": string,"p_subject"?: string }; Returns: string
                            },
