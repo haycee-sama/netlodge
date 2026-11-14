@@ -253,7 +253,7 @@ export function RoomDetailPage() {
             <Badge variant="outline">{(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type}</Badge>
             {room.floors && <Badge variant="outline">{room.floors.label}</Badge>}
           </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Unit {room.identifier}</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{room.identifier}</h1>
         </div>
         <Price kobo={room.annual_rent_kobo} period={`/${(RENTAL_PERIOD_LABELS as any)[room.rental_period]?.split(" ")[0]?.toLowerCase() ?? "yr"}`} className="text-2xl" />
       </div>
@@ -365,7 +365,7 @@ export function RoomDetailPage() {
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>{t("roomDetail.confirmHold")} — Unit {room.identifier}</AlertDialogTitle>
+                    <AlertDialogTitle>{t("roomDetail.confirmHold")} — {room.identifier}</AlertDialogTitle>
                     <AlertDialogDescription>
                       {t("roomDetail.holdPlaced.description")}
                     </AlertDialogDescription>

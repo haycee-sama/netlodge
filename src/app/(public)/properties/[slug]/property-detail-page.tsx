@@ -288,11 +288,13 @@ export function PropertyDetailPage() {
                         {/* Room details */}
                         <div className="space-y-1.5 p-3">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="font-medium">Unit {room.identifier}</p>
+                            <p className="font-medium">{room.identifier}</p>
                             <Price kobo={room.annual_rent_kobo} compact period="/yr" className="shrink-0" />
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            {(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type} · sleeps {room.capacity} · {room.bedrooms}br · {room.bathrooms}ba
+                            {(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type} · sleeps {room.capacity}
+                            {room.bedrooms ? ` · ${room.bedrooms}br` : ""}
+                            {room.bathrooms ? ` · ${room.bathrooms}ba` : ""}
                             {room.has_balcony && " · balcony"}
                           </p>
                           {room.furnishing !== "unfurnished" && (
@@ -300,6 +302,11 @@ export function PropertyDetailPage() {
                               {room.furnishing.replace(/_/g, " ")}
                             </p>
                           )}
+                          <div className="pt-1">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                              View & book
+                            </span>
+                          </div>
                         </div>
                       </Link>
                     );
@@ -357,11 +364,18 @@ export function PropertyDetailPage() {
                         <div className="space-y-1 p-3">
                           <p className="font-medium">{room.identifier}</p>
                           <p className="text-xs text-muted-foreground">
-                            {(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type} · sleeps {room.capacity} · {room.bedrooms}br · {room.bathrooms}ba
+                            {(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type} · sleeps {room.capacity}
+                            {room.bedrooms ? ` · ${room.bedrooms}br` : ""}
+                            {room.bathrooms ? ` · ${room.bathrooms}ba` : ""}
                           </p>
                           <p className="text-sm font-semibold text-primary">
                             {formatNgn(room.annual_rent_kobo)}<span className="text-xs font-normal text-muted-foreground"> /yr</span>
                           </p>
+                          <div className="pt-1">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                              View & book
+                            </span>
+                          </div>
                         </div>
                       </Link>
                     );

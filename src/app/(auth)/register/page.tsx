@@ -73,7 +73,7 @@ export default function RegisterPage() {
         <CardTitle className="text-center text-xl">Create your NetLodge account</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} method="post" className="space-y-4">
           {/* Role selection */}
           <div className="space-y-2">
             <Label>I am a...</Label>

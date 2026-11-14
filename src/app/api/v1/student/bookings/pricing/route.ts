@@ -10,6 +10,10 @@
  * request) so the same-property renewal check (has_prior_qualifying_booking)
  * is accurate. The client cannot inject a different student_id.
  *
+ * PRICING IS PUBLIC: unauthenticated visitors can see the fee breakdown so
+ * they can decide whether to register. The renewal check is skipped for
+ * unauthenticated callers (student_id = null → first-booking pricing).
+ *
  * Query params:
  *   unit_id (required, UUID)
  *   check_in (optional, YYYY-MM-DD — defaults to today)
@@ -20,7 +24,7 @@
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAuth } from "@/lib/auth/authorization";
+import { getCurrentUser } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
@@ -36,12 +40,15 @@ const querySchema = z.object({
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
-    // Pricing is available to authenticated users (requireAuth, not
-    // requireAccountActive) so pending-verification students can see
-    // pricing before they're activated. Booking itself requires an active
-    // account + student.bookings.create permission.
-    const { profileId } = await requireAuth();
-    const rl = await enforceRateLimit(`${profileId}:student:bookings:pricing`, "read");
+    // Pricing is PUBLIC — unauthenticated visitors can see the breakdown
+    // so they can decide whether to register. If authenticated, use the
+    // profile ID for the renewal check; if not, pass null (first-booking
+    // pricing, no renewal waiver).
+    const auth = await getCurrentUser();
+    const profileId = auth?.profileId ?? null;
+    // Rate limit by profileId (authenticated) or IP (unauthenticated).
+    const rlKey = profileId ?? (request.headers.get("x-forwarded-for") ?? "anonymous").split(",")[0].trim();
+    const rl = await enforceRateLimit(`${rlKey}:student:bookings:pricing`, "read");
     if (rl) return rl;
 
     const url = new URL(request.url);
@@ -60,6 +67,8 @@ export function GET(request: Request) {
 
     // Call the SECURITY DEFINER RPC. The student_id is passed from the
     // authenticated profile — the RPC uses it for the renewal check.
+    // For unauthenticated callers, student_id is null → the RPC skips
+    // the renewal check and returns first-booking pricing (full finding fee).
     // Cast result to any because database.types.ts doesn't properly declare
     // the RPC's return type (the fields exist in the live DB function but
     // the generated types are stale).
@@ -69,7 +78,7 @@ export function GET(request: Request) {
       p_check_out: checkOut,
       p_rental_period: parsed.data.rental_period,
       p_student_id: profileId,
-    });
+    } as any);
     const error = rpcResult.error;
     const data = rpcResult.data as any;
 
