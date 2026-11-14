@@ -162,6 +162,7 @@ export type TranslationKey =
   | "nav.student.notifications"
   | "nav.student.payments"
   | "nav.student.profile"
+  | "nav.student.refunds"
   | "nav.student.saved"
   | "nav.student.security"
   | "nav.student.settings"
@@ -1787,6 +1788,7 @@ const en: Translations = {
   "nav.student.notifications": "Notifications",
   "nav.student.payments": "Payments",
   "nav.student.profile": "Profile",
+  "nav.student.refunds": "Refunds",
   "nav.student.saved": "Saved",
   "nav.student.security": "Security",
   "nav.student.settings": "Settings",
@@ -2727,6 +2729,7 @@ const ig: Translations = {
   "nav.student.notifications": "Notifications",
   "nav.student.payments": "Payments",
   "nav.student.profile": "Profile",
+  "nav.student.refunds": "Refunds",
   "nav.student.saved": "Saved",
   "nav.student.security": "Security",
   "nav.student.settings": "Settings",
@@ -3667,6 +3670,7 @@ const yo: Translations = {
   "nav.student.notifications": "Notifications",
   "nav.student.payments": "Payments",
   "nav.student.profile": "Profile",
+  "nav.student.refunds": "Refunds",
   "nav.student.saved": "Saved",
   "nav.student.security": "Security",
   "nav.student.settings": "Settings",
@@ -4607,6 +4611,7 @@ const ha: Translations = {
   "nav.student.notifications": "Notifications",
   "nav.student.payments": "Payments",
   "nav.student.profile": "Profile",
+  "nav.student.refunds": "Refunds",
   "nav.student.saved": "Saved",
   "nav.student.security": "Security",
   "nav.student.settings": "Settings",
