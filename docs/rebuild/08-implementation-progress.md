@@ -336,3 +336,159 @@ checks passing.
 
 **Current totals (post-Phase-6):** 36 migrations, 42 tables, 64 permissions,
 18 SECURITY DEFINER functions, 471/471 regression checks passing.
+
+---
+
+## Phase 7 — Payment Integration ✅ COMPLETE
+- Paystack TEST mode payment flow with raw-body HMAC-SHA512 webhook verification.
+- `process_verified_payment` SECURITY DEFINER RPC — the ONLY path to transition a booking to `confirmed`.
+- Payment amount verified against immutable `booking_cost_breakdowns` snapshot (never trusts client amount).
+- Idempotent `webhook_events` table (UNIQUE on event_type + reference) — duplicate webhooks recorded as 'duplicate', not re-processed.
+- `payment_attempts` table with `reconciliation_status` enum.
+- Tests: `http-payment-api.test.ts` (27 checks), `e2e-paystack-real.test.ts`.
+- Migration: `0035_payment_integration.sql`.
+- PAYOUTS_ENABLED remains false.
+
+## Phase 8 — Financial Ledger ✅ COMPLETE
+- Double-entry immutable ledger: `financial_ledger_entries` with `prevent_ledger_modification` trigger (blocks UPDATE).
+- Chart of accounts: `financial_accounts` (10 seeded codes 1000–9000).
+- `booking_financial_allocations` — per-booking cost snapshot with UNIQUE constraint on booking_id (prevents duplicate allocations).
+- `allocate_booking_finances` SECURITY DEFINER RPC (service_role only) — idempotent double-entry writer with repeat-booking rule.
+- `payout_requests` with maker-checker: `request_payout`, `approve_payout_request` (no self-approval), `reject_payout_request`, `cancel_payout_request`.
+- Advisory transaction locks (`pg_advisory_xact_lock`) on concurrent payout requests.
+- `get_user_balance` RPC for available/pending/approved/paid balance.
+- Referrer commission allocation via `referral_attribution_snapshots`.
+- Tests: `http-finance-api.test.ts` (34 checks), `http-financial-integrity.test.ts` (31 checks), `http-finding-fee-logic.test.ts`.
+- Migrations: `0036_financial_ledger.sql`, `0037_financial_rpcs.sql`, `0039_phase81_integrity_closure.sql`, `0040_phase82_remediation.sql`, `0047_phase83_corrected_finding_fee.sql`, `0048_fix_allocation_total.sql`, `0049_fix_allocation_uuid.sql`.
+
+## Phase 9 — Messaging & Reviews ✅ COMPLETE
+- `conversations` + `messages` + `conversation_read_state` tables.
+- Student ↔ landlord and student ↔ agent messaging via `create_conversation` + `send_message` SECURITY DEFINER RPCs.
+- Agent messaging gated on `has_active_assignment`.
+- Realtime: `messages` + `conversations` added to `supabase_realtime` publication.
+- `reviews` table with 1–5 rating, status enum (draft/published/hidden/removed).
+- `submit_review` RPC — eligibility enforced server-side (completed booking, no duplicate).
+- `respond_to_review` RPC for landlord replies.
+- `review_reports` + `review_responses` tables.
+- Message reporting via `message_reports` table.
+- Tests: `http-phase9.test.ts` (32 checks).
+- Migration: `0050_phase9_messaging_reviews.sql`, `0052_phase91_backend_remediation.sql`.
+
+## Phase 10 — Review Moderation ✅ COMPLETE
+- `moderate_review` + `resolve_review_report` SECURITY DEFINER RPCs.
+- Admin moderation queue + review detail pages.
+- Anonymous review access fixed (`0051_fix_anon_reviews.sql`).
+- Tests: `http-phase10.test.ts` (45 checks).
+
+## Phase 11 — Support Operations ✅ COMPLETE
+- `support_tickets` with full lifecycle: open → assigned → in_progress → waiting_for_user → escalated → resolved → closed → reopened.
+- `ticket_messages` with `visibility=public|internal` — internal notes hidden from requesters.
+- `ticket_assignments` + `ticket_status_history` (append-only).
+- `ticket_attachments` storage bucket with participant-scoped access.
+- `change_ticket_status` RPC with role-based transition rules.
+- Support supervisor role + `support.tickets.manage_all` permission.
+- Tests: `http-phase11.test.ts` (37 checks).
+- Migration: `0054_phase11_support_operations.sql`, `0055_phase11_security_fix.sql`, `0056_phase11_severity_cast_fix.sql`.
+
+## Phase 12 — Risk Administration ✅ COMPLETE
+- `risk_flags` with category, severity, status enums.
+- `risk_notes` with public/internal visibility.
+- `risk_status_history` (append-only).
+- `create_risk_flag` + `change_risk_flag_status` + `add_risk_note` SECURITY DEFINER RPCs.
+- `scan_risk_indicators` cron worker (auto-detection).
+- Tests: `http-phase12.test.ts` (27 checks).
+- Migration: `0057_phase12_risk_administration.sql`, `0058_phase12_severity_cast_fix.sql`.
+
+## Phase 13 — Platform Configuration ✅ COMPLETE
+- `platform_config_definitions` + `platform_config_versions` tables.
+- Versioned config with maker-checker: draft → pending_approval → approved → active/retired/rejected.
+- `create_config_draft`, `submit_config_for_approval`, `approve_config_version` (no self-approval), `reject_config_version`, `activate_scheduled_config` SECURITY DEFINER RPCs.
+- `get_active_config_value` for runtime config reads.
+- `calculate_booking_cost` reads fee rates from config registry (TD-19).
+- Auto-activation cron: `/api/cron/config-activate`.
+- Tests: `http-phase13.test.ts` (26 checks).
+- Migration: `0059_phase13_platform_config.sql`.
+
+---
+
+## RBAC Blueprint Remediation (Phases 1–9) ✅ COMPLETE
+
+Following the comprehensive audit against the NetLodge RBAC & API
+Architecture blueprint, 9 remediation phases were executed to close
+all identified gaps. All commits authored as
+`haycee-sama <collinsagu2019@gmail.com>`.
+
+### Remediation Phase 1 — Critical schema + RLS fixes ✅
+- Commit: `0604b7a`
+- Migration: `0071_phase14_critical_schema_rls_fixes.sql`
+- Inserted `admin.properties.manage_all` permission (was referenced by ~12 RLS policies but never inserted — latent breakage).
+- Created `public.refunds` table (schema drift — routes queried it but no migration created it).
+- Restricted `public.roles` RLS: anon/authenticated now see only `is_assignable_via_api` roles (root_admin no longer publicly enumerable).
+- Granted EXECUTE on `calculate_booking_cost()` to authenticated + service_role.
+- Explicitly created 4 legacy storage buckets via `insert into storage.buckets on conflict do nothing`.
+
+### Remediation Phase 2 — MFA + refund RPCs + agent scope ✅
+- Commit: `67b259f`
+- Migration: `0072_phase2_mfa_refund_rpc_agent_scope.sql`
+- Created `has_verified_mfa(p_user)` SQL helper (checks `auth.mfa_factors`).
+- Modified `assign_role` RPC to require `has_verified_mfa` for root_admin assignment.
+- Created `approve_refund_request` + `reject_refund_request` SECURITY DEFINER RPCs (maker-checker at DB layer, matching the payout pattern).
+- Created `has_assignment_with_scope()` helper; rewrote units INSERT/UPDATE RLS policies to require `property_manager+` scope for agents.
+- Fixed `support_supervisor` `is_assignable_via_api` to false.
+- Server-side: `requireMfa()` + `requireMfaForRootAdminTarget()` in `authorization.ts`.
+
+### Remediation Phase 3 — Permission catalogue completion ✅
+- Commit: `68ed132`
+- Migration: `0073_phase3_permission_catalogue_completion.sql`
+- Inserted 91 missing permission codes across 10 role sets (student, landlord, agent, support, operations, verification, finance, risk, super_admin, public).
+- Critical bug fix: `student.reviews.update_own` was used by the route handler but never inserted → the PATCH `/reviews/:id` endpoint always returned 403. Now fixed.
+- Super_admin inherits all `admin.*` + domain read/review/investigate permissions. Root_admin inherits everything super_admin has.
+
+### Remediation Phase 4 — Missing API endpoints ✅
+- Commit: `dc4073d`
+- 8 new API routes: `GET /student/notifications`, `POST /student/notifications/[id]/read`, `POST /student/notifications/read-all`, `GET /admin/properties`, `GET /admin/bookings`, `GET /agent/commissions`, `GET /agent/payouts`, `POST /admin/finance/reconciliation/[id]/resolve`.
+- Added `slug` + `verification_status` columns to `database.types.ts` properties table (were in migrations 0030/0068 but types file was never regenerated).
+
+### Remediation Phase 5 — Missing frontend pages ✅
+- Commit: `5ef6d5c`
+- 7 new pages: `/admin/properties`, `/admin/bookings`, `/agent/units`, `/agent/submissions`, `/agent/students`, `/landlord/occupants`, `/student/refunds`.
+
+### Remediation Phase 6 — Verification enforcement + audit completeness ✅
+- Commit: `3709463`
+- Migration: `0074_phase6_verification_enforcement_audit_completeness.sql`
+- BEFORE INSERT triggers on `bookings` + `property_ownerships` enforcing `is_verified()`.
+- `request_payout` RPC gets `is_verified()` check (landlord payouts require landlord verification; referrer payouts require any verified status).
+- 4 financial RPCs (approve/reject payout + refund) now capture `previous_value` in audit logs.
+
+### Remediation Phase 7 — Security test coverage ✅
+- Commit: `720372b`
+- `http-phase14-security-coverage.test.ts` + `run-phase14-tests.sh`.
+- 6 missing scenarios: support→payment denial, officer→payout denial, expired session, duplicate commission prevention, realtime leakage, pagination count leak.
+
+### Remediation Phase 8 — service_worker role ✅
+- Commit: `4d37ded`
+- Migration: `0075_phase8_service_worker_role.sql`
+- Created `service_worker` PostgreSQL NOLOGIN role + 9 per-worker NOLOGIN roles.
+- Inserted `service_worker` into `public.roles` (completes the 12-role catalogue).
+- 9 `worker.*` permission codes mapped to `service_worker`.
+
+### Remediation Phase 9 — Remaining spec tables ✅
+- Commit: `3bf9462`
+- Migration: `0076_phase9_remaining_spec_tables.sql`
+- Created `payment_methods` (saved Paystack tokens), `bank_accounts` (structured verified bank details), `notification_templates` (centralized template store with 23 seed templates).
+
+### Remediation Phase 9.1 — Audit log completeness + system health ✅
+- Commit: (this phase)
+- Migration: `0077_audit_log_user_agent_correlation_id.sql`
+- Modified `log_audit_event` + 6 key RPCs (`assign_role`, `approve/reject_payout_request`, `approve/reject_refund_request`) to accept `p_user_agent` + `p_correlation_id` parameters.
+- Created `getRequestContext()` server-side helper to extract user_agent from request headers + generate per-request correlation_id.
+- Updated 5 API routes (role assign, payout approve/reject, refund approve/reject) to pass these to the RPCs.
+- Created `GET /api/v1/admin/system-health` endpoint + `/admin/system-health` frontend page (database stats, pending items, recent critical events, storage buckets, configuration).
+- Updated this document.
+
+---
+
+**Current totals (post-remediation):** 78 migrations, 72+ tables,
+165+ permissions, 55+ SECURITY DEFINER functions, 189 API routes,
+108 frontend pages, 24 test files. All 9 remediation phases complete.
+Build passes. TypeScript clean. Working tree clean.

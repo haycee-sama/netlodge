@@ -4,6 +4,7 @@ import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
+import { getRequestContext } from "@/lib/api/request-context";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -20,9 +21,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!body) return fail("invalid_request", "Invalid JSON body");
     const p = rej.safeParse(body);
     if (!p.success) return fail("validation_failed", "Reason is required", { details: p.error.issues });
+    const ctx = getRequestContext(request);
     const supabase = await createTypedClient();
     const { data, error } = await supabase.rpc("reject_payout_request", {
       p_payout_id: parsed.data, p_reason: p.data.reason,
+      p_user_agent: ctx.user_agent, p_correlation_id: ctx.correlation_id,
     });
     if (error) {
       const m = error.message || "";

@@ -16,6 +16,7 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission, requirePermissionAnyOf, requireMfaForRootAdminTarget } from "@/lib/auth/authorization";
+import { getRequestContext } from "@/lib/api/request-context";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
@@ -152,12 +153,15 @@ export async function POST(
       throw e;
     }
 
+    const ctx = getRequestContext(request);
     // Call the atomic SECURITY DEFINER RPC. Actor is derived inside the
     // function from the authenticated session — we never pass an actor.
     const { data, error } = await supabase.rpc("assign_role", {
       p_target_user: parsedTarget.data,
       p_role_name: role.name,
       p_reason: parsedBody.data.reason,
+      p_user_agent: ctx.user_agent,
+      p_correlation_id: ctx.correlation_id,
     });
 
     if (error) {
