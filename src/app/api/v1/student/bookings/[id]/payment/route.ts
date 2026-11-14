@@ -68,7 +68,7 @@ export async function POST(
       if (/hold has expired/i.test(msg)) return fail("conflict", "Booking hold has expired");
       if (/already been paid/i.test(msg)) return fail("conflict", "Booking has already been paid");
       if (/cost snapshot not found/i.test(msg)) return fail("conflict", "Cost snapshot missing");
-      return fail("internal_error", `Payment attempt creation failed: ${msg} | code: ${attemptErr.code || "?"} | details: ${attemptErr.details || "?"} | hint: ${attemptErr.hint || "?"}`);
+      return fail("internal_error", "Payment attempt creation failed");
     }
 
     // The RPC returns an array of rows (PostgREST convention).

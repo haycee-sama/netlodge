@@ -229,8 +229,11 @@ begin
   limit 1;
   if v_existing_pending is not null then
     -- Return the existing pending attempt (idempotent).
+    -- Cast p.email (citext) to text to match the function's declared return
+    -- type — Postgres otherwise raises 42804 "structure of query does not
+    -- match function result type" on the idempotent replay path.
     return query select
-      pa.id, pa.reference, pa.amount_kobo, pa.currency, p.email
+      pa.id, pa.reference, pa.amount_kobo, pa.currency, p.email::text
     from public.payment_attempts pa
     join public.profiles p on p.id = pa.student_id
     where pa.id = v_existing_pending;
