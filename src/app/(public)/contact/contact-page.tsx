@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Mail, MapPin, Phone, Send, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ export function ContactPage() {
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<ContactInput>({
@@ -37,7 +37,7 @@ export function ContactPage() {
     defaultValues: { category: "general" },
   });
 
-  const category = watch("category");
+  const category = useWatch({ control, name: "category" });
 
   async function onSubmit(values: ContactInput) {
     // Store the contact message in the database via the support_tickets table.

@@ -111,7 +111,6 @@ export function PropertyDetailPage() {
               aria-label={heroMedia?.alt_text ?? property.name}
             />
           ) : (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={heroImage}
               alt={heroMedia?.alt_text ?? property.name}

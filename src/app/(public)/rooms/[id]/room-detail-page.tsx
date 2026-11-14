@@ -469,18 +469,18 @@ interface RoomImage {
 function PanoramaViewer({ src, alt }: { src: string; alt: string }) {
   const { t } = useI18n();
   const [offset, setOffset] = React.useState(0);
-  const draggingRef = React.useRef(false);
+  const [isDragging, setIsDragging] = React.useState(false);
   const startXRef = React.useRef(0);
   const startOffsetRef = React.useRef(0);
 
   function onPointerDown(e: React.PointerEvent) {
-    draggingRef.current = true;
+    setIsDragging(true);
     startXRef.current = e.clientX;
     startOffsetRef.current = offset;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   }
   function onPointerMove(e: React.PointerEvent) {
-    if (!draggingRef.current) return;
+    if (!isDragging) return;
     const delta = e.clientX - startXRef.current;
     // Allow full 360° drag: image is 200% wide, so range is [-100, 0]
     // Wrap around when reaching edges for seamless panning
@@ -490,18 +490,17 @@ function PanoramaViewer({ src, alt }: { src: string; alt: string }) {
     setOffset(newOffset);
   }
   function onPointerUp() {
-    draggingRef.current = false;
+    setIsDragging(false);
   }
 
   return (
     <div
       className="relative h-full w-full overflow-hidden touch-none"
-      style={{ cursor: draggingRef.current ? "grabbing" : "grab" }}
+      style={{ cursor: isDragging ? "grabbing" : "grab" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={alt}
@@ -510,7 +509,7 @@ function PanoramaViewer({ src, alt }: { src: string; alt: string }) {
           width: "200%",
           left: 0,
           transform: `translateX(${offset}%)`,
-          transition: draggingRef.current ? "none" : "transform 0.3s ease",
+          transition: isDragging ? "none" : "transform 0.3s ease",
           objectFit: "cover",
         }}
         draggable={false}
@@ -653,7 +652,6 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
                 }`}
               >
                 {thumbUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <SafeImage
                     src={thumbUrl}
                     alt=""

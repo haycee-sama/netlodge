@@ -73,7 +73,6 @@ export function SafeImage({
   if (src.startsWith("http://") || src.startsWith("https://")) {
     if (fill) {
       return (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={src}
           alt={alt}
@@ -86,7 +85,6 @@ export function SafeImage({
       );
     }
     return (
-      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
         alt={alt}

@@ -22,11 +22,7 @@ export function TwoFactorCard() {
   const [copied, setCopied] = React.useState(false);
 
   // Check if the user already has a verified TOTP factor on mount
-  React.useEffect(() => {
-    checkExistingFactors();
-  }, []);
-
-  async function checkExistingFactors() {
+  const checkExistingFactors = React.useCallback(async () => {
     try {
       const supabase = createClient();
       const { data, error } = await supabase.auth.mfa.listFactors();
@@ -39,7 +35,11 @@ export function TwoFactorCard() {
     } catch {
       // ignore — user may not have MFA enabled
     }
-  }
+  }, []);
+
+  React.useEffect(() => {
+    checkExistingFactors();
+  }, [checkExistingFactors]);
 
   async function startEnrollment() {
     setState("enrolling");

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Heart, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -32,6 +32,7 @@ interface SavedButtonProps {
 export function SavedButton({ propertyId, className, size = "md" }: SavedButtonProps) {
   const { session } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const [savedId, setSavedId] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [toggling, setToggling] = React.useState(false);
@@ -63,7 +64,7 @@ export function SavedButton({ propertyId, className, size = "md" }: SavedButtonP
     e.stopPropagation();
 
     if (!session?.userId) {
-      window.location.href = `/register?redirect=${encodeURIComponent(pathname || "/")}`;
+      router.push(`/register?redirect=${encodeURIComponent(pathname || "/")}`);
       return;
     }
     if (session.role !== "student") {
