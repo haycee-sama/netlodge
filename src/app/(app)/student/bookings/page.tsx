@@ -1,13 +1,16 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Calendar, Download, CreditCard, ChevronRight } from "lucide-react";
+import { Loader2, AlertCircle, Calendar, Download, CreditCard, ChevronRight, Home } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth/auth-context";
+import { downloadPaymentReceiptPdf } from "@/lib/utils/receipt-pdf";
+import type { PaymentWithBooking } from "@/lib/supabase/payment-service";
 
 interface Booking {
   id: string;
@@ -30,10 +33,12 @@ function statusBadge(s: string) {
 }
 
 export default function StudentBookingsPage() {
+  const { session } = useAuth();
   const [bookings, setBookings] = React.useState<Booking[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [payingId, setPayingId] = React.useState<string | null>(null);
+  const [receiptLoadingId, setReceiptLoadingId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     (async () => {
@@ -46,6 +51,30 @@ export default function StudentBookingsPage() {
       setLoading(false);
     })();
   }, []);
+
+  async function downloadReceipt(bookingId: string) {
+    setReceiptLoadingId(bookingId);
+    try {
+      const res = await fetch(`/api/v1/student/bookings/${bookingId}/receipt`, {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      const json = (await res.json().catch(() => null)) as { data?: PaymentWithBooking; error?: { message?: string } } | null;
+      if (!res.ok || !json?.data) {
+        toast.error("Could not generate receipt", { description: json?.error?.message ?? `HTTP ${res.status}` });
+        setReceiptLoadingId(null);
+        return;
+      }
+      await downloadPaymentReceiptPdf(json.data, {
+        recipientLabel: "student",
+        recipientName: session ? `${session.firstName} ${session.lastName}`.trim() : undefined,
+        recipientEmail: session?.email,
+      });
+    } catch {
+      toast.error("Network error");
+    }
+    setReceiptLoadingId(null);
+  }
 
   async function payNow(bookingId: string) {
     setPayingId(bookingId);
@@ -84,7 +113,18 @@ export default function StudentBookingsPage() {
                     <span className="text-sm font-medium">{b.reference}</span>
                     {statusBadge(b.status)}
                   </div>
-                  {b.property && <p className="text-xs text-muted-foreground truncate">{b.property.name}</p>}
+                  {b.property && (
+                    <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                      <Home className="h-3 w-3 shrink-0" aria-hidden />
+                      {b.property.name}
+                    </p>
+                  )}
+                  {b.unit?.unit_name_snapshot && (
+                    <p className="text-xs text-muted-foreground truncate pl-4">
+                      Room: <span className="font-medium text-foreground">{b.unit.unit_name_snapshot}</span>
+                      {b.unit.unit_type_snapshot && <span className="capitalize"> · {b.unit.unit_type_snapshot.replace(/_/g, " ")}</span>}
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     {new Date(b.check_in_date).toLocaleDateString()} to {new Date(b.check_out_date).toLocaleDateString()}
                   </p>
@@ -101,10 +141,9 @@ export default function StudentBookingsPage() {
                     </Button>
                   )}
                   {["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(b.status) && (
-                    <Button asChild size="sm" variant="ghost">
-                      <a href={`/api/v1/student/bookings/${b.id}/receipt`} target="_blank" rel="noopener">
-                        <Download className="mr-1 h-4 w-4" aria-hidden /> Receipt
-                      </a>
+                    <Button size="sm" variant="ghost" onClick={() => downloadReceipt(b.id)} disabled={receiptLoadingId === b.id}>
+                      {receiptLoadingId === b.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <Download className="mr-1 h-4 w-4" aria-hidden />}
+                      Receipt
                     </Button>
                   )}
                   <Button asChild size="sm" variant="ghost">

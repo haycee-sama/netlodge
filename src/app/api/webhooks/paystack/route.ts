@@ -120,9 +120,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "duplicate" }, { status: 200 });
   }
 
-  // 6. Look up the payment attempt by reference.
+  // 6. Look up the payment attempt by reference, joined with the booking
+  //    status so we can detect the late-success-after-cancellation case
+  //    before we call process_verified_payment (which would otherwise
+  //    resurrect a cancelled booking back to 'confirmed').
   const { data: attempt } = await svc.from("payment_attempts")
-    .select("id, booking_id, status, amount_kobo")
+    .select(`
+      id, booking_id, status, amount_kobo, currency, student_id,
+      bookings ( id, status, reference )
+    `)
     .eq("reference", txRef)
     .maybeSingle();
 
@@ -156,6 +162,75 @@ export async function POST(request: Request) {
         .eq("id", webhookId);
       return NextResponse.json({ status: "ok" }, { status: 200 });
     }
+
+    // ─── Late-success-after-cancellation guard ───────────────────────────
+    // If the booking was already cancelled (e.g., the student gave up
+    // waiting and cancelled during 'pending_payment', but Paystack later
+    // sent a successful charge), we MUST NOT resurrect the booking back to
+    // 'confirmed'. The student's intent was to cancel.
+    //
+    // Instead: mark the payment attempt as 'success' (the money really was
+    // charged — we owe the student a refund), flag the booking for manual
+    // refund review via a critical audit event, and short-circuit before
+    // calling process_verified_payment.
+    //
+    // The support team manually issues a refund via Paystack's dashboard
+    // or via the admin refunds panel.
+    const bookingRow: any = attempt.bookings;
+    if (bookingRow && bookingRow.status === "cancelled") {
+      // Mark the attempt as success (the payment did go through).
+      await svc.from("payment_attempts")
+        .update({
+          status: "success",
+          provider_verified_at: new Date().toISOString(),
+          provider_response: payload?.data ?? null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", attempt.id);
+
+      // Critical audit event for manual refund review.
+      await svc.from("audit_logs").insert({
+        action: "payment.late_success_after_cancellation",
+        actor_user_id: null,
+        resource_type: "payment_attempt",
+        resource_id: attempt.id,
+        severity: "critical",
+        new_value: {
+          reference: txRef,
+          booking_id: attempt.booking_id,
+          booking_reference: bookingRow.reference,
+          amount_kobo: attempt.amount_kobo,
+          currency: attempt.currency,
+          student_id: attempt.student_id,
+          reason: "Paystack reported charge.success after the booking was cancelled. Manual refund required.",
+        },
+      });
+
+      // Notify the student that their cancellation triggered a refund queue.
+      try {
+        const { notify } = await import("@/lib/notifications/notify");
+        if (attempt.student_id) {
+          await notify({
+            user_id: attempt.student_id,
+            type: "payment_late_success" as any,
+            title: "Payment received after cancellation",
+            message: `Your payment of ₦${Number(attempt.amount_kobo) / 100} was confirmed by Paystack after you cancelled booking ${bookingRow.reference}. We will process a refund within 3 business days.`,
+            metadata: { booking_id: attempt.booking_id, reference: txRef, refund_required: true },
+          } as any);
+        }
+      } catch {
+        // Notification failure is non-critical.
+      }
+
+      await svc.from("webhook_events")
+        .update({
+          processing_result: "late_success_after_cancellation",
+          processed_at: new Date().toISOString(),
+        })
+        .eq("id", webhookId);
+      return NextResponse.json({ status: "late_success_after_cancellation" }, { status: 200 });
+    }
+    // ─── End late-success guard ─────────────────────────────────────────
 
     // a. Independently verify the transaction with Paystack.
     const verifyResult = await verifyTransaction(txRef);

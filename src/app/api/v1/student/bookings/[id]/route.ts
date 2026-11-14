@@ -33,8 +33,8 @@ export async function GET(
       .select(`
         id, reference, status, check_in_date, check_out_date, rental_period,
         hold_expires_at, created_at, updated_at, cancelled_at, cancelled_by,
-        cancellation_reason, notes,
-        properties!inner ( id, name, slug, address ),
+        cancellation_reason, notes, student_id,
+        properties!inner ( id, name, slug, address, city, state ),
         booking_items ( id, unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
         booking_cost_breakdowns ( rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency, rental_period, service_fee_rate_pct, finding_fee_rate_pct, referrer_user_id, fee_rule_version ),
         booking_status_history ( previous_status, new_status, changed_by, changed_at, reason, source ),
@@ -48,6 +48,43 @@ export async function GET(
     if (error) return fail("internal_error", "Lookup failed");
     if (!data) return fail("not_found", "Resource not available");
 
-    return ok(data);
+    // Reshape nested PostgREST joins into the flat { property, unit, cost }
+    // shape the booking detail page expects — mirrors the list endpoint's
+    // mapper so the same UI works on both pages.
+    const b = data as any;
+    const reshaped = {
+      id: b.id,
+      reference: b.reference,
+      status: b.status,
+      check_in_date: b.check_in_date,
+      check_out_date: b.check_out_date,
+      rental_period: b.rental_period,
+      hold_expires_at: b.hold_expires_at,
+      created_at: b.created_at,
+      updated_at: b.updated_at,
+      cancelled_at: b.cancelled_at,
+      cancelled_by: b.cancelled_by,
+      cancellation_reason: b.cancellation_reason,
+      notes: b.notes,
+      student_id: b.student_id,
+      property: b.properties
+        ? {
+            id: b.properties.id,
+            name: b.properties.name,
+            slug: b.properties.slug,
+            address: b.properties.address,
+            city: b.properties.city,
+            state: b.properties.state,
+          }
+        : null,
+      unit: b.booking_items?.[0] ?? null,
+      cost: b.booking_cost_breakdowns?.[0] ?? null,
+      status_history: b.booking_status_history ?? [],
+      cancellation: b.booking_cancellations?.[0] ?? null,
+      checkin: b.booking_checkins?.[0] ?? null,
+      checkout: b.booking_checkouts?.[0] ?? null,
+    };
+
+    return ok(reshaped);
   });
 }

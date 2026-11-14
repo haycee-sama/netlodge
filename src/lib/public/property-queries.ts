@@ -212,7 +212,14 @@ export async function listPublicProperties(
       property_facilities ( facility )
     `,
       { count: "exact" },
-    );
+    )
+    // Only properties with a non-null slug are reachable via the public
+    // detail page (/properties/[slug]). Properties without a slug are
+    // typically test/seed rows (e.g., "Test Gardens Lodge", "RLTestProp",
+    // "AgentPropA/B", "PropB") inserted by integration tests with no slug.
+    // Filtering them out hides test contamination from production visitors
+    // AND prevents the property card from linking to /properties/undefined.
+    .not("slug", "is", null);
 
   if (params.q) {
     const q = params.q.replace(/[,.*()?]/g, " ");
@@ -400,10 +407,14 @@ export async function listPublicUniversities(params?: {
   const uniIds = (data ?? []).map((u: { id: string }) => u.id);
   let listingCounts: Record<string, number> = {};
   if (uniIds.length > 0) {
+    // Only count properties that have a slug (i.e., are actually reachable
+    // from the public listing). Test/seed properties without slugs would
+    // otherwise inflate the "listings" count shown on /universities.
     const { data: propRows } = await supabase
       .from("properties")
       .select("university_id")
-      .in("university_id", uniIds);
+      .in("university_id", uniIds)
+      .not("slug", "is", null);
     listingCounts = (propRows ?? []).reduce(
       (acc: Record<string, number>, p: { university_id: string | null }) => {
         if (p.university_id) acc[p.university_id] = (acc[p.university_id] ?? 0) + 1;

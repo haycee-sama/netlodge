@@ -1,4 +1,15 @@
-/** GET /api/v1/student/bookings/[id]/receipt — download booking receipt as JSON. */
+/**
+ * GET /api/v1/student/bookings/[id]/receipt — return receipt data in the
+ * PaymentWithBooking shape that the client-side jsPDF generator
+ * (src/lib/utils/receipt-pdf.ts) consumes.
+ *
+ * The booking page calls this endpoint, then invokes
+ * `downloadPaymentReceiptPdf()` in the browser to produce the actual PDF
+ * with NetLodge branding, logo, full breakdown, etc.
+ *
+ * Returns JSON (not a PDF file) because jsPDF runs client-side and the
+ * Vercel serverless function shouldn't need to ship puppeteer.
+ */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
@@ -14,35 +25,92 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (!parsed.success) return fail("invalid_uuid", "Invalid booking id");
     const { profileId } = await requireAccountActive();
     const rl = await enforceRateLimit(`${profileId}:student:booking:receipt`, "read"); if (rl) return rl;
-    
-    // Verify booking belongs to student
+
+    // Verify booking belongs to the requesting student (RLS also enforces
+    // this, but the explicit student_id filter is defence-in-depth).
     const svc: any = serviceClient();
     const { data: booking, error } = await svc
       .from("bookings")
-      .select(`id, reference, status, check_in_date, check_out_date, rental_period, created_at,
-        properties(name, slug, public_address_line, city, state),
-        booking_cost_breakdowns(rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency, service_fee_rate_pct, finding_fee_rate_pct),
-        payment_attempts(reference, status, amount_kobo, provider_verified_at)`)
+      .select(`
+        id, reference, status, check_in_date, check_out_date, rental_period,
+        created_at, student_id,
+        properties ( id, name, slug, public_address_line, address, city, state ),
+        booking_items ( unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
+        booking_cost_breakdowns ( rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency ),
+        payment_attempts ( id, reference, gateway_reference, status, amount_kobo, fee_kobo, currency, channel, provider_verified_at, provider_response, created_at, updated_at )
+      `)
       .eq("id", parsed.data)
       .eq("student_id", profileId)
       .maybeSingle();
+
     if (error || !booking) return fail("not_found", "Booking not available");
+
     // Only generate receipt for confirmed+ bookings
     if (!["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(booking.status)) {
       return fail("conflict", "Receipt only available for confirmed bookings");
     }
-    return ok({
-      receipt: {
-        booking_reference: booking.reference,
-        booking_status: booking.status,
+
+    // Pick the successful payment attempt — there should be exactly one for
+    // a confirmed booking. Fall back to the most recent attempt if none are
+    // marked success (defensive — shouldn't happen in practice).
+    const attempts: any[] = booking.payment_attempts ?? [];
+    const successPayment =
+      attempts.find((a) => a.status === "success") ??
+      attempts.find((a) => a.status === "successful") ??
+      attempts[0] ??
+      null;
+
+    const cost = booking.booking_cost_breakdowns?.[0] ?? null;
+    const unit = booking.booking_items?.[0] ?? null;
+    const property = booking.properties ?? null;
+
+    // Build the PaymentWithBooking shape expected by receipt-pdf.ts.
+    // Field names are mapped from the DB columns to the receipt generator's
+    // expected structure.
+    const receipt = {
+      id: successPayment?.id ?? booking.id,
+      reference: successPayment?.reference ?? booking.reference,
+      gateway_reference: successPayment?.gateway_reference ?? null,
+      booking_id: booking.id,
+      student_id: booking.student_id,
+      amount_kobo: successPayment?.amount_kobo ?? cost?.total_kobo ?? 0,
+      fee_kobo: successPayment?.fee_kobo ?? 0,
+      net_kobo: (successPayment?.amount_kobo ?? cost?.total_kobo ?? 0) - (successPayment?.fee_kobo ?? 0),
+      currency: successPayment?.currency ?? cost?.currency ?? "NGN",
+      channel: successPayment?.channel ?? "card",
+      status: successPayment?.status ?? "success",
+      confirmed_by_backend: successPayment?.provider_verified_at != null,
+      initiated_at: successPayment?.created_at ?? booking.created_at,
+      confirmed_at: successPayment?.provider_verified_at ?? successPayment?.updated_at ?? null,
+      failure_reason: null,
+      receipt_url: null,
+      bookings: {
+        id: booking.id,
+        reference: booking.reference,
+        property_id: property?.id ?? null,
         check_in: booking.check_in_date,
         check_out: booking.check_out_date,
-        rental_period: booking.rental_period,
-        created_at: booking.created_at,
-        property: booking.properties,
-        cost_breakdown: booking.booking_cost_breakdowns?.[0] ?? null,
-        payment: booking.payment_attempts?.find((p: { status: string }) => p.status === "success") ?? null,
+        base_rent_kobo: cost?.rent_kobo ?? unit?.rent_kobo_snapshot ?? null,
+        caution_deposit_kobo: cost?.caution_fee_kobo ?? null,
+        service_fee_kobo: cost?.service_fee_kobo ?? null,
+        total_kobo: cost?.total_kobo ?? null,
+        rentable_units: unit
+          ? {
+              id: unit.unit_id,
+              identifier: unit.unit_name_snapshot,
+            }
+          : undefined,
+        properties: property
+          ? {
+              id: property.id,
+              name: property.name,
+              slug: property.slug,
+              public_address_line: property.public_address_line ?? property.address ?? [property.city, property.state].filter(Boolean).join(", "),
+            }
+          : undefined,
       },
-    });
+    };
+
+    return ok(receipt);
   });
 }

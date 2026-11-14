@@ -10,6 +10,9 @@ import { Separator } from "@/components/ui/separator";
 import { PageHeader } from "@/components/shared/page-components";
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth/auth-context";
+import { downloadPaymentReceiptPdf } from "@/lib/utils/receipt-pdf";
+import type { PaymentWithBooking } from "@/lib/supabase/payment-service";
 
 interface BookingDetail {
   id: string;
@@ -22,9 +25,30 @@ interface BookingDetail {
   created_at: string;
   cancelled_at: string | null;
   cancellation_reason: string | null;
-  property: { id: string; name: string; slug: string } | null;
-  unit: { unit_id: string; unit_name_snapshot: string; unit_type_snapshot: string; rent_kobo_snapshot: number } | null;
-  cost: { total_kobo: number; currency: string } | null;
+  property: {
+    id: string;
+    name: string;
+    slug: string;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+  } | null;
+  unit: {
+    unit_id: string;
+    unit_name_snapshot: string;
+    unit_type_snapshot: string;
+    rent_kobo_snapshot: number;
+  } | null;
+  cost: {
+    rent_kobo?: number;
+    service_fee_kobo?: number;
+    finding_fee_kobo?: number;
+    legal_fee_kobo?: number;
+    caution_fee_kobo?: number;
+    total_kobo: number;
+    currency: string;
+    rental_period?: string;
+  } | null;
 }
 
 interface PaymentAttempt {
@@ -46,6 +70,7 @@ function statusBadge(s: string) {
 export default function BookingDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { session } = useAuth();
   const [booking, setBooking] = React.useState<BookingDetail | null>(null);
   const [payments, setPayments] = React.useState<PaymentAttempt[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -116,6 +141,33 @@ export default function BookingDetailPage() {
     setActionLoading(false);
   }
 
+  async function downloadReceipt() {
+    if (!booking) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/v1/student/bookings/${booking.id}/receipt`, {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      const json = (await res.json().catch(() => null)) as { data?: PaymentWithBooking; error?: { message?: string } } | null;
+      if (!res.ok || !json?.data) {
+        toast.error("Could not generate receipt", { description: json?.error?.message ?? `HTTP ${res.status}` });
+        setActionLoading(false);
+        return;
+      }
+      // Hand off to the client-side jsPDF generator — produces a branded
+      // PDF with the NetLodge logo, full breakdown, booking & payment info.
+      await downloadPaymentReceiptPdf(json.data, {
+        recipientLabel: "student",
+        recipientName: session ? `${session.firstName} ${session.lastName}`.trim() : undefined,
+        recipientEmail: session?.email,
+      });
+    } catch {
+      toast.error("Network error");
+    }
+    setActionLoading(false);
+  }
+
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
@@ -165,10 +217,9 @@ export default function BookingDetailPage() {
                   </>
                 )}
                 {["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(booking.status) && (
-                  <Button asChild variant="outline">
-                    <a href={`/api/v1/student/bookings/${booking.id}/receipt`} target="_blank" rel="noopener">
-                      <Download className="mr-2 h-4 w-4" aria-hidden /> Download receipt
-                    </a>
+                  <Button onClick={downloadReceipt} disabled={actionLoading} variant="outline">
+                    {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Download className="mr-2 h-4 w-4" aria-hidden />}
+                    Download receipt
                   </Button>
                 )}
               </div>
@@ -180,15 +231,25 @@ export default function BookingDetailPage() {
             <CardHeader><CardTitle className="text-base">Accommodation</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
               {booking.property && (
-                <div className="flex items-center gap-2">
-                  <Home className="h-4 w-4 text-muted-foreground" aria-hidden />
-                  <Link href={`/properties/${booking.property.slug}`} className="font-medium hover:underline">{booking.property.name}</Link>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Home className="h-4 w-4 text-muted-foreground" aria-hidden />
+                    <Link href={`/properties/${booking.property.slug}`} className="font-medium hover:underline">{booking.property.name}</Link>
+                  </div>
+                  {(booking.property.address || booking.property.city) && (
+                    <p className="ml-6 text-xs text-muted-foreground">
+                      {[booking.property.address, booking.property.city, booking.property.state].filter(Boolean).join(", ")}
+                    </p>
+                  )}
                 </div>
               )}
               {booking.unit && (
                 <div className="ml-6 space-y-1 text-muted-foreground">
                   <p>Unit: <span className="font-medium text-foreground">{booking.unit.unit_name_snapshot}</span></p>
                   <p>Type: <span className="capitalize">{booking.unit.unit_type_snapshot?.replace(/_/g, " ")}</span></p>
+                  {booking.unit.rent_kobo_snapshot > 0 && (
+                    <p>Base rent: <span className="font-medium text-foreground">{formatNgn(booking.unit.rent_kobo_snapshot)}</span></p>
+                  )}
                 </div>
               )}
               <Separator />
@@ -205,6 +266,37 @@ export default function BookingDetailPage() {
             <Card>
               <CardHeader><CardTitle className="text-base">Payment summary</CardTitle></CardHeader>
               <CardContent className="space-y-2 text-sm">
+                {booking.cost.rent_kobo != null && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Rent ({booking.cost.rental_period ?? booking.rental_period})</span>
+                    <span>{formatNgn(booking.cost.rent_kobo)}</span>
+                  </div>
+                )}
+                {booking.cost.service_fee_kobo != null && booking.cost.service_fee_kobo > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Service fee</span>
+                    <span>{formatNgn(booking.cost.service_fee_kobo)}</span>
+                  </div>
+                )}
+                {booking.cost.finding_fee_kobo != null && booking.cost.finding_fee_kobo > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Finding fee</span>
+                    <span>{formatNgn(booking.cost.finding_fee_kobo)}</span>
+                  </div>
+                )}
+                {booking.cost.legal_fee_kobo != null && booking.cost.legal_fee_kobo > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Legal fee</span>
+                    <span>{formatNgn(booking.cost.legal_fee_kobo)}</span>
+                  </div>
+                )}
+                {booking.cost.caution_fee_kobo != null && booking.cost.caution_fee_kobo > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Caution deposit (refundable)</span>
+                    <span>{formatNgn(booking.cost.caution_fee_kobo)}</span>
+                  </div>
+                )}
+                <Separator className="my-2" />
                 <div className="flex justify-between font-semibold">
                   <span>Total paid</span>
                   <span>{formatNgn(booking.cost.total_kobo)}</span>

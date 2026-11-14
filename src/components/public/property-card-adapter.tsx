@@ -17,8 +17,19 @@ import { formatNgn } from "@/lib/utils/format";
 /**
  * Adapts a Supabase property (PropertyWithRelations) to the existing PropertyCard UI.
  * Converts the Supabase row shape into the domain Property type used by PropertyCard.
+ *
+ * If `property.slug` is missing (test/seed rows sometimes have null slugs),
+ * the card falls back to linking to the listing page search instead of
+ * producing a broken `/properties/undefined` URL.
  */
 export function PropertyCardAdapter({ property }: { property: PropertyWithRelations }) {
+  // Compute the detail URL — if the property has no slug (test/seed rows
+  // that bypassed the slug filter), fall back to the listing page so the
+  // link never points to /properties/undefined.
+  const detailHref = property.slug
+    ? `/properties/${property.slug}`
+    : "/properties";
+
   // Convert Supabase row to domain type
   const domainProperty: Property = {
     id: property.id,
@@ -60,7 +71,7 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
   return (
     <Card className="group overflow-hidden p-0 transition-all hover:shadow-lg hover:-translate-y-0.5">
       <Link
-        href={`/properties/${property.slug}`}
+        href={detailHref}
         className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="relative aspect-[4/3] overflow-hidden bg-muted">
@@ -94,7 +105,7 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
       <CardContent className="space-y-2 p-4">
         <div className="flex items-start justify-between gap-2">
           <Link
-            href={`/properties/${property.slug}`}
+            href={detailHref}
             className="font-display text-base font-semibold leading-tight tracking-tight hover:text-primary hover:underline"
           >
             {property.name}
