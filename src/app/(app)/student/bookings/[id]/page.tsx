@@ -88,10 +88,12 @@ export default function BookingDetailPage() {
 
         // Fetch payment attempts for this booking
         const payRes = await fetch(`/api/v1/student/bookings/${params.id}/payment`, { credentials: "include", headers: { Accept: "application/json" } });
-        const payJson = (await payRes.json().catch(() => null)) as { data?: PaymentAttempt | { attempts?: PaymentAttempt[] } } | null;
+        const payJson = (await payRes.json().catch(() => null)) as { data?: { attempts?: PaymentAttempt[] } | PaymentAttempt[] } | null;
         if (payRes.ok && payJson?.data) {
           const d = payJson.data as any;
-          setPayments(Array.isArray(d) ? d : [d]);
+          const list: PaymentAttempt[] = Array.isArray(d) ? d : Array.isArray(d?.attempts) ? d.attempts : d ? [d] : [];
+          // Normalise: the API exposes payment_attempt_id, the page expects id.
+          setPayments(list.map((p: any) => ({ ...p, id: p.id ?? p.payment_attempt_id })));
         }
       } catch { setError("Network error"); }
       setLoading(false);

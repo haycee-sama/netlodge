@@ -1,12 +1,12 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Wallet, Banknote, Info, ArrowRight } from "lucide-react";
+import { Loader2, AlertCircle, Wallet, Banknote, Info, ArrowRight, Building2, Hash } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
-import { formatRelativeTime } from "@/lib/utils/format";
+import { formatRelativeTime, formatNgn } from "@/lib/utils/format";
 
 interface RefundTicket {
   id: string;
@@ -23,16 +23,46 @@ interface RefundTicket {
   closed_at: string | null;
 }
 
+/** Parsed bank details extracted from a refund ticket description. */
+interface ParsedBankDetails {
+  accountNumber: string | null;
+  accountName: string | null;
+  bankName: string | null;
+}
+
 /**
- * /student/bank-details
- *
- * Students do not maintain a standing bank account record (unlike landlords
- * and agents who receive payouts). Instead, the destination bank account
- * for a refund is captured inside each refund request (support ticket with
- * category='refund_enquiry'). This page mirrors the agent/landlord
- * "Bank details" affordance by surfacing those refund-bound bank details
- * and explaining the per-refund capture model.
+ * Parse structured bank details out of a refund ticket's free-text
+ * description. Nigerian bank accounts use a 10-digit NUBAN. We also look
+ * for an account name (after "name:" or "acct name:") and a bank name
+ * (after "bank:"). Returns nulls when nothing can be extracted — the UI
+ * then falls back to showing the raw description.
  */
+function parseBankDetails(description: string | null | undefined): ParsedBankDetails {
+  const text = description ?? "";
+  if (!text) return { accountNumber: null, accountName: null, bankName: null };
+
+  // 10-digit NUBAN, optionally preceded by a label like "Account no:" or "NUBAN:".
+  const nubanMatch = text.match(/\b(?:account\s*(?:no|number)?\s*[:\-]?\s*)?(\d{10})\b/i);
+  const accountNumber = nubanMatch ? nubanMatch[1] : null;
+
+  // Account name: "Account name: Jane Doe" or "Name: Jane Doe" or "Acct name: Jane Doe"
+  const nameMatch = text.match(/(?:account\s*name|acct\s*name|name)\s*[:\-]\s*([a-zA-Z][\w\s.'-]{1,60})/i);
+  const accountName = nameMatch ? nameMatch[1].trim() : null;
+
+  // Bank name: "Bank: GTBank" or "Bank name: Access Bank" — capture up to the
+  // next label or end of line.
+  const bankMatch = text.match(/(?:bank\s*name|bank)\s*[:\-]\s*([a-zA-Z][\w\s.&'-]{1,40})/i);
+  const bankName = bankMatch ? bankMatch[1].trim() : null;
+
+  return { accountNumber, accountName, bankName };
+}
+
+/** Whether a refund description contains ANY bank-account hint at all. */
+function hasBankHint(description: string | null | undefined): boolean {
+  const p = parseBankDetails(description);
+  return p.accountNumber !== null || p.bankName !== null || /bank|account|nuban/i.test(description ?? "");
+}
+
 export default function StudentBankDetailsPage() {
   const [refunds, setRefunds] = React.useState<RefundTicket[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -52,10 +82,11 @@ export default function StudentBankDetailsPage() {
 
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
-  // Best-effort: scan refund descriptions for a bank account hint. The
-  // refund request form may capture the account in free-text — we surface
-  // the most recent refund that mentions a 10-digit NUBAN-style number.
-  const refundWithBank = refunds.find(r => /\b\d{10}\b/.test(r.description ?? "") || /bank|account|nuban/i.test(r.description ?? ""));
+  // Surface ALL refunds that contain a bank-account hint, newest first
+  // (the API already returns newest-first). Previously the page only showed
+  // the single most recent match, hiding the full refund-bank history.
+  const refundsWithBank = refunds.filter(r => hasBankHint(r.description));
+  const refundsPending = refunds.filter(r => !["resolved", "closed"].includes(r.status));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -77,29 +108,87 @@ export default function StudentBankDetailsPage() {
         </CardContent>
       </Card>
 
-      {refundWithBank ? (
+      {refundsPending.length > 0 && (
+        <Card className="border-amber-500/30 bg-amber-500/5">
+          <CardContent className="flex items-start gap-3 p-5">
+            <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
+            <div className="space-y-1">
+              <p className="text-sm font-medium">{refundsPending.length} refund request{refundsPending.length === 1 ? "" : "s"} in progress</p>
+              <p className="text-xs text-muted-foreground">
+                Bank details for in-progress refunds are being reviewed by the finance team. You&apos;ll be notified when the refund is processed.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {refundsWithBank.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg"><Wallet className="h-4 w-4" aria-hidden /> Most recent refund bank details</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Wallet className="h-4 w-4" aria-hidden />
+              Refund bank details ({refundsWithBank.length})
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Refund reference</p>
-              <p className="text-sm font-medium">{refundWithBank.reference}</p>
-            </div>
-            <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Booking</p>
-              <p className="text-sm font-medium">{refundWithBank.booking_reference ?? "—"}</p>
-            </div>
-            <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Status</p>
-              <Badge variant={refundWithBank.status === "resolved" || refundWithBank.status === "closed" ? "default" : "secondary"} className="mt-1">
-                {refundWithBank.status.replace(/_/g, " ")}
-              </Badge>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link href="/student/refunds"><Banknote className="mr-2 h-4 w-4" aria-hidden /> View all refunds</Link>
-            </Button>
+          <CardContent className="space-y-4">
+            {refundsWithBank.map((r) => {
+              const parsed = parseBankDetails(r.description);
+              return (
+                <div key={r.id} className="rounded-lg border p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium">{r.reference}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {r.booking_reference ? `Booking ${r.booking_reference}` : "No linked booking"} · {formatRelativeTime(r.created_at)}
+                      </p>
+                    </div>
+                    <Badge variant={r.status === "resolved" || r.status === "closed" ? "default" : "secondary"} className="capitalize">
+                      {r.status.replace(/_/g, " ")}
+                    </Badge>
+                  </div>
+
+                  {(parsed.accountNumber || parsed.bankName || parsed.accountName) ? (
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {parsed.accountNumber && (
+                        <div className="flex items-center gap-2 rounded-md bg-muted/40 p-2">
+                          <Hash className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                          <div className="min-w-0">
+                            <p className="text-[10px] uppercase text-muted-foreground">Account no.</p>
+                            <p className="font-mono text-xs font-medium">{parsed.accountNumber}</p>
+                          </div>
+                        </div>
+                      )}
+                      {parsed.bankName && (
+                        <div className="flex items-center gap-2 rounded-md bg-muted/40 p-2">
+                          <Building2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                          <div className="min-w-0">
+                            <p className="text-[10px] uppercase text-muted-foreground">Bank</p>
+                            <p className="truncate text-xs font-medium">{parsed.bankName}</p>
+                          </div>
+                        </div>
+                      )}
+                      {parsed.accountName && (
+                        <div className="flex items-center gap-2 rounded-md bg-muted/40 p-2">
+                          <Wallet className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                          <div className="min-w-0">
+                            <p className="text-[10px] uppercase text-muted-foreground">Account name</p>
+                            <p className="truncate text-xs font-medium">{parsed.accountName}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground italic">
+                      Bank details mentioned in the refund description but could not be parsed. See the full refund ticket for details.
+                    </p>
+                  )}
+
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/student/refunds"><Banknote className="mr-2 h-4 w-4" aria-hidden /> View refund</Link>
+                  </Button>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       ) : (
@@ -108,10 +197,10 @@ export default function StudentBankDetailsPage() {
             <Wallet className="mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
             <p className="text-sm font-medium">No bank details on file</p>
             <p className="mt-1 text-xs text-muted-foreground max-w-sm">
-              You have not requested a refund yet. When you do, the destination bank account you provide will be shown here.
+              You have not requested a refund yet, or your refund requests do not yet include bank details. When you request a refund, include your 10-digit NUBAN account number, bank name, and account name in the description.
             </p>
             <Button asChild variant="outline" size="sm" className="mt-4">
-              <Link href="/student/refunds">View refunds <ArrowRight className="ml-2 h-4 w-4" aria-hidden /></Link>
+              <Link href="/student/refunds">Request a refund <ArrowRight className="ml-2 h-4 w-4" aria-hidden /></Link>
             </Button>
           </CardContent>
         </Card>

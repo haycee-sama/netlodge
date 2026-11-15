@@ -101,6 +101,27 @@ export function GET() {
     const qualified = allReferrals.filter((r: any) => r.status === "qualified");
     const pending = allReferrals.filter((r: any) => r.status === "pending");
 
+    // 4a. Fetch commission allocations attributed to this referrer, so each
+    // referral row can show its earned commission and payout status. The
+    // booking_financial_allocations table records the finding_fee_kobo and
+    // referrer_attributed flag for every booking payment.
+    const { data: allocations } = await supabase
+      .from("booking_financial_allocations")
+      .select("booking_id, finding_fee_kobo, referrer_attributed, referrer_user_id, created_at")
+      .eq("referrer_user_id", profileId)
+      .order("created_at", { ascending: false });
+
+    // Build a lookup of total finding_fee attributed to this referrer.
+    // (booking_financial_allocations has no direct referral_id FK — we sum
+    // all attributed allocations as the referrer's gross commission, and
+    // use the count as the "completed/booked" commission-bearing bookings.)
+    const attributedAllocations = (allocations ?? []).filter((a: any) => a.referrer_attributed);
+    const totalCommissionKobo = attributedAllocations.reduce(
+      (sum: number, a: any) => sum + Number(a.finding_fee_kobo ?? 0),
+      0,
+    );
+    const attributedBookingIds = new Set(attributedAllocations.map((a: any) => a.booking_id));
+
     return ok({
       referralCode,
       referralLink,
@@ -111,6 +132,8 @@ export function GET() {
         pending: pending.length,
       },
       commission,
+      commission_per_referral: totalCommissionKobo,
+      attributed_bookings_count: attributedBookingIds.size,
       referrals: allReferrals.map((r: any) => ({
         id: r.id,
         status: r.status,

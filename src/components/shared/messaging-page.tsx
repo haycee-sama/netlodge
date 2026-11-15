@@ -58,6 +58,16 @@ interface ConversationListItem {
   properties?: { id: string; name: string; slug: string } | { id: string; name: string; slug: string }[] | null;
   unread_count?: number;
   last_message?: string | null;
+  last_message_at?: string | null;
+  /** The human the student is talking to (landlord or agent). The student
+   *  conversations API joins this; landlord/agent APIs may omit it. */
+  counterparty?: {
+    id: string;
+    first_name: string | null;
+    last_name: string | null;
+    avatar_url: string | null;
+    role: "landlord" | "agent";
+  } | null;
 }
 
 interface Message {
@@ -423,6 +433,15 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
                 {conversations.map((c) => {
                   const propName = unwrap(c.properties)?.name ?? "—";
                   const unread = c.unread_count ?? 0;
+                  // Prefer the human counterparty (landlord/agent) when the
+                  // API exposes one — the student is messaging a person, not
+                  // a property. Fall back to the property name otherwise.
+                  const cp = c.counterparty;
+                  const cpName = cp
+                    ? [cp.first_name, cp.last_name].filter(Boolean).join(" ").trim() || "Landlord"
+                    : null;
+                  const titleText = c.subject || cpName || propName;
+                  const avatarText = cpName ?? propName;
                   return (
                     <li key={c.id}>
                       <button
@@ -433,16 +452,21 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
                         aria-current={selectedId === c.id ? "true" : undefined}
                       >
                         <Avatar className="h-9 w-9 shrink-0">
+                          {cp?.avatar_url ? (
+                            <img src={cp.avatar_url} alt="" className="h-full w-full rounded-full object-cover" />
+                          ) : null}
                           <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                            {initialsFor(propName)}
+                            {initialsFor(avatarText)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="truncate text-sm font-medium">{c.subject ?? propName}</p>
+                            <p className="truncate text-sm font-medium">{titleText}</p>
                             <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(c.updated_at)}</span>
                           </div>
-                          <p className="truncate text-xs text-muted-foreground">{propName}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {cpName ? `${cpName} · ${propName}` : propName}
+                          </p>
                           {c.last_message ? (
                             <p className="truncate text-xs text-muted-foreground">{c.last_message}</p>
                           ) : null}

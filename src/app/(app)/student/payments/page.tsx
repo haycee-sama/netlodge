@@ -57,7 +57,24 @@ export default function StudentPaymentsPage() {
   async function downloadReceipt(payment: PaymentWithBooking) {
     setReceiptLoadingId(payment.id);
     try {
-      await downloadPaymentReceiptPdf(payment, {
+      // Fetch the canonical receipt shape from the server so the PDF always
+      // reflects the current DB state, not a possibly-stale in-memory row.
+      // Falls back to the in-memory payment if the endpoint is unavailable.
+      let receipt: PaymentWithBooking = payment;
+      try {
+        const res = await fetch(`/api/v1/student/payments/${payment.id}/receipt`, {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+        });
+        if (res.ok) {
+          const json = (await res.json().catch(() => null)) as { data?: PaymentWithBooking } | null;
+          if (json?.data) receipt = json.data;
+        }
+      } catch {
+        // Network failure — fall back to the in-memory payment.
+      }
+
+      await downloadPaymentReceiptPdf(receipt, {
         recipientLabel: "student",
         recipientName: session ? `${session.firstName} ${session.lastName}`.trim() : undefined,
         recipientEmail: session?.email,
