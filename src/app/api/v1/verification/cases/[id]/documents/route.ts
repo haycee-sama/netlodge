@@ -65,8 +65,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .eq("entity_user_id", profileId)
       .maybeSingle();
     if (!caseData) return fail("not_found", "Resource not available");
-    // Only allow uploads when case is pending or resubmission_required
-    if (!["pending", "resubmission_required"].includes(caseData.status)) {
+    // Allow uploads while the case is a draft (not_submitted), pending, or
+    // resubmission_required. Once the case moves to under_review / approved /
+    // rejected, uploads are blocked.
+    if (!["not_submitted", "pending", "resubmission_required"].includes(caseData.status)) {
       return fail("conflict", `Cannot upload documents when case status is '${caseData.status}'`);
     }
 

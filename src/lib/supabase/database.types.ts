@@ -1198,6 +1198,9 @@ isOneToOne: false
 "resubmit_verification_case":
 { Args: { "p_case_id": string }; Returns: string
                            },
+"submit_verification_case":
+{ Args: { "p_case_id": string }; Returns: string
+                           },
 "get_booking_pricing":
 { Args: { "p_unit_id": string,"p_check_in"?: string,"p_check_out"?: string,"p_rental_period"?: Database["public"]['Enums']["rental_period"],"p_student_id"?: string }; Returns: { rent_kobo: number,service_fee_kobo: number,finding_fee_kobo: number,legal_fee_kobo: number,caution_fee_kobo: number,total_kobo: number,currency: string,rental_period: Database["public"]['Enums']["rental_period"],service_fee_rate_pct: number,finding_fee_rate_pct: number,referrer_user_id: string | null,fee_rule_version: string }[]
                            },

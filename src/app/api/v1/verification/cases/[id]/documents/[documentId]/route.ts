@@ -26,7 +26,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
       .eq("entity_user_id", profileId)
       .maybeSingle();
     if (!caseData) return fail("not_found", "Resource not available");
-    if (!["pending", "resubmission_required"].includes(caseData.status)) {
+    if (!["not_submitted", "pending", "resubmission_required"].includes(caseData.status)) {
       return fail("conflict", "Cannot delete documents when case is under review or approved");
     }
     // Fetch the document (RLS: uploaded_by = self)

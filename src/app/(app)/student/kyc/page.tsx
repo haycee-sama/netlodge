@@ -221,13 +221,38 @@ export default function StudentKycPage() {
     setSubmitting(false);
   }
 
+  async function submitForReview() {
+    if (!activeCase) return;
+    if (!confirm("Submit your documents for review? You will not be able to edit them after submission.")) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/v1/verification/cases/${activeCase.id}`, {
+        method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submit_for_review: true }),
+      });
+      const json = (await res.json().catch(() => null)) as { data?: { status: string }; error?: { message?: string } } | null;
+      if (!res.ok) { toast.error("Submission failed", { description: json?.error?.message }); return; }
+      toast.success("Verification case submitted", { description: "A verification officer will review your documents shortly." });
+      refresh();
+    } catch { toast.error("Network error"); }
+    setSubmitting(false);
+  }
+
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   const status = activeCase?.status ?? "not_submitted";
-  const canSubmit = status === "not_submitted";
-  const canUpload = status === "pending" || status === "resubmission_required";
+  const canStartCase = status === "not_submitted" && !activeCase;
+  const canUpload = status === "not_submitted" || status === "pending" || status === "resubmission_required";
+  // Two-step flow: a case created via POST is in `not_submitted` (draft).
+  // The student uploads documents into the draft, then clicks "Submit for
+  // review" to move the case into the review queue (status: pending).
+  // Requires at least one uploaded document (the RPC enforces this too).
+  const canSubmitForReview = status === "not_submitted" && !!activeCase && documents.length > 0;
   const canResubmit = status === "rejected" || status === "resubmission_required";
   const requiredDocs = requirements?.student?.required_documents ?? [];
+  // All required documents uploaded? Used to highlight the submit button.
+  const allRequiredUploaded = requiredDocs.length > 0
+    && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -266,17 +291,22 @@ export default function StudentKycPage() {
                 <p className="text-xs text-muted-foreground">Upload the requested documents below and resubmit.</p>
               </div>
             )}
-            {status === "not_submitted" && (
+            {status === "not_submitted" && !activeCase && (
               <p className="text-sm text-muted-foreground">You have not submitted any verification documents yet.</p>
+            )}
+            {status === "not_submitted" && activeCase && (
+              <p className="text-sm text-muted-foreground flex items-center gap-2">
+                <Clock className="h-4 w-4" aria-hidden /> Draft — upload your documents below, then click "Submit for review" when ready.
+              </p>
             )}
           </CardContent></Card>
 
           {/* Requirements + submission */}
-          {requiredDocs.length > 0 && (canSubmit || canUpload) && (
+          {requiredDocs.length > 0 && (canStartCase || canUpload) && (
             <Card><CardContent className="space-y-4 p-6">
               <p className="text-sm font-semibold">Required documents</p>
               <p className="text-xs text-muted-foreground">Upload clear, legible copies. Accepted formats: {requirements?.student?.accepted_file_types.map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.student?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
-              {!activeCase && canSubmit ? (
+              {!activeCase && canStartCase ? (
                 <Button onClick={startSubmission} disabled={submitting}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
                   Start verification
@@ -322,6 +352,25 @@ export default function StudentKycPage() {
                   })}
                 </div>
               )}
+            </CardContent></Card>
+          )}
+
+          {/* Submit for review (two-step flow) — draft case has docs uploaded */}
+          {canSubmitForReview && activeCase && (
+            <Card className="border-primary/30 bg-primary/5"><CardContent className="space-y-3 p-6">
+              <p className="text-sm font-semibold">Ready to submit?</p>
+              <p className="text-xs text-muted-foreground">
+                {allRequiredUploaded
+                  ? "All required documents are uploaded. Click below to submit your case for review."
+                  : "You have uploaded at least one document. You can submit now, but to speed up review please upload all the required documents listed above."}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button onClick={submitForReview} disabled={submitting}>
+                  {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
+                  Submit for review
+                </Button>
+                <span className="text-xs text-muted-foreground">{documents.length} document{documents.length === 1 ? "" : "s"} uploaded</span>
+              </div>
             </CardContent></Card>
           )}
 

@@ -83,7 +83,50 @@ export function GET(request: Request) {
     if (parsed.data.status) query = query.eq("status", parsed.data.status);
 
     const { data, error, count } = await query;
-    if (error) return fail("internal_error", "Lookup failed");
+    if (error) {
+      // The `properties!inner` join can fail when a booking references a
+      // missing/deleted property row, breaking the whole list. Retry with
+      // a LEFT join so the student still sees their bookings (property
+      // will simply be null). Surface the underlying message in dev so
+      // debugging is possible without server logs.
+      const fallbackQuery = supabase
+        .from("bookings")
+        .select(`
+          id, reference, status, check_in_date, check_out_date, rental_period,
+          hold_expires_at, created_at, updated_at, cancelled_at,
+          property_id,
+          properties ( id, name, slug ),
+          booking_items ( unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
+          booking_cost_breakdowns ( total_kobo, currency )
+        `, { count: "exact" })
+        .eq("student_id", profileId)
+        .order("created_at", { ascending: false })
+        .range(from, to);
+      if (parsed.data.status) fallbackQuery.eq("status", parsed.data.status);
+      const fb = await fallbackQuery;
+      if (fb.error) {
+        return fail("internal_error", `Lookup failed: ${fb.error.message}`);
+      }
+      const fallbackItems = (fb.data ?? []).map((b: any) => ({
+        id: b.id,
+        reference: b.reference,
+        status: b.status,
+        check_in_date: b.check_in_date,
+        check_out_date: b.check_out_date,
+        rental_period: b.rental_period,
+        hold_expires_at: b.hold_expires_at,
+        created_at: b.created_at,
+        cancelled_at: b.cancelled_at,
+        property: b.properties ? { id: b.properties.id, name: b.properties.name, slug: b.properties.slug } : null,
+        unit: b.booking_items?.[0] ?? null,
+        cost: b.booking_cost_breakdowns?.[0]
+          ? { total_kobo: b.booking_cost_breakdowns[0].total_kobo, currency: b.booking_cost_breakdowns[0].currency }
+          : null,
+      }));
+      return ok(fallbackItems, {
+        pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: fb.count ?? 0 },
+      });
+    }
 
     const items = (data ?? []).map((b: any) => ({
       id: b.id,

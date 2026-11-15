@@ -45,7 +45,30 @@ export async function GET(
       .eq("id", parsed.data)
       .maybeSingle();
 
-    if (error) return fail("internal_error", "Lookup failed");
+    if (error) {
+      // Retry with LEFT join in case the booking references a missing
+      // property — better to return the booking without property info
+      // than a hard "Lookup failed".
+      const { data: fb, error: fbErr } = await supabase
+        .from("bookings")
+        .select(`
+          id, reference, status, check_in_date, check_out_date, rental_period,
+          hold_expires_at, created_at, updated_at, cancelled_at, cancelled_by,
+          cancellation_reason, notes,
+          properties ( id, name, slug, address ),
+          booking_items ( id, unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
+          booking_cost_breakdowns ( rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency, rental_period, service_fee_rate_pct, finding_fee_rate_pct, referrer_user_id, fee_rule_version ),
+          booking_status_history ( previous_status, new_status, changed_by, changed_at, reason, source ),
+          booking_cancellations ( cancelled_by, reason, cancelled_at ),
+          booking_checkins ( checked_in_by, checked_in_at ),
+          booking_checkouts ( checked_out_by, checked_out_at )
+        `)
+        .eq("id", parsed.data)
+        .maybeSingle();
+      if (fbErr) return fail("internal_error", `Lookup failed: ${fbErr.message}`);
+      if (!fb) return fail("not_found", "Resource not available");
+      return ok(fb);
+    }
     if (!data) return fail("not_found", "Resource not available");
 
     // Reshape nested PostgREST joins into the flat { property, unit, cost }

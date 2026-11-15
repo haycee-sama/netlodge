@@ -38,6 +38,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { toast } from "sonner";
@@ -240,11 +241,13 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
     setSending(false);
   }
 
-  async function handleCreateConversation() {
-    if (!initialPropertyId || creating) return;
+  async function handleCreateConversation(propertyId?: string) {
+    // Prefer the explicitly-passed id, fall back to initialPropertyId.
+    const targetId = propertyId ?? initialPropertyId;
+    if (!targetId || creating) return;
     setCreating(true);
     const { data, error, status } = await apiSend<{ conversation_id: string }>(basePath, {
-      property_id: initialPropertyId,
+      property_id: targetId,
     });
     if (error) {
       if (status === 404) toast.error("Property not found.");
@@ -255,10 +258,33 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
     }
     if (data?.conversation_id) {
       setShowComposer(false);
+      setShowPropertyPicker(false);
       setSelectedId(data.conversation_id);
       loadInbox();
+      // Open the conversation immediately
+      loadMessages(data.conversation_id);
     }
     setCreating(false);
+  }
+
+  // ---- Property picker search (student-only, when no initialPropertyId) ----
+  const [showPropertyPicker, setShowPropertyPicker] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [searchResults, setSearchResults] = React.useState<Array<{ id: string; name: string; address?: string | null; city?: string | null }>>([]);
+  const [searching, setSearching] = React.useState(false);
+
+  async function searchProperties(q: string) {
+    setSearchQuery(q);
+    if (q.trim().length < 2) { setSearchResults([]); return; }
+    setSearching(true);
+    try {
+      const res = await fetch(`/api/public/properties?q=${encodeURIComponent(q.trim())}&pageSize=10`, { headers: { Accept: "application/json" } });
+      const json = (await res.json().catch(() => null)) as { data?: Array<{ id: string; name: string; address?: string | null; city?: string | null }> } | null;
+      setSearchResults(json?.data ?? []);
+    } catch {
+      setSearchResults([]);
+    }
+    setSearching(false);
   }
 
   const selectedConv = conversations.find((c) => c.id === selectedId);
@@ -277,11 +303,18 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
             : "Respond to student inquiries for properties you are assigned to manage."
         }
         actions={
-          role === "student" && initialPropertyId ? (
-            <Button size="sm" onClick={() => setShowComposer((s) => !s)} disabled={creating}>
-              {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
-              Message landlord
-            </Button>
+          role === "student" ? (
+            initialPropertyId ? (
+              <Button size="sm" onClick={() => setShowComposer((s) => !s)} disabled={creating}>
+                {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+                Message landlord
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => setShowPropertyPicker((s) => !s)} disabled={creating}>
+                {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <MessageSquare className="mr-2 h-4 w-4" aria-hidden />}
+                New message
+              </Button>
+            )
           ) : null
         }
       />
@@ -293,10 +326,59 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setShowComposer(false)} disabled={creating}>Cancel</Button>
-            <Button size="sm" onClick={handleCreateConversation} disabled={creating}>
+            <Button size="sm" onClick={() => handleCreateConversation()} disabled={creating}>
               {creating ? "Starting..." : "Start conversation"}
             </Button>
           </div>
+        </Card>
+      )}
+
+      {/* Property picker — lets a student start a new conversation from the
+          messages page itself, not only from a property page. */}
+      {showPropertyPicker && role === "student" && (
+        <Card className="p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold">Start a new conversation</p>
+            <Button variant="ghost" size="sm" onClick={() => setShowPropertyPicker(false)} disabled={creating}>Close</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Search for a property to message its landlord.</p>
+          <Input
+            type="search"
+            placeholder="Search by property name or address..."
+            value={searchQuery}
+            onChange={(e) => searchProperties(e.target.value)}
+            autoFocus
+          />
+          {searching && (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Searching...</div>
+          )}
+          {!searching && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
+            <p className="text-xs text-muted-foreground">No properties found. Try a different search.</p>
+          )}
+          {searchResults.length > 0 && (
+            <ul className="divide-y divide-border rounded-lg border max-h-72 overflow-y-auto">
+              {searchResults.map((p) => (
+                <li key={p.id}>
+                  <button
+                    onClick={() => handleCreateConversation(p.id)}
+                    disabled={creating}
+                    className="flex w-full items-center justify-between gap-3 p-3 text-left transition-colors hover:bg-muted/40 disabled:opacity-50"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{p.name}</p>
+                      {(p.address || p.city) && (
+                        <p className="truncate text-xs text-muted-foreground">{[p.address, p.city].filter(Boolean).join(", ")}</p>
+                      )}
+                    </div>
+                    <MessageSquare className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {searchQuery.trim().length < 2 && (
+            <p className="text-xs text-muted-foreground">Tip: you can also start a conversation from any property page using the "Message landlord" button.</p>
+          )}
         </Card>
       )}
 

@@ -153,6 +153,7 @@ export type TranslationKey =
   | "nav.manager.properties"
   | "nav.manager.rooms"
   | "nav.manager.settings"
+  | "nav.student.bankDetails"
   | "nav.student.bookings"
   | "nav.student.dashboard"
   | "nav.student.findAccommodation"
@@ -1331,7 +1332,7 @@ const en: Translations = {
   "help.faqs.finding.q1": "How do I search for accommodation near my university?",
   "help.faqs.finding.a1": "Use the homepage search or the /search page. Filter by university, neighbourhood, budget, unit type and facilities. Results synchronise to the URL so you can bookmark or share a search.",
   "help.faqs.finding.q2": "Can I save properties to view later?",
-  "help.faqs.finding.a2": "Yes. Sign in as a student, open any property, and tap the heart icon. Saved properties appear in /student/saved.",
+  "help.faqs.finding.a2": "Yes. Sign in as a student, open any property, and tap the heart icon. Saved properties appear in /student/favourites.",
   "help.faqs.finding.q3": "Are the photos of the actual room?",
   "help.faqs.finding.a3": "Where possible, yes. If a photo is representative rather than of the specific unit, it is labelled clearly on the room page.",
   "help.faqs.bookings.q1": "What is a temporary hold?",
@@ -1780,6 +1781,7 @@ const en: Translations = {
   "nav.manager.rooms": "Rooms",
   "nav.manager.settings": "Settings",
   "nav.student.bookings": "Bookings",
+  "nav.student.bankDetails": "Bank details",
     "nav.student.kyc": "Verification",
     "nav.student.messages": "Messages",
     "nav.student.maintenance": "Maintenance",
@@ -2272,7 +2274,7 @@ const ig: Translations = {
   "help.faqs.finding.q1": "Olee otu m ga-esi chọọ ebe obibi nso mahadum m?",
   "help.faqs.finding.a1": "Jiri chọọchọ peeji mbụ ma ọ bụ peeji /search. Họrọ site na mahadum, mpaghara, mmefu ego, ụdị ọnụ ụlọ na ụlọ ọrụ. Nsonaazụ na-adaba na URL ka ị nwee ike ịbanye ma ọ bụ kesaa chọọchọ.",
   "help.faqs.finding.q2": "M nwere ike ichekwaa ụlọ iji lee ma emechaa?",
-  "help.faqs.finding.a2": "Ee. Banye dị ka nwa akwụkwọ, mepee ụlọ ọ bụla, ma pịa akara obi. Ụlọ echekwara na-apụta na /student/saved.",
+  "help.faqs.finding.a2": "Ee. Banye dị ka nwa akwụkwọ, mepee ụlọ ọ bụla, ma pịa akara obi. Ụlọ echekwara na-apụta na /student/favourites.",
   "help.faqs.finding.q3": "Foto ndị ahụ bụ nke ọnụ ụlọ ahụ kpọmkwem?",
   "help.faqs.finding.a3": "Ebe o kwere omume, ee. Ọ bụrụ na foto bụ nke a na-anọchite anya kama nke ọnụ ụlọ ahụ, a na-akara ya nke ọma na peeji ọnụ ụlọ.",
   "help.faqs.bookings.q1": "Gịnị bụ njide nwa oge?",
@@ -2721,6 +2723,7 @@ const ig: Translations = {
   "nav.manager.rooms": "Rooms",
   "nav.manager.settings": "Settings",
   "nav.student.bookings": "Bookings",
+  "nav.student.bankDetails": "Bank details",
     "nav.student.kyc": "Nnyocha",
     "nav.student.messages": "Ozi",
     "nav.student.maintenance": "Nledo",
@@ -3213,7 +3216,7 @@ const yo: Translations = {
   "help.faqs.finding.q1": "Báwo ni mo ṣe ń wá ibùgbé ní ibi yunifásítì mi?",
   "help.faqs.finding.a1": "Lo ìwádìí ojúewé àkọ́kọ́ tàbí ojúewé /search. Yan gẹ́gẹ́ bí yunifásítì, agbègbè, owó, irúfẹ́ yálà àti àwọn ohun èlò. Àwọn èsì wà ní ìbámu pẹ̀lú URL kí o lè fi pamọ́ tàbí pín ìwádìí.",
   "help.faqs.finding.q2": "Ṣe mo lè fi àwọn ilé pamọ́ láti yẹ̀ wò lẹ́yìn ìgbà díẹ̀?",
-  "help.faqs.finding.a2": "Bẹ́ẹ̀ni. Wọlé gẹ́gẹ́ bí akẹ́kọ̀ọ́, wo ilé kọ̀ọ̀kan, kí o tẹ àmì ọkàn. Àwọn ilé tí a fi pamọ́ wà ní /student/saved.",
+  "help.faqs.finding.a2": "Bẹ́ẹ̀ni. Wọlé gẹ́gẹ́ bí akẹ́kọ̀ọ́, wo ilé kọ̀ọ̀kan, kí o tẹ àmì ọkàn. Àwọn ilé tí a fi pamọ́ wà ní /student/favourites.",
   "help.faqs.finding.q3": "Ṣe àwọn àwòrán jẹ́ ti yálà òótọ́ náà?",
   "help.faqs.finding.a3": "Níbi tí ó bá yẹ, bẹ́ẹ̀ni. Tí àwòrán bá jẹ́ èyí tí a ń lo gẹ́gẹ́ bí àpejúwe kì í ṣe ti yálà pàtó, a máa kọ bí ó ti rí ní ojúewé yálà.",
   "help.faqs.bookings.q1": "Kí ni ìdínà̀ ìgbà díẹ̀?",
@@ -3662,6 +3665,7 @@ const yo: Translations = {
   "nav.manager.rooms": "Rooms",
   "nav.manager.settings": "Settings",
   "nav.student.bookings": "Bookings",
+  "nav.student.bankDetails": "Bank details",
     "nav.student.kyc": "Ìdánilẹ́kọ̀ọ́",
     "nav.student.messages": "Àwọn ìfírọ́ṣẹ́",
     "nav.student.maintenance": "Àtúnṣe",
@@ -4154,7 +4158,7 @@ const ha: Translations = {
   "help.faqs.finding.q1": "Ta yaya zan nemi masauki kusa da jami'ata ta?",
   "help.faqs.finding.a1": "Yi amfani da neman shafi na farko ko shafin /search. Zaɓa ta jami'a, unguwa, kasafin kuɗi, nau'in daki, da kayan aiki. Sakamako yana aiki da URL don ka iya adana ko raba neman.",
   "help.faqs.finding.q2": "Zan iya adana gidaje don dubawa daga baya?",
-  "help.faqs.finding.a2": "Ee. Shiga a matsayin dalibi, buɗe kowane gida, ka kuma danna alamar zuciya. Adana gidaje suna fitowa a /student/saved.",
+  "help.faqs.finding.a2": "Ee. Shiga a matsayin dalibi, buɗe kowane gida, ka kuma danna alamar zuciya. Adana gidaje suna fitowa a /student/favourites.",
   "help.faqs.finding.q3": "Hotunan na dakin da kansa ne?",
   "help.faqs.finding.a3": "Idan zai yiwu, ee. Idan hoton mai wakiltar ne maimakon dakin, ana bayyana hakan a bayyane a shafin daki.",
   "help.faqs.bookings.q1": "Me ne rike na ɗan lokaci?",
@@ -4603,6 +4607,7 @@ const ha: Translations = {
   "nav.manager.rooms": "Rooms",
   "nav.manager.settings": "Settings",
   "nav.student.bookings": "Bookings",
+  "nav.student.bankDetails": "Bank details",
     "nav.student.kyc": "Tabbatarwa",
     "nav.student.messages": "Saƙonnin",
     "nav.student.maintenance": "Kula",

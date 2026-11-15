@@ -32,6 +32,7 @@ export const dynamic = "force-dynamic";
 
 const patchSchema = z.object({
   resubmit: z.boolean().optional(),
+  submit_for_review: z.boolean().optional(),
 }).strict();
 
 /** GET /api/v1/verification/cases/[id] — own case detail. */
@@ -78,11 +79,33 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!body) return fail("invalid_request", "Invalid JSON body");
     const parsedBody = patchSchema.safeParse(body);
     if (!parsedBody.success) return fail("validation_failed", "Validation failed", { details: parsedBody.error.issues });
-    if (!parsedBody.data.resubmit) {
+    if (!parsedBody.data.resubmit && !parsedBody.data.submit_for_review) {
       return fail("invalid_request", "No valid update operation specified");
     }
 
     const supabase = await createTypedClient();
+
+    // Two-step flow: submitting a freshly-created draft (not_submitted) for
+    // review. Uses the SECURITY DEFINER RPC `submit_verification_case`,
+    // which derives the actor from the session, verifies ownership, requires
+    // at least one uploaded document, and atomically moves the case to
+    // `pending` with submitted_at=now().
+    if (parsedBody.data.submit_for_review) {
+      const { data, error } = await supabase.rpc("submit_verification_case", {
+        p_case_id: parsed.data,
+      });
+      if (error) {
+        const msg = error.message || "";
+        if (/case not found|not your case/i.test(msg)) return fail("not_found", "Resource not available");
+        if (/not in a submittable state/i.test(msg)) return fail("conflict", "Case is not in a submittable state");
+        if (/no uploaded documents/i.test(msg)) return fail("conflict", "Upload at least one document before submitting");
+        if (/not authenticated|account not active/i.test(msg)) return fail("unauthorized", "Not authorized");
+        return fail("internal_error", `Submission failed: ${msg}`);
+      }
+      return ok({ updated: true, case_id: data, status: "pending" });
+    }
+
+    // Otherwise: resubmit (rejected / resubmission_required -> pending)
 
     // Atomic, safeguarded RPC. Actor is derived inside the function from the
     // authenticated session — not from the request body or URL.

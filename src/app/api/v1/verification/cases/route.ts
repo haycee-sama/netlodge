@@ -60,13 +60,19 @@ export function POST(request: Request) {
       .maybeSingle();
     if (existing) return fail("conflict", "An active verification case already exists for this category");
     // Insert (RLS: entity_user_id = self_profile_id())
+    //
+    // Two-step flow: the case is created in `not_submitted` (draft) state.
+    // The student uploads documents into the draft, then calls PATCH with
+    // {submit_for_review: true} to move it to `pending` and stamp
+    // submitted_at. Previously the case was created with status='pending'
+    // immediately, which meant an officer could pick it up before all docs
+    // were attached, and there was no clear "I'm done uploading" action.
     const { data, error } = await supabase
       .from("verification_cases")
       .insert({
         entity_type: parsed.data.entity_type,
         entity_user_id: profileId,
-        status: "pending",
-        submitted_at: new Date().toISOString(),
+        status: "not_submitted",
       })
       .select("id, entity_type, status, submitted_at, created_at")
       .single();
@@ -74,7 +80,7 @@ export function POST(request: Request) {
     // Audit via service-role (trusted — actor derived from session)
     const svc = serviceClient();
     await svc.rpc("log_audit_event", {
-      p_action: "verification.submitted",
+      p_action: "verification.case_created",
       p_resource_type: "verification_case",
       p_resource_id: data.id,
       p_severity: "info",
