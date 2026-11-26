@@ -527,16 +527,21 @@ def main():
     # --- E. Retention -------------------------------------------------------
     print("\n=== E. Retention ===")
 
-    # E1. Dry-run returns counts without deleting anything
+    # E1. Dry-run returns counts without deleting anything.
+    # Run as service_role (the legitimate worker role) so the 0110 authz check
+    # passes; E1's purpose is to verify non-deletion, not authorization (that
+    # is tested in Phase 8 §26.4).
     conn.autocommit = False
     try:
         cur = conn.cursor()
+        cur.execute("SET ROLE service_role")
         # Count audit_logs before
         cur.execute("select count(*) from audit_logs")
         before = cur.fetchone()[0]
         # No approved policies exist yet, so dry-run returns 0 rows but must not error
         cur.execute("select * from run_retention_dry_run(%s)", (ADMIN_PROFILE,))
         rows = cur.fetchall()
+        cur.execute("RESET ROLE")
         cur.execute("select count(*) from audit_logs")
         after = cur.fetchone()[0]
         record("E1", "Dry-run does not delete records", after == before, f"before={before} after={after} policies_evaluated={len(rows)}")

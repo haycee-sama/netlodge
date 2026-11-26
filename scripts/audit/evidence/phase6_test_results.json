@@ -121,7 +121,7 @@
       "id": "D3",
       "name": "log_security_event writes a row",
       "passed": true,
-      "detail": "id=77e47600-e2c4-4c50-9d8c-cda497720ea1"
+      "detail": "id=3d5eab13-fd16-462b-901c-e71aad0bd21c"
     },
     {
       "id": "D4",
@@ -145,7 +145,7 @@
       "id": "E1",
       "name": "Dry-run does not delete records",
       "passed": true,
-      "detail": "before=1636 after=1636 policies_evaluated=0"
+      "detail": "before=1641 after=1641 policies_evaluated=0"
     },
     {
       "id": "E2",
