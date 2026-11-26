@@ -1,0 +1,1244 @@
+{
+  "results": [
+    {
+      "file": "0000_reset_baseline.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 1,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA + BOOKKEEPING"
+    },
+    {
+      "file": "0001_identity_and_roles.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0002_role_profiles.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0003_locations_and_universities.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0004_properties_and_units.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0005_agent_assignments.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0006_verification_records.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0007_favourites.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0008_referrals.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0009_audit_and_notifications.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0010_seed_roles_permissions.sql",
+      "inserts_total": 3,
+      "ledger_inserts": 0,
+      "app_inserts": 3,
+      "app_tables_seeded": [
+        "permissions",
+        "role_permissions",
+        "roles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0011_profile_provisioning.sql",
+      "inserts_total": 2,
+      "ledger_inserts": 0,
+      "app_inserts": 2,
+      "app_tables_seeded": [
+        "profiles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0012_authorization_helpers.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0013a_identity_catalogue_rls.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0013b_location_property_rls.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0013c_assignment_verification_audit_rls.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0014_grants.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0015_revoke_anon_function_execute.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0016_audit_logs_trustworthy.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0017_least_privilege_delete.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0018_storage_policies.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0019_trusted_audit_events.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 0,
+      "app_inserts": 1,
+      "app_tables_seeded": [
+        "audit_logs"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0020_favourites_uniqueness.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0021_fix_has_permission_auth_uid.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0022_block_direct_ownership_insert.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0023_fix_rls_self_profile_id.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0024_transactional_property_creation.sql",
+      "inserts_total": 3,
+      "ledger_inserts": 0,
+      "app_inserts": 3,
+      "app_tables_seeded": [
+        "audit_logs",
+        "properties",
+        "property_ownerships"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0025_cloudinary_image_columns.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0026_restore_image_delete_grant.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0027_reliable_image_deletion.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0028_admin_role_management.sql",
+      "inserts_total": 6,
+      "ledger_inserts": 0,
+      "app_inserts": 6,
+      "app_tables_seeded": [
+        "audit_logs",
+        "permissions",
+        "role_permissions",
+        "user_roles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0029_fix_assign_revoke_auth_order.sql",
+      "inserts_total": 3,
+      "ledger_inserts": 0,
+      "app_inserts": 3,
+      "app_tables_seeded": [
+        "audit_logs",
+        "user_roles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0030_phase57_slugs_and_lastroot_concurrency.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 0,
+      "app_inserts": 1,
+      "app_tables_seeded": [
+        "audit_logs"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0031_booking_engine_schema.sql",
+      "inserts_total": 2,
+      "ledger_inserts": 0,
+      "app_inserts": 2,
+      "app_tables_seeded": [
+        "permissions",
+        "role_permissions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0032_booking_engine_rpcs.sql",
+      "inserts_total": 18,
+      "ledger_inserts": 0,
+      "app_inserts": 18,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_cancellations",
+        "booking_checkins",
+        "booking_checkouts",
+        "booking_cost_breakdowns",
+        "booking_idempotency_keys",
+        "booking_items",
+        "booking_status_history",
+        "bookings"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0033_allow_history_cascade_delete.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0034_phase7_preflight_booking_confidentiality.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0035_payment_integration.sql",
+      "inserts_total": 7,
+      "ledger_inserts": 0,
+      "app_inserts": 7,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_status_history",
+        "payment_attempts"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0036_financial_ledger.sql",
+      "inserts_total": 4,
+      "ledger_inserts": 0,
+      "app_inserts": 4,
+      "app_tables_seeded": [
+        "financial_accounts",
+        "permissions",
+        "role_permissions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0037_financial_rpcs.sql",
+      "inserts_total": 15,
+      "ledger_inserts": 0,
+      "app_inserts": 15,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_financial_allocations",
+        "financial_ledger_entries",
+        "payout_requests",
+        "referral_attribution_snapshots"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0038_fix_allocation_uuid.sql",
+      "inserts_total": 10,
+      "ledger_inserts": 0,
+      "app_inserts": 10,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_financial_allocations",
+        "financial_ledger_entries",
+        "referral_attribution_snapshots"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0039_phase81_integrity_closure.sql",
+      "inserts_total": 11,
+      "ledger_inserts": 0,
+      "app_inserts": 11,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_financial_allocations",
+        "financial_ledger_entries",
+        "notification_outbox",
+        "referral_attribution_snapshots"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0040_phase82_remediation.sql",
+      "inserts_total": 13,
+      "ledger_inserts": 0,
+      "app_inserts": 13,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_financial_allocations",
+        "financial_ledger_entries",
+        "notification_outbox",
+        "payout_requests",
+        "referral_attribution_snapshots"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0041_fix_claim_outbox_ambiguous.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0042_fix_claim_outbox_retry.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0043_fix_claim_outbox_v3.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0044_fix_claim_outbox_v4.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0045_fix_claim_outbox_v5.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0046_fix_claim_outbox_drop_recreate.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0047_phase83_corrected_finding_fee.sql",
+      "inserts_total": 11,
+      "ledger_inserts": 0,
+      "app_inserts": 11,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_financial_allocations",
+        "financial_ledger_entries",
+        "notification_outbox",
+        "referral_attribution_snapshots"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0048_fix_allocation_total.sql",
+      "inserts_total": 11,
+      "ledger_inserts": 0,
+      "app_inserts": 11,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_financial_allocations",
+        "financial_ledger_entries",
+        "notification_outbox",
+        "referral_attribution_snapshots"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0049_phase84_fee_waiver_at_source.sql",
+      "inserts_total": 17,
+      "ledger_inserts": 0,
+      "app_inserts": 17,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_cost_breakdowns",
+        "booking_financial_allocations",
+        "booking_idempotency_keys",
+        "booking_items",
+        "booking_status_history",
+        "bookings",
+        "financial_ledger_entries",
+        "notification_outbox",
+        "referral_attribution_snapshots"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0050_phase9_messaging_reviews.sql",
+      "inserts_total": 14,
+      "ledger_inserts": 0,
+      "app_inserts": 14,
+      "app_tables_seeded": [
+        "audit_logs",
+        "conversation_read_state",
+        "conversations",
+        "messages",
+        "notification_outbox",
+        "permissions",
+        "review_responses",
+        "reviews",
+        "role_permissions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0051_fix_anon_reviews.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0052_phase91_backend_remediation.sql",
+      "inserts_total": 13,
+      "ledger_inserts": 0,
+      "app_inserts": 13,
+      "app_tables_seeded": [
+        "audit_logs",
+        "messages",
+        "notification_outbox",
+        "permissions",
+        "review_reports",
+        "role_permissions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0053_phase91_audit_log_fix.sql",
+      "inserts_total": 3,
+      "ledger_inserts": 0,
+      "app_inserts": 3,
+      "app_tables_seeded": [
+        "audit_logs",
+        "notification_outbox"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0054_phase11_support_operations.sql",
+      "inserts_total": 26,
+      "ledger_inserts": 0,
+      "app_inserts": 26,
+      "app_tables_seeded": [
+        "audit_logs",
+        "notification_outbox",
+        "permissions",
+        "role_permissions",
+        "support_tickets",
+        "ticket_assignments",
+        "ticket_attachments",
+        "ticket_messages",
+        "ticket_status_history"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0055_phase11_security_fix.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0056_phase11_severity_cast_fix.sql",
+      "inserts_total": 7,
+      "ledger_inserts": 0,
+      "app_inserts": 7,
+      "app_tables_seeded": [
+        "audit_logs",
+        "notification_outbox",
+        "ticket_status_history"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0057_phase12_risk_administration.sql",
+      "inserts_total": 11,
+      "ledger_inserts": 0,
+      "app_inserts": 11,
+      "app_tables_seeded": [
+        "audit_logs",
+        "notification_outbox",
+        "permissions",
+        "risk_flags",
+        "risk_notes",
+        "risk_status_history",
+        "role_permissions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0058_phase12_severity_cast_fix.sql",
+      "inserts_total": 7,
+      "ledger_inserts": 0,
+      "app_inserts": 7,
+      "app_tables_seeded": [
+        "audit_logs",
+        "notification_outbox",
+        "risk_flags",
+        "risk_status_history"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0059_phase13_platform_config.sql",
+      "inserts_total": 9,
+      "ledger_inserts": 0,
+      "app_inserts": 9,
+      "app_tables_seeded": [
+        "audit_logs",
+        "notification_outbox",
+        "platform_config_definitions",
+        "platform_config_versions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0060_technical_debt_closure.sql",
+      "inserts_total": 7,
+      "ledger_inserts": 0,
+      "app_inserts": 7,
+      "app_tables_seeded": [
+        "audit_logs",
+        "conversations",
+        "risk_flags",
+        "role_permissions",
+        "roles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0061_phase1_identity_authz_repairs.sql",
+      "inserts_total": 2,
+      "ledger_inserts": 0,
+      "app_inserts": 2,
+      "app_tables_seeded": [
+        "profiles",
+        "user_roles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0062_phase2_avatars_bucket.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 0,
+      "app_inserts": 1,
+      "app_tables_seeded": [
+        "storage"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0063_phase1_hotfix_phone_confirmed_at.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 0,
+      "app_inserts": 1,
+      "app_tables_seeded": [
+        "profiles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0064_fix_get_booking_pricing_ambiguous_column.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0065_phase8_security_hardening.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0066_revoke_admin_rpc_exec_from_authenticated.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0067_fix_status_history_changed_by_nullable.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0068_phase3_schema_gaps.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0069_message_reports.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0070_review_images_message_attachments.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 0,
+      "app_inserts": 1,
+      "app_tables_seeded": [
+        "storage"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0071_phase14_critical_schema_rls_fixes.sql",
+      "inserts_total": 6,
+      "ledger_inserts": 0,
+      "app_inserts": 6,
+      "app_tables_seeded": [
+        "permissions",
+        "role_permissions",
+        "storage"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0072_phase2_mfa_refund_rpc_agent_scope.sql",
+      "inserts_total": 4,
+      "ledger_inserts": 0,
+      "app_inserts": 4,
+      "app_tables_seeded": [
+        "audit_logs",
+        "user_roles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0073_phase3_permission_catalogue_completion.sql",
+      "inserts_total": 11,
+      "ledger_inserts": 0,
+      "app_inserts": 11,
+      "app_tables_seeded": [
+        "permissions",
+        "role_permissions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0074_phase6_verification_enforcement_audit_completeness.sql",
+      "inserts_total": 6,
+      "ledger_inserts": 0,
+      "app_inserts": 6,
+      "app_tables_seeded": [
+        "audit_logs",
+        "payout_requests"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0075_phase8_service_worker_role.sql",
+      "inserts_total": 3,
+      "ledger_inserts": 0,
+      "app_inserts": 3,
+      "app_tables_seeded": [
+        "permissions",
+        "role_permissions",
+        "roles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0076_phase9_remaining_spec_tables.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 0,
+      "app_inserts": 1,
+      "app_tables_seeded": [
+        "notification_templates"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0077_audit_log_user_agent_correlation_id.sql",
+      "inserts_total": 7,
+      "ledger_inserts": 0,
+      "app_inserts": 7,
+      "app_tables_seeded": [
+        "audit_logs",
+        "user_roles"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0078_fix_payment_rpc_bugs.sql",
+      "inserts_total": 6,
+      "ledger_inserts": 0,
+      "app_inserts": 6,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_status_history",
+        "payment_attempts"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0079_verification_submit_for_review.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 0,
+      "app_inserts": 1,
+      "app_tables_seeded": [
+        "audit_logs"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0080_refunds_immutability_and_auth_helpers.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0081_admin_action_approvals.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0082_admin_invitations.sql",
+      "inserts_total": 4,
+      "ledger_inserts": 0,
+      "app_inserts": 4,
+      "app_tables_seeded": [
+        "admin_invitations",
+        "audit_logs"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0083_user_permissions_hardening.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 0,
+      "app_inserts": 1,
+      "app_tables_seeded": [
+        "audit_logs"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0084_property_constraints.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0085_rls_and_grants.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0086_revoke_anon_function_execute.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0087_revoke_destructive_privs.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0088_force_rls_selective.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0089_storage_bucket_hardening.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0090_fix_get_user_balance.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0091_install_btree_gist_resolve_overlap.sql",
+      "inserts_total": 3,
+      "ledger_inserts": 0,
+      "app_inserts": 3,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_cancellations",
+        "booking_status_history"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0092_booking_items_gist_exclusion.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0093_property_ownership_transfer.sql",
+      "inserts_total": 3,
+      "ledger_inserts": 0,
+      "app_inserts": 3,
+      "app_tables_seeded": [
+        "audit_logs",
+        "property_ownership_transfers",
+        "property_ownerships"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0094_update_create_booking_add_batch_expiry.sql",
+      "inserts_total": 8,
+      "ledger_inserts": 0,
+      "app_inserts": 8,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_cost_breakdowns",
+        "booking_idempotency_keys",
+        "booking_items",
+        "booking_status_history",
+        "bookings"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0095_units_inventory_hardening.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0096_expired_hold_release_in_create_booking.sql",
+      "inserts_total": 7,
+      "ledger_inserts": 0,
+      "app_inserts": 7,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_cost_breakdowns",
+        "booking_idempotency_keys",
+        "booking_items",
+        "booking_status_history",
+        "bookings"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0097_system_actor_cancellation.sql",
+      "inserts_total": 6,
+      "ledger_inserts": 0,
+      "app_inserts": 6,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_cancellations",
+        "booking_status_history"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0098_fix_create_booking_cost_breakdowns_columns.sql",
+      "inserts_total": 6,
+      "ledger_inserts": 0,
+      "app_inserts": 6,
+      "app_tables_seeded": [
+        "audit_logs",
+        "booking_cost_breakdowns",
+        "booking_idempotency_keys",
+        "booking_items",
+        "booking_status_history",
+        "bookings"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0099_currency_completeness.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0100_duplicate_prevention.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0101_reconciliation_views.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0102_f002_financial_fk_indexes.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0103_verification_decision_history_and_state_machine.sql",
+      "inserts_total": 4,
+      "ledger_inserts": 0,
+      "app_inserts": 4,
+      "app_tables_seeded": [
+        "audit_logs",
+        "verification_decisions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0104_security_events_table.sql",
+      "inserts_total": 4,
+      "ledger_inserts": 0,
+      "app_inserts": 4,
+      "app_tables_seeded": [
+        "permissions",
+        "role_permissions",
+        "security_events"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0105_audit_logs_defense_in_depth.sql",
+      "inserts_total": 1,
+      "ledger_inserts": 0,
+      "app_inserts": 1,
+      "app_tables_seeded": [
+        "role_permissions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0106_retention_framework.sql",
+      "inserts_total": 15,
+      "ledger_inserts": 0,
+      "app_inserts": 15,
+      "app_tables_seeded": [
+        "permissions",
+        "retention_policies",
+        "retention_runs",
+        "role_permissions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0107_phase6_fixups.sql",
+      "inserts_total": 6,
+      "ledger_inserts": 0,
+      "app_inserts": 6,
+      "app_tables_seeded": [
+        "audit_logs",
+        "retention_runs",
+        "security_events",
+        "verification_decisions"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0108_fk_index_coverage.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0109_ledger_no_delete.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "0110_run_retention_authz.sql",
+      "inserts_total": 3,
+      "ledger_inserts": 0,
+      "app_inserts": 3,
+      "app_tables_seeded": [
+        "retention_runs"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0111_f007_compensating_entries.sql",
+      "inserts_total": 3,
+      "ledger_inserts": 0,
+      "app_inserts": 3,
+      "app_tables_seeded": [
+        "audit_logs",
+        "financial_ledger_entries"
+      ],
+      "classification": "CONTAINS_SEED"
+    },
+    {
+      "file": "0112_f008_property_verification_status.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "phase2_verification_queries.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    },
+    {
+      "file": "phase3_security_tests.sql",
+      "inserts_total": 0,
+      "ledger_inserts": 0,
+      "app_inserts": 0,
+      "app_tables_seeded": [],
+      "classification": "SCHEMA_ONLY"
+    }
+  ],
+  "seed_migrations": [
+    "0010_seed_roles_permissions.sql",
+    "0011_profile_provisioning.sql",
+    "0019_trusted_audit_events.sql",
+    "0024_transactional_property_creation.sql",
+    "0028_admin_role_management.sql",
+    "0029_fix_assign_revoke_auth_order.sql",
+    "0030_phase57_slugs_and_lastroot_concurrency.sql",
+    "0031_booking_engine_schema.sql",
+    "0032_booking_engine_rpcs.sql",
+    "0035_payment_integration.sql",
+    "0036_financial_ledger.sql",
+    "0037_financial_rpcs.sql",
+    "0038_fix_allocation_uuid.sql",
+    "0039_phase81_integrity_closure.sql",
+    "0040_phase82_remediation.sql",
+    "0047_phase83_corrected_finding_fee.sql",
+    "0048_fix_allocation_total.sql",
+    "0049_phase84_fee_waiver_at_source.sql",
+    "0050_phase9_messaging_reviews.sql",
+    "0052_phase91_backend_remediation.sql",
+    "0053_phase91_audit_log_fix.sql",
+    "0054_phase11_support_operations.sql",
+    "0056_phase11_severity_cast_fix.sql",
+    "0057_phase12_risk_administration.sql",
+    "0058_phase12_severity_cast_fix.sql",
+    "0059_phase13_platform_config.sql",
+    "0060_technical_debt_closure.sql",
+    "0061_phase1_identity_authz_repairs.sql",
+    "0062_phase2_avatars_bucket.sql",
+    "0063_phase1_hotfix_phone_confirmed_at.sql",
+    "0070_review_images_message_attachments.sql",
+    "0071_phase14_critical_schema_rls_fixes.sql",
+    "0072_phase2_mfa_refund_rpc_agent_scope.sql",
+    "0073_phase3_permission_catalogue_completion.sql",
+    "0074_phase6_verification_enforcement_audit_completeness.sql",
+    "0075_phase8_service_worker_role.sql",
+    "0076_phase9_remaining_spec_tables.sql",
+    "0077_audit_log_user_agent_correlation_id.sql",
+    "0078_fix_payment_rpc_bugs.sql",
+    "0079_verification_submit_for_review.sql",
+    "0082_admin_invitations.sql",
+    "0083_user_permissions_hardening.sql",
+    "0091_install_btree_gist_resolve_overlap.sql",
+    "0093_property_ownership_transfer.sql",
+    "0094_update_create_booking_add_batch_expiry.sql",
+    "0096_expired_hold_release_in_create_booking.sql",
+    "0097_system_actor_cancellation.sql",
+    "0098_fix_create_booking_cost_breakdowns_columns.sql",
+    "0103_verification_decision_history_and_state_machine.sql",
+    "0104_security_events_table.sql",
+    "0105_audit_logs_defense_in_depth.sql",
+    "0106_retention_framework.sql",
+    "0107_phase6_fixups.sql",
+    "0110_run_retention_authz.sql",
+    "0111_f007_compensating_entries.sql"
+  ]
+}

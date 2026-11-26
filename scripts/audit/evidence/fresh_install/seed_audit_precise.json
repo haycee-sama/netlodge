@@ -1,0 +1,1088 @@
+{
+  "results": [
+    {
+      "file": "0000_reset_baseline.sql",
+      "seed_inserts": [
+        {
+          "line": 33,
+          "table": "supabase_migrations",
+          "class": "UNKNOWN"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0001_identity_and_roles.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0002_role_profiles.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0003_locations_and_universities.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0004_properties_and_units.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0005_agent_assignments.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0006_verification_records.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0007_favourites.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0008_referrals.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0009_audit_and_notifications.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0010_seed_roles_permissions.sql",
+      "seed_inserts": [
+        {
+          "line": 14,
+          "table": "roles",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 29,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0011_profile_provisioning.sql",
+      "seed_inserts": [
+        {
+          "line": 83,
+          "table": "profiles",
+          "class": "TEST_DATA"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0012_authorization_helpers.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0013a_identity_catalogue_rls.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0013b_location_property_rls.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0013c_assignment_verification_audit_rls.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0014_grants.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0015_revoke_anon_function_execute.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0016_audit_logs_trustworthy.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0017_least_privilege_delete.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0018_storage_policies.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0019_trusted_audit_events.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0020_favourites_uniqueness.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0021_fix_has_permission_auth_uid.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0022_block_direct_ownership_insert.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0023_fix_rls_self_profile_id.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0024_transactional_property_creation.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0025_cloudinary_image_columns.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0026_restore_image_delete_grant.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0027_reliable_image_deletion.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0028_admin_role_management.sql",
+      "seed_inserts": [
+        {
+          "line": 80,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 94,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0029_fix_assign_revoke_auth_order.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0030_phase57_slugs_and_lastroot_concurrency.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0031_booking_engine_schema.sql",
+      "seed_inserts": [
+        {
+          "line": 459,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 471,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0032_booking_engine_rpcs.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0033_allow_history_cascade_delete.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0034_phase7_preflight_booking_confidentiality.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0035_payment_integration.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0036_financial_ledger.sql",
+      "seed_inserts": [
+        {
+          "line": 81,
+          "table": "financial_accounts",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 252,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 264,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 281,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0037_financial_rpcs.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0038_fix_allocation_uuid.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0039_phase81_integrity_closure.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0040_phase82_remediation.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0041_fix_claim_outbox_ambiguous.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0042_fix_claim_outbox_retry.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0043_fix_claim_outbox_v3.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0044_fix_claim_outbox_v4.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0045_fix_claim_outbox_v5.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0046_fix_claim_outbox_drop_recreate.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0047_phase83_corrected_finding_fee.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0048_fix_allocation_total.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0049_phase84_fee_waiver_at_source.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0050_phase9_messaging_reviews.sql",
+      "seed_inserts": [
+        {
+          "line": 133,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 148,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0051_fix_anon_reviews.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0052_phase91_backend_remediation.sql",
+      "seed_inserts": [
+        {
+          "line": 37,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 41,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0053_phase91_audit_log_fix.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0054_phase11_support_operations.sql",
+      "seed_inserts": [
+        {
+          "line": 215,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 227,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 248,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 259,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0055_phase11_security_fix.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0056_phase11_severity_cast_fix.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0057_phase12_risk_administration.sql",
+      "seed_inserts": [
+        {
+          "line": 156,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 167,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0058_phase12_severity_cast_fix.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0059_phase13_platform_config.sql",
+      "seed_inserts": [
+        {
+          "line": 124,
+          "table": "platform_config_definitions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 191,
+          "table": "platform_config_versions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0060_technical_debt_closure.sql",
+      "seed_inserts": [
+        {
+          "line": 393,
+          "table": "roles",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 398,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0061_phase1_identity_authz_repairs.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0062_phase2_avatars_bucket.sql",
+      "seed_inserts": [
+        {
+          "line": 31,
+          "table": "storage",
+          "class": "UNKNOWN"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0063_phase1_hotfix_phone_confirmed_at.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0064_fix_get_booking_pricing_ambiguous_column.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0065_phase8_security_hardening.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0066_revoke_admin_rpc_exec_from_authenticated.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0067_fix_status_history_changed_by_nullable.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0068_phase3_schema_gaps.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0069_message_reports.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0070_review_images_message_attachments.sql",
+      "seed_inserts": [
+        {
+          "line": 119,
+          "table": "storage",
+          "class": "UNKNOWN"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0071_phase14_critical_schema_rls_fixes.sql",
+      "seed_inserts": [
+        {
+          "line": 49,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 57,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 199,
+          "table": "storage",
+          "class": "UNKNOWN"
+        },
+        {
+          "line": 203,
+          "table": "storage",
+          "class": "UNKNOWN"
+        },
+        {
+          "line": 207,
+          "table": "storage",
+          "class": "UNKNOWN"
+        },
+        {
+          "line": 211,
+          "table": "storage",
+          "class": "UNKNOWN"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0072_phase2_mfa_refund_rpc_agent_scope.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0073_phase3_permission_catalogue_completion.sql",
+      "seed_inserts": [
+        {
+          "line": 23,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 148,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 164,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 185,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 205,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 222,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 238,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 253,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 270,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 287,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 326,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0074_phase6_verification_enforcement_audit_completeness.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0075_phase8_service_worker_role.sql",
+      "seed_inserts": [
+        {
+          "line": 90,
+          "table": "roles",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 103,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 138,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0076_phase9_remaining_spec_tables.sql",
+      "seed_inserts": [
+        {
+          "line": 197,
+          "table": "notification_templates",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0077_audit_log_user_agent_correlation_id.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0078_fix_payment_rpc_bugs.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0079_verification_submit_for_review.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0080_refunds_immutability_and_auth_helpers.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0081_admin_action_approvals.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0082_admin_invitations.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0083_user_permissions_hardening.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0084_property_constraints.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0085_rls_and_grants.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0086_revoke_anon_function_execute.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0087_revoke_destructive_privs.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0088_force_rls_selective.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0089_storage_bucket_hardening.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0090_fix_get_user_balance.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0091_install_btree_gist_resolve_overlap.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0092_booking_items_gist_exclusion.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0093_property_ownership_transfer.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0094_update_create_booking_add_batch_expiry.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0095_units_inventory_hardening.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0096_expired_hold_release_in_create_booking.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0097_system_actor_cancellation.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0098_fix_create_booking_cost_breakdowns_columns.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0099_currency_completeness.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0100_duplicate_prevention.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0101_reconciliation_views.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0102_f002_financial_fk_indexes.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0103_verification_decision_history_and_state_machine.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0104_security_events_table.sql",
+      "seed_inserts": [
+        {
+          "line": 294,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 302,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0105_audit_logs_defense_in_depth.sql",
+      "seed_inserts": [
+        {
+          "line": 66,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0106_retention_framework.sql",
+      "seed_inserts": [
+        {
+          "line": 253,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 257,
+          "table": "permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 262,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 271,
+          "table": "role_permissions",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 283,
+          "table": "retention_policies",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 288,
+          "table": "retention_policies",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 293,
+          "table": "retention_policies",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 298,
+          "table": "retention_policies",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 303,
+          "table": "retention_policies",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 308,
+          "table": "retention_policies",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 313,
+          "table": "retention_policies",
+          "class": "CATALOGUE"
+        },
+        {
+          "line": 318,
+          "table": "retention_policies",
+          "class": "CATALOGUE"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0107_phase6_fixups.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0108_fk_index_coverage.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0109_ledger_no_delete.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0110_run_retention_authz.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "0111_f007_compensating_entries.sql",
+      "seed_inserts": [
+        {
+          "line": 74,
+          "table": "financial_ledger_entries",
+          "class": "TEST_DATA"
+        },
+        {
+          "line": 95,
+          "table": "financial_ledger_entries",
+          "class": "TEST_DATA"
+        },
+        {
+          "line": 116,
+          "table": "audit_logs",
+          "class": "TEST_DATA"
+        }
+      ],
+      "bookkeeping_inserts": [],
+      "has_seed": true
+    },
+    {
+      "file": "0112_f008_property_verification_status.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "phase2_verification_queries.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    },
+    {
+      "file": "phase3_security_tests.sql",
+      "seed_inserts": [],
+      "bookkeeping_inserts": [],
+      "has_seed": false
+    }
+  ],
+  "seed_migrations": [
+    "0000_reset_baseline.sql",
+    "0010_seed_roles_permissions.sql",
+    "0011_profile_provisioning.sql",
+    "0028_admin_role_management.sql",
+    "0031_booking_engine_schema.sql",
+    "0036_financial_ledger.sql",
+    "0050_phase9_messaging_reviews.sql",
+    "0052_phase91_backend_remediation.sql",
+    "0054_phase11_support_operations.sql",
+    "0057_phase12_risk_administration.sql",
+    "0059_phase13_platform_config.sql",
+    "0060_technical_debt_closure.sql",
+    "0062_phase2_avatars_bucket.sql",
+    "0070_review_images_message_attachments.sql",
+    "0071_phase14_critical_schema_rls_fixes.sql",
+    "0073_phase3_permission_catalogue_completion.sql",
+    "0075_phase8_service_worker_role.sql",
+    "0076_phase9_remaining_spec_tables.sql",
+    "0104_security_events_table.sql",
+    "0105_audit_logs_defense_in_depth.sql",
+    "0106_retention_framework.sql",
+    "0111_f007_compensating_entries.sql"
+  ],
+  "total_seed_inserts": 67
+}

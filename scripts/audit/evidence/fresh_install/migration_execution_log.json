@@ -1,0 +1,1191 @@
+{
+  "passed": 115,
+  "failed": 0,
+  "total_stripped": 60,
+  "log": [
+    {
+      "file": "0000_reset_baseline.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1447.2
+    },
+    {
+      "file": "0001_identity_and_roles.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5541.8
+    },
+    {
+      "file": "0002_role_profiles.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2891.2
+    },
+    {
+      "file": "0003_locations_and_universities.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4136.9
+    },
+    {
+      "file": "0004_properties_and_units.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 7022.2
+    },
+    {
+      "file": "0005_agent_assignments.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2703.5
+    },
+    {
+      "file": "0006_verification_records.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 3366.7
+    },
+    {
+      "file": "0007_favourites.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1758.7
+    },
+    {
+      "file": "0008_referrals.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2713.0
+    },
+    {
+      "file": "0009_audit_and_notifications.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4002.3
+    },
+    {
+      "file": "0010_seed_roles_permissions.sql",
+      "stripped_inserts": [
+        {
+          "line": 14,
+          "table": "public.roles",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api) values   ('student'"
+        },
+        {
+          "line": 29,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values   -- identity / profile   ('profile.read_own',      "
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1051.5
+    },
+    {
+      "file": "0011_profile_provisioning.sql",
+      "stripped_inserts": [
+        {
+          "line": 83,
+          "table": "public.profiles",
+          "class": "TEST_DATA",
+          "snippet": "insert into public.profiles (auth_user_id, email, account_status, email_verified_at, phone_verified_at) select u.id, u.e"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1866.3
+    },
+    {
+      "file": "0012_authorization_helpers.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4339.0
+    },
+    {
+      "file": "0013a_identity_catalogue_rls.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 8905.7
+    },
+    {
+      "file": "0013b_location_property_rls.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 13201.8
+    },
+    {
+      "file": "0013c_assignment_verification_audit_rls.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 7922.0
+    },
+    {
+      "file": "0014_grants.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2508.3
+    },
+    {
+      "file": "0015_revoke_anon_function_execute.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 3290.8
+    },
+    {
+      "file": "0016_audit_logs_trustworthy.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1235.2
+    },
+    {
+      "file": "0017_least_privilege_delete.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1034.6
+    },
+    {
+      "file": "0018_storage_policies.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5107.2
+    },
+    {
+      "file": "0019_trusted_audit_events.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1848.4
+    },
+    {
+      "file": "0020_favourites_uniqueness.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1447.1
+    },
+    {
+      "file": "0021_fix_has_permission_auth_uid.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2264.2
+    },
+    {
+      "file": "0022_block_direct_ownership_insert.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1228.4
+    },
+    {
+      "file": "0023_fix_rls_self_profile_id.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 19802.3
+    },
+    {
+      "file": "0024_transactional_property_creation.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1439.4
+    },
+    {
+      "file": "0025_cloudinary_image_columns.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2483.0
+    },
+    {
+      "file": "0026_restore_image_delete_grant.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1230.4
+    },
+    {
+      "file": "0027_reliable_image_deletion.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2482.4
+    },
+    {
+      "file": "0028_admin_role_management.sql",
+      "stripped_inserts": [
+        {
+          "line": 80,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values   ('admin.roles.assign_root',    'Assign the root_ad"
+        },
+        {
+          "line": 94,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 6507.3
+    },
+    {
+      "file": "0029_fix_assign_revoke_auth_order.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2545.2
+    },
+    {
+      "file": "0030_phase57_slugs_and_lastroot_concurrency.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2917.5
+    },
+    {
+      "file": "0031_booking_engine_schema.sql",
+      "stripped_inserts": [
+        {
+          "line": 459,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values   ('student.bookings.create',  'Create a booking as "
+        },
+        {
+          "line": 471,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 13209.5
+    },
+    {
+      "file": "0032_booking_engine_rpcs.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5738.5
+    },
+    {
+      "file": "0033_allow_history_cascade_delete.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1033.6
+    },
+    {
+      "file": "0034_phase7_preflight_booking_confidentiality.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2251.0
+    },
+    {
+      "file": "0035_payment_integration.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 7860.8
+    },
+    {
+      "file": "0036_financial_ledger.sql",
+      "stripped_inserts": [
+        {
+          "line": 81,
+          "table": "public.financial_accounts",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.financial_accounts (code, name, type, description) values   ('1000', 'Payment Clearing',        'asse"
+        },
+        {
+          "line": 252,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values   ('landlord.finance.read_own',        'Read own fin"
+        },
+        {
+          "line": 264,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 281,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 10301.5
+    },
+    {
+      "file": "0037_financial_rpcs.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5566.4
+    },
+    {
+      "file": "0038_fix_allocation_uuid.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1446.0
+    },
+    {
+      "file": "0039_phase81_integrity_closure.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4315.0
+    },
+    {
+      "file": "0040_phase82_remediation.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5361.3
+    },
+    {
+      "file": "0041_fix_claim_outbox_ambiguous.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1439.1
+    },
+    {
+      "file": "0042_fix_claim_outbox_retry.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1444.9
+    },
+    {
+      "file": "0043_fix_claim_outbox_v3.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1450.3
+    },
+    {
+      "file": "0044_fix_claim_outbox_v4.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1443.9
+    },
+    {
+      "file": "0045_fix_claim_outbox_v5.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1028.7
+    },
+    {
+      "file": "0046_fix_claim_outbox_drop_recreate.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1654.8
+    },
+    {
+      "file": "0047_phase83_corrected_finding_fee.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1644.4
+    },
+    {
+      "file": "0048_fix_allocation_total.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1435.0
+    },
+    {
+      "file": "0049_phase84_fee_waiver_at_source.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 3934.2
+    },
+    {
+      "file": "0050_phase9_messaging_reviews.sql",
+      "stripped_inserts": [
+        {
+          "line": 133,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values   ('student.messaging.send',       'Send messages in"
+        },
+        {
+          "line": 148,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 13409.6
+    },
+    {
+      "file": "0051_fix_anon_reviews.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1655.1
+    },
+    {
+      "file": "0052_phase91_backend_remediation.sql",
+      "stripped_inserts": [
+        {
+          "line": 37,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values ('student.reviews.report', 'Report a published revie"
+        },
+        {
+          "line": 41,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4332.4
+    },
+    {
+      "file": "0053_phase91_audit_log_fix.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2471.1
+    },
+    {
+      "file": "0054_phase11_support_operations.sql",
+      "stripped_inserts": [
+        {
+          "line": 215,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values   ('support.tickets.assign',         'Assign/reassig"
+        },
+        {
+          "line": 227,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 248,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 259,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 15258.0
+    },
+    {
+      "file": "0055_phase11_security_fix.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1653.0
+    },
+    {
+      "file": "0056_phase11_severity_cast_fix.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1641.1
+    },
+    {
+      "file": "0057_phase12_risk_administration.sql",
+      "stripped_inserts": [
+        {
+          "line": 156,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values   ('risk.flags.read',         'Read risk flags', 'ri"
+        },
+        {
+          "line": 167,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 9266.2
+    },
+    {
+      "file": "0058_phase12_severity_cast_fix.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2469.3
+    },
+    {
+      "file": "0059_phase13_platform_config.sql",
+      "stripped_inserts": [
+        {
+          "line": 124,
+          "table": "public.platform_config_definitions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.platform_config_definitions (key, category, value_type, description, default_value, validation_rules,"
+        },
+        {
+          "line": 191,
+          "table": "public.platform_config_versions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.platform_config_versions (config_key, version_number, value, status, effective_from, change_reason, c"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 9879.3
+    },
+    {
+      "file": "0060_technical_debt_closure.sql",
+      "stripped_inserts": [
+        {
+          "line": 393,
+          "table": "public.roles",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api) select 'support_sup"
+        },
+        {
+          "line": 398,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5943.7
+    },
+    {
+      "file": "0061_phase1_identity_authz_repairs.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2063.1
+    },
+    {
+      "file": "0062_phase2_avatars_bucket.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 3092.7
+    },
+    {
+      "file": "0063_phase1_hotfix_phone_confirmed_at.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1034.6
+    },
+    {
+      "file": "0064_fix_get_booking_pricing_ambiguous_column.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1450.7
+    },
+    {
+      "file": "0065_phase8_security_hardening.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1647.2
+    },
+    {
+      "file": "0066_revoke_admin_rpc_exec_from_authenticated.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4086.0
+    },
+    {
+      "file": "0067_fix_status_history_changed_by_nullable.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1035.5
+    },
+    {
+      "file": "0068_phase3_schema_gaps.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1855.6
+    },
+    {
+      "file": "0069_message_reports.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 3084.7
+    },
+    {
+      "file": "0070_review_images_message_attachments.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 7188.2
+    },
+    {
+      "file": "0071_phase14_critical_schema_rls_fixes.sql",
+      "stripped_inserts": [
+        {
+          "line": 49,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values (   'admin.properties.manage_all',   'Manage all pro"
+        },
+        {
+          "line": 57,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5972.8
+    },
+    {
+      "file": "0072_phase2_mfa_refund_rpc_agent_scope.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5367.5
+    },
+    {
+      "file": "0073_phase3_permission_catalogue_completion.sql",
+      "stripped_inserts": [
+        {
+          "line": 23,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values   -- Student (7 codes \u2014 includes the critical studen"
+        },
+        {
+          "line": 148,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 164,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 185,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 205,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 222,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 238,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 253,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 270,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 287,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        },
+        {
+          "line": 326,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 819.0
+    },
+    {
+      "file": "0074_phase6_verification_enforcement_audit_completeness.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 3865.2
+    },
+    {
+      "file": "0075_phase8_service_worker_role.sql",
+      "stripped_inserts": [
+        {
+          "line": 90,
+          "table": "public.roles",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api) select   'service_w"
+        },
+        {
+          "line": 103,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.permissions (code, description, category) values   ('worker.notifications.process',    'Process notif"
+        },
+        {
+          "line": 138,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.role_permissions (role_id, permission_id) select r.id, p.id from public.roles r cross join public.per"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2865.1
+    },
+    {
+      "file": "0076_phase9_remaining_spec_tables.sql",
+      "stripped_inserts": [
+        {
+          "line": 197,
+          "table": "public.notification_templates",
+          "class": "CATALOGUE",
+          "snippet": "insert into public.notification_templates (code, channel, subject, body_template) values   -- Account & security   ('acc"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 10069.3
+    },
+    {
+      "file": "0077_audit_log_user_agent_correlation_id.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4502.3
+    },
+    {
+      "file": "0078_fix_payment_rpc_bugs.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2259.3
+    },
+    {
+      "file": "0079_verification_submit_for_review.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1436.1
+    },
+    {
+      "file": "0080_refunds_immutability_and_auth_helpers.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2567.8
+    },
+    {
+      "file": "0081_admin_action_approvals.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4953.8
+    },
+    {
+      "file": "0082_admin_invitations.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4946.4
+    },
+    {
+      "file": "0083_user_permissions_hardening.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2648.0
+    },
+    {
+      "file": "0084_property_constraints.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1642.2
+    },
+    {
+      "file": "0085_rls_and_grants.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5312.4
+    },
+    {
+      "file": "0086_revoke_anon_function_execute.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 6984.6
+    },
+    {
+      "file": "0087_revoke_destructive_privs.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2694.0
+    },
+    {
+      "file": "0088_force_rls_selective.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 3285.9
+    },
+    {
+      "file": "0089_storage_bucket_hardening.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1230.7
+    },
+    {
+      "file": "0090_fix_get_user_balance.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1234.1
+    },
+    {
+      "file": "0091_install_btree_gist_resolve_overlap.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1856.8
+    },
+    {
+      "file": "0092_booking_items_gist_exclusion.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 3508.0
+    },
+    {
+      "file": "0093_property_ownership_transfer.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4529.0
+    },
+    {
+      "file": "0094_update_create_booking_add_batch_expiry.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2450.2
+    },
+    {
+      "file": "0095_units_inventory_hardening.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2679.9
+    },
+    {
+      "file": "0096_expired_hold_release_in_create_booking.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2479.4
+    },
+    {
+      "file": "0097_system_actor_cancellation.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4081.0
+    },
+    {
+      "file": "0098_fix_create_booking_cost_breakdowns_columns.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 1643.4
+    },
+    {
+      "file": "0099_currency_completeness.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4538.0
+    },
+    {
+      "file": "0100_duplicate_prevention.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2278.9
+    },
+    {
+      "file": "0101_reconciliation_views.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4138.9
+    },
+    {
+      "file": "0102_f002_financial_fk_indexes.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2678.6
+    },
+    {
+      "file": "0103_verification_decision_history_and_state_machine.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4498.7
+    },
+    {
+      "file": "0104_security_events_table.sql",
+      "stripped_inserts": [
+        {
+          "line": 294,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.permissions (code, description, category) SELECT 'admin.security.read', 'Read security_events investi"
+        },
+        {
+          "line": 302,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.role_permissions (role_id, permission_id) SELECT r.id, p.id FROM public.roles r, public.permissions p"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 6522.7
+    },
+    {
+      "file": "0105_audit_logs_defense_in_depth.sql",
+      "stripped_inserts": [
+        {
+          "line": 66,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.role_permissions (role_id, permission_id) SELECT r.id, p.id FROM public.roles r, public.permissions p"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 3467.7
+    },
+    {
+      "file": "0106_retention_framework.sql",
+      "stripped_inserts": [
+        {
+          "line": 253,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.permissions (code, description, category) SELECT 'admin.compliance.read', 'Read retention policies an"
+        },
+        {
+          "line": 257,
+          "table": "public.permissions",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.permissions (code, description, category) SELECT 'admin.compliance.manage', 'Create/approve retention"
+        },
+        {
+          "line": 262,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.role_permissions (role_id, permission_id) SELECT r.id, p.id FROM public.roles r, public.permissions p"
+        },
+        {
+          "line": 271,
+          "table": "public.role_permissions",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.role_permissions (role_id, permission_id) SELECT r.id, p.id FROM public.roles r, public.permissions p"
+        },
+        {
+          "line": 283,
+          "table": "public.retention_policies",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.retention_policies (data_category, target_table, action, description) SELECT 'kyc_records', 'public.v"
+        },
+        {
+          "line": 288,
+          "table": "public.retention_policies",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.retention_policies (data_category, target_table, action, description) SELECT 'kyc_documents', 'public"
+        },
+        {
+          "line": 293,
+          "table": "public.retention_policies",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.retention_policies (data_category, target_table, action, description) SELECT 'audit_logs', 'public.au"
+        },
+        {
+          "line": 298,
+          "table": "public.retention_policies",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.retention_policies (data_category, target_table, action, description) SELECT 'security_events', 'publ"
+        },
+        {
+          "line": 303,
+          "table": "public.retention_policies",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.retention_policies (data_category, target_table, action, description) SELECT 'payment_attempts', 'pub"
+        },
+        {
+          "line": 308,
+          "table": "public.retention_policies",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.retention_policies (data_category, target_table, action, description) SELECT 'financial_ledger', 'pub"
+        },
+        {
+          "line": 313,
+          "table": "public.retention_policies",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.retention_policies (data_category, target_table, action, description) SELECT 'booking_history', 'publ"
+        },
+        {
+          "line": 318,
+          "table": "public.retention_policies",
+          "class": "CATALOGUE",
+          "snippet": "INSERT INTO public.retention_policies (data_category, target_table, action, description) SELECT 'property_ownership_tran"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 6577.0
+    },
+    {
+      "file": "0107_phase6_fixups.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 5135.1
+    },
+    {
+      "file": "0108_fk_index_coverage.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 8046.0
+    },
+    {
+      "file": "0109_ledger_no_delete.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2099.2
+    },
+    {
+      "file": "0110_run_retention_authz.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2100.9
+    },
+    {
+      "file": "0111_f007_compensating_entries.sql",
+      "stripped_inserts": [
+        {
+          "line": 74,
+          "table": "public.financial_ledger_entries",
+          "class": "TEST_DATA",
+          "snippet": "INSERT INTO public.financial_ledger_entries   (transaction_id, entry_type, source_type, source_id, booking_id,    accoun"
+        },
+        {
+          "line": 95,
+          "table": "public.financial_ledger_entries",
+          "class": "TEST_DATA",
+          "snippet": "INSERT INTO public.financial_ledger_entries   (transaction_id, entry_type, source_type, source_id, booking_id,    accoun"
+        },
+        {
+          "line": 116,
+          "table": "public.audit_logs",
+          "class": "TEST_DATA",
+          "snippet": "INSERT INTO public.audit_logs (action, actor_user_id, resource_type, resource_id, severity, new_value) SELECT 'finance.f"
+        }
+      ],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 2087.8
+    },
+    {
+      "file": "0112_f008_property_verification_status.sql",
+      "stripped_inserts": [],
+      "status": "SUCCESS",
+      "error": null,
+      "duration_ms": 4162.4
+    }
+  ]
+}

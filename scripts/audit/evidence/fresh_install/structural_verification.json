@@ -1,0 +1,564 @@
+{
+  "inventory": {
+    "tables": 79,
+    "views": 4,
+    "functions": 346,
+    "enums": 54,
+    "triggers": 29,
+    "indexes": 344,
+    "rls_policies": 165,
+    "constraints": 356
+  },
+  "table:profiles": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:roles": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:permissions": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:role_permissions": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:user_roles": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:user_permissions": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:properties": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:property_ownerships": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:units": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:bookings": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:booking_items": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:booking_cost_breakdowns": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:booking_status_history": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:booking_idempotency_keys": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:booking_financial_allocations": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:payment_attempts": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:refunds": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:financial_ledger_entries": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:financial_accounts": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:payout_requests": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:verification_cases": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:verification_decisions": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:verification_documents": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:audit_logs": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:security_events": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:retention_policies": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:retention_runs": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:conversations": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:messages": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:reviews": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:support_tickets": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:risk_flags": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:admin_action_approvals": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:admin_invitations": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:notification_outbox": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:platform_config_definitions": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:platform_config_versions": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:referrals": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:referral_codes": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:referral_attribution_snapshots": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:property_agent_assignments": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "table:property_ownership_transfers": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:has_permission": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:is_account_active": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:self_profile_id": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:owns_property": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:has_active_assignment": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:create_booking": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:cancel_booking": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:landlord_check_in": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:landlord_check_out": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:expire_hold": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:get_booking_pricing": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:allocate_booking_finances": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:run_financial_reconciliation": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:approve_verification_case_atomic": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:reject_verification_case": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:submit_verification_for_review": {
+    "ok": false,
+    "value": false,
+    "desc": ""
+  },
+  "function:assign_role": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:revoke_role": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:approve_refund_request": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:reject_refund_request": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:can_access_booking": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:can_access_conversation": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:can_access_financial_record": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:is_authorized_admin": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:log_security_event": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:run_retention_dry_run": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:has_prior_qualifying_booking": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "function:sync_property_verification_status": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:ledger_no_update": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:ledger_no_delete": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:audit_logs_no_update": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:audit_logs_no_delete": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:verification_decisions_no_mutate": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:verification_cases_guard_status_transition": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:security_events_no_mutate": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:retention_runs_no_mutate": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:sync_property_verification_status": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "trigger:booking_items_no_overlap_active": {
+    "ok": false,
+    "value": false,
+    "desc": ""
+  },
+  "rls:profiles": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:bookings": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:payment_attempts": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:financial_ledger_entries": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:audit_logs": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:security_events": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:verification_cases": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:properties": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:refunds": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:payout_requests": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:conversations": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:messages": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:reviews": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:support_tickets": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls:risk_flags": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "secdef_all_pinned": {
+    "ok": true,
+    "value": 0,
+    "desc": "All SECURITY DEFINER functions must pin search_path"
+  },
+  "booking_items_no_overlap_active (GiST exclusion)": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "admin_action_approvals self-approval check": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "properties_verification_status_check": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "booking_financial_allocations booking_id unique": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "payment_attempts provider_tx_ref success idx": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "refunds one_active_per_booking idx": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "v_unbalanced_journals view": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "audit_logs FORCE RLS": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "ext:uuid-ossp": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "ext:pgcrypto": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "ext:pg_stat_statements": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "ext:btree_gist": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "storage_policies": 21,
+  "storage_buckets_count": {
+    "ok": true,
+    "value": 6,
+    "desc": "6 app buckets expected"
+  },
+  "enum_count": 54,
+  "key_enums_exist": {
+    "ok": true,
+    "value": 8,
+    "desc": "8 key enum types expected"
+  }
+}

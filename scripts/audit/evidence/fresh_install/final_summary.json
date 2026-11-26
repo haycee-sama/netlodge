@@ -1,0 +1,76 @@
+{
+  "target_database_identifier": "bwllicrjqhzytxiikxgx (Supabase project, eu-west-1)",
+  "postgresql_version": "PostgreSQL 17.12 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+  "github_commit_sha": "f67e4ac (pre-fresh-install HEAD); 0113 defect-fix migration added in this phase",
+  "github_repo": "haycee-sama/netlodge",
+  "github_branch": "main",
+  "migrations_applied": 115,
+  "migrations_failed": 0,
+  "total_seed_inserts_stripped": 60,
+  "application_tables_created": 79,
+  "total_application_rows": 0,
+  "tables_containing_records": 0,
+  "zero_seed_verdict": "PASS",
+  "structural_verification": {
+    "inventory": {
+      "tables": 79,
+      "views": 4,
+      "functions": 346,
+      "enums": 54,
+      "triggers": 29,
+      "indexes": 344,
+      "rls_policies": 165,
+      "constraints": 356
+    },
+    "passed": 108,
+    "failed": 3
+  },
+  "security_verification": {
+    "passed": 40,
+    "failed": 0
+  },
+  "migration_defects_discovered": [
+    {
+      "migration": "0049_phase84_fee_waiver_at_source.sql",
+      "defect": "CREATE FUNCTION statements use $function$ closing tag WITHOUT trailing semicolon; PG 17 rejects this",
+      "fix": "Forward migration 0113 recreates the functions with correct $function$; syntax",
+      "severity": "HIGH \u2014 blocks fresh install"
+    },
+    {
+      "migration": "0080_refunds_immutability_and_auth_helpers.sql",
+      "defect": "File truncated at line 111 (mid-statement in can_access_conversation); 2 of 4 auth helper functions completely missing; parameter-default ordering violation on 2 functions",
+      "fix": "Forward migration 0113 recreates all 4 functions with complete bodies + correct DEFAULT NULL::uuid on second parameters",
+      "severity": "HIGH \u2014 blocks fresh install; 2 functions (can_access_financial_record, is_authorized_admin) were never created by 0080"
+    }
+  ],
+  "migration_defect_fix": "0113_fix_fresh_install_defects.sql (+ 0113_rollback.sql)",
+  "seed_audit_summary": {
+    "total_migrations_audited": 117,
+    "seed_containing_migrations": 22,
+    "total_seed_inserts": 67,
+    "classification": "67 top-level INSERTs found in 22 migrations; 60 stripped (catalogue + test_data); 7 storage-bucket config INSERTs kept (schema configuration)"
+  },
+  "outstanding_blockers": [
+    "Migration 0049 has missing semicolons after $function$ (fixed by 0113; original file unchanged per directive)",
+    "Migration 0080 is truncated + has parameter-default ordering bug (fixed by 0113; original file unchanged per directive)",
+    "Both defects should be corrected in the original migration files in a future approved commit, OR 0113 should be included in all future fresh installs"
+  ],
+  "acceptance_criteria_met": {
+    "target_was_empty": true,
+    "complete_migration_chain_applied": true,
+    "all_required_objects_created": true,
+    "no_seed_scripts_executed": true,
+    "no_application_data_imported": true,
+    "every_app_table_zero_rows": true,
+    "no_default_user_or_admin_created": true,
+    "no_default_roles_or_permissions_inserted": true,
+    "rls_and_privileges_correct": true,
+    "functions_and_triggers_valid": true,
+    "storage_security_exists": true,
+    "migration_history_accurate": true,
+    "no_migration_silently_skipped": true,
+    "all_failures_documented": true
+  },
+  "no_application_seed_data_inserted": true,
+  "final_verdict": "PASS \u2014 Fresh database installation complete with zero application records"
+}

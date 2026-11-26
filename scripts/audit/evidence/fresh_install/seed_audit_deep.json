@@ -1,0 +1,2266 @@
+{
+  "0010_seed_roles_permissions.sql": [
+    {
+      "line": 14,
+      "table": "roles",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 29,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 176,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    }
+  ],
+  "0011_profile_provisioning.sql": [
+    {
+      "line": 32,
+      "table": "profiles",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 83,
+      "table": "profiles",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0019_trusted_audit_events.sql": [
+    {
+      "line": 86,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0024_transactional_property_creation.sql": [
+    {
+      "line": 55,
+      "table": "properties",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 62,
+      "table": "property_ownerships",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 66,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0028_admin_role_management.sql": [
+    {
+      "line": 80,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 94,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 205,
+      "table": "user_roles",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 211,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 324,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 400,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0029_fix_assign_revoke_auth_order.sql": [
+    {
+      "line": 97,
+      "table": "user_roles",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 101,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 200,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0030_phase57_slugs_and_lastroot_concurrency.sql": [
+    {
+      "line": 153,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0031_booking_engine_schema.sql": [
+    {
+      "line": 459,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 471,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    }
+  ],
+  "0032_booking_engine_rpcs.sql": [
+    {
+      "line": 281,
+      "table": "bookings",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 289,
+      "table": "booking_items",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 297,
+      "table": "booking_cost_breakdowns",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 309,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 317,
+      "table": "booking_idempotency_keys",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 322,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 334,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 404,
+      "table": "booking_cancellations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 407,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 410,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 456,
+      "table": "booking_checkins",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 458,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 461,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 504,
+      "table": "booking_checkouts",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 506,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 509,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 555,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 558,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0035_payment_integration.sql": [
+    {
+      "line": 263,
+      "table": "payment_attempts",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 270,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 371,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 417,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 430,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 433,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 475,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0036_financial_ledger.sql": [
+    {
+      "line": 81,
+      "table": "financial_accounts",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 252,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 264,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 281,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    }
+  ],
+  "0037_financial_rpcs.sql": [
+    {
+      "line": 125,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 135,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 145,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 157,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 165,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 177,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 188,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 209,
+      "table": "booking_financial_allocations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 226,
+      "table": "referral_attribution_snapshots",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 233,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 362,
+      "table": "payout_requests",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 369,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 431,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 478,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 520,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0038_fix_allocation_uuid.sql": [
+    {
+      "line": 94,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 103,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 112,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 123,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 131,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 142,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 152,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 171,
+      "table": "booking_financial_allocations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 187,
+      "table": "referral_attribution_snapshots",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 193,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0039_phase81_integrity_closure.sql": [
+    {
+      "line": 175,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 184,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 193,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 204,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 212,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 223,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 233,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 252,
+      "table": "booking_financial_allocations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 268,
+      "table": "referral_attribution_snapshots",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 274,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 290,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0040_phase82_remediation.sql": [
+    {
+      "line": 236,
+      "table": "payout_requests",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 242,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 381,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 390,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 399,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 411,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 419,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 432,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 442,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 462,
+      "table": "booking_financial_allocations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 480,
+      "table": "referral_attribution_snapshots",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 486,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 499,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0047_phase83_corrected_finding_fee.sql": [
+    {
+      "line": 205,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 215,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 225,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 241,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 252,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 263,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 274,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 297,
+      "table": "booking_financial_allocations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 325,
+      "table": "referral_attribution_snapshots",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 332,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 347,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0048_fix_allocation_total.sql": [
+    {
+      "line": 147,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 150,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 154,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 160,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 164,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 169,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 174,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 183,
+      "table": "booking_financial_allocations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 187,
+      "table": "referral_attribution_snapshots",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 190,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 193,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0049_phase84_fee_waiver_at_source.sql": [
+    {
+      "line": 201,
+      "table": "bookings",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 209,
+      "table": "booking_items",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 217,
+      "table": "booking_cost_breakdowns",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 229,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 236,
+      "table": "booking_idempotency_keys",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 240,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 249,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 391,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 394,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 398,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 405,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 410,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 415,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 424,
+      "table": "booking_financial_allocations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 428,
+      "table": "referral_attribution_snapshots",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 431,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 434,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0050_phase9_messaging_reviews.sql": [
+    {
+      "line": 133,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 148,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 299,
+      "table": "conversations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 344,
+      "table": "messages",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 354,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 359,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 365,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 390,
+      "table": "conversation_read_state",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 440,
+      "table": "reviews",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 445,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 452,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 492,
+      "table": "review_responses",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 497,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 501,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0052_phase91_backend_remediation.sql": [
+    {
+      "line": 37,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 41,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 95,
+      "table": "messages",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 107,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 113,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 122,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 127,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 184,
+      "table": "review_reports",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 191,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 203,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 291,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 303,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 368,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0053_phase91_audit_log_fix.sql": [
+    {
+      "line": 80,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 92,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 151,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0054_phase11_support_operations.sql": [
+    {
+      "line": 215,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 227,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 248,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 259,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 498,
+      "table": "support_tickets",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 519,
+      "table": "ticket_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 523,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 530,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 610,
+      "table": "ticket_messages",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 623,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 634,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 638,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 646,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 696,
+      "table": "ticket_assignments",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 713,
+      "table": "ticket_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 718,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 726,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 841,
+      "table": "ticket_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 854,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 864,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 873,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 880,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 888,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 892,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 965,
+      "table": "ticket_attachments",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 972,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0056_phase11_severity_cast_fix.sql": [
+    {
+      "line": 106,
+      "table": "ticket_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 121,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 130,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 138,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 144,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 151,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 155,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0057_phase12_risk_administration.sql": [
+    {
+      "line": 156,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 167,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 298,
+      "table": "risk_flags",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 309,
+      "table": "risk_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 313,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 322,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 383,
+      "table": "risk_notes",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 390,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 489,
+      "table": "risk_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 500,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 509,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0058_phase12_severity_cast_fix.sql": [
+    {
+      "line": 51,
+      "table": "risk_flags",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 61,
+      "table": "risk_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 65,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 73,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 170,
+      "table": "risk_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 181,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 189,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0059_phase13_platform_config.sql": [
+    {
+      "line": 124,
+      "table": "platform_config_definitions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 191,
+      "table": "platform_config_versions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 361,
+      "table": "platform_config_versions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 372,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 419,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 427,
+      "table": "notification_outbox",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 505,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 560,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 618,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0060_technical_debt_closure.sql": [
+    {
+      "line": 232,
+      "table": "conversations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 295,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 379,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 393,
+      "table": "roles",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 398,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 430,
+      "table": "risk_flags",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 461,
+      "table": "risk_flags",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0061_phase1_identity_authz_repairs.sql": [
+    {
+      "line": 116,
+      "table": "user_roles",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 155,
+      "table": "profiles",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0062_phase2_avatars_bucket.sql": [
+    {
+      "line": 31,
+      "table": "storage",
+      "class": "UNKNOWN",
+      "in_do_block": false
+    }
+  ],
+  "0063_phase1_hotfix_phone_confirmed_at.sql": [
+    {
+      "line": 39,
+      "table": "profiles",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0070_review_images_message_attachments.sql": [
+    {
+      "line": 119,
+      "table": "storage",
+      "class": "UNKNOWN",
+      "in_do_block": false
+    }
+  ],
+  "0071_phase14_critical_schema_rls_fixes.sql": [
+    {
+      "line": 49,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 57,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 199,
+      "table": "storage",
+      "class": "UNKNOWN",
+      "in_do_block": false
+    },
+    {
+      "line": 203,
+      "table": "storage",
+      "class": "UNKNOWN",
+      "in_do_block": false
+    },
+    {
+      "line": 207,
+      "table": "storage",
+      "class": "UNKNOWN",
+      "in_do_block": false
+    },
+    {
+      "line": 211,
+      "table": "storage",
+      "class": "UNKNOWN",
+      "in_do_block": false
+    }
+  ],
+  "0072_phase2_mfa_refund_rpc_agent_scope.sql": [
+    {
+      "line": 154,
+      "table": "user_roles",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 158,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 232,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 300,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0073_phase3_permission_catalogue_completion.sql": [
+    {
+      "line": 23,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 148,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 164,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 185,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 205,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 222,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 238,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 253,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 270,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 287,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 326,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    }
+  ],
+  "0074_phase6_verification_enforcement_audit_completeness.sql": [
+    {
+      "line": 163,
+      "table": "payout_requests",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 169,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 219,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 274,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 344,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 417,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0075_phase8_service_worker_role.sql": [
+    {
+      "line": 90,
+      "table": "roles",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 103,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    },
+    {
+      "line": 138,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    }
+  ],
+  "0076_phase9_remaining_spec_tables.sql": [
+    {
+      "line": 197,
+      "table": "notification_templates",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    }
+  ],
+  "0077_audit_log_user_agent_correlation_id.sql": [
+    {
+      "line": 79,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 156,
+      "table": "user_roles",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 160,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 210,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 262,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 316,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 370,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0078_fix_payment_rpc_bugs.sql": [
+    {
+      "line": 107,
+      "table": "payment_attempts",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 114,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 202,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 259,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 272,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 275,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0079_verification_submit_for_review.sql": [
+    {
+      "line": 74,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0082_admin_invitations.sql": [
+    {
+      "line": 252,
+      "table": "admin_invitations",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 264,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 365,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 426,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    }
+  ],
+  "0083_user_permissions_hardening.sql": [
+    {
+      "line": 132,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    }
+  ],
+  "0091_install_btree_gist_resolve_overlap.sql": [
+    {
+      "line": 87,
+      "table": "booking_cancellations",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 92,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 98,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    }
+  ],
+  "0093_property_ownership_transfer.sql": [
+    {
+      "line": 216,
+      "table": "property_ownership_transfers",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 240,
+      "table": "property_ownerships",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 264,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0094_update_create_booking_add_batch_expiry.sql": [
+    {
+      "line": 157,
+      "table": "bookings",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 170,
+      "table": "booking_items",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 180,
+      "table": "booking_cost_breakdowns",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 190,
+      "table": "booking_idempotency_keys",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 194,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 197,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 255,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 263,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0096_expired_hold_release_in_create_booking.sql": [
+    {
+      "line": 123,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 264,
+      "table": "bookings",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 272,
+      "table": "booking_items",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 282,
+      "table": "booking_cost_breakdowns",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 292,
+      "table": "booking_idempotency_keys",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 296,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 299,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0097_system_actor_cancellation.sql": [
+    {
+      "line": 195,
+      "table": "booking_cancellations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 199,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 202,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 285,
+      "table": "booking_cancellations",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 289,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 292,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0098_fix_create_booking_cost_breakdowns_columns.sql": [
+    {
+      "line": 136,
+      "table": "bookings",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 144,
+      "table": "booking_items",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 162,
+      "table": "booking_cost_breakdowns",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 174,
+      "table": "booking_idempotency_keys",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 178,
+      "table": "booking_status_history",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 181,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0103_verification_decision_history_and_state_machine.sql": [
+    {
+      "line": 189,
+      "table": "verification_decisions",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 194,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 263,
+      "table": "verification_decisions",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 268,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0104_security_events_table.sql": [
+    {
+      "line": 207,
+      "table": "security_events",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 260,
+      "table": "security_events",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 294,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 302,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    }
+  ],
+  "0105_audit_logs_defense_in_depth.sql": [
+    {
+      "line": 66,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": false
+    }
+  ],
+  "0106_retention_framework.sql": [
+    {
+      "line": 194,
+      "table": "retention_runs",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 221,
+      "table": "retention_runs",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 234,
+      "table": "retention_runs",
+      "class": "TEST_DATA",
+      "in_do_block": true
+    },
+    {
+      "line": 253,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 257,
+      "table": "permissions",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 262,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 271,
+      "table": "role_permissions",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 283,
+      "table": "retention_policies",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 288,
+      "table": "retention_policies",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 293,
+      "table": "retention_policies",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 298,
+      "table": "retention_policies",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 303,
+      "table": "retention_policies",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 308,
+      "table": "retention_policies",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 313,
+      "table": "retention_policies",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    },
+    {
+      "line": 318,
+      "table": "retention_policies",
+      "class": "CATALOGUE",
+      "in_do_block": true
+    }
+  ],
+  "0107_phase6_fixups.sql": [
+    {
+      "line": 96,
+      "table": "verification_decisions",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 100,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 164,
+      "table": "security_events",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 228,
+      "table": "retention_runs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 249,
+      "table": "retention_runs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 262,
+      "table": "retention_runs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0110_run_retention_authz.sql": [
+    {
+      "line": 61,
+      "table": "retention_runs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 82,
+      "table": "retention_runs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 95,
+      "table": "retention_runs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ],
+  "0111_f007_compensating_entries.sql": [
+    {
+      "line": 74,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 95,
+      "table": "financial_ledger_entries",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    },
+    {
+      "line": 116,
+      "table": "audit_logs",
+      "class": "TEST_DATA",
+      "in_do_block": false
+    }
+  ]
+}

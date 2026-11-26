@@ -1,0 +1,370 @@
+{
+  "verdict": "PASS",
+  "total_app_tables": 79,
+  "tables_with_rows": 0,
+  "total_app_rows": 0,
+  "table_row_counts": [
+    {
+      "table": "admin_action_approvals",
+      "rows": 0
+    },
+    {
+      "table": "admin_invitations",
+      "rows": 0
+    },
+    {
+      "table": "agent_profiles",
+      "rows": 0
+    },
+    {
+      "table": "audit_logs",
+      "rows": 0
+    },
+    {
+      "table": "bank_accounts",
+      "rows": 0
+    },
+    {
+      "table": "booking_cancellations",
+      "rows": 0
+    },
+    {
+      "table": "booking_checkins",
+      "rows": 0
+    },
+    {
+      "table": "booking_checkouts",
+      "rows": 0
+    },
+    {
+      "table": "booking_cost_breakdowns",
+      "rows": 0
+    },
+    {
+      "table": "booking_financial_allocations",
+      "rows": 0
+    },
+    {
+      "table": "booking_idempotency_keys",
+      "rows": 0
+    },
+    {
+      "table": "booking_items",
+      "rows": 0
+    },
+    {
+      "table": "booking_status_history",
+      "rows": 0
+    },
+    {
+      "table": "bookings",
+      "rows": 0
+    },
+    {
+      "table": "campuses",
+      "rows": 0
+    },
+    {
+      "table": "cities",
+      "rows": 0
+    },
+    {
+      "table": "conversation_read_state",
+      "rows": 0
+    },
+    {
+      "table": "conversations",
+      "rows": 0
+    },
+    {
+      "table": "favourites",
+      "rows": 0
+    },
+    {
+      "table": "financial_accounts",
+      "rows": 0
+    },
+    {
+      "table": "financial_ledger_entries",
+      "rows": 0
+    },
+    {
+      "table": "landlord_profiles",
+      "rows": 0
+    },
+    {
+      "table": "lgas",
+      "rows": 0
+    },
+    {
+      "table": "message_attachments",
+      "rows": 0
+    },
+    {
+      "table": "message_reports",
+      "rows": 0
+    },
+    {
+      "table": "messages",
+      "rows": 0
+    },
+    {
+      "table": "neighbourhoods",
+      "rows": 0
+    },
+    {
+      "table": "notification_outbox",
+      "rows": 0
+    },
+    {
+      "table": "notification_preferences",
+      "rows": 0
+    },
+    {
+      "table": "notification_templates",
+      "rows": 0
+    },
+    {
+      "table": "notifications",
+      "rows": 0
+    },
+    {
+      "table": "payment_attempts",
+      "rows": 0
+    },
+    {
+      "table": "payment_methods",
+      "rows": 0
+    },
+    {
+      "table": "payout_requests",
+      "rows": 0
+    },
+    {
+      "table": "permissions",
+      "rows": 0
+    },
+    {
+      "table": "platform_config_definitions",
+      "rows": 0
+    },
+    {
+      "table": "platform_config_versions",
+      "rows": 0
+    },
+    {
+      "table": "profiles",
+      "rows": 0
+    },
+    {
+      "table": "properties",
+      "rows": 0
+    },
+    {
+      "table": "property_agent_assignments",
+      "rows": 0
+    },
+    {
+      "table": "property_documents",
+      "rows": 0
+    },
+    {
+      "table": "property_facilities",
+      "rows": 0
+    },
+    {
+      "table": "property_images",
+      "rows": 0
+    },
+    {
+      "table": "property_ownership_transfers",
+      "rows": 0
+    },
+    {
+      "table": "property_ownerships",
+      "rows": 0
+    },
+    {
+      "table": "referral_attribution_snapshots",
+      "rows": 0
+    },
+    {
+      "table": "referral_codes",
+      "rows": 0
+    },
+    {
+      "table": "referrals",
+      "rows": 0
+    },
+    {
+      "table": "refunds",
+      "rows": 0
+    },
+    {
+      "table": "retention_policies",
+      "rows": 0
+    },
+    {
+      "table": "retention_runs",
+      "rows": 0
+    },
+    {
+      "table": "review_images",
+      "rows": 0
+    },
+    {
+      "table": "review_reports",
+      "rows": 0
+    },
+    {
+      "table": "review_responses",
+      "rows": 0
+    },
+    {
+      "table": "reviews",
+      "rows": 0
+    },
+    {
+      "table": "risk_flags",
+      "rows": 0
+    },
+    {
+      "table": "risk_notes",
+      "rows": 0
+    },
+    {
+      "table": "risk_status_history",
+      "rows": 0
+    },
+    {
+      "table": "role_permissions",
+      "rows": 0
+    },
+    {
+      "table": "roles",
+      "rows": 0
+    },
+    {
+      "table": "security_events",
+      "rows": 0
+    },
+    {
+      "table": "states",
+      "rows": 0
+    },
+    {
+      "table": "student_profiles",
+      "rows": 0
+    },
+    {
+      "table": "support_tickets",
+      "rows": 0
+    },
+    {
+      "table": "ticket_assignments",
+      "rows": 0
+    },
+    {
+      "table": "ticket_attachments",
+      "rows": 0
+    },
+    {
+      "table": "ticket_messages",
+      "rows": 0
+    },
+    {
+      "table": "ticket_status_history",
+      "rows": 0
+    },
+    {
+      "table": "unit_facilities",
+      "rows": 0
+    },
+    {
+      "table": "unit_images",
+      "rows": 0
+    },
+    {
+      "table": "units",
+      "rows": 0
+    },
+    {
+      "table": "universities",
+      "rows": 0
+    },
+    {
+      "table": "user_permissions",
+      "rows": 0
+    },
+    {
+      "table": "user_roles",
+      "rows": 0
+    },
+    {
+      "table": "user_status_history",
+      "rows": 0
+    },
+    {
+      "table": "verification_cases",
+      "rows": 0
+    },
+    {
+      "table": "verification_decisions",
+      "rows": 0
+    },
+    {
+      "table": "verification_documents",
+      "rows": 0
+    },
+    {
+      "table": "webhook_events",
+      "rows": 0
+    }
+  ],
+  "materialized_views": [],
+  "sequences": [
+    {
+      "name": "booking_reference_seq",
+      "start": 1,
+      "last": null
+    },
+    {
+      "name": "payment_reference_seq",
+      "start": 1,
+      "last": null
+    }
+  ],
+  "storage_buckets": [
+    {
+      "id": "avatars",
+      "name": "avatars",
+      "public": true
+    },
+    {
+      "id": "message-attachments",
+      "name": "message-attachments",
+      "public": false
+    },
+    {
+      "id": "property-images",
+      "name": "property-images",
+      "public": true
+    },
+    {
+      "id": "room-photos",
+      "name": "room-photos",
+      "public": true
+    },
+    {
+      "id": "ticket-attachments",
+      "name": "ticket-attachments",
+      "public": false
+    },
+    {
+      "id": "verification-evidence",
+      "name": "verification-evidence",
+      "public": false
+    }
+  ],
+  "migration_ledger_rows": 1
+}

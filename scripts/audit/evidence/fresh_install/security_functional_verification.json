@@ -1,0 +1,200 @@
+{
+  "anon denied:run_financial_reconciliation": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "anon denied:approve_verification_case_atomic": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "anon denied:reject_verification_case": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "anon denied:run_retention_dry_run": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "anon denied:assign_role": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "anon denied:revoke_role": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "anon denied:approve_refund_request": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "anon denied:reject_refund_request": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "service_role granted:run_financial_reconciliation": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "authenticated granted:approve_verification_case_atomic": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "authenticated granted:reject_verification_case": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "service_role granted:run_retention_dry_run": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "service_role granted:assign_role": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "service_role granted:revoke_role": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "authenticated granted:approve_refund_request": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "authenticated granted:reject_refund_request": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "all_secdef_pinned": {
+    "ok": true,
+    "value": 0,
+    "desc": "Zero unpinned SECURITY DEFINER functions"
+  },
+  "immutability_trigger:financial_ledger_entries": {
+    "ok": true,
+    "value": true,
+    "desc": "Trigger ledger_no_delete blocks DELETE on financial_ledger_entries"
+  },
+  "immutability_trigger:audit_logs": {
+    "ok": true,
+    "value": true,
+    "desc": "Trigger audit_logs_no_delete blocks DELETE on audit_logs"
+  },
+  "immutability_trigger:verification_decisions": {
+    "ok": true,
+    "value": true,
+    "desc": "Trigger verification_decisions_no_mutate blocks DELETE on verification_decisions"
+  },
+  "immutability_trigger:security_events": {
+    "ok": true,
+    "value": true,
+    "desc": "Trigger security_events_no_mutate blocks DELETE on security_events"
+  },
+  "rls_policies:profiles": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls_policies:bookings": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls_policies:payment_attempts": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls_policies:financial_ledger_entries": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls_policies:audit_logs": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls_policies:verification_cases": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls_policies:properties": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls_policies:refunds": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls_policies:payout_requests": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "rls_policies:conversations": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "audit_logs_force_rls": {
+    "ok": true,
+    "value": true,
+    "desc": ""
+  },
+  "storage_policies_count": {
+    "ok": true,
+    "value": 21,
+    "desc": ""
+  },
+  "v_unbalanced_journals executes": {
+    "ok": true,
+    "value": 0,
+    "desc": "Empty ledger = 0 unbalanced"
+  },
+  "run_financial_reconciliation_empty": {
+    "ok": true,
+    "value": "(payment_reconciliation_non_ok,1,[])"
+  },
+  "get_booking_pricing_empty": {
+    "ok": true,
+    "error": "Unit not found\nCONTEXT:  PL/pgSQL function get_booking_pricing(uuid,date,date,rental_period,uuid) li"
+  },
+  "all_triggers_enabled": {
+    "ok": true,
+    "value": 0,
+    "desc": "Zero disabled triggers"
+  },
+  "all_fks_valid": {
+    "ok": true,
+    "value": 0,
+    "desc": "Zero invalid FK constraints"
+  },
+  "all_indexes_valid": {
+    "ok": true,
+    "value": 0,
+    "desc": "Zero invalid indexes"
+  },
+  "all_functions_valid": {
+    "ok": true,
+    "value": 0,
+    "desc": "Zero functions with empty definitions"
+  }
+}
