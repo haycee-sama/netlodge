@@ -1,0 +1,163 @@
+{
+  "passed": 26,
+  "failed": 0,
+  "total": 26,
+  "results": [
+    {
+      "id": "20.1",
+      "name": "Cross-user profile SELECT denied",
+      "passed": true,
+      "detail": "student2 saw student1 profile: None"
+    },
+    {
+      "id": "20.2",
+      "name": "Cross-user KYC case SELECT denied",
+      "passed": true,
+      "detail": "student2 saw 0 of student1's cases"
+    },
+    {
+      "id": "20.3",
+      "name": "Cross-user booking SELECT denied",
+      "passed": true,
+      "detail": "student2 saw student3's booking: None"
+    },
+    {
+      "id": "20.4",
+      "name": "Cross-user booking UPDATE denied",
+      "passed": true,
+      "detail": "denied: permission denied for table bookings\nHINT:  Grant the required privileges to the current role with: "
+    },
+    {
+      "id": "20.5",
+      "name": "Cross-user booking DELETE denied",
+      "passed": true,
+      "detail": "denied: permission denied for table bookings\nHINT:  Grant the required privileges to the current role with: "
+    },
+    {
+      "id": "20.6",
+      "name": "Cross-user payment_attempt SELECT denied",
+      "passed": true,
+      "detail": "student2 saw 0 payment attempts"
+    },
+    {
+      "id": "21.1",
+      "name": "Cross-landlord UNPUBLISHED property SELECT denied",
+      "passed": true,
+      "detail": "landlord1 saw landlord2's draft property: None"
+    },
+    {
+      "id": "21.2",
+      "name": "Cross-landlord property UPDATE denied",
+      "passed": true,
+      "detail": "rows updated: 0 (RLS hid row)"
+    },
+    {
+      "id": "21.3",
+      "name": "Cross-landlord payout SELECT denied",
+      "passed": true,
+      "detail": "landlord1 saw 0 of landlord2's payouts"
+    },
+    {
+      "id": "21.4",
+      "name": "Cross-landlord booking SELECT denied",
+      "passed": true,
+      "detail": "landlord1 saw 0 of landlord2's bookings"
+    },
+    {
+      "id": "22.1",
+      "name": "Agent with expired assignment cannot UPDATE property",
+      "passed": true,
+      "detail": "rows updated: 0 (expired agent modified property)"
+    },
+    {
+      "id": "22.2",
+      "name": "Agent cannot assign_role",
+      "passed": true,
+      "detail": "denied: function assign_role(unknown, unknown) does not exist\nLINE 1: select assign_role"
+    },
+    {
+      "id": "22.3",
+      "name": "Agent cannot call approve_verification_case_atomic",
+      "passed": true,
+      "detail": "denied: Verification case not found\nCONTEXT:  PL/pgSQL function approve_verification_cas"
+    },
+    {
+      "id": "22.4",
+      "name": "Agent cannot insert financial_ledger_entries",
+      "passed": true,
+      "detail": "denied: invalid input value for enum ledger_entry_type: \"test\"\nLINE 1: ...) values ('11111111-1111-1111-1111"
+    },
+    {
+      "id": "23.1",
+      "name": "Direct ledger INSERT by student denied",
+      "passed": true,
+      "detail": "denied: invalid input value for enum ledger_entry_type: \"test\"\nLINE 1: ...) values ('22222222-2222-2222-2222"
+    },
+    {
+      "id": "23.2",
+      "name": "Ledger UPDATE blocked (immutability)",
+      "passed": true,
+      "detail": "financial_ledger_entries is immutable; UPDATE and DELETE are not permitted\nCONTEXT:  PL/pgSQL functi"
+    },
+    {
+      "id": "23.3",
+      "name": "Ledger DELETE blocked (immutability)",
+      "passed": true,
+      "detail": "financial_ledger_entries is immutable: DELETE is not permitted. Use a reversal entry to correct a po"
+    },
+    {
+      "id": "23.4",
+      "name": "Unbalanced-journal detection mechanism exists",
+      "passed": true,
+      "detail": "view=True trigger=False"
+    },
+    {
+      "id": "23.5",
+      "name": "F-007: unbalanced transactions are detectable via v_unbalanced_journals",
+      "passed": true,
+      "detail": "count=2"
+    },
+    {
+      "id": "24.1",
+      "name": "Concurrent create_booking: exactly 1 succeeds",
+      "passed": true,
+      "detail": "success=1 fail=1 errors=['Unit is not available for the requested dates\\nCONTEXT:  PL/pgSQL function create_booking(uuid,uuid,date,date,rental_period,text,text,integer) line 73 ']"
+    },
+    {
+      "id": "25.1",
+      "name": "Duplicate provider_tx_ref on success blocked",
+      "passed": true,
+      "detail": "column \"provider\" of relation \"payment_attempts\" does not exist\nLINE 2: ...empts (booking_id, amount"
+    },
+    {
+      "id": "26.1",
+      "name": "Anonymous cannot call run_financial_reconciliation",
+      "passed": true,
+      "detail": "denied: permission denied for function run_financial_reconciliation\n"
+    },
+    {
+      "id": "26.2",
+      "name": "Anonymous cannot call approve_verification_case_atomic",
+      "passed": true,
+      "detail": "denied: permission denied for function approve_verification_case_atomic\n"
+    },
+    {
+      "id": "26.3",
+      "name": "Anonymous cannot call reject_verification_case",
+      "passed": true,
+      "detail": "denied: permission denied for function reject_verification_case\n"
+    },
+    {
+      "id": "26.4",
+      "name": "Student cannot call run_retention_dry_run",
+      "passed": true,
+      "detail": "denied: Unauthorized: admin.compliance.manage required to run retention dry-run\nCONTEXT:"
+    },
+    {
+      "id": "26.5",
+      "name": "Student cannot call assign_role",
+      "passed": true,
+      "detail": "denied: function assign_role(unknown, unknown) does not exist\nLINE 1: select assign_role"
+    }
+  ]
+}
