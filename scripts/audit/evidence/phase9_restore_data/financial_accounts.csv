@@ -1,0 +1,11 @@
+code,name,type,description,created_at
+1000,Payment Clearing,asset,"Money received from students, pre-allocation",2026-11-11 07:05:25.704373+00
+2000,NetLodge Service Fee,revenue,5.5% service fee revenue,2026-11-11 07:05:25.704373+00
+2100,NetLodge Finding Fee,revenue,10% finding fee when no eligible referrer,2026-11-11 07:05:25.704373+00
+3000,Landlord Payable,liability,Rent owed to landlord,2026-11-11 07:05:25.704373+00
+3100,Legal Fee Payable,liability,Legal fee owed to landlord,2026-11-11 07:05:25.704373+00
+3200,Caution Fee Liability,liability,Caution fee held as liability (return conditions apply),2026-11-11 07:05:25.704373+00
+4000,Referrer Payable,liability,Finding fee attributed to eligible referrer,2026-11-11 07:05:25.704373+00
+5000,Payout Clearing,asset,Approved payouts awaiting execution,2026-11-11 07:05:25.704373+00
+6000,Refund Liability,liability,Potential refund obligations,2026-11-11 07:05:25.704373+00
+9000,Adjustment Account,equity,Reconciliation adjustments,2026-11-11 07:05:25.704373+00

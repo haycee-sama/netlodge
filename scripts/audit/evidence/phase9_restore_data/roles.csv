@@ -1,0 +1,13 @@
+id,name,display_name,description,is_administrative,is_assignable_via_api,created_at
+2aa01c2c-49a4-4bd0-a80c-1152553f77d5,student,Student,"Accommodation seeker who searches, books and pays for units.",f,t,2026-11-09 19:29:19.47572+00
+c8169c4c-5b39-49cf-9b38-ad98b4cedda5,landlord,Landlord,Property owner or authorized property controller.,f,t,2026-11-09 19:29:19.47572+00
+123f844d-7ac7-405c-b2eb-b100a339458b,agent,Agent,Person managing/marketing properties on behalf of a landlord (property-specific assignment).,f,t,2026-11-09 19:29:19.47572+00
+f39a7339-b32a-48df-9b25-f471df1555e2,support_admin,Support Admin,Customer support and issue resolution.,t,f,2026-11-09 19:29:19.47572+00
+78defe8e-69ae-4508-bc3b-0729db3163e6,operations_admin,Operations Admin,Day-to-day marketplace operations.,t,f,2026-11-09 19:29:19.47572+00
+15463a78-6f96-4a54-8315-47e3b3a9437c,verification_officer,Verification Officer,"KYC, property and document verification.",t,f,2026-11-09 19:29:19.47572+00
+c85bd0a4-b09d-4381-8939-8f01d7900333,finance_admin,Finance Admin,"Financial records, reconciliation and payouts.",t,f,2026-11-09 19:29:19.47572+00
+eb75507c-1ac0-4a7c-a29b-a6c49980899d,risk_admin,Risk/Fraud Admin,"Fraud monitoring, disputes and suspicious activity.",t,f,2026-11-09 19:29:19.47572+00
+37e7cd26-6bac-44f7-b93e-031b4a849efc,super_admin,Super Admin,Full platform administration.,t,f,2026-11-09 19:29:19.47572+00
+813b9eda-19e7-4c53-a4bb-218c58d4e347,root_admin,Root Admin,Highest-level platform governance (break-glass).,t,f,2026-11-09 19:29:19.47572+00
+cd33202e-c4b4-45fd-9255-44606d8c6346,support_supervisor,Support Supervisor,Senior support staff with supervisor access,t,t,2026-11-11 19:27:12.709074+00
+592c0c63-88ed-4657-894a-d5dbdd415a60,service_worker,Service Worker,Background system process for cron jobs and workers. Not a human user. Has narrowly scoped per-worker privileges.,f,f,2026-11-16 07:30:01.19326+00

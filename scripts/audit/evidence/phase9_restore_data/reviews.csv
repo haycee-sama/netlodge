@@ -1,0 +1,2 @@
+id,property_id,booking_id,student_id,rating,title,body,status,created_at,updated_at
+a68d2e9f-dc37-440e-af4a-8178b9a29f12,8a86c818-a8a9-42c3-b7e0-54ed8aeb4b09,f5317136-454b-4b98-8a83-9944256f81bd,a25aed23-9221-4cd4-b0e1-b508bfee3dee,5,Top notch,,published,2026-11-13 06:36:42.801277+00,2026-11-13 06:36:42.801277+00

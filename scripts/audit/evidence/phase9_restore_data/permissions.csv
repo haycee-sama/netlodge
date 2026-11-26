@@ -1,0 +1,198 @@
+id,code,description,category,created_at
+88738312-e525-48d7-876d-434c64869045,profile.read_own,Read own profile,identity,2026-11-09 19:29:19.47572+00
+b6daf5ee-411e-442a-8f60-e69db84c7624,profile.update_own,Update own profile,identity,2026-11-09 19:29:19.47572+00
+7b657419-54cc-4c9a-a47d-5446f3060987,student.verification.submit,Submit student verification,student,2026-11-09 19:29:19.47572+00
+9a95b2c7-72a0-4f44-a5b1-d04b9480d6ac,student.verification.read_own,Read own student verification,student,2026-11-09 19:29:19.47572+00
+a25b95bd-cdcd-478e-85b1-de0ffb6561bc,student.favourites.manage_own,Manage own favourites,student,2026-11-09 19:29:19.47572+00
+ba304217-b8b5-4009-b8c1-4d13e10323b1,student.notifications.read_own,Read own notifications,student,2026-11-09 19:29:19.47572+00
+68d9c354-7d2a-41a5-a088-e60ddaedfee8,properties.read_public,Read published property listings,marketplace,2026-11-09 19:29:19.47572+00
+bc92feaf-d934-46c3-b292-1b744012b082,units.read_public,Read published unit listings,marketplace,2026-11-09 19:29:19.47572+00
+b716d7c5-054a-44b6-aa32-bf928f7480d0,universities.read_public,Read university directory,marketplace,2026-11-09 19:29:19.47572+00
+79b681d9-825a-470f-8ea7-4754dc4bdcce,locations.read_public,Read location directory,marketplace,2026-11-09 19:29:19.47572+00
+aacac665-bc54-4b18-80ac-ae0fd4f6e96c,reviews.read_public,Read public reviews,marketplace,2026-11-09 19:29:19.47572+00
+f049011b-9176-4694-9405-d24cc8c9ffb5,pricing.read_public,Read public fee information,marketplace,2026-11-09 19:29:19.47572+00
+d44722af-fd1b-4212-b76d-6cd0e79d906f,landlord.properties.create,Create a property (as landlord),landlord,2026-11-09 19:29:19.47572+00
+74953983-ae8b-4e95-8829-010c83edbb73,landlord.properties.read_own,Read own properties,landlord,2026-11-09 19:29:19.47572+00
+cb218e51-df28-4669-a8e1-7ce20853af83,landlord.properties.update_own,Update own properties,landlord,2026-11-09 19:29:19.47572+00
+46ba230a-0eaa-4fce-8b9d-fc45cbfff1ff,landlord.properties.submit_verification,Submit own property for verification,landlord,2026-11-09 19:29:19.47572+00
+9fa5e8a9-989d-47d3-81b6-ec68d2610c79,landlord.units.create_own,Create units under own properties,landlord,2026-11-09 19:29:19.47572+00
+220a5292-2bc5-4314-880f-f690b743ae2a,landlord.units.read_own,Read own units,landlord,2026-11-09 19:29:19.47572+00
+91c0f463-1624-477d-bf71-f661aff182f8,landlord.units.update_own,Update own units,landlord,2026-11-09 19:29:19.47572+00
+efeda996-3d50-4ddb-a067-2d847c1da9e7,landlord.agents.invite,Invite an agent to a property,landlord,2026-11-09 19:29:19.47572+00
+c9769369-c760-43d7-b8d2-c1463e9ad18e,landlord.agents.authorize,Approve an agent assignment,landlord,2026-11-09 19:29:19.47572+00
+daf60788-1216-4b9d-adb4-be93034b85bf,landlord.agents.revoke,Revoke an agent assignment,landlord,2026-11-09 19:29:19.47572+00
+e2c2e982-83e9-434a-b3bd-f797185ef3c1,landlord.agents.read_assigned,Read agents assigned to own properties,landlord,2026-11-09 19:29:19.47572+00
+a950080c-d2da-45a6-a082-df6a970263a5,agent.assignments.read_own,Read own agent assignments,agent,2026-11-09 19:29:19.47572+00
+2cd44d1b-d9b3-41de-b145-ed26454c67c6,agent.properties.read_assigned,Read assigned properties,agent,2026-11-09 19:29:19.47572+00
+3c435151-221a-4d9f-a880-4d7003d0da5c,agent.properties.update_assigned,Update assigned property listings (within scope),agent,2026-11-09 19:29:19.47572+00
+620dff38-6d11-469e-aaaf-a13dd8a3fb2f,agent.units.read_assigned,Read units of assigned properties,agent,2026-11-09 19:29:19.47572+00
+4b596adb-2ac0-49a2-9131-a6e809338b8d,agent.units.manage_assigned,Manage units of assigned properties (within scope),agent,2026-11-09 19:29:19.47572+00
+2d19101e-565d-49f1-9455-2ee2e90af7fc,verification.students.read,Read student verification submissions,verification,2026-11-09 19:29:19.47572+00
+0424a95a-0d48-41e1-a836-478673c1ab2d,verification.students.review,Review student verification,verification,2026-11-09 19:29:19.47572+00
+1974d727-9884-4a9a-8aee-3e94733d3785,verification.students.approve,Approve student verification,verification,2026-11-09 19:29:19.47572+00
+4a53818c-c879-49d1-819d-a76e6948dfcb,verification.students.reject,Reject student verification,verification,2026-11-09 19:29:19.47572+00
+0c557a04-5bed-4e01-b96f-eca9bd100465,verification.landlords.approve,Approve landlord verification,verification,2026-11-09 19:29:19.47572+00
+c33c7442-c0ea-41a8-947c-6e6fd7973e97,verification.properties.approve,Approve property verification,verification,2026-11-09 19:29:19.47572+00
+cb1ba88f-78fc-482e-80a3-bb0e1988f91d,verification.agents.approve,Approve agent verification,verification,2026-11-09 19:29:19.47572+00
+a874e1b6-271b-4f4d-9149-9593e8dbb875,verification.documents.read,Read verification documents,verification,2026-11-09 19:29:19.47572+00
+cff60270-6b90-44d7-aec9-84c700340d21,support.tickets.read,Read support tickets,support,2026-11-09 19:29:19.47572+00
+b145c802-a56d-431d-bc72-9e24c013268c,support.tickets.create,Create support tickets,support,2026-11-09 19:29:19.47572+00
+7f25afe1-22c8-4237-8209-7b11b0a9baea,support.users.read_basic,Read basic user profiles (support scope),support,2026-11-09 19:29:19.47572+00
+fa50c1bf-b602-459d-8c28-7af9e6eab659,operations.properties.read_all,Read all properties (operations),operations,2026-11-09 19:29:19.47572+00
+3543f559-1fe1-4cb0-a0c4-e35914eed128,operations.properties.moderate,Moderate listings,operations,2026-11-09 19:29:19.47572+00
+5e5645e4-080a-43e1-91b2-0678af9a91c0,operations.users.read_basic,Read basic user profiles (operations scope),operations,2026-11-09 19:29:19.47572+00
+e9ac2275-25c1-4d7f-8feb-d8ddfa781fa9,finance.transactions.read,Read financial transactions,finance,2026-11-09 19:29:19.47572+00
+33576d65-10af-4c55-ad4c-a2cbbb713c5f,finance.refunds.approve,Approve refunds,finance,2026-11-09 19:29:19.47572+00
+64c6ff33-f4c9-4392-a0fa-c0226f2a5452,finance.payouts.approve,Approve payouts,finance,2026-11-09 19:29:19.47572+00
+db6c60c6-61e5-4bd6-890a-9fd33eb6c253,finance.commissions.approve,Approve commissions,finance,2026-11-09 19:29:19.47572+00
+7b3412ab-f82b-47c4-9eda-05a37b198647,risk.users.flag,Flag users for fraud review,risk,2026-11-09 19:29:19.47572+00
+f34808f1-ff08-4b96-b570-fb49a6962b08,risk.bookings.investigate,Investigate bookings,risk,2026-11-09 19:29:19.47572+00
+2bd0830c-3c9a-4ad1-b502-b6e0ae237805,admin.users.read_all,Read all users,admin,2026-11-09 19:29:19.47572+00
+0bcc4543-882e-49d0-88a2-bbf053ab51e7,admin.users.manage,Manage user accounts,admin,2026-11-09 19:29:19.47572+00
+cca77192-8f8f-43be-a3dc-499fbc3c3583,admin.roles.assign,Assign roles,admin,2026-11-09 19:29:19.47572+00
+e57ffd71-7444-40b3-a6c7-387fc4c2d2c0,admin.roles.revoke,Revoke roles,admin,2026-11-09 19:29:19.47572+00
+72dd2d1b-35a7-4450-ad80-2f7fd8841080,admin.platform.settings.manage,Manage platform settings,admin,2026-11-09 19:29:19.47572+00
+e44457f3-4fbc-4881-a27f-95fb57fc2a9c,admin.finance.read_all,Read all financial records,admin,2026-11-09 19:29:19.47572+00
+055fb73d-fdda-423f-a643-53db2ccd16b2,admin.audit.read,Read audit logs,admin,2026-11-09 19:29:19.47572+00
+d4d6d0dc-d089-4e93-8c72-b8fbd836ffad,admin.roles.assign_root,Assign the root_admin break-glass role. Held only by root_admin.,admin,2026-11-10 15:28:23.35811+00
+080aa988-b858-45c3-8f6e-65a7c178a7f6,admin.roles.revoke_root,Revoke the root_admin break-glass role. Held only by root_admin.,admin,2026-11-10 15:28:23.35811+00
+ec924b03-c247-4441-9636-67ae06453d0f,student.bookings.create,Create a booking as a student,student,2026-11-10 17:17:53.138765+00
+20118377-829e-48ae-8b3d-d4fbfa237114,student.bookings.read_own,Read own bookings,student,2026-11-10 17:17:53.138765+00
+0823828a-2210-489c-b029-4d9bb139f545,student.bookings.cancel_own,Cancel own unpaid bookings,student,2026-11-10 17:17:53.138765+00
+69bbee3a-2111-4d98-8ffe-6ae46614d230,landlord.bookings.read_managed,Read bookings for managed properties,landlord,2026-11-10 17:17:53.138765+00
+8894525b-b76b-496d-8095-7234e9b23ab5,landlord.bookings.checkin,Check in a booking,landlord,2026-11-10 17:17:53.138765+00
+47940cc3-2d36-41a2-9795-fcb09193a51d,landlord.bookings.checkout,Check out a booking,landlord,2026-11-10 17:17:53.138765+00
+d773c409-8cd6-41db-ba7d-e1b0ceb007e5,agent.bookings.read_assigned,Read bookings for assigned properties,agent,2026-11-10 17:17:53.138765+00
+128dec7b-f760-4792-b678-1b327720b56f,landlord.finance.read_own,Read own financial overview and ledger,landlord,2026-11-11 07:05:25.704373+00
+99d149b6-6649-4e5e-8fdb-85337d8e78b6,landlord.finance.payout.request,Request a payout of available balance,landlord,2026-11-11 07:05:25.704373+00
+11f2050b-f0a4-4cc1-88e3-42ed78d75c7c,referrer.finance.read_own,Read own attributed earnings and ledger,identity,2026-11-11 07:05:25.704373+00
+9ef8a122-3b77-4da7-8b10-621f45af0732,referrer.finance.payout.request,Request a payout of available referrer earnings,identity,2026-11-11 07:05:25.704373+00
+7582a829-ba09-4d93-ad05-f23faa7452d4,finance.ledger.read,Read the full financial ledger,finance,2026-11-11 07:05:25.704373+00
+7c550941-cb47-4072-b338-98c65b72f2b6,finance.reconciliation.read,Read financial reconciliation reports,finance,2026-11-11 07:05:25.704373+00
+c374b794-fcf3-4c08-adc1-182a9089571f,finance.payout.review,Review and approve/reject payout requests,finance,2026-11-11 07:05:25.704373+00
+3983d895-6de6-42c2-8999-0d2c23c02fb1,student.messaging.send,Send messages in authorized conversations,student,2026-11-11 12:52:23.578424+00
+ac842c39-04c7-4ead-b3a5-83822d162315,student.messaging.read,Read own conversations,student,2026-11-11 12:52:23.578424+00
+4a8d8a10-784b-45ca-9acf-39feb0074876,landlord.messaging.send,Send messages for owned properties,landlord,2026-11-11 12:52:23.578424+00
+20fafc01-f34d-4fcd-81b7-422b948d3fba,landlord.messaging.read,Read conversations for owned properties,landlord,2026-11-11 12:52:23.578424+00
+70acba3c-c8c9-4504-ad5b-2e8becc676e7,agent.messaging.send,Send messages for assigned properties,agent,2026-11-11 12:52:23.578424+00
+140c35a7-2977-41f6-b9dd-54c8c7852777,agent.messaging.read,Read conversations for assigned properties,agent,2026-11-11 12:52:23.578424+00
+3c775087-e57f-43a4-8a45-4e1107b43691,student.reviews.submit,Submit reviews for completed bookings,student,2026-11-11 12:52:23.578424+00
+38f857be-0cd6-49a1-8951-f8ed51d5f23d,student.reviews.read,Read published reviews,student,2026-11-11 12:52:23.578424+00
+4f5ce3b8-81d0-4a3d-b0bb-238b150a658a,landlord.reviews.respond,Respond to reviews on owned properties,landlord,2026-11-11 12:52:23.578424+00
+3214f855-fdc5-448a-809b-4df2425d1dbe,admin.reviews.moderate,Moderate reviews,admin,2026-11-11 12:52:23.578424+00
+ce3cc8f7-f743-4ac9-9091-5fa5ad9be47c,student.reviews.report,Report a published review for moderation,student,2026-11-11 13:51:35.358526+00
+b92a1817-2631-46b0-b3ba-e22c12499474,support.tickets.assign,Assign/reassign support tickets,support,2026-11-11 16:26:39.011693+00
+d75beff4-966b-4fd2-99e6-7aadf5793377,support.tickets.escalate,Escalate support tickets,support,2026-11-11 16:26:39.011693+00
+8bdb4806-2339-4004-b958-c92c7ee99996,support.tickets.resolve,Resolve support tickets,support,2026-11-11 16:26:39.011693+00
+df5a6b74-03c4-4508-b7af-209fb63853bb,support.tickets.close,Close support tickets,support,2026-11-11 16:26:39.011693+00
+43faf8f6-a4f3-4448-ae47-0b23b056a1b2,support.tickets.internal_notes,Add internal staff-only notes,support,2026-11-11 16:26:39.011693+00
+e9ca30e9-a1bd-4bbf-8024-ea073450565f,support.tickets.manage_all,"Supervisor: access all queues, workload, metrics",support,2026-11-11 16:26:39.011693+00
+25e8a57c-876b-4d38-b33a-aa9c932a1dc6,risk.flags.read,Read risk flags,risk,2026-11-11 18:02:39.641593+00
+bfe47015-6a6b-4533-a722-7b1d7275820f,risk.flags.investigate,"Investigate risk flags, add notes, change status",risk,2026-11-11 18:02:39.641593+00
+19b1136d-f37b-433c-97d5-c2fad78be3bb,risk.flags.resolve,Resolve or dismiss risk flags,risk,2026-11-11 18:02:39.641593+00
+6309af75-55ba-4623-8c39-55b424335bf9,risk.flags.manage_all,"Supervisor: all risk queues, metrics, escalation",risk,2026-11-11 18:02:39.641593+00
+12988db5-e151-4f84-99c1-ef7acf41917b,student.payments.create,Initiate payment for own booking,student,2026-11-16 07:22:40.726185+00
+da45545e-43b2-4621-87a9-25aff817dc23,student.payments.read_own,Read own payment history,student,2026-11-16 07:22:40.726185+00
+3f0cca5b-0c6b-43ef-8bc4-60be13318b8b,student.refunds.request_own,Request refund for own booking,student,2026-11-16 07:22:40.726185+00
+293b049b-58b9-40b7-8cd4-4315c7915829,student.referrals.read_own,Read own referral attribution and history,student,2026-11-16 07:22:40.726185+00
+34b40eef-e69d-419c-bd6d-2b1754778cb0,student.referrals.share,Share own referral link,student,2026-11-16 07:22:40.726185+00
+532ea50e-dce0-4ebd-94b8-41415df0fd3a,student.verification.resubmit,Resubmit rejected verification documents,student,2026-11-16 07:22:40.726185+00
+59676cb8-422f-415b-adbc-92f6421aa258,student.reviews.update_own,Edit own review within the allowed editing window,student,2026-11-16 07:22:40.726185+00
+46142462-3906-4733-b293-c01bc97d4155,landlord.verification.submit,Submit landlord verification documents,landlord,2026-11-16 07:22:40.726185+00
+19b92343-868d-4130-b952-aea9921f8500,landlord.verification.read_own,Read own landlord verification status,landlord,2026-11-16 07:22:40.726185+00
+2d9a6b11-f58b-4ff8-8ab4-495064722459,landlord.properties.archive_own,Archive own properties,landlord,2026-11-16 07:22:40.726185+00
+d0282a0a-4f36-4e89-9a33-94bf447f18e3,landlord.units.manage_availability,Manage unit availability status,landlord,2026-11-16 07:22:40.726185+00
+c1e8e727-b344-4a2d-bf35-822cb263ef21,landlord.pricing.manage_own,"Set rent, caution fee, legal fee on own properties",landlord,2026-11-16 07:22:40.726185+00
+ace720e7-1166-47b2-9ffa-1a8aab9f4d82,landlord.bookings.manage_own,Manage bookings on own properties,landlord,2026-11-16 07:22:40.726185+00
+2441d91f-f535-44bd-8474-237e82646095,landlord.occupancy.manage_own,Manage occupancy and check-in/out on own properties,landlord,2026-11-16 07:22:40.726185+00
+2cbe18bf-2ed8-4df5-968b-74e18cc065f9,landlord.payouts.read_own,Read own payout history,landlord,2026-11-16 07:22:40.726185+00
+0996fa75-b19c-4681-b247-0a7352464fab,landlord.reviews.read_own,Read reviews on own properties,landlord,2026-11-16 07:22:40.726185+00
+7481fac7-053a-4d0e-8bac-f7196e7929fe,landlord.notifications.read_own,Read own notifications,landlord,2026-11-16 07:22:40.726185+00
+7d00ab98-c37d-4dec-9329-f29181407421,landlord.support.create,Create own support tickets,landlord,2026-11-16 07:22:40.726185+00
+c893f8ac-a2af-4cdc-8b9c-20e0ae8961ed,agent.verification.submit,Submit agent verification documents,agent,2026-11-16 07:22:40.726185+00
+4dfc0fb1-50f8-425a-9ed6-b061c2281b8c,agent.verification.read_own,Read own agent verification status,agent,2026-11-16 07:22:40.726185+00
+d919fb18-eace-4fb9-a0a7-38693631e018,agent.properties.submit,Submit property for landlord approval,agent,2026-11-16 07:22:40.726185+00
+5e1fe2a4-ec74-4a8e-9c75-85d098aebacc,agent.bookings.coordinate_assigned,Coordinate bookings on assigned properties,agent,2026-11-16 07:22:40.726185+00
+3b9eb1fb-737c-4426-be66-ee0247557561,agent.students.read_relevant,Read relevant student information for assigned properties,agent,2026-11-16 07:22:40.726185+00
+d2a887fd-e3af-4593-afaf-99fcfaca5fbc,agent.referrals.read_own,Read own referral attribution and history,agent,2026-11-16 07:22:40.726185+00
+c3b248a2-766d-45c8-8a4c-b0e2e9921e4e,agent.referrals.share,Share own referral link,agent,2026-11-16 07:22:40.726185+00
+7106ea29-543e-4252-82f9-75edfd5c249c,agent.commissions.read_own,Read own commission records,agent,2026-11-16 07:22:40.726185+00
+27554e89-736e-4af0-9341-fe7a0915882a,agent.payouts.read_own,Read own payout history,agent,2026-11-16 07:22:40.726185+00
+e91aa5e8-b1fc-46a1-b79e-9299d0b8bd88,agent.notifications.read_own,Read own notifications,agent,2026-11-16 07:22:40.726185+00
+9f63be80-4ba9-4690-a711-c77f9c07bec0,agent.support.create,Create own support tickets,agent,2026-11-16 07:22:40.726185+00
+b4bd843c-92d0-471a-9ba4-e62359da5d40,support.tickets.update,Update support ticket details,support,2026-11-16 07:22:40.726185+00
+23d3bba3-4867-4ad4-b7c2-43f40611575b,support.users.search,Search users by permitted identifiers,support,2026-11-16 07:22:40.726185+00
+cb771b5e-b6a7-4245-b1af-881c185cd280,support.users.read_status,Read user account and verification status,support,2026-11-16 07:22:40.726185+00
+0a1fe3ae-ebd4-45e2-80c3-cb34d6c59332,support.bookings.read_relevant,Read booking details relevant to support cases,support,2026-11-16 07:22:40.726185+00
+dd0a990f-fc6d-4fd7-9903-d72682b67382,support.payments.read_status,Read payment status for support cases,support,2026-11-16 07:22:40.726185+00
+960937d3-ca33-497e-86f2-38510fbdecad,support.refunds.read_status,Read refund status for support cases,support,2026-11-16 07:22:40.726185+00
+a455b4b4-a0f3-4dd1-bc0d-96f5a59aabd2,support.messages.create,Send support messages to users,support,2026-11-16 07:22:40.726185+00
+114b6b02-767a-41eb-8614-560574e11a2a,support.notifications.send_approved,Send approved system notifications,support,2026-11-16 07:22:40.726185+00
+aefa0376-20ec-4e24-aac6-4418647ca014,operations.properties.suspend,Suspend properties under approved procedures,operations,2026-11-16 07:22:40.726185+00
+9c3778aa-733d-46c1-8163-3f4ad2c17948,operations.units.read_all,Read all units across properties,operations,2026-11-16 07:22:40.726185+00
+663af6ea-82d9-4223-a3ff-df756585ab49,operations.users.flag,Flag suspicious accounts,operations,2026-11-16 07:22:40.726185+00
+82525f9b-4845-4cab-9291-c57744a3ffeb,operations.users.suspend_authorized,Suspend accounts within delegated authority,operations,2026-11-16 07:22:40.726185+00
+407a1745-1c6a-4c05-b70c-91872a81a5d3,operations.bookings.read_all,Read all bookings,operations,2026-11-16 07:22:40.726185+00
+27d9abd6-d360-4f70-96c6-f0bc419de119,operations.bookings.investigate,Investigate booking failures and anomalies,operations,2026-11-16 07:22:40.726185+00
+fcdb26ea-6755-452a-bd9f-0698766c995d,operations.reports.read,Read operational reports,operations,2026-11-16 07:22:40.726185+00
+325133ac-e024-4482-a9c1-ce10ba1c89cd,operations.analytics.read,Read marketplace analytics,operations,2026-11-16 07:22:40.726185+00
+35078c41-d8cc-44c3-8db0-b5f58aafe082,operations.support.escalate,Escalate support cases to operations,operations,2026-11-16 07:22:40.726185+00
+98181d53-e91f-48f6-acd5-98064e45e123,verification.landlords.read,Read landlord verification queue,verification,2026-11-16 07:22:40.726185+00
+4ca07b36-10cd-426f-9908-1f5898c520b9,verification.landlords.review,Review landlord verification submissions,verification,2026-11-16 07:22:40.726185+00
+457325a4-066e-4883-8b27-31230dc90e8d,verification.landlords.reject,Reject landlord verification,verification,2026-11-16 07:22:40.726185+00
+8d8a3ada-2f26-49c2-add5-1e471a574ad0,verification.agents.read,Read agent verification queue,verification,2026-11-16 07:22:40.726185+00
+d5f8f593-48dd-4e4a-90df-3e0271473b54,verification.agents.review,Review agent verification submissions,verification,2026-11-16 07:22:40.726185+00
+7e823e76-d59a-4c37-b9a4-91741def04cb,verification.agents.reject,Reject agent verification,verification,2026-11-16 07:22:40.726185+00
+b2632e24-a52f-4e24-a12a-ecf4493db36b,verification.properties.read,Read property verification queue,verification,2026-11-16 07:22:40.726185+00
+467aee89-f610-4596-b2c5-c0a38d4a390e,verification.properties.review,Review property verification submissions,verification,2026-11-16 07:22:40.726185+00
+52347b01-7dd9-4e43-9f6a-4db1adad82bb,verification.properties.reject,Reject property verification,verification,2026-11-16 07:22:40.726185+00
+680fc3b7-0ade-4855-9163-c03c9a8649c0,verification.documents.request,Request additional verification documents,verification,2026-11-16 07:22:40.726185+00
+d59b8d90-99d6-4b34-8128-3fb3449e5aed,verification.decisions.audit,Audit verification decision history,verification,2026-11-16 07:22:40.726185+00
+0969f683-b597-4477-ae01-d9a2a6f3c8a2,finance.dashboard.read,Read finance dashboard overview,finance,2026-11-16 07:22:40.726185+00
+4ecf811d-11fa-490b-9225-f8b6450656eb,finance.transactions.reconcile,Reconcile payment transactions with provider,finance,2026-11-16 07:22:40.726185+00
+9c2aa4f6-610c-4179-aa27-d2493f8ce17f,finance.refunds.read,Read refund requests queue,finance,2026-11-16 07:22:40.726185+00
+99bce31e-6aff-4c70-9329-87bed6b4c603,finance.refunds.review,Review refund eligibility,finance,2026-11-16 07:22:40.726185+00
+17ed5fb4-5302-4f41-87ca-2804d9f758d5,finance.refunds.initiate,Initiate authorized refund processing,finance,2026-11-16 07:22:40.726185+00
+e6239477-92be-4c14-ad5d-45d530361fa1,finance.payouts.read,Read payout requests queue,finance,2026-11-16 07:22:40.726185+00
+a221b89c-8076-4d79-af2d-5191f4d1d23e,finance.payouts.prepare,Prepare payout batches,finance,2026-11-16 07:22:40.726185+00
+57dbcb7a-3ae3-4738-a3d0-387fe31302df,finance.commissions.read,Read commission records,finance,2026-11-16 07:22:40.726185+00
+08b91bb1-0d86-4262-819d-3fb67b5ae5d4,finance.commissions.review,Review commission calculations,finance,2026-11-16 07:22:40.726185+00
+9a3bd98c-7edd-4aed-8955-bc495b3fcbb8,finance.reports.read,Read financial reports,finance,2026-11-16 07:22:40.726185+00
+454e5e88-13b3-4489-b950-5b8364f4f0dd,finance.reports.export,Export financial reports (CSV/PDF),finance,2026-11-16 07:22:40.726185+00
+d16cee48-0ea2-40af-b973-52ddbbe05a21,finance.settings.manage_authorized,Manage authorized operational financial settings,finance,2026-11-16 07:22:40.726185+00
+9d994940-1ddb-40d9-9519-f23bda80ba9a,risk.users.read_flagged,Read flagged users list,risk,2026-11-16 07:22:40.726185+00
+ce9ce56a-0d41-47de-a167-036cfc05be07,risk.users.restrict_authorized,Recommend account restrictions,risk,2026-11-16 07:22:40.726185+00
+cf417cf1-2ee6-42c8-91ef-b8d51f8a41d8,risk.payments.investigate,Investigate suspicious payments,risk,2026-11-16 07:22:40.726185+00
+6fc64413-a1e4-41bb-a8dd-3fce8e709aee,risk.referrals.investigate,Investigate suspicious referral activity,risk,2026-11-16 07:22:40.726185+00
+e26b7b40-4af6-436e-b481-a1adf86d9f6a,risk.properties.investigate,Investigate property ownership disputes,risk,2026-11-16 07:22:40.726185+00
+cfe6f0c6-c6a1-4490-8d1a-ab7ab0b88b41,risk.bank_changes.review,Review suspicious bank account changes,risk,2026-11-16 07:22:40.726185+00
+7f25d505-3cc0-4a48-80b3-f0580106682d,risk.cases.create,Create fraud investigation cases,risk,2026-11-16 07:22:40.726185+00
+9582c8cd-ec91-42ff-ab2b-f80222ba5e32,risk.cases.update,Update fraud investigation cases,risk,2026-11-16 07:22:40.726185+00
+a9cd2da1-fa51-480b-a698-24fc672f2cde,risk.cases.escalate,Escalate fraud cases to higher authority,risk,2026-11-16 07:22:40.726185+00
+1c9f83c9-bb9b-4946-a425-13a37475e73c,risk.reports.read,Read fraud reports and analytics,risk,2026-11-16 07:22:40.726185+00
+53deab62-4e89-442b-a0a3-061e67e45998,admin.permissions.manage,Manage permission definitions and catalogue,admin,2026-11-16 07:22:40.726185+00
+b27b6bd7-d645-4392-9a6d-3765add519b2,admin.units.manage_all,Manage all units across all properties,admin,2026-11-16 07:22:40.726185+00
+78d637ba-7375-4b9d-b995-88106d419ebe,admin.platform.features.manage,Manage platform feature flags,admin,2026-11-16 07:22:40.726185+00
+4e6214eb-abda-4b1d-9cf8-8493e112b8b1,admin.platform.policies.manage,"Manage platform policies (booking, cancellation, refund)",admin,2026-11-16 07:22:40.726185+00
+af711854-faed-4d0f-901f-da279d5cb00d,admin.finance.configuration.manage,Manage platform-wide fee configuration,admin,2026-11-16 07:22:40.726185+00
+64c07b84-fae6-4af2-b0d2-66ff9fb1de3e,admin.finance.operations.authorize,Authorize sensitive financial operations,admin,2026-11-16 07:22:40.726185+00
+3e6c2a24-3cd7-48ac-be01-d918796e90f2,admin.reports.read_all,Read all platform reports,admin,2026-11-16 07:22:40.726185+00
+6ca04746-0b75-447f-85cb-d7fa07995bd1,admin.analytics.read_all,Read all platform analytics,admin,2026-11-16 07:22:40.726185+00
+fca71eaa-3e5f-4705-b09e-822a912a8e7b,admin.system.logs.read,Read system logs,admin,2026-11-16 07:22:40.726185+00
+899ae4f0-d03e-4c08-b72a-e0dab47d5768,admin.system.health.read,Read system health metrics,admin,2026-11-16 07:22:40.726185+00
+07134221-9da2-4b65-a8f2-e60532fbcf7c,admin.system.configuration.manage,Manage system-level configuration,admin,2026-11-16 07:22:40.726185+00
+b34767b9-f312-4451-8fa7-bd9ae94d0a74,admin.administrators.manage,Manage administrative accounts and invitations,admin,2026-11-16 07:22:40.726185+00
+c2f24d62-979a-4f2c-824d-3abb2d2b523b,faqs.read_public,Read public FAQs,marketplace,2026-11-16 07:22:40.726185+00
+18f6650d-2bef-464e-a2ff-34f7feb89bf1,admin.properties.manage_all,Manage all properties (cross-owner administrative access),admin,2026-11-16 07:29:41.799307+00
+5e6bda77-ef46-4b0e-88ed-3e0afdad2c33,worker.notifications.process,"Process notification outbox events (claim, deliver, retry)",worker,2026-11-16 07:30:01.19326+00
+d4303140-b5f9-40e9-9762-4e4cf30bb4d9,worker.reconciliation.run,Run daily financial reconciliation scan,worker,2026-11-16 07:30:01.19326+00
+3b560b8e-93fb-4998-915d-3212b5fb0dc0,worker.retention.process,Process data retention cleanup,worker,2026-11-16 07:30:01.19326+00
+2094400b-ffbb-4005-a51e-18f60b8f06b8,worker.risk.scan,Auto-detect risk indicators,worker,2026-11-16 07:30:01.19326+00
+86b25d3f-80b0-435b-ba30-55dadf501a21,worker.saved_searches.process,Check new properties matching saved searches,worker,2026-11-16 07:30:01.19326+00
+34cb03a8-d57c-47ad-a704-e4f65937d624,worker.security.drift_scan,Detect security configuration drift,worker,2026-11-16 07:30:01.19326+00
+dff622d5-ca22-4143-8a11-26ec3ca31e93,worker.deletions.process,Process pending account deletion requests,worker,2026-11-16 07:30:01.19326+00
+fc8d673a-a583-431e-b8da-9bb3391e96ce,worker.commissions.process,Process pending agent commission payouts,worker,2026-11-16 07:30:01.19326+00
+d314ba63-0157-45a7-be0c-bb043f4fba19,worker.config.activate,Auto-activate scheduled config versions,worker,2026-11-16 07:30:01.19326+00
+c478d400-541b-4a42-ac02-a87458485d79,admin.security.read,Read security_events investigation feed,security,2026-11-26 08:21:15.123708+00
+a269fc87-ed34-46fc-9cd7-0b5e4b6cd58b,admin.compliance.read,Read retention policies and run history,compliance,2026-11-26 08:21:38.740966+00
+0400e111-4c68-4b58-bcbb-18f9a0965ed6,admin.compliance.manage,Create/approve retention policies and trigger dry-runs,compliance,2026-11-26 08:21:38.740966+00

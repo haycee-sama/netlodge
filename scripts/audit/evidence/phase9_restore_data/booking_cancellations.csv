@@ -1,0 +1,6 @@
+id,booking_id,cancelled_by,reason,cancelled_at
+b36fa4d9-3545-4188-85e3-1c7905e3c191,64ae5ff0-583f-4131-aef1-bb728ebd3d22,54f72128-fdd6-4b12-b843-e7238d536ea2,Testing Phase 4 — cancelling to create fresh booking,2026-11-12 10:03:39.279089+00
+2bdf2ac8-5c42-4a32-9c0b-0b43c4db8b3f,c1804e9f-be95-4de5-8efb-5cf0e462ab2d,983181ef-aed2-4121-984e-11c00f64effe,Cancelled by student,2026-11-14 08:22:07.908078+00
+08ca6779-09c1-47fe-ae16-6b40fb26b295,aa9166e1-e09e-4cc7-8625-62645925f837,a25aed23-9221-4cd4-b0e1-b508bfee3dee,Cancelled by student,2026-11-14 16:50:14.151409+00
+bc0500ed-20df-4fde-ab67-fc1e504351ec,995516b8-d65c-4b15-92ee-aa3b99c19efa,9de52a2c-9f96-47c8-b18d-e560e358b622,Cancelled by student,2026-11-14 17:05:33.364234+00
+827fa809-e01c-450f-b653-f81ffba1fb59,6e50c591-cf6a-4da9-b654-75c54239e8a7,54f72128-fdd6-4b12-b843-e7238d536ea2,Phase 4 F-014: overlap with confirmed booking f671c6fc-fc7f-43e5-bd07-638ec42b0f40,2026-11-20 06:39:32.499552+00

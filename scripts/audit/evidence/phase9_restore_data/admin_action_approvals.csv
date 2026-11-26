@@ -1,0 +1,1 @@
+id,category,resource_type,resource_id,requester_user_id,requested_at,request_reason,request_payload,approver_user_id,decided_at,decision,decision_reason,correlation_id,created_at,updated_at

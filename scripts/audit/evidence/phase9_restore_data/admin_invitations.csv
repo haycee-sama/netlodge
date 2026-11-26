@@ -1,0 +1,1 @@
+id,invited_by,invited_at,invited_role_name,invitee_email,invitee_profile_id,status,expires_at,accepted_at,accepted_by,rejected_at,rejected_by,revoked_at,revoked_by,invitation_reason,decision_reason,correlation_id,created_at,updated_at

@@ -1,0 +1,9 @@
+id,data_category,target_table,retention_period_days,action,eligibility_predicate,approved_by,approved_at,approval_reference,description,created_at,updated_at
+a8e3a64d-a8c6-4079-aec4-7a7c81063641,kyc_records,public.verification_cases,,archive,,,,,KYC verification cases — retention period pending legal approval,2026-11-26 08:21:38.740966+00,2026-11-26 08:21:38.740966+00
+635914f5-ce60-4305-bc9d-502eb4f445a1,kyc_documents,public.verification_documents,,archive,,,,,KYC evidence documents — retention period pending legal approval,2026-11-26 08:21:38.740966+00,2026-11-26 08:21:38.740966+00
+16f66192-5f87-40e4-aafb-00c5a9527251,audit_logs,public.audit_logs,,archive,,,,,Administrative audit trail — retention period pending legal approval,2026-11-26 08:21:38.740966+00,2026-11-26 08:21:38.740966+00
+f3dfd7f1-2ac5-419f-b6bd-229cf7f22eec,security_events,public.security_events,,archive,,,,,Security event investigation feed — retention period pending legal approval,2026-11-26 08:21:38.740966+00,2026-11-26 08:21:38.740966+00
+1957b2db-8d00-43ed-8d82-5768a383a849,payment_attempts,public.payment_attempts,,archive,,,,,Payment attempt history — retention period pending finance approval,2026-11-26 08:21:38.740966+00,2026-11-26 08:21:38.740966+00
+58ca2ece-4e45-4299-95ac-d7047d560fbe,financial_ledger,public.financial_ledger_entries,,archive,,,,,Financial ledger entries — retention period pending finance approval (long-term),2026-11-26 08:21:38.740966+00,2026-11-26 08:21:38.740966+00
+2290e528-286c-4d8f-b150-cd23abc78b3d,booking_history,public.bookings,,archive,,,,,Booking history — retention period pending operations approval,2026-11-26 08:21:38.740966+00,2026-11-26 08:21:38.740966+00
+2b492eb6-17f5-4ab1-8002-08a07ada17fe,property_ownership_transfers,public.property_ownership_transfers,,archive,,,,,Ownership transfer history — permanent retention recommended (no deletion),2026-11-26 08:21:38.740966+00,2026-11-26 08:21:38.740966+00

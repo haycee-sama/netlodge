@@ -1,0 +1,1 @@
+id,booking_id,amount_kobo,status,reason,requested_by,created_at,processed_at,approved_by,approved_at,decision_reason,rejected_by,rejected_at,rejection_reason,currency

@@ -1,0 +1,2 @@
+id,type,property_id,booking_id,student_id,landlord_id,agent_id,subject,created_at,updated_at
+a65d5937-33a5-4c38-99c7-394e2df4de88,student_landlord,9d91b65d-350f-4add-9e2a-2d971f4d4b2a,,54f72128-fdd6-4b12-b843-e7238d536ea2,c11afd9d-20ad-46d3-bc6c-c534047e2a68,,Phase 5 test inquiry,2026-11-12 10:17:00.758369+00,2026-11-12 10:17:21.756778+00

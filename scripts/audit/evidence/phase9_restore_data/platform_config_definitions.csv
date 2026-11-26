@@ -1,0 +1,12 @@
+key,category,value_type,description,default_value,validation_rules,requires_approval,requires_effective_date,can_edit_in_production,unit,created_at
+finance.service_fee_rate,financial,number,Student service fee rate as a fraction of rent (0.055 = 5.5%),0.055,"{""max"": 0.20, ""min"": 0, ""unit"": ""fraction""}",t,t,t,fraction,2026-11-11 18:41:22.050536+00
+finance.finding_fee_rate,financial,number,Finding fee rate as a fraction of rent (0.10 = 10%),0.10,"{""max"": 0.25, ""min"": 0, ""unit"": ""fraction""}",t,t,t,fraction,2026-11-11 18:41:22.050536+00
+booking.hold_duration_minutes,booking,integer,How long a booking hold lasts before expiring (in minutes),30,"{""max"": 1440, ""min"": 5, ""unit"": ""minutes""}",f,f,t,minutes,2026-11-11 18:41:22.050536+00
+booking.expiry_hours,booking,integer,How long a pending booking remains valid before expiring (in hours),24,"{""max"": 168, ""min"": 1, ""unit"": ""hours""}",f,f,t,hours,2026-11-11 18:41:22.050536+00
+platform.name,platform,string,Public platform name displayed across the application,"""NetLodge""","{""max_length"": 100}",f,f,t,,2026-11-11 18:41:22.050536+00
+platform.support_email,platform,string,Public support contact email,"""support@netlodge.ng""","{""pattern"": ""^[^@]+@[^@]+\\.[^@]+$"", ""max_length"": 200}",f,f,t,,2026-11-11 18:41:22.050536+00
+operational.sla_first_response_hours,operational,integer,Target first response time for support tickets (in hours),4,"{""max"": 72, ""min"": 1, ""unit"": ""hours""}",f,f,t,hours,2026-11-11 18:41:22.050536+00
+operational.sla_resolution_hours,operational,integer,Target resolution time for support tickets (in hours),48,"{""max"": 720, ""min"": 4, ""unit"": ""hours""}",f,f,t,hours,2026-11-11 18:41:22.050536+00
+feature.messaging_enabled,feature_flag,boolean,Whether the messaging feature is available to users,true,{},t,f,t,,2026-11-11 18:41:22.050536+00
+feature.reviews_enabled,feature_flag,boolean,Whether the reviews feature is available to users,true,{},t,f,t,,2026-11-11 18:41:22.050536+00
+feature.payouts_enabled,feature_flag,boolean,"Whether payout execution is enabled. When false, payouts can be requested and approved but not executed.",false,{},t,f,t,,2026-11-11 18:41:22.050536+00

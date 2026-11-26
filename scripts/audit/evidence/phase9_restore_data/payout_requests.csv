@@ -1,0 +1,2 @@
+id,request_user_id,party_type,amount_kobo,currency,status,requested_at,reviewed_by,reviewed_at,rejection_reason,cancellation_reason,ledger_transaction_id,bank_account_ref,notes,created_at,updated_at
+dce077d0-2f96-491f-af40-5ec94da6516f,f104b48a-c35b-4d06-a940-61904aa86e9b,landlord,10000000,NGN,pending,2026-11-12 19:48:43.306378+00,,,,,,GTB - 0123456789,,2026-11-12 19:48:43.306378+00,2026-11-12 19:48:43.306378+00

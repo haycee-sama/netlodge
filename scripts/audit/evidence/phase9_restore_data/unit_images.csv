@@ -1,0 +1,10 @@
+id,unit_id,media_type,storage_path,is_cover,display_order,created_at,cloudinary_public_id,cloudinary_asset_id,format,width,height,bytes,uploaded_by,deletion_status
+830088a5-f24e-4990-96e5-4a882366d3ca,33efc4b9-262c-4889-abff-5fe15c506d4c,image,,t,0,2026-11-12 06:16:12.879007+00,netlodge/rooms/33efc4b9-262c-4889-abff-5fe15c506d4c/cover,,jpg,800,600,150000,,active
+6ac20612-64dc-417c-b391-3955547f2e0e,c5395c7a-08fa-4ca3-9cd8-7ef0b2d86d75,image,,t,0,2026-11-12 06:16:13.591619+00,netlodge/rooms/c5395c7a-08fa-4ca3-9cd8-7ef0b2d86d75/cover,,jpg,800,600,150000,,active
+cf3edae6-90c3-4a00-a872-57c5c6feb3a4,1c74e844-f7f5-4e5a-8ea2-109fbf66541a,image,,t,0,2026-11-12 06:16:14.301571+00,netlodge/rooms/1c74e844-f7f5-4e5a-8ea2-109fbf66541a/cover,,jpg,800,600,150000,,active
+05c9c182-fa3a-49a2-9e0a-0d3d15333a04,827a44e4-6b15-472b-a9d8-4a3413a0478d,image,,t,0,2026-11-12 06:16:16.212776+00,netlodge/rooms/827a44e4-6b15-472b-a9d8-4a3413a0478d/cover,,jpg,800,600,150000,,active
+b227c641-299c-40ef-b6d9-2ea7fc19509f,861907a0-64bd-4bfb-8abe-290c289a7fcd,image,,t,0,2026-11-12 06:16:16.940659+00,netlodge/rooms/861907a0-64bd-4bfb-8abe-290c289a7fcd/cover,,jpg,800,600,150000,,active
+0f03eb00-5897-4099-929b-d4ae2bde1f0c,11c1a595-2da0-4469-acf0-195105c6ba6e,image,,t,0,2026-11-12 06:16:17.660982+00,netlodge/rooms/11c1a595-2da0-4469-acf0-195105c6ba6e/cover,,jpg,800,600,150000,,active
+44bc60ac-9538-4976-850e-25647ea89fd4,c39748ae-4557-44a0-bad5-52f849e1ec70,image,,t,0,2026-11-12 06:16:20.014136+00,netlodge/rooms/c39748ae-4557-44a0-bad5-52f849e1ec70/cover,,jpg,800,600,150000,,active
+a0e95609-74a8-46e2-8b17-b9ca0d78a813,8559546b-fb78-4640-853a-c35851a52a76,image,,t,0,2026-11-12 06:16:20.739617+00,netlodge/rooms/8559546b-fb78-4640-853a-c35851a52a76/cover,,jpg,800,600,150000,,active
+4f4294ed-590c-48e8-9b0e-48b6247ed717,4dbdaf55-8ef1-4c52-8636-14799e3558db,image,,t,0,2026-11-12 06:16:21.495938+00,netlodge/rooms/4dbdaf55-8ef1-4c52-8636-14799e3558db/cover,,jpg,800,600,150000,,active

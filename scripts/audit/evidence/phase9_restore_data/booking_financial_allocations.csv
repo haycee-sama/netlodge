@@ -1,0 +1,1 @@
+id,booking_id,payment_attempt_id,transaction_id,rent_kobo,service_fee_kobo,finding_fee_kobo,legal_fee_kobo,caution_fee_kobo,total_kobo,referrer_user_id,referrer_attributed,allocation_snapshot,created_at,currency

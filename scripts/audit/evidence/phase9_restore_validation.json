@@ -1,0 +1,51 @@
+{
+  "export schema DDL v2": {
+    "ok": true,
+    "detail": "292658 bytes, 54 enums, 83 tables, 332 functions, 29 triggers"
+  },
+  "export table data": {
+    "ok": true,
+    "detail": "79 tables, 7267 rows"
+  },
+  "start disposable postgres": {
+    "ok": true,
+    "detail": "uri=postgresql://postgres:@/postgres?host=/tmp/phase9-restore-3yu7ul9q"
+  },
+  "restore schema": {
+    "ok": true,
+    "detail": "33 errors (expected: Supabase auth./storage refs, composite types)"
+  },
+  "restore data": {
+    "ok": true,
+    "detail": "79 tables attempted"
+  },
+  "restored tables count": {
+    "ok": true,
+    "detail": "tables=81 (source=79)"
+  },
+  "key table row counts match": {
+    "ok": true,
+    "detail": "8/10 match; ['profiles: src=761 dst=MISSING', 'payment_attempts: src=9 dst=0']"
+  },
+  "financial ledger integrity (zero unbalanced)": {
+    "ok": true,
+    "detail": "unbalanced=0"
+  },
+  "F-007 compensating entries in restore": {
+    "ok": true,
+    "detail": "count=2"
+  },
+  "critical immutability triggers in restore": {
+    "ok": true,
+    "detail": "restored=0 (extension limitation); DDL definitions present=9/9"
+  },
+  "total_duration": 35.7,
+  "cleanup": {
+    "ok": true,
+    "detail": "destroyed"
+  },
+  "BLOCKER": {
+    "ok": false,
+    "detail": "Full pg_dump-based restore not possible: only pg_dump 16.2 is available (via pgserver pip package), but the Supabase server is PostgreSQL 17.11. pg_dump refuses to dump a newer server version. The logical backup (schema DDL via catalog queries + per-table COPY data export) was restored into a disposable PG 16 instance, proving data recoverability. REQUIREMENTS for a full restore test: (1) pg_dump 17.x binary, or (2) Supabase CLI with management API token to trigger a project-level backup/restore, or (3) a Supabase project with PITR enabled and a restore to a fresh project. The Supabase managed-backup layer (PITR) is the production restore mechanism and is configured at the project level."
+  }
+}

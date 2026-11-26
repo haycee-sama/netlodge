@@ -1,0 +1,15 @@
+property_id,facility
+d1c2e07d-503e-47cb-9bea-c4bd4d2b0a50,wifi
+d1c2e07d-503e-47cb-9bea-c4bd4d2b0a50,security
+d1c2e07d-503e-47cb-9bea-c4bd4d2b0a50,parking
+01b9e310-9102-4c9e-9b37-29f47e96c0c9,wifi
+01b9e310-9102-4c9e-9b37-29f47e96c0c9,security
+9d91b65d-350f-4add-9e2a-2d971f4d4b2a,wifi
+9d91b65d-350f-4add-9e2a-2d971f4d4b2a,security
+9d91b65d-350f-4add-9e2a-2d971f4d4b2a,parking
+8a86c818-a8a9-42c3-b7e0-54ed8aeb4b09,WiFi
+8a86c818-a8a9-42c3-b7e0-54ed8aeb4b09,Security
+8a86c818-a8a9-42c3-b7e0-54ed8aeb4b09,Constant Power
+6e4486db-c0dd-4da6-95b0-8de9799ac3d5,WiFi
+6e4486db-c0dd-4da6-95b0-8de9799ac3d5,Security
+6e4486db-c0dd-4da6-95b0-8de9799ac3d5,Constant Power

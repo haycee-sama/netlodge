@@ -1,0 +1,172 @@
+[
+  {
+    "id": "F-002",
+    "name": "FK index coverage",
+    "status": "PASS",
+    "evidence": "23",
+    "impact": "Uncovered FKs cause full scans on cascade DELETE/UPDATE and slow join queries.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "F-004",
+    "name": "All SECURITY DEFINER functions pin search_path",
+    "status": "PASS",
+    "evidence": "0",
+    "impact": "Unpinned search_path on SECURITY DEFINER functions allows search_path hijacking.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "F-006",
+    "name": "audit_logs UPDATE blocked by trigger",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Audit trail could be silently modified.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "F-006b",
+    "name": "audit_logs DELETE blocked by trigger",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Audit trail could be silently deleted.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "F-006c",
+    "name": "audit_logs FORCE RLS enabled",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "service_role could bypass RLS to read all audit logs.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "F-007",
+    "name": "No unbalanced financial ledger transactions",
+    "status": "PASS",
+    "evidence": "0",
+    "impact": "Unbalanced transactions violate double-entry invariant.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "F-008",
+    "name": "properties.verification_status has CHECK constraint",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Free-text verification status could hold inconsistent values.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "F-009",
+    "name": "financial_ledger_entries DELETE blocked by trigger",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Posted ledger entries could be DELETEd by privileged roles.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "F-010",
+    "name": "run_retention_dry_run has internal authz check",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Any authenticated user could invoke retention dry-run.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "P6-VD",
+    "name": "verification_decisions append-only trigger",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Verification decisions could be silently modified.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "P6-SM",
+    "name": "verification_cases status-transition guard",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Invalid status transitions could bypass the state machine.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "P6-SE",
+    "name": "security_events append-only + RLS",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Security events could be modified or read by unauthorized users.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "P4-BC",
+    "name": "booking_items GiST exclusion constraint",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Concurrent bookings could double-book the same unit.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "P5-PI",
+    "name": "payment_attempts provider_tx_ref uniqueness on success",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Duplicate successful payments could be credited.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "P5-RF",
+    "name": "refunds one-active-per-booking",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Multiple active refunds per booking could exist.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "P2-AP",
+    "name": "admin_action_approvals self-approval constraint",
+    "status": "PASS",
+    "evidence": "True",
+    "impact": "Admins could self-approve sensitive actions.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  },
+  {
+    "id": "P3-ST",
+    "name": "No public KYC-evidence storage buckets",
+    "status": "PASS",
+    "evidence": "0",
+    "impact": "KYC evidence would be publicly accessible.",
+    "remediation_required": false,
+    "proposed_remediation": "none",
+    "closure": "CLOSED"
+  }
+]

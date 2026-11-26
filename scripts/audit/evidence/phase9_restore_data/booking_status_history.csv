@@ -1,0 +1,24 @@
+id,booking_id,previous_status,new_status,changed_by,reason,source,changed_at
+4b891d87-cc98-42c3-b81e-811370948da9,64ae5ff0-583f-4131-aef1-bb728ebd3d22,,pending_payment,54f72128-fdd6-4b12-b843-e7238d536ea2,Booking created,student_api,2026-11-12 09:47:17.5888+00
+c60c0499-3e77-4b50-9614-b157a3b635ce,64ae5ff0-583f-4131-aef1-bb728ebd3d22,pending_payment,cancelled,54f72128-fdd6-4b12-b843-e7238d536ea2,Testing Phase 4 — cancelling to create fresh booking,student_api,2026-11-12 10:03:39.279089+00
+5f754e82-e4b5-4a23-973d-99f010fe0f4e,6e50c591-cf6a-4da9-b654-75c54239e8a7,,pending_payment,54f72128-fdd6-4b12-b843-e7238d536ea2,Booking created,student_api,2026-11-12 10:03:44.526498+00
+ae4280c2-1459-4010-bf28-1afddc04e40b,f5317136-454b-4b98-8a83-9944256f81bd,draft,confirmed,a25aed23-9221-4cd4-b0e1-b508bfee3dee,Test booking (payment bypassed),system,2026-11-12 19:44:57.126+00
+9b40bbeb-ffeb-4468-8857-558593261477,f5317136-454b-4b98-8a83-9944256f81bd,confirmed,checked_in,f104b48a-c35b-4d06-a940-61904aa86e9b,Landlord check-in,landlord_api,2026-11-12 19:45:47.661832+00
+22175cdd-b98e-42e3-9ca7-4142f0ba4467,f5317136-454b-4b98-8a83-9944256f81bd,checked_in,checked_out,f104b48a-c35b-4d06-a940-61904aa86e9b,Landlord check-out,landlord_api,2026-11-12 19:46:13.061199+00
+7dc05574-0ef0-47d6-8e22-eaa451fa54f1,aa9166e1-e09e-4cc7-8625-62645925f837,,pending_payment,a25aed23-9221-4cd4-b0e1-b508bfee3dee,Booking created,student_api,2026-11-14 07:23:37.585299+00
+3475185c-ed60-4e1e-a533-81a02f00c59f,c1804e9f-be95-4de5-8efb-5cf0e462ab2d,,pending_payment,983181ef-aed2-4121-984e-11c00f64effe,Booking created,student_api,2026-11-14 07:42:40.544313+00
+3418a9a5-2a0e-4f95-85c0-2b1496b8bc78,f98c2332-5921-46ae-8cb5-dca6a46eb906,,pending_payment,983181ef-aed2-4121-984e-11c00f64effe,Booking created,student_api,2026-11-14 08:20:25.834438+00
+77f81bdb-2755-41aa-83f5-28a73be8d88e,c1804e9f-be95-4de5-8efb-5cf0e462ab2d,pending_payment,cancelled,983181ef-aed2-4121-984e-11c00f64effe,Cancelled by student,student_api,2026-11-14 08:22:07.908078+00
+78e86893-996b-4966-9080-55debf32161f,aa9166e1-e09e-4cc7-8625-62645925f837,pending_payment,cancelled,a25aed23-9221-4cd4-b0e1-b508bfee3dee,Cancelled by student,student_api,2026-11-14 16:50:14.151409+00
+23738b33-1a94-4588-85cb-ffa9fdcec71d,f671c6fc-fc7f-43e5-bd07-638ec42b0f40,,pending_payment,9de52a2c-9f96-47c8-b18d-e560e358b622,Booking created,student_api,2026-11-14 16:56:58.855528+00
+223907d6-3d0e-4fa0-aa57-ece402dc0ef2,f671c6fc-fc7f-43e5-bd07-638ec42b0f40,pending_payment,confirmed,,Payment verified by provider,system,2026-11-14 17:02:52.690238+00
+985ae7d3-678e-40a2-b0ce-d8dfaf222276,995516b8-d65c-4b15-92ee-aa3b99c19efa,,pending_payment,9de52a2c-9f96-47c8-b18d-e560e358b622,Booking created,student_api,2026-11-14 17:04:59.924004+00
+9c425e73-bac1-47f1-a0e2-7ea773fecd3b,995516b8-d65c-4b15-92ee-aa3b99c19efa,pending_payment,cancelled,9de52a2c-9f96-47c8-b18d-e560e358b622,Cancelled by student,student_api,2026-11-14 17:05:33.364234+00
+d8152870-a661-4743-b92f-f0e2a8835789,0533f10e-c629-4b4d-ab98-80df9cbfe55b,,pending_payment,9de52a2c-9f96-47c8-b18d-e560e358b622,Booking created,student_api,2026-11-14 17:06:19.889211+00
+10456217-07a7-4f1e-9885-22810fde4aa8,a09fde4d-a252-483b-8867-a0645819435f,,pending_payment,a25aed23-9221-4cd4-b0e1-b508bfee3dee,Booking created,student_api,2026-11-14 18:17:16.835084+00
+7e96fc2e-721f-4d49-892b-df79efa726e5,a09fde4d-a252-483b-8867-a0645819435f,pending_payment,confirmed,,Payment verified by provider,system,2026-11-14 18:17:52.132017+00
+8b00eeb3-6028-4ab2-ade8-846ef5ccd071,6bdaa51c-c132-4621-9241-4c7a2a2af059,,pending_payment,b332d61a-fd08-45e2-95de-10c00cf86c7e,Booking created,student_api,2026-11-14 18:54:51.618255+00
+87f39fee-3497-49fb-a25c-c53a6715bb54,6bdaa51c-c132-4621-9241-4c7a2a2af059,pending_payment,confirmed,,Payment verified by provider,system,2026-11-14 18:55:37.585211+00
+3eeabc74-9b1e-4484-852a-7b81ab90dbb7,6e50c591-cf6a-4da9-b654-75c54239e8a7,pending_payment,cancelled,,Phase 4 F-014 overlap remediation,system,2026-11-20 06:39:32.499552+00
+8b1fcc6a-2fc6-4982-aa85-59f744a782bd,f98c2332-5921-46ae-8cb5-dca6a46eb906,pending_payment,expired,,Hold expired,system,2026-11-20 07:09:07.236314+00
+d13a59e8-8757-44ba-b4b1-23db888b3ee5,0533f10e-c629-4b4d-ab98-80df9cbfe55b,pending_payment,expired,,Hold expired,system,2026-11-20 07:09:08.276287+00

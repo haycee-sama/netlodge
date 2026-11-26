@@ -1,0 +1,7 @@
+id,property_id,media_type,storage_path,is_cover,display_order,created_at,cloudinary_public_id,cloudinary_asset_id,format,width,height,bytes,uploaded_by,deletion_status
+4473f471-0895-4516-8460-56b7b75e51cc,d1c2e07d-503e-47cb-9bea-c4bd4d2b0a50,image,,t,0,2026-11-12 06:16:12.157806+00,netlodge/properties/d1c2e07d-503e-47cb-9bea-c4bd4d2b0a50/cover,,jpg,1200,800,200000,,active
+9e0d2013-d595-416a-95d1-e0ed6182e40f,d1c2e07d-503e-47cb-9bea-c4bd4d2b0a50,image,,f,1,2026-11-12 06:16:12.157806+00,netlodge/properties/d1c2e07d-503e-47cb-9bea-c4bd4d2b0a50/gallery-1,,jpg,1200,800,180000,,active
+575e4832-a6d8-4cfb-a5ce-542a162f644e,01b9e310-9102-4c9e-9b37-29f47e96c0c9,image,,t,0,2026-11-12 06:16:15.488514+00,netlodge/properties/01b9e310-9102-4c9e-9b37-29f47e96c0c9/cover,,jpg,1200,800,200000,,active
+3d76a94d-dd47-4109-93d7-9aa80f1bd6cb,01b9e310-9102-4c9e-9b37-29f47e96c0c9,image,,f,1,2026-11-12 06:16:15.488514+00,netlodge/properties/01b9e310-9102-4c9e-9b37-29f47e96c0c9/gallery-1,,jpg,1200,800,180000,,active
+b3037041-688d-4ce0-9126-4eefbc518988,9d91b65d-350f-4add-9e2a-2d971f4d4b2a,image,,t,0,2026-11-12 06:16:19.099662+00,netlodge/properties/9d91b65d-350f-4add-9e2a-2d971f4d4b2a/cover,,jpg,1200,800,200000,,active
+80a01371-6ddb-450f-8a66-3f4db68f53c9,9d91b65d-350f-4add-9e2a-2d971f4d4b2a,image,,f,1,2026-11-12 06:16:19.099662+00,netlodge/properties/9d91b65d-350f-4add-9e2a-2d971f4d4b2a/gallery-1,,jpg,1200,800,180000,,active
