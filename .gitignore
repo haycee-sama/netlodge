@@ -115,3 +115,4 @@ supabase/.temp/
 # Tech debt closure execution logs (local-only)
 .phase13-execution-state.md
 .phase13-logs/
+__pycache__/

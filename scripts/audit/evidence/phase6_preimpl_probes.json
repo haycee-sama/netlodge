@@ -1,0 +1,292 @@
+{
+  "approve_fn": "CREATE OR REPLACE FUNCTION public.approve_verification_case_atomic(p_case_id uuid, p_decision_notes text DEFAULT NULL::text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'auth'\nAS $function$\ndeclare\n  v_actor     uuid;\n  v_case      public.verification_cases;\nbegin\n  v_actor := public.self_profile_id();\n  if v_actor is null then raise exception 'Not authenticated'; end if;\n  if not public.is_account_active(v_actor) then raise exception 'Account not active'; end if;\n\n  -- Lock the case row for the duration of the transaction\n  select * into v_case from public.verification_cases where id = p_case_id for update;\n  if not found then raise exception 'Verification case not found'; end if;\n  if v_case.status <> 'under_review' then\n    raise exception 'Case must be under review to approve';\n  end if;\n\n  -- All four writes happen in this single transaction:\n  -- 1. Update the case\n  update public.verification_cases\n  set status = 'approved', decision_notes = p_decision_notes,\n      reviewed_at = now(), reviewed_by = v_actor, updated_at = now()\n  where id = p_case_id;\n\n  -- 2. Update associated documents\n  update public.verification_documents\n  set created_at = created_at  -- no-op to trigger updated_at if there's a trigger\n  where verification_case_id = p_case_id;\n\n  -- 3. Update profile verification status\n  if v_case.entity_type = 'student' and v_case.entity_user_id is not null then\n    update public.student_profiles\n    set verification_status = 'approved', verified_at = now()\n    where user_id = v_case.entity_user_id;\n  elsif v_case.entity_type = 'landlord' and v_case.entity_user_id is not null then\n    update public.landlord_profiles\n    set verification_status = 'approved', verified_at = now()\n    where user_id = v_case.entity_user_id;\n  end if;\n\n  -- 4. Audit log\n  insert into public.audit_logs (action, actor_user_id, resource_type, resource_id, severity)\n  values ('verification.approved', v_actor, 'verification_case', p_case_id, 'info');\n\n  -- The transaction commits atomically \u2014 all four writes succeed or fail together.\nend;\n$function$\n",
+  "resubmit_fn": "CREATE OR REPLACE FUNCTION public.resubmit_verification_case(p_case_id uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'auth'\nAS $function$\ndeclare\n  v_actor        uuid;\n  v_case         public.verification_cases;\nbegin\n  v_actor := public.self_profile_id();\n  if v_actor is null then\n    raise exception 'Not authenticated';\n  end if;\n  if not public.is_account_active(v_actor) then\n    raise exception 'Account not active';\n  end if;\n\n  -- Fetch the case. RLS already restricts SELECT to the applicant, but we\n  -- re-check ownership explicitly inside the transactional boundary.\n  select * into v_case from public.verification_cases where id = p_case_id;\n  if not found then\n    raise exception 'Case not found';\n  end if;\n  if v_case.entity_user_id is distinct from v_actor then\n    raise exception 'Not your case';\n  end if;\n\n  -- Only rejected / resubmission_required cases can be resubmitted.\n  if v_case.status not in ('rejected', 'resubmission_required') then\n    raise exception 'Case status % is not resubmittable', v_case.status;\n  end if;\n\n  -- Update only the non-reviewer fields. reviewed_by is left intact.\n  update public.verification_cases\n  set status = 'pending',\n      submitted_at = now(),\n      reviewed_at = null,\n      decision_notes = null,\n      updated_at = now()\n  where id = p_case_id;\n\n  -- Trusted audit event.\n  insert into public.audit_logs (\n    action, actor_user_id, resource_type, resource_id, severity\n  )\n  values (\n    'verification.submitted',\n    v_actor,\n    'verification_case',\n    p_case_id,\n    'info'\n  );\n\n  return p_case_id;\nend;\n$function$\n",
+  "submit_fn": "CREATE OR REPLACE FUNCTION public.submit_verification_case(p_case_id uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\ndeclare\n  v_case  verification_cases%rowtype;\n  v_actor uuid := public.self_profile_id();\nbegin\n  if v_actor is null then\n    raise exception 'Not authenticated' using errcode = '42501';\n  end if;\n\n  select * into v_case from verification_cases where id = p_case_id;\n  if not found then\n    raise exception 'Case not found' using errcode = 'P0002';\n  end if;\n\n  -- Ownership check \u2014 only the case's own entity may submit it.\n  if v_case.entity_user_id is distinct from v_actor then\n    raise exception 'Not your case' using errcode = '42501';\n  end if;\n\n  -- Only drafts (not_submitted) can be submitted. Already-submitted or\n  -- terminal cases cannot be re-submitted through this path.\n  if v_case.status <> 'not_submitted' then\n    raise exception 'Case is not in a submittable state (current: %)', v_case.status\n      using errcode = '55006';\n  end if;\n\n  -- Refuse to submit if no documents have been uploaded yet. This is the\n  -- guardrail that makes the \"Submit for review\" button meaningful \u2014 it\n  -- cannot be clicked until at least one document exists.\n  if not exists (\n    select 1 from verification_documents vd\n    where vd.verification_case_id = p_case_id\n  ) then\n    raise exception 'Cannot submit a case with no uploaded documents'\n      using errcode = '23502';\n  end if;\n\n  update verification_cases\n  set status        = 'pending',\n      submitted_at  = now(),\n      updated_at    = now()\n  where id = p_case_id;\n\n  -- Trusted audit event \u2014 direct INSERT into audit_logs (matches the\n  -- pattern used by resubmit_verification_case). We bypass log_audit_event\n  -- because that RPC's auth.uid() check would reject non-user events when\n  -- called from an authenticated session. The actor has already been\n  -- verified inside this function via self_profile_id().\n  insert into public.audit_logs (\n    action, actor_user_id, resource_type, resource_id, severity\n  )\n  values (\n    'verification.submitted',\n    v_actor,\n    'verification_case',\n    p_case_id,\n    'info'\n  );\n\n  return p_case_id;\nend;\n$function$\n",
+  "existing_triggers": [
+    "verification_cases_set_updated_at"
+  ],
+  "audit_logs_grants": [
+    [
+      "authenticated",
+      "INSERT"
+    ],
+    [
+      "authenticated",
+      "SELECT"
+    ],
+    [
+      "authenticated",
+      "UPDATE"
+    ],
+    [
+      "postgres",
+      "DELETE"
+    ],
+    [
+      "postgres",
+      "INSERT"
+    ],
+    [
+      "postgres",
+      "REFERENCES"
+    ],
+    [
+      "postgres",
+      "SELECT"
+    ],
+    [
+      "postgres",
+      "TRIGGER"
+    ],
+    [
+      "postgres",
+      "TRUNCATE"
+    ],
+    [
+      "postgres",
+      "UPDATE"
+    ],
+    [
+      "service_role",
+      "DELETE"
+    ],
+    [
+      "service_role",
+      "INSERT"
+    ],
+    [
+      "service_role",
+      "REFERENCES"
+    ],
+    [
+      "service_role",
+      "SELECT"
+    ],
+    [
+      "service_role",
+      "TRIGGER"
+    ],
+    [
+      "service_role",
+      "TRUNCATE"
+    ],
+    [
+      "service_role",
+      "UPDATE"
+    ]
+  ],
+  "properties_verification_status_values": [
+    [
+      "verified",
+      10
+    ],
+    [
+      null,
+      4
+    ]
+  ],
+  "enum_verification_status": [
+    "not_submitted",
+    "pending",
+    "under_review",
+    "approved",
+    "rejected",
+    "resubmission_required",
+    "expired"
+  ],
+  "enum_verification_decision": [
+    "approved",
+    "rejected",
+    "resubmission_required",
+    "additional_documents_required"
+  ],
+  "enum_verification_entity_type": [
+    "student",
+    "landlord",
+    "agent",
+    "property"
+  ],
+  "enum_verification_evidence_type": [
+    "identity",
+    "address",
+    "ownership",
+    "management_authority",
+    "incorporation",
+    "tax_clearance",
+    "inspection_report",
+    "student_id"
+  ],
+  "cols_verification_cases": [
+    [
+      "id",
+      "uuid",
+      "uuid",
+      "NO",
+      "uuid_generate_v4()"
+    ],
+    [
+      "entity_type",
+      "USER-DEFINED",
+      "verification_entity_type",
+      "NO",
+      null
+    ],
+    [
+      "entity_user_id",
+      "uuid",
+      "uuid",
+      "YES",
+      null
+    ],
+    [
+      "entity_property_id",
+      "uuid",
+      "uuid",
+      "YES",
+      null
+    ],
+    [
+      "status",
+      "USER-DEFINED",
+      "verification_status",
+      "NO",
+      "'pending'::verification_status"
+    ],
+    [
+      "submitted_at",
+      "timestamp with time zone",
+      "timestamptz",
+      "NO",
+      "now()"
+    ],
+    [
+      "reviewed_by",
+      "uuid",
+      "uuid",
+      "YES",
+      null
+    ],
+    [
+      "reviewed_at",
+      "timestamp with time zone",
+      "timestamptz",
+      "YES",
+      null
+    ],
+    [
+      "decision_notes",
+      "text",
+      "text",
+      "YES",
+      null
+    ],
+    [
+      "created_at",
+      "timestamp with time zone",
+      "timestamptz",
+      "NO",
+      "now()"
+    ],
+    [
+      "updated_at",
+      "timestamp with time zone",
+      "timestamptz",
+      "NO",
+      "now()"
+    ]
+  ],
+  "cols_verification_decisions": [
+    [
+      "id",
+      "uuid",
+      "uuid",
+      "NO",
+      "uuid_generate_v4()"
+    ],
+    [
+      "verification_case_id",
+      "uuid",
+      "uuid",
+      "NO",
+      null
+    ],
+    [
+      "decision",
+      "USER-DEFINED",
+      "verification_decision",
+      "NO",
+      null
+    ],
+    [
+      "decided_by",
+      "uuid",
+      "uuid",
+      "NO",
+      null
+    ],
+    [
+      "reason",
+      "text",
+      "text",
+      "YES",
+      null
+    ],
+    [
+      "decided_at",
+      "timestamp with time zone",
+      "timestamptz",
+      "NO",
+      "now()"
+    ]
+  ],
+  "verification_policies": [
+    [
+      "verification_cases",
+      "verification_cases_insert_self",
+      "INSERT",
+      null,
+      "(entity_user_id = self_profile_id())"
+    ],
+    [
+      "verification_cases",
+      "verification_cases_select_self_or_officer",
+      "SELECT",
+      "((entity_user_id = self_profile_id()) OR has_permission(self_profile_id(), 'verification.students.read'::text) OR has_permission(self_profile_id(), 'admin.users.read_all'::text))",
+      null
+    ],
+    [
+      "verification_cases",
+      "verification_cases_update_officer",
+      "UPDATE",
+      "(has_permission(self_profile_id(), 'verification.students.review'::text) OR has_permission(self_profile_id(), 'verification.landlords.approve'::text) OR has_permission(self_profile_id(), 'verification.properties.approve'::text))",
+      "(has_permission(self_profile_id(), 'verification.students.review'::text) OR has_permission(self_profile_id(), 'verification.landlords.approve'::text) OR has_permission(self_profile_id(), 'verification.properties.approve'::text))"
+    ],
+    [
+      "verification_decisions",
+      "verification_decisions_insert_officer",
+      "INSERT",
+      null,
+      "(has_permission(self_profile_id(), 'verification.students.approve'::text) OR has_permission(self_profile_id(), 'verification.landlords.approve'::text) OR has_permission(self_profile_id(), 'verification.properties.approve'::text))"
+    ],
+    [
+      "verification_decisions",
+      "verification_decisions_select_officer",
+      "SELECT",
+      "(has_permission(self_profile_id(), 'verification.students.read'::text) OR has_permission(self_profile_id(), 'admin.users.read_all'::text) OR (EXISTS ( SELECT 1\n   FROM verification_cases vc\n  WHERE ((vc.id = verification_decisions.verification_case_id) AND (vc.entity_user_id = self_profile_id())))))",
+      null
+    ]
+  ],
+  "security_events_exists": 0,
+  "migration_files_latest": [
+    "0099_currency_completeness.sql",
+    "0099_rollback.sql",
+    "0100_duplicate_prevention.sql",
+    "0100_rollback.sql",
+    "0101_reconciliation_views.sql",
+    "0101_rollback.sql",
+    "0102_f002_financial_fk_indexes.sql",
+    "0102_rollback.sql",
+    "phase2_verification_queries.sql",
+    "phase3_security_tests.sql"
+  ]
+}

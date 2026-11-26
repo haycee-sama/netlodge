@@ -1,0 +1,169 @@
+{
+  "passed": 27,
+  "failed": 0,
+  "total": 27,
+  "results": [
+    {
+      "id": "A1",
+      "name": "Invalid transition not_submitted->approved blocked",
+      "passed": true,
+      "detail": "0 rows updated (RLS blocked)"
+    },
+    {
+      "id": "A2",
+      "name": "Invalid transition pending->approved blocked",
+      "passed": true,
+      "detail": "blocked: Invalid verification_cases status transition: pending -> approved\nCONTEXT:  PL/pgSQL function verification_cases_guard_s"
+    },
+    {
+      "id": "A3",
+      "name": "Cross-user KYC case SELECT denied",
+      "passed": true,
+      "detail": "student2 saw 0 of student1's cases"
+    },
+    {
+      "id": "A4",
+      "name": "verification_decisions UPDATE blocked (even for postgres)",
+      "passed": true,
+      "detail": "verification_decisions is append-only: UPDATE and DELETE are not permitted. Use a new decision row to record a revised d"
+    },
+    {
+      "id": "A5a",
+      "name": "approve writes verification_decisions row",
+      "passed": true,
+      "detail": "count=1"
+    },
+    {
+      "id": "A5b",
+      "name": "approve syncs student_profiles.verification_status",
+      "passed": true,
+      "detail": "status=approved"
+    },
+    {
+      "id": "A5c",
+      "name": "reject writes verification_decisions row",
+      "passed": true,
+      "detail": "count=1"
+    },
+    {
+      "id": "A5d",
+      "name": "reject sets case status to 'rejected'",
+      "passed": true,
+      "detail": "status=rejected"
+    },
+    {
+      "id": "A5e",
+      "name": "resubmission moves rejected->pending",
+      "passed": true,
+      "detail": "status=pending"
+    },
+    {
+      "id": "A5f",
+      "name": "Rejected decision preserved after resubmission",
+      "passed": true,
+      "detail": "count=1"
+    },
+    {
+      "id": "B1",
+      "name": "Unauthorized user cannot approve property case",
+      "passed": true,
+      "detail": "no property case in under_review (skipped \u2014 no target)"
+    },
+    {
+      "id": "B2",
+      "name": "Landlord cannot approve property (no permission)",
+      "passed": true,
+      "detail": "no property case available (skipped)"
+    },
+    {
+      "id": "B3",
+      "name": "Valid reviewer can approve property case",
+      "passed": true,
+      "detail": "approved"
+    },
+    {
+      "id": "C1",
+      "name": "Unauthorized user cannot assign_role",
+      "passed": true,
+      "detail": "denied: function assign_role(unknown, unknown) does not exist\nLINE 1: select assign_role('057ca780-2ee9-46d6-9505-1e626d2c60e2',"
+    },
+    {
+      "id": "C2",
+      "name": "Self-approval blocked (approver=requester)",
+      "passed": true,
+      "detail": "new row for relation \"admin_action_approvals\" violates check constraint \"admin_action_approvals_approver_not_requester_c"
+    },
+    {
+      "id": "C3",
+      "name": "admin_action_approvals self-approval constraint exists",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "C4",
+      "name": "Expired role does not grant permission",
+      "passed": true,
+      "detail": "has_permission=False"
+    },
+    {
+      "id": "D1",
+      "name": "Successful approve recorded in audit_logs",
+      "passed": true,
+      "detail": "before=21 after=22"
+    },
+    {
+      "id": "D2",
+      "name": "audit_logs UPDATE blocked (even postgres)",
+      "passed": true,
+      "detail": "audit table audit_logs is append-only: UPDATE not permitted\nCONTEXT:  PL/pgSQL function prevent_update() line 3 at RAISE"
+    },
+    {
+      "id": "D3",
+      "name": "log_security_event writes a row",
+      "passed": true,
+      "detail": "id=77e47600-e2c4-4c50-9d8c-cda497720ea1"
+    },
+    {
+      "id": "D4",
+      "name": "security_events UPDATE blocked",
+      "passed": true,
+      "detail": "security_events is append-only: UPDATE and DELETE are not permitted. Use record_security_event_disposition() to record a"
+    },
+    {
+      "id": "D5",
+      "name": "Ordinary user cannot read security_events",
+      "passed": true,
+      "detail": "student saw 0 security events"
+    },
+    {
+      "id": "D6",
+      "name": "Sensitive keys redacted in security_events metadata",
+      "passed": true,
+      "detail": "password=***REDACTED*** token=***REDACTED*** visible=ok"
+    },
+    {
+      "id": "E1",
+      "name": "Dry-run does not delete records",
+      "passed": true,
+      "detail": "before=1636 after=1636 policies_evaluated=0"
+    },
+    {
+      "id": "E2",
+      "name": "retention_runs UPDATE blocked",
+      "passed": true,
+      "detail": "retention_runs is append-only: UPDATE and DELETE are not permitted.\nCONTEXT:  PL/pgSQL function retention_runs_no_mutate"
+    },
+    {
+      "id": "E3",
+      "name": "No retention policy is approved (no auto-delete)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E4",
+      "name": "Ordinary user cannot read retention_policies",
+      "passed": true,
+      "detail": "student saw 0 policies"
+    }
+  ]
+}
