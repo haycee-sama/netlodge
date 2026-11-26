@@ -45,6 +45,11 @@
 -- ---------------------------------------------------------------------------
 -- 1. Enums
 -- ---------------------------------------------------------------------------
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (4 INSERTs, tables: public.permissions, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create type public.ticket_status as enum (
   'open',              -- created, awaiting assignment
   'assigned',          -- assigned to a staff member
@@ -212,58 +217,15 @@ alter type public.audit_event_type add value if not exists 'support.ticket.note_
 -- ---------------------------------------------------------------------------
 -- 8. New permissions (additive)
 -- ---------------------------------------------------------------------------
-insert into public.permissions (code, description, category)
-values
-  ('support.tickets.assign',         'Assign/reassign support tickets', 'support'),
-  ('support.tickets.escalate',       'Escalate support tickets', 'support'),
-  ('support.tickets.resolve',        'Resolve support tickets', 'support'),
-  ('support.tickets.close',          'Close support tickets', 'support'),
-  ('support.tickets.internal_notes', 'Add internal staff-only notes', 'support'),
-  ('support.tickets.manage_all',     'Supervisor: access all queues, workload, metrics', 'support')
-on conflict do nothing;
 
 -- Map new permissions to support_admin and super_admin.
 -- support_admin gets operational permissions; super_admin gets all.
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where
-  (
-    (r.name = 'support_admin' and p.code in (
-      'support.tickets.assign', 'support.tickets.escalate',
-      'support.tickets.resolve', 'support.tickets.close',
-      'support.tickets.internal_notes', 'support.tickets.manage_all'
-    ))
-    or (r.name = 'super_admin' and p.code in (
-      'support.tickets.assign', 'support.tickets.escalate',
-      'support.tickets.resolve', 'support.tickets.close',
-      'support.tickets.internal_notes', 'support.tickets.manage_all'
-    ))
-  )
-on conflict do nothing;
 
 -- Extend support.tickets.create mapping to requesters (student, landlord, agent).
 -- Existing mapping (support_admin → support.tickets.create) is preserved.
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where
-  r.name in ('student', 'landlord', 'agent')
-  and p.code = 'support.tickets.create'
-on conflict do nothing;
 
 -- Extend support.tickets.read to requesters (they can read their own tickets).
 -- Existing mapping (support_admin → support.tickets.read) is preserved.
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where
-  r.name in ('student', 'landlord', 'agent')
-  and p.code = 'support.tickets.read'
-on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 9. Grants

@@ -1,0 +1,275 @@
+{
+  "passed": 47,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "create_booking exists",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "cancel_booking exists",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "landlord_check_in exists",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "expire_hold exists",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "get_booking_pricing exists",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "booking_items GiST exclusion",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "all SECURITY DEFINER pin search_path",
+      "ok": true,
+      "value": 0,
+      "desc": ""
+    },
+    {
+      "name": "audit_logs FORCE RLS",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "ledger_no_delete trigger",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "audit_logs_no_delete trigger",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "verification_decisions_no_mutate trigger",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "security_events_no_mutate trigger",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "anon denied run_financial_reconciliation",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "F-007: 0111 has no test-data INSERTs (compensating entries stripped)",
+      "ok": true,
+      "value": 0,
+      "desc": ""
+    },
+    {
+      "name": "F-008: sync_property_verification_status function exists",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "F-008: properties.verification_status constraint exists",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "v_unbalanced_journals returns 0 on empty ledger",
+      "ok": true,
+      "value": 0,
+      "desc": ""
+    },
+    {
+      "name": "v_duplicate_provider_refs returns 0 on empty",
+      "ok": true,
+      "value": 0,
+      "desc": ""
+    },
+    {
+      "name": "v_refunds_exceeding_captured returns 0 on empty",
+      "ok": true,
+      "value": 0,
+      "desc": ""
+    },
+    {
+      "name": "run_financial_reconciliation executes on empty",
+      "ok": true,
+      "value": "(payment_reconciliation_non_ok,1,[])"
+    },
+    {
+      "name": "financial_ledger_entries double-entry constraint (balanced check exists)",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "booking_items exclusion constraint valid",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "booking_idempotency_keys unique constraint",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "can_access_booking(empty) returns false",
+      "ok": true,
+      "value": false,
+      "desc": ""
+    },
+    {
+      "name": "can_access_conversation(empty) returns false",
+      "ok": true,
+      "value": false,
+      "desc": ""
+    },
+    {
+      "name": "can_access_financial_record(empty) returns false",
+      "ok": true,
+      "value": false,
+      "desc": ""
+    },
+    {
+      "name": "is_authorized_admin(empty) returns false",
+      "ok": true,
+      "value": false,
+      "desc": ""
+    },
+    {
+      "name": "has_permission(empty) returns false",
+      "ok": true,
+      "value": false,
+      "desc": ""
+    },
+    {
+      "name": "rls:profiles",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:bookings",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:payment_attempts",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:financial_ledger_entries",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:audit_logs",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:verification_cases",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:properties",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:refunds",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:payout_requests",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:conversations",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "rls:security_events",
+      "ok": true,
+      "value": true,
+      "desc": ""
+    },
+    {
+      "name": "storage policies >= 15",
+      "ok": true,
+      "value": 21,
+      "desc": ""
+    },
+    {
+      "name": "migration ledger has 116 entries",
+      "ok": true,
+      "value": 116,
+      "desc": ""
+    },
+    {
+      "name": "no duplicate ledger versions",
+      "ok": true,
+      "value": 0,
+      "desc": ""
+    },
+    {
+      "name": "all FKs valid",
+      "ok": true,
+      "value": 0,
+      "desc": ""
+    },
+    {
+      "name": "all indexes valid",
+      "ok": true,
+      "value": 0,
+      "desc": ""
+    },
+    {
+      "name": "all triggers enabled",
+      "ok": true,
+      "value": 0,
+      "desc": ""
+    }
+  ]
+}

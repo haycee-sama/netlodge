@@ -27,6 +27,11 @@
 -- ---------------------------------------------------------------------------
 -- 1. Enums
 -- ---------------------------------------------------------------------------
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (4 INSERTs, tables: public.financial_accounts, public.permissions, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create type public.ledger_entry_type as enum (
   'payment_received',
   'booking_allocation',
@@ -78,18 +83,6 @@ create table public.financial_accounts (
 );
 
 -- Seed the chart of accounts
-insert into public.financial_accounts (code, name, type, description) values
-  ('1000', 'Payment Clearing',        'asset',     'Money received from students, pre-allocation'),
-  ('2000', 'NetLodge Service Fee',    'revenue',   '5.5% service fee revenue'),
-  ('2100', 'NetLodge Finding Fee',    'revenue',   '10% finding fee when no eligible referrer'),
-  ('3000', 'Landlord Payable',        'liability', 'Rent owed to landlord'),
-  ('3100', 'Legal Fee Payable',       'liability', 'Legal fee owed to landlord'),
-  ('3200', 'Caution Fee Liability',   'liability', 'Caution fee held as liability (return conditions apply)'),
-  ('4000', 'Referrer Payable',        'liability', 'Finding fee attributed to eligible referrer'),
-  ('5000', 'Payout Clearing',         'asset',     'Approved payouts awaiting execution'),
-  ('6000', 'Refund Liability',        'liability', 'Potential refund obligations'),
-  ('9000', 'Adjustment Account',      'equity',    'Reconciliation adjustments')
-on conflict (code) do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 3. financial_ledger_entries — immutable double-entry ledger
@@ -249,27 +242,8 @@ alter type public.audit_event_type add value if not exists 'finance.reconciliati
 -- ---------------------------------------------------------------------------
 -- 8. New permissions
 -- ---------------------------------------------------------------------------
-insert into public.permissions (code, description, category)
-values
-  ('landlord.finance.read_own',        'Read own financial overview and ledger', 'landlord'),
-  ('landlord.finance.payout.request',  'Request a payout of available balance', 'landlord'),
-  ('referrer.finance.read_own',        'Read own attributed earnings and ledger', 'identity'),
-  ('referrer.finance.payout.request',  'Request a payout of available referrer earnings', 'identity'),
-  ('finance.ledger.read',              'Read the full financial ledger', 'finance'),
-  ('finance.reconciliation.read',      'Read financial reconciliation reports', 'finance'),
-  ('finance.payout.review',            'Review and approve/reject payout requests', 'finance')
-on conflict do nothing;
 
 -- Map permissions to roles
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where
-  (r.name = 'landlord' and p.code in ('landlord.finance.read_own', 'landlord.finance.payout.request'))
-  or (r.name = 'finance_admin' and p.code in ('finance.ledger.read', 'finance.reconciliation.read', 'finance.payout.review', 'admin.finance.read_all', 'finance.transactions.read'))
-  or (r.name = 'super_admin' and p.code in ('finance.ledger.read', 'finance.reconciliation.read', 'admin.finance.read_all'))
-on conflict do nothing;
 
 -- Referrer permissions: anyone with an active referral can be a referrer.
 -- We don't create a separate 'referrer' role — the existing role architecture
@@ -278,13 +252,6 @@ on conflict do nothing;
 -- For now, referrer.finance.read_own and referrer.finance.payout.request
 -- are mapped to the 'student', 'landlord', and 'agent' roles so that any
 -- user who is a referrer can access their referrer earnings.
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where r.name in ('student', 'landlord', 'agent')
-  and p.code in ('referrer.finance.read_own', 'referrer.finance.payout.request')
-on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 9. Grants

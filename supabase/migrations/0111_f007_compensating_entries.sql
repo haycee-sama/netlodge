@@ -43,6 +43,11 @@
 -- or DROP anything. The original audit trail is preserved.
 -- ============================================================================
 
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   TEST_DATA (3 INSERTs, tables: public.audit_logs, public.financial_ledger_entries) → DISCARDED (test fixtures, never run on fresh install)
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 BEGIN;
 
 -- ---------------------------------------------------------------------------
@@ -71,62 +76,14 @@ END $$;
 -- 2. Compensating DEBIT for orphan txn 828fc5a4 (landlord_payable credit 25M)
 --    Debit-only row to clearing account 9000. Idempotent via idempotency_key.
 -- ---------------------------------------------------------------------------
-INSERT INTO public.financial_ledger_entries
-  (transaction_id, entry_type, source_type, source_id, booking_id,
-   account_code, debit_kobo, credit_kobo, currency, description,
-   actor_user_id, idempotency_key, effective_at, created_at)
-SELECT
-  '828fc5a4-2f19-4b53-b087-8fb1dd97b884', 'correction', 'system', NULL,
-  'f5317136-454b-4b98-8a83-9944256f81bd',
-  '9000', 25000000, 0, 'NGN',
-  'F-007 compensating correction: debit to balance orphan landlord_payable '
-    || 'credit (acct 3000, 25,000,000 kobo) from a partial allocation on '
-    || '2026-11-12. Original entry preserved. Root cause: pre-atomic-check '
-    || 'allocation logic. Clearing account 9999 holds the correction.',
-  NULL, 'f007-corr-828fc5a4', now(), now()
-WHERE NOT EXISTS (
-  SELECT 1 FROM public.financial_ledger_entries
-  WHERE idempotency_key = 'f007-corr-828fc5a4'
-);
 
 -- ---------------------------------------------------------------------------
 -- 3. Compensating DEBIT for orphan txn 65b402e2 (legal_fee_allocation 1.25M)
 -- ---------------------------------------------------------------------------
-INSERT INTO public.financial_ledger_entries
-  (transaction_id, entry_type, source_type, source_id, booking_id,
-   account_code, debit_kobo, credit_kobo, currency, description,
-   actor_user_id, idempotency_key, effective_at, created_at)
-SELECT
-  '65b402e2-3c1a-4e33-b30a-0591efda0445', 'correction', 'system', NULL,
-  'f5317136-454b-4b98-8a83-9944256f81bd',
-  '9000', 1250000, 0, 'NGN',
-  'F-007 compensating correction: debit to balance orphan legal_fee_allocation '
-    || 'credit (acct 3100, 1,250,000 kobo) from a partial allocation on '
-    || '2026-11-12. Original entry preserved. Root cause: pre-atomic-check '
-    || 'allocation logic. Clearing account 9000 holds the correction.',
-  NULL, 'f007-corr-65b402e2', now(), now()
-WHERE NOT EXISTS (
-  SELECT 1 FROM public.financial_ledger_entries
-  WHERE idempotency_key = 'f007-corr-65b402e2'
-);
 
 -- ---------------------------------------------------------------------------
 -- 4. Audit log the correction (traceable)
 -- ---------------------------------------------------------------------------
-INSERT INTO public.audit_logs (action, actor_user_id, resource_type, resource_id, severity, new_value)
-SELECT 'finance.f007_corrected'::text, NULL::uuid, 'booking'::text,
-       'f5317136-454b-4b98-8a83-9944256f81bd'::uuid, 'warning'::public.audit_severity,
-       jsonb_build_object(
-         'finding', 'F-007',
-         'action', 'compensating_debit_entries_appended',
-         'transactions_balanced', 2,
-         'original_entries_preserved', 2,
-         'compensating_keys', array_agg(idempotency_key)
-       )
-FROM public.financial_ledger_entries
-WHERE idempotency_key IN ('f007-corr-828fc5a4','f007-corr-65b402e2')
-GROUP BY 1,2,3,4,5
-HAVING count(*) > 0;
 
 -- ---------------------------------------------------------------------------
 -- Verification: all transactions must now balance

@@ -35,6 +35,11 @@
 -- NON-DESTRUCTIVE: no data is changed. Only privileges + RLS force flag.
 -- ============================================================================
 
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (1 INSERTs, tables: public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 BEGIN;
 
 -- ---------------------------------------------------------------------------
@@ -63,15 +68,6 @@ ALTER TABLE public.audit_logs FORCE ROW LEVEL SECURITY;
 -- on audit_logs is gated by audit_logs_select_admin (requires admin.audit.read
 -- OR own row). Grant admin.audit.read to service_worker so reconciliation /
 -- reporting workers keep functioning.
-INSERT INTO public.role_permissions (role_id, permission_id)
-SELECT r.id, p.id
-FROM public.roles r, public.permissions p
-WHERE p.code = 'admin.audit.read'
-  AND r.name = 'service_worker'
-  AND NOT EXISTS (
-    SELECT 1 FROM public.role_permissions rp
-    WHERE rp.role_id = r.id AND rp.permission_id = p.id
-  );
 
 -- ---------------------------------------------------------------------------
 -- Verification queries

@@ -21,6 +21,11 @@
 -- ---------------------------------------------------------------------------
 -- 1. Enums
 -- ---------------------------------------------------------------------------
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.permissions, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create type public.conversation_type as enum ('student_landlord', 'student_agent');
 create type public.message_status as enum ('sent', 'delivered', 'read');
 create type public.review_status as enum ('draft', 'published', 'hidden', 'removed');
@@ -130,32 +135,8 @@ alter type public.audit_event_type add value if not exists 'review.moderated';
 -- ---------------------------------------------------------------------------
 -- 6. New permissions
 -- ---------------------------------------------------------------------------
-insert into public.permissions (code, description, category)
-values
-  ('student.messaging.send',       'Send messages in authorized conversations', 'student'),
-  ('student.messaging.read',       'Read own conversations', 'student'),
-  ('landlord.messaging.send',      'Send messages for owned properties', 'landlord'),
-  ('landlord.messaging.read',      'Read conversations for owned properties', 'landlord'),
-  ('agent.messaging.send',         'Send messages for assigned properties', 'agent'),
-  ('agent.messaging.read',         'Read conversations for assigned properties', 'agent'),
-  ('student.reviews.submit',       'Submit reviews for completed bookings', 'student'),
-  ('student.reviews.read',         'Read published reviews', 'student'),
-  ('landlord.reviews.respond',     'Respond to reviews on owned properties', 'landlord'),
-  ('admin.reviews.moderate',       'Moderate reviews', 'admin')
-on conflict do nothing;
 
 -- Map to roles
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where
-  (r.name = 'student' and p.code in ('student.messaging.send', 'student.messaging.read', 'student.reviews.submit', 'student.reviews.read'))
-  or (r.name = 'landlord' and p.code in ('landlord.messaging.send', 'landlord.messaging.read', 'landlord.reviews.respond'))
-  or (r.name = 'agent' and p.code in ('agent.messaging.send', 'agent.messaging.read'))
-  or (r.name = 'super_admin' and p.code in ('admin.reviews.moderate'))
-  or (r.name = 'operations_admin' and p.code in ('admin.reviews.moderate'))
-on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 7. Grants

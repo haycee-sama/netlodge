@@ -46,21 +46,7 @@
 --    root_admin. Unbreaks ~12 RLS policies that reference this code.
 -- ---------------------------------------------------------------------------
 
-insert into public.permissions (code, description, category)
-values (
-  'admin.properties.manage_all',
-  'Manage all properties (cross-owner administrative access)',
-  'admin'
-)
-on conflict (code) do nothing;
 
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where r.name in ('super_admin', 'root_admin')
-  and p.code = 'admin.properties.manage_all'
-on conflict (role_id, permission_id) do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 2. Create refunds table (fixes schema drift).
@@ -69,6 +55,11 @@ on conflict (role_id, permission_id) do nothing;
 --      src/app/api/v1/admin/finance/refunds/[id]/approve/route.ts
 --      src/app/api/v1/admin/finance/refunds/[id]/reject/route.ts
 -- ---------------------------------------------------------------------------
+
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.permissions, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
 
 create table if not exists public.refunds (
   id uuid primary key default uuid_generate_v4(),

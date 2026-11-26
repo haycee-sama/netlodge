@@ -11,91 +11,16 @@
 -- ===========================================================================
 
 -- Roles ---------------------------------------------------------------------
-insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api) values
-  ('student',              'Student',              'Accommodation seeker who searches, books and pays for units.', false, true),
-  ('landlord',             'Landlord',             'Property owner or authorized property controller.', false, true),
-  ('agent',                'Agent',                'Person managing/marketing properties on behalf of a landlord (property-specific assignment).', false, true),
-  ('support_admin',        'Support Admin',        'Customer support and issue resolution.', true, false),
-  ('operations_admin',     'Operations Admin',     'Day-to-day marketplace operations.', true, false),
-  ('verification_officer', 'Verification Officer', 'KYC, property and document verification.', true, false),
-  ('finance_admin',        'Finance Admin',        'Financial records, reconciliation and payouts.', true, false),
-  ('risk_admin',           'Risk/Fraud Admin',     'Fraud monitoring, disputes and suspicious activity.', true, false),
-  ('super_admin',          'Super Admin',          'Full platform administration.', true, false),
-  ('root_admin',           'Root Admin',           'Highest-level platform governance (break-glass).', true, false)
-on conflict (name) do nothing;
 
 -- Permissions (foundational catalogue for Milestone 1 scope) ----------------
 -- Codes follow the <domain>.<action>[_<scope>] convention from the blueprint.
-insert into public.permissions (code, description, category) values
-  -- identity / profile
-  ('profile.read_own',           'Read own profile', 'identity'),
-  ('profile.update_own',         'Update own profile', 'identity'),
-  -- student
-  ('student.verification.submit','Submit student verification', 'student'),
-  ('student.verification.read_own','Read own student verification', 'student'),
-  ('student.favourites.manage_own','Manage own favourites', 'student'),
-  ('student.notifications.read_own','Read own notifications', 'student'),
-  -- public marketplace (anon + authenticated)
-  ('properties.read_public',     'Read published property listings', 'marketplace'),
-  ('units.read_public',          'Read published unit listings', 'marketplace'),
-  ('universities.read_public',   'Read university directory', 'marketplace'),
-  ('locations.read_public',      'Read location directory', 'marketplace'),
-  ('reviews.read_public',        'Read public reviews', 'marketplace'),
-  ('pricing.read_public',        'Read public fee information', 'marketplace'),
-  -- landlord
-  ('landlord.properties.create', 'Create a property (as landlord)', 'landlord'),
-  ('landlord.properties.read_own','Read own properties', 'landlord'),
-  ('landlord.properties.update_own','Update own properties', 'landlord'),
-  ('landlord.properties.submit_verification','Submit own property for verification', 'landlord'),
-  ('landlord.units.create_own',  'Create units under own properties', 'landlord'),
-  ('landlord.units.read_own',    'Read own units', 'landlord'),
-  ('landlord.units.update_own',  'Update own units', 'landlord'),
-  ('landlord.agents.invite',     'Invite an agent to a property', 'landlord'),
-  ('landlord.agents.authorize',  'Approve an agent assignment', 'landlord'),
-  ('landlord.agents.revoke',     'Revoke an agent assignment', 'landlord'),
-  ('landlord.agents.read_assigned','Read agents assigned to own properties', 'landlord'),
-  -- agent (all assignment-dependent — checked against property_agent_assignments)
-  ('agent.assignments.read_own', 'Read own agent assignments', 'agent'),
-  ('agent.properties.read_assigned','Read assigned properties', 'agent'),
-  ('agent.properties.update_assigned','Update assigned property listings (within scope)', 'agent'),
-  ('agent.units.read_assigned',  'Read units of assigned properties', 'agent'),
-  ('agent.units.manage_assigned','Manage units of assigned properties (within scope)', 'agent'),
-  -- verification officer
-  ('verification.students.read', 'Read student verification submissions', 'verification'),
-  ('verification.students.review','Review student verification', 'verification'),
-  ('verification.students.approve','Approve student verification', 'verification'),
-  ('verification.students.reject','Reject student verification', 'verification'),
-  ('verification.landlords.approve','Approve landlord verification', 'verification'),
-  ('verification.properties.approve','Approve property verification', 'verification'),
-  ('verification.agents.approve','Approve agent verification', 'verification'),
-  ('verification.documents.read','Read verification documents', 'verification'),
-  -- support
-  ('support.tickets.read',       'Read support tickets', 'support'),
-  ('support.tickets.create',     'Create support tickets', 'support'),
-  ('support.users.read_basic',   'Read basic user profiles (support scope)', 'support'),
-  -- operations
-  ('operations.properties.read_all','Read all properties (operations)', 'operations'),
-  ('operations.properties.moderate','Moderate listings', 'operations'),
-  ('operations.users.read_basic','Read basic user profiles (operations scope)', 'operations'),
-  -- finance
-  ('finance.transactions.read',  'Read financial transactions', 'finance'),
-  ('finance.refunds.approve',    'Approve refunds', 'finance'),
-  ('finance.payouts.approve',    'Approve payouts', 'finance'),
-  ('finance.commissions.approve','Approve commissions', 'finance'),
-  -- risk
-  ('risk.users.flag',            'Flag users for fraud review', 'risk'),
-  ('risk.bookings.investigate',  'Investigate bookings', 'risk'),
-  -- super admin
-  ('admin.users.read_all',       'Read all users', 'admin'),
-  ('admin.users.manage',         'Manage user accounts', 'admin'),
-  ('admin.roles.assign',         'Assign roles', 'admin'),
-  ('admin.roles.revoke',         'Revoke roles', 'admin'),
-  ('admin.platform.settings.manage','Manage platform settings', 'admin'),
-  ('admin.finance.read_all',     'Read all financial records', 'admin'),
-  ('admin.audit.read',           'Read audit logs', 'admin')
-on conflict (code) do nothing;
 
 -- Role-permission mappings --------------------------------------------------
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.permissions, public.roles) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 do $$
 declare
   pair text;

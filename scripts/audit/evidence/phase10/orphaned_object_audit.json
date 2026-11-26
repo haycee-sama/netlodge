@@ -1,0 +1,4896 @@
+{
+  "tables": [
+    {
+      "table": "admin_action_approvals",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 3,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "admin_invitations",
+      "fks_out": 5,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 8,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "agent_profiles",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "audit_logs",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 63,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "bank_accounts",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 5,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_cancellations",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 2,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_checkins",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_checkouts",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_cost_breakdowns",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 1,
+      "fn_refs": 7,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_financial_allocations",
+      "fks_out": 3,
+      "fks_in": 0,
+      "view_refs": 1,
+      "fn_refs": 5,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_idempotency_keys",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 2,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_items",
+      "fks_out": 3,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 11,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_status_history",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 9,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "bookings",
+      "fks_out": 3,
+      "fks_in": 15,
+      "view_refs": 2,
+      "fn_refs": 60,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "campuses",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "cities",
+      "fks_out": 2,
+      "fks_in": 4,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "conversation_read_state",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "conversations",
+      "fks_out": 5,
+      "fks_in": 2,
+      "view_refs": 0,
+      "fn_refs": 10,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "favourites",
+      "fks_out": 3,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "financial_accounts",
+      "fks_out": 0,
+      "fks_in": 1,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "financial_ledger_entries",
+      "fks_out": 5,
+      "fks_in": 1,
+      "view_refs": 2,
+      "fn_refs": 14,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "landlord_profiles",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 3,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "lgas",
+      "fks_out": 1,
+      "fks_in": 1,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "message_attachments",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "message_reports",
+      "fks_out": 3,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "messages",
+      "fks_out": 2,
+      "fks_in": 2,
+      "view_refs": 0,
+      "fn_refs": 10,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "neighbourhoods",
+      "fks_out": 1,
+      "fks_in": 1,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "notification_outbox",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 45,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "notification_preferences",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "notification_templates",
+      "fks_out": 0,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 4,
+      "classification": "Required"
+    },
+    {
+      "table": "notifications",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 2,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "payment_attempts",
+      "fks_out": 2,
+      "fks_in": 4,
+      "view_refs": 3,
+      "fn_refs": 18,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "payment_methods",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 5,
+      "classification": "Required"
+    },
+    {
+      "table": "payout_requests",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 17,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "permissions",
+      "fks_out": 0,
+      "fks_in": 2,
+      "view_refs": 0,
+      "fn_refs": 13,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "platform_config_definitions",
+      "fks_out": 0,
+      "fks_in": 1,
+      "view_refs": 0,
+      "fn_refs": 7,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "platform_config_versions",
+      "fks_out": 4,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 20,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "profiles",
+      "fks_out": 1,
+      "fks_in": 93,
+      "view_refs": 0,
+      "fn_refs": 49,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "properties",
+      "fks_out": 4,
+      "fks_in": 14,
+      "view_refs": 0,
+      "fn_refs": 18,
+      "policies": 5,
+      "classification": "Required"
+    },
+    {
+      "table": "property_agent_assignments",
+      "fks_out": 5,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 2,
+      "policies": 4,
+      "classification": "Required"
+    },
+    {
+      "table": "property_documents",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "property_facilities",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "property_images",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 2,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "property_ownership_transfers",
+      "fks_out": 4,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 2,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "property_ownerships",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 12,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "referral_attribution_snapshots",
+      "fks_out": 3,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "referral_codes",
+      "fks_out": 1,
+      "fks_in": 1,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "referrals",
+      "fks_out": 3,
+      "fks_in": 1,
+      "view_refs": 0,
+      "fn_refs": 4,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "refunds",
+      "fks_out": 4,
+      "fks_in": 0,
+      "view_refs": 1,
+      "fn_refs": 23,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "retention_policies",
+      "fks_out": 1,
+      "fks_in": 1,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "retention_runs",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 5,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "review_images",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "review_reports",
+      "fks_out": 3,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 4,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "review_responses",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 2,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "reviews",
+      "fks_out": 3,
+      "fks_in": 4,
+      "view_refs": 0,
+      "fn_refs": 23,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "risk_flags",
+      "fks_out": 3,
+      "fks_in": 2,
+      "view_refs": 0,
+      "fn_refs": 13,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "risk_notes",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "risk_status_history",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 2,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "role_permissions",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "roles",
+      "fks_out": 0,
+      "fks_in": 2,
+      "view_refs": 0,
+      "fn_refs": 59,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "security_events",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 4,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "states",
+      "fks_out": 0,
+      "fks_in": 4,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "student_profiles",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 3,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "support_tickets",
+      "fks_out": 8,
+      "fks_in": 4,
+      "view_refs": 0,
+      "fn_refs": 16,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "ticket_assignments",
+      "fks_out": 3,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "ticket_attachments",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "ticket_messages",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "ticket_status_history",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 3,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "unit_facilities",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "unit_images",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 2,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "units",
+      "fks_out": 1,
+      "fks_in": 4,
+      "view_refs": 0,
+      "fn_refs": 7,
+      "policies": 5,
+      "classification": "Required"
+    },
+    {
+      "table": "universities",
+      "fks_out": 2,
+      "fks_in": 3,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "user_permissions",
+      "fks_out": 4,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 5,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "user_roles",
+      "fks_out": 4,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 17,
+      "policies": 1,
+      "classification": "Required"
+    },
+    {
+      "table": "user_status_history",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 4,
+      "classification": "Required"
+    },
+    {
+      "table": "verification_cases",
+      "fks_out": 3,
+      "fks_in": 3,
+      "view_refs": 0,
+      "fn_refs": 14,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "verification_decisions",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 4,
+      "policies": 2,
+      "classification": "Required"
+    },
+    {
+      "table": "verification_documents",
+      "fks_out": 2,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 1,
+      "policies": 3,
+      "classification": "Required"
+    },
+    {
+      "table": "webhook_events",
+      "fks_out": 1,
+      "fks_in": 0,
+      "view_refs": 0,
+      "fn_refs": 0,
+      "policies": 1,
+      "classification": "Required"
+    }
+  ],
+  "functions": [
+    {
+      "function": "accept_admin_invitation",
+      "args": "p_invitation_id uuid, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "activate_scheduled_config",
+      "args": "p_version_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "add_risk_note",
+      "args": "p_flag_id uuid, p_body text, p_visibility risk_note_visibility",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "add_ticket_message",
+      "args": "p_ticket_id uuid, p_body text, p_visibility ticket_message_visibility",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "admin_action_approvals_no_mutate_decided",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "allocate_booking_finances",
+      "args": "p_booking_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "approve_config_version",
+      "args": "p_version_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "approve_payout_request",
+      "args": "p_payout_id uuid, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "approve_payout_request",
+      "args": "p_payout_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "approve_refund_request",
+      "args": "p_refund_id uuid, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "approve_refund_request",
+      "args": "p_refund_id uuid, p_reason text, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "approve_verification_case_atomic",
+      "args": "p_case_id uuid, p_decision_notes text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "assign_default_role_on_user_created",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "assign_role",
+      "args": "p_target_user uuid, p_role_name text, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "assign_role",
+      "args": "p_target_user uuid, p_role_name text, p_reason text, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "assign_ticket",
+      "args": "p_ticket_id uuid, p_assigned_to uuid, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "calculate_booking_cost",
+      "args": "p_unit_id uuid, p_check_in date, p_check_out date, p_rental_period rental_period, p_student_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "can_access_booking",
+      "args": "p_user_id uuid, p_booking_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "can_access_conversation",
+      "args": "p_user_id uuid, p_conversation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "can_access_financial_record",
+      "args": "p_user_id uuid, p_record_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "can_manage_property",
+      "args": "p_user uuid, p_property_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 18,
+      "classification": "Required"
+    },
+    {
+      "function": "cancel_booking",
+      "args": "p_booking_id uuid, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "cancel_booking_system",
+      "args": "p_booking_id uuid, p_reason text, p_source text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "cancel_payout_request",
+      "args": "p_payout_id uuid, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "cash_dist",
+      "args": "money, money",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "change_risk_flag_status",
+      "args": "p_flag_id uuid, p_new_status risk_flag_status, p_reason text, p_assigned_to uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "change_ticket_status",
+      "args": "p_ticket_id uuid, p_new_status ticket_status, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "check_landlord_verified_for_ownership",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "check_student_verified_for_booking",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "citext",
+      "args": "boolean",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "citext",
+      "args": "inet",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "citext",
+      "args": "character",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "citext_cmp",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_eq",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_ge",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_gt",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_hash",
+      "args": "citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_hash_extended",
+      "args": "citext, bigint",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_larger",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_le",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_lt",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_ne",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_pattern_cmp",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_pattern_ge",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_pattern_gt",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_pattern_le",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_pattern_lt",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citext_smaller",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citextin",
+      "args": "cstring",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citextout",
+      "args": "citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citextrecv",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "citextsend",
+      "args": "citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "claim_outbox_events",
+      "args": "p_limit integer, p_lease_seconds integer",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "complete_outbox_event",
+      "args": "p_event_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "create_agent_conversation",
+      "args": "p_property_id uuid, p_student_id uuid, p_subject text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "create_booking",
+      "args": "p_unit_id uuid, p_property_id uuid, p_check_in date, p_check_out date, p_rental_period rental_period, p_idempotency_key text, p_request_hash text, p_hold_minutes integer",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "create_config_draft",
+      "args": "p_config_key text, p_value jsonb, p_change_reason text, p_effective_from timestamp with time zone",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "create_conversation",
+      "args": "p_property_id uuid, p_subject text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "create_payment_attempt",
+      "args": "p_booking_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "create_property_with_ownership",
+      "args": "p_name text, p_property_type property_type, p_description text, p_university_id uuid, p_state_id uuid, p_city_id uuid, p_neighbourhood_id uuid, p_address text, p_house_rules text, p_contact_phone text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "create_risk_flag",
+      "args": "p_category risk_flag_category, p_severity risk_severity, p_title text, p_description text, p_subject_type text, p_subject_id uuid, p_evidence jsonb",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "create_ticket",
+      "args": "p_subject text, p_description text, p_category ticket_category, p_priority ticket_priority, p_requester_role text, p_booking_id uuid, p_payment_attempt_id uuid, p_property_id uuid, p_review_id uuid, p_verification_case_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "date_dist",
+      "args": "date, date",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "edit_review",
+      "args": "p_review_id uuid, p_rating integer, p_title text, p_body text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "expire_hold",
+      "args": "p_booking_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "expire_holds_batch",
+      "args": "p_limit integer",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "expire_overlapping_holds_for_unit",
+      "args": "p_unit_id uuid, p_check_in date, p_check_out date",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "fail_outbox_event",
+      "args": "p_event_id uuid, p_error_message text, p_max_attempts integer",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "float4_dist",
+      "args": "real, real",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "float8_dist",
+      "args": "double precision, double precision",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bit_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bit_consistent",
+      "args": "internal, bit, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bit_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bit_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bit_same",
+      "args": "gbtreekey_var, gbtreekey_var, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bit_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bool_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bool_consistent",
+      "args": "internal, boolean, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bool_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bool_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bool_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bool_same",
+      "args": "gbtreekey2, gbtreekey2, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bool_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bpchar_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bpchar_consistent",
+      "args": "internal, character, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bytea_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bytea_consistent",
+      "args": "internal, bytea, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bytea_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bytea_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bytea_same",
+      "args": "gbtreekey_var, gbtreekey_var, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_bytea_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_cash_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_cash_consistent",
+      "args": "internal, money, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_cash_distance",
+      "args": "internal, money, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_cash_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_cash_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_cash_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_cash_same",
+      "args": "gbtreekey16, gbtreekey16, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_cash_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_date_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_date_consistent",
+      "args": "internal, date, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_date_distance",
+      "args": "internal, date, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_date_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_date_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_date_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_date_same",
+      "args": "gbtreekey8, gbtreekey8, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_date_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_decompress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_enum_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_enum_consistent",
+      "args": "internal, anyenum, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_enum_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_enum_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_enum_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_enum_same",
+      "args": "gbtreekey8, gbtreekey8, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_enum_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float4_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float4_consistent",
+      "args": "internal, real, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float4_distance",
+      "args": "internal, real, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float4_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float4_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float4_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float4_same",
+      "args": "gbtreekey8, gbtreekey8, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float4_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float8_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float8_consistent",
+      "args": "internal, double precision, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float8_distance",
+      "args": "internal, double precision, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float8_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float8_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float8_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float8_same",
+      "args": "gbtreekey16, gbtreekey16, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_float8_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_inet_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_inet_consistent",
+      "args": "internal, inet, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_inet_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_inet_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_inet_same",
+      "args": "gbtreekey16, gbtreekey16, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_inet_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int2_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int2_consistent",
+      "args": "internal, smallint, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int2_distance",
+      "args": "internal, smallint, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int2_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int2_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int2_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int2_same",
+      "args": "gbtreekey4, gbtreekey4, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int2_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int4_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int4_consistent",
+      "args": "internal, integer, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int4_distance",
+      "args": "internal, integer, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int4_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int4_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int4_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int4_same",
+      "args": "gbtreekey8, gbtreekey8, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int4_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int8_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int8_consistent",
+      "args": "internal, bigint, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int8_distance",
+      "args": "internal, bigint, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int8_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int8_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int8_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int8_same",
+      "args": "gbtreekey16, gbtreekey16, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_int8_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_intv_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_intv_consistent",
+      "args": "internal, interval, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_intv_decompress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_intv_distance",
+      "args": "internal, interval, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_intv_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_intv_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_intv_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_intv_same",
+      "args": "gbtreekey32, gbtreekey32, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_intv_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad8_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad8_consistent",
+      "args": "internal, macaddr8, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad8_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad8_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad8_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad8_same",
+      "args": "gbtreekey16, gbtreekey16, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad8_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad_consistent",
+      "args": "internal, macaddr, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad_same",
+      "args": "gbtreekey16, gbtreekey16, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_macad_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_numeric_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_numeric_consistent",
+      "args": "internal, numeric, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_numeric_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_numeric_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_numeric_same",
+      "args": "gbtreekey_var, gbtreekey_var, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_numeric_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_oid_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_oid_consistent",
+      "args": "internal, oid, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_oid_distance",
+      "args": "internal, oid, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_oid_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_oid_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_oid_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_oid_same",
+      "args": "gbtreekey8, gbtreekey8, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_oid_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_text_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_text_consistent",
+      "args": "internal, text, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_text_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_text_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_text_same",
+      "args": "gbtreekey_var, gbtreekey_var, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_text_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_time_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_time_consistent",
+      "args": "internal, time without time zone, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_time_distance",
+      "args": "internal, time without time zone, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_time_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_time_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_time_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_time_same",
+      "args": "gbtreekey16, gbtreekey16, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_time_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_timetz_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_timetz_consistent",
+      "args": "internal, time with time zone, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_ts_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_ts_consistent",
+      "args": "internal, timestamp without time zone, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_ts_distance",
+      "args": "internal, timestamp without time zone, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_ts_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_ts_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_ts_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_ts_same",
+      "args": "gbtreekey16, gbtreekey16, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_ts_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_tstz_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_tstz_consistent",
+      "args": "internal, timestamp with time zone, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_tstz_distance",
+      "args": "internal, timestamp with time zone, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_uuid_compress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_uuid_consistent",
+      "args": "internal, uuid, smallint, oid, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_uuid_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_uuid_penalty",
+      "args": "internal, internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_uuid_picksplit",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_uuid_same",
+      "args": "gbtreekey32, gbtreekey32, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_uuid_union",
+      "args": "internal, internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_var_decompress",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbt_var_fetch",
+      "args": "internal",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey16_in",
+      "args": "cstring",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey16_out",
+      "args": "gbtreekey16",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey2_in",
+      "args": "cstring",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey2_out",
+      "args": "gbtreekey2",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey32_in",
+      "args": "cstring",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey32_out",
+      "args": "gbtreekey32",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey4_in",
+      "args": "cstring",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey4_out",
+      "args": "gbtreekey4",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey8_in",
+      "args": "cstring",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey8_out",
+      "args": "gbtreekey8",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey_var_in",
+      "args": "cstring",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "gbtreekey_var_out",
+      "args": "gbtreekey_var",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "get_active_config_value",
+      "args": "p_config_key text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "get_booking_pricing",
+      "args": "p_unit_id uuid, p_check_in date, p_check_out date, p_rental_period rental_period, p_student_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "get_property_review_aggregate",
+      "args": "p_property_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "get_user_balance",
+      "args": "p_user_id uuid, p_party_type payout_party_type",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "handle_auth_user_change",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "has_active_assignment",
+      "args": "p_user uuid, p_property_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 16,
+      "classification": "Required"
+    },
+    {
+      "function": "has_assignment_with_scope",
+      "args": "p_user uuid, p_property_id uuid, p_required_scope assignment_scope",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 3,
+      "classification": "Required"
+    },
+    {
+      "function": "has_permission",
+      "args": "p_user uuid, p_permission text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 182,
+      "classification": "Required"
+    },
+    {
+      "function": "has_prior_qualifying_booking",
+      "args": "p_student_id uuid, p_property_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "has_role",
+      "args": "p_user uuid, p_role text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "has_verified_mfa",
+      "args": "p_user uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "int2_dist",
+      "args": "smallint, smallint",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "int4_dist",
+      "args": "integer, integer",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "int8_dist",
+      "args": "bigint, bigint",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "interval_dist",
+      "args": "interval, interval",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "is_account_active",
+      "args": "p_user uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 48,
+      "classification": "Required"
+    },
+    {
+      "function": "is_authorized_admin",
+      "args": "p_user_id uuid, p_permission text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "is_ticket_participant",
+      "args": "p_user uuid, p_ticket_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "is_verified",
+      "args": "p_user uuid, p_type text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 6,
+      "classification": "Required"
+    },
+    {
+      "function": "issue_admin_invitation",
+      "args": "p_invitee_email citext, p_role_name text, p_reason text, p_user_agent text, p_correlation_id uuid, p_expires_after_days integer",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "landlord_check_in",
+      "args": "p_booking_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "landlord_check_out",
+      "args": "p_booking_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "ledger_no_delete",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "log_audit_event",
+      "args": "p_action text, p_resource_type text, p_resource_id uuid, p_severity audit_severity, p_metadata jsonb, p_actor_user_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "log_audit_event",
+      "args": "p_action text, p_resource_type text, p_resource_id uuid, p_severity audit_severity, p_metadata jsonb, p_actor_user_id uuid, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "log_security_event",
+      "args": "p_category security_event_category, p_description text, p_outcome security_event_outcome, p_severity audit_severity, p_actor_user_id uuid, p_actor_type text, p_resource_type text, p_resource_id uuid, p_ip_address inet, p_user_agent text, p_correlation_id uuid, p_metadata jsonb",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "mark_conversation_read",
+      "args": "p_conversation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "mark_message_delivered",
+      "args": "p_message_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "mark_message_read",
+      "args": "p_message_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "moderate_review",
+      "args": "p_review_id uuid, p_new_status review_status, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "oid_dist",
+      "args": "oid, oid",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "owns_property",
+      "args": "p_user uuid, p_property_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 30,
+      "classification": "Required"
+    },
+    {
+      "function": "populate_booking_items_snapshot",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "prevent_booking_status_history_modification",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "prevent_delete",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "prevent_ledger_modification",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "prevent_property_ownership_transfer_modification",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "prevent_update",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "process_verified_payment",
+      "args": "p_attempt_id uuid, p_provider_data jsonb",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "reconcile_pending_image_deletions",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "record_payment_failure",
+      "args": "p_attempt_id uuid, p_failure_reason text, p_provider_data jsonb",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "record_security_event_disposition",
+      "args": "p_original_event_id uuid, p_disposition text, p_note text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "recover_stalled_outbox_events",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "regexp_match",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "regexp_match",
+      "args": "citext, citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "regexp_matches",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "regexp_matches",
+      "args": "citext, citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "regexp_replace",
+      "args": "citext, citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 5,
+      "classification": "Required"
+    },
+    {
+      "function": "regexp_replace",
+      "args": "citext, citext, text, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 5,
+      "classification": "Required"
+    },
+    {
+      "function": "regexp_split_to_array",
+      "args": "citext, citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 3,
+      "classification": "Required"
+    },
+    {
+      "function": "regexp_split_to_array",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 3,
+      "classification": "Required"
+    },
+    {
+      "function": "regexp_split_to_table",
+      "args": "citext, citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "regexp_split_to_table",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 2,
+      "classification": "Required"
+    },
+    {
+      "function": "register_ticket_attachment",
+      "args": "p_ticket_id uuid, p_storage_path text, p_file_name text, p_content_type text, p_size_bytes integer",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "reject_config_version",
+      "args": "p_version_id uuid, p_rejection_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "reject_payout_request",
+      "args": "p_payout_id uuid, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "reject_payout_request",
+      "args": "p_payout_id uuid, p_reason text, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "reject_refund_request",
+      "args": "p_refund_id uuid, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "reject_refund_request",
+      "args": "p_refund_id uuid, p_reason text, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "reject_verification_case",
+      "args": "p_case_id uuid, p_decision verification_decision, p_decision_notes text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "replace",
+      "args": "citext, citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 5,
+      "classification": "Required"
+    },
+    {
+      "function": "report_review",
+      "args": "p_review_id uuid, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "request_payout",
+      "args": "p_amount_kobo bigint, p_party_type payout_party_type, p_bank_account_ref text, p_notes text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "resolve_review_report",
+      "args": "p_report_id uuid, p_status review_report_status, p_resolution_note text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "respond_to_review",
+      "args": "p_review_id uuid, p_body text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "resubmit_verification_case",
+      "args": "p_case_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "retention_runs_no_mutate",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "revoke_admin_invitation",
+      "args": "p_invitation_id uuid, p_reason text, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "revoke_role",
+      "args": "p_target_user uuid, p_role_name text, p_reason text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "revoke_user_permission",
+      "args": "p_target_user_id uuid, p_permission_code text, p_reason text, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "run_financial_reconciliation",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "run_retention_dry_run",
+      "args": "p_initiated_by uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "scan_risk_indicators",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "security_events_no_mutate",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "self_profile_id",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 325,
+      "classification": "Required"
+    },
+    {
+      "function": "send_message",
+      "args": "p_conversation_id uuid, p_body text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "set_updated_at",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 12,
+      "classification": "Required"
+    },
+    {
+      "function": "split_part",
+      "args": "citext, citext, integer",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "strpos",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 5,
+      "classification": "Required"
+    },
+    {
+      "function": "submit_config_for_approval",
+      "args": "p_version_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "submit_review",
+      "args": "p_property_id uuid, p_booking_id uuid, p_rating integer, p_title text, p_body text",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "submit_verification_case",
+      "args": "p_case_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "sync_booking_items_snapshot",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "sync_property_verification_status",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "texticlike",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "texticlike",
+      "args": "citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "texticnlike",
+      "args": "citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "texticnlike",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "texticregexeq",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "texticregexeq",
+      "args": "citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "texticregexne",
+      "args": "citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "texticregexne",
+      "args": "citext, citext",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "time_dist",
+      "args": "time without time zone, time without time zone",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "transfer_property_ownership",
+      "args": "p_property_id uuid, p_current_owner_id uuid, p_new_owner_id uuid, p_share numeric, p_reason text, p_user_agent text, p_correlation_id uuid",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "translate",
+      "args": "citext, citext, text",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "ts_dist",
+      "args": "timestamp without time zone, timestamp without time zone",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "tstz_dist",
+      "args": "timestamp with time zone, timestamp with time zone",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 0,
+      "classification": "Uncertain \u2014 no internal callers (may be called by app/RPC)"
+    },
+    {
+      "function": "validate_booking_item_unit_property",
+      "args": "",
+      "kind": "f",
+      "security_definer": true,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "verification_cases_guard_status_transition",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    },
+    {
+      "function": "verification_decisions_no_mutate",
+      "args": "",
+      "kind": "f",
+      "security_definer": false,
+      "internal_callers": 1,
+      "classification": "Required"
+    }
+  ],
+  "indexes": [],
+  "triggers": [
+    {
+      "table": "admin_action_approvals",
+      "trigger": "admin_action_approvals_no_mutate_decided",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "admin_action_approvals",
+      "trigger": "admin_action_approvals_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "admin_invitations",
+      "trigger": "admin_invitations_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "agent_profiles",
+      "trigger": "agent_profiles_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "audit_logs",
+      "trigger": "audit_logs_no_delete",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "audit_logs",
+      "trigger": "audit_logs_no_update",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_items",
+      "trigger": "booking_items_populate_snapshot",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_items",
+      "trigger": "booking_items_validate_unit_property",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "booking_status_history",
+      "trigger": "booking_status_history_no_update",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_sync_items_snapshot",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_verify_student_before_insert",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "financial_ledger_entries",
+      "trigger": "ledger_no_delete",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "financial_ledger_entries",
+      "trigger": "ledger_no_update",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "landlord_profiles",
+      "trigger": "landlord_profiles_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "notification_preferences",
+      "trigger": "notification_preferences_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "profiles",
+      "trigger": "profiles_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "properties",
+      "trigger": "properties_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "property_agent_assignments",
+      "trigger": "property_agent_assignments_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "property_ownership_transfers",
+      "trigger": "property_ownership_transfers_no_update",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "property_ownerships",
+      "trigger": "ownerships_verify_landlord_before_insert",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "retention_runs",
+      "trigger": "retention_runs_no_mutate",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "security_events",
+      "trigger": "security_events_no_mutate",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "student_profiles",
+      "trigger": "student_profiles_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "units",
+      "trigger": "units_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "user_roles",
+      "trigger": "user_roles_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "verification_cases",
+      "trigger": "sync_property_verification_status",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "verification_cases",
+      "trigger": "verification_cases_guard_status_transition",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "verification_cases",
+      "trigger": "verification_cases_set_updated_at",
+      "enabled": true,
+      "classification": "Required"
+    },
+    {
+      "table": "verification_decisions",
+      "trigger": "verification_decisions_no_mutate",
+      "enabled": true,
+      "classification": "Required"
+    }
+  ],
+  "policies": [
+    {
+      "table": "admin_action_approvals",
+      "policy": "admin_action_approvals_insert_service",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "admin_action_approvals",
+      "policy": "admin_action_approvals_select_self_or_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "admin_action_approvals",
+      "policy": "admin_action_approvals_update_service",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "admin_invitations",
+      "policy": "admin_invitations_insert_service",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "admin_invitations",
+      "policy": "admin_invitations_select_inviter_or_invitee_or_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "admin_invitations",
+      "policy": "admin_invitations_update_service",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "agent_profiles",
+      "policy": "agent_profiles_insert_own",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "agent_profiles",
+      "policy": "agent_profiles_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "agent_profiles",
+      "policy": "agent_profiles_update_own",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "audit_logs",
+      "policy": "audit_logs_select_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "bank_accounts",
+      "policy": "bank_accounts_all_service_role",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "bank_accounts",
+      "policy": "bank_accounts_delete_own",
+      "cmd": "DELETE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "bank_accounts",
+      "policy": "bank_accounts_insert_own",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "bank_accounts",
+      "policy": "bank_accounts_select_own",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "bank_accounts",
+      "policy": "bank_accounts_update_own",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "booking_cancellations",
+      "policy": "booking_cancellations_select_inherit",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "booking_checkins",
+      "policy": "booking_checkins_select_inherit",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "booking_checkouts",
+      "policy": "booking_checkouts_select_inherit",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "booking_cost_breakdowns",
+      "policy": "booking_cost_select_inherit",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "booking_financial_allocations",
+      "policy": "allocations_select_inherit",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "booking_idempotency_keys",
+      "policy": "booking_idempotency_select_own",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "booking_items",
+      "policy": "booking_items_select_inherit",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "booking_status_history",
+      "policy": "booking_history_select_inherit",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "bookings",
+      "policy": "bookings_select_own_or_manager",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "campuses",
+      "policy": "campuses_admin_write",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "campuses",
+      "policy": "campuses_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "campuses",
+      "policy": "campuses_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "cities",
+      "policy": "cities_admin_write",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "cities",
+      "policy": "cities_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "cities",
+      "policy": "cities_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "conversation_read_state",
+      "policy": "read_state_select_own",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "conversations",
+      "policy": "conversations_select_participant",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "favourites",
+      "policy": "favourites_self",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "financial_accounts",
+      "policy": "financial_accounts_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "financial_ledger_entries",
+      "policy": "ledger_select_finance_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "landlord_profiles",
+      "policy": "landlord_profiles_insert_own",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "landlord_profiles",
+      "policy": "landlord_profiles_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "landlord_profiles",
+      "policy": "landlord_profiles_update_own",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "lgas",
+      "policy": "lgas_admin_write",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "lgas",
+      "policy": "lgas_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "lgas",
+      "policy": "lgas_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "message_attachments",
+      "policy": "message_attachments_delete_sender",
+      "cmd": "DELETE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "message_attachments",
+      "policy": "message_attachments_insert_sender",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "message_attachments",
+      "policy": "message_attachments_select_participant",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "message_reports",
+      "policy": "message_reports_insert_reporter",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "message_reports",
+      "policy": "message_reports_select_reporter",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "messages",
+      "policy": "messages_select_participant",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "neighbourhoods",
+      "policy": "neighbourhoods_admin_write",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "neighbourhoods",
+      "policy": "neighbourhoods_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "neighbourhoods",
+      "policy": "neighbourhoods_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "notification_outbox",
+      "policy": "outbox_select_own",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "notification_preferences",
+      "policy": "notification_preferences_self",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "notification_templates",
+      "policy": "notification_templates_all_service_role",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "notification_templates",
+      "policy": "notification_templates_insert_admin",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "notification_templates",
+      "policy": "notification_templates_select_active",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "notification_templates",
+      "policy": "notification_templates_update_admin",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "notifications",
+      "policy": "notifications_insert_self_or_admin",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "notifications",
+      "policy": "notifications_select_self",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "notifications",
+      "policy": "notifications_update_self",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "payment_attempts",
+      "policy": "payment_attempts_select_own",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "payment_methods",
+      "policy": "payment_methods_all_service_role",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "payment_methods",
+      "policy": "payment_methods_delete_own",
+      "cmd": "DELETE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "payment_methods",
+      "policy": "payment_methods_insert_own",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "payment_methods",
+      "policy": "payment_methods_select_own",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "payment_methods",
+      "policy": "payment_methods_update_own",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "payout_requests",
+      "policy": "payout_requests_select_own",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "permissions",
+      "policy": "permissions_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "permissions",
+      "policy": "permissions_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "platform_config_definitions",
+      "policy": "config_definitions_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "platform_config_versions",
+      "policy": "config_versions_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "profiles",
+      "policy": "profiles_select_self_or_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "profiles",
+      "policy": "profiles_update_admin",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "profiles",
+      "policy": "profiles_update_own",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "properties",
+      "policy": "properties_delete_admin",
+      "cmd": "DELETE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "properties",
+      "policy": "properties_insert_landlord",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "properties",
+      "policy": "properties_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "properties",
+      "policy": "properties_select_published_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "properties",
+      "policy": "properties_update_owner_or_agent",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_agent_assignments",
+      "policy": "assignments_delete_admin",
+      "cmd": "DELETE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_agent_assignments",
+      "policy": "assignments_insert_landlord",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_agent_assignments",
+      "policy": "assignments_select_landlord_or_agent",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_agent_assignments",
+      "policy": "assignments_update_landlord",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_documents",
+      "policy": "property_documents_manage",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_documents",
+      "policy": "property_documents_select_private",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_facilities",
+      "policy": "property_facilities_manage",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_facilities",
+      "policy": "property_facilities_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_facilities",
+      "policy": "property_facilities_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_images",
+      "policy": "property_images_manage",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_images",
+      "policy": "property_images_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_images",
+      "policy": "property_images_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_ownership_transfers",
+      "policy": "property_ownership_transfers_all_service_role",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_ownership_transfers",
+      "policy": "property_ownership_transfers_select_participant_or_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_ownerships",
+      "policy": "ownerships_delete_admin",
+      "cmd": "DELETE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_ownerships",
+      "policy": "ownerships_select_owner_or_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "property_ownerships",
+      "policy": "ownerships_update_admin",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "referral_attribution_snapshots",
+      "policy": "referral_attribution_select_inherit",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "referral_codes",
+      "policy": "referral_codes_insert_self",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "referral_codes",
+      "policy": "referral_codes_select_self",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "referral_codes",
+      "policy": "referral_codes_update_admin",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "referrals",
+      "policy": "referrals_insert_admin",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "referrals",
+      "policy": "referrals_select_self",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "refunds",
+      "policy": "refunds_insert_service_role",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "refunds",
+      "policy": "refunds_select_own_or_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "retention_policies",
+      "policy": "retention_policies_insert_service",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "retention_policies",
+      "policy": "retention_policies_select_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "retention_policies",
+      "policy": "retention_policies_update_service",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "retention_runs",
+      "policy": "retention_runs_insert_service",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "retention_runs",
+      "policy": "retention_runs_select_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "review_images",
+      "policy": "review_images_delete_author",
+      "cmd": "DELETE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "review_images",
+      "policy": "review_images_insert_author",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "review_images",
+      "policy": "review_images_select_public",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "review_reports",
+      "policy": "review_reports_select_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "review_responses",
+      "policy": "review_responses_select_inherit",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "review_responses",
+      "policy": "review_responses_select_published_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "reviews",
+      "policy": "reviews_select_published_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "reviews",
+      "policy": "reviews_select_published_or_own",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "risk_flags",
+      "policy": "risk_flags_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "risk_notes",
+      "policy": "risk_notes_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "risk_status_history",
+      "policy": "risk_status_history_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "role_permissions",
+      "policy": "role_permissions_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "role_permissions",
+      "policy": "role_permissions_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "roles",
+      "policy": "roles_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "roles",
+      "policy": "roles_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "security_events",
+      "policy": "security_events_insert_service",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "security_events",
+      "policy": "security_events_select_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "states",
+      "policy": "states_admin_write",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "states",
+      "policy": "states_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "states",
+      "policy": "states_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "student_profiles",
+      "policy": "student_profiles_insert_own",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "student_profiles",
+      "policy": "student_profiles_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "student_profiles",
+      "policy": "student_profiles_update_own",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "support_tickets",
+      "policy": "support_tickets_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "ticket_assignments",
+      "policy": "ticket_assignments_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "ticket_attachments",
+      "policy": "ticket_attachments_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "ticket_messages",
+      "policy": "ticket_messages_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "ticket_status_history",
+      "policy": "ticket_status_history_select",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "unit_facilities",
+      "policy": "unit_facilities_manage",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "unit_facilities",
+      "policy": "unit_facilities_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "unit_facilities",
+      "policy": "unit_facilities_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "unit_images",
+      "policy": "unit_images_manage",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "unit_images",
+      "policy": "unit_images_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "unit_images",
+      "policy": "unit_images_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "units",
+      "policy": "units_delete_admin",
+      "cmd": "DELETE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "units",
+      "policy": "units_insert_owner_or_agent",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "units",
+      "policy": "units_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "units",
+      "policy": "units_select_published_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "units",
+      "policy": "units_update_owner_or_agent",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "universities",
+      "policy": "universities_admin_write",
+      "cmd": "ALL",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "universities",
+      "policy": "universities_select_anon",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "universities",
+      "policy": "universities_select_auth",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "user_permissions",
+      "policy": "user_permissions_select_own_or_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "user_roles",
+      "policy": "user_roles_select_own_or_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "user_status_history",
+      "policy": "user_status_history_admin_insert",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "user_status_history",
+      "policy": "user_status_history_insert_service",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "user_status_history",
+      "policy": "user_status_history_select_own_or_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "user_status_history",
+      "policy": "user_status_history_select_service",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "verification_cases",
+      "policy": "verification_cases_insert_self",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "verification_cases",
+      "policy": "verification_cases_select_self_or_officer",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "verification_cases",
+      "policy": "verification_cases_update_officer",
+      "cmd": "UPDATE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "verification_decisions",
+      "policy": "verification_decisions_insert_officer",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "verification_decisions",
+      "policy": "verification_decisions_select_officer",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "verification_documents",
+      "policy": "verification_documents_delete_admin",
+      "cmd": "DELETE",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "verification_documents",
+      "policy": "verification_documents_insert_self",
+      "cmd": "INSERT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "verification_documents",
+      "policy": "verification_documents_select_private",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    },
+    {
+      "table": "webhook_events",
+      "policy": "webhook_events_select_admin",
+      "cmd": "SELECT",
+      "permissive": "PERMISSIVE",
+      "classification": "Required"
+    }
+  ],
+  "other": {
+    "views": [
+      "v_duplicate_provider_refs",
+      "v_financial_reconciliation_summary",
+      "v_refunds_exceeding_captured",
+      "v_unbalanced_journals"
+    ],
+    "enums": [
+      "account_status",
+      "account_type",
+      "admin_action_category",
+      "admin_approval_decision",
+      "admin_invitation_status",
+      "assignment_scope",
+      "assignment_status",
+      "audit_event_type",
+      "audit_severity",
+      "booking_status",
+      "booking_status_source",
+      "cancellation_actor_type",
+      "config_category",
+      "config_status",
+      "config_value_type",
+      "conversation_type",
+      "ledger_entry_type",
+      "media_deletion_status",
+      "media_type",
+      "message_status",
+      "outbox_status",
+      "payment_status",
+      "payout_party_type",
+      "payout_status",
+      "property_document_type",
+      "property_status",
+      "property_type",
+      "reconciliation_status",
+      "referral_attribution_source",
+      "referral_status",
+      "rental_period",
+      "retention_action",
+      "retention_run_mode",
+      "retention_run_status",
+      "review_report_status",
+      "review_status",
+      "risk_flag_category",
+      "risk_flag_status",
+      "risk_note_visibility",
+      "risk_severity",
+      "role_assignment_status",
+      "security_event_category",
+      "security_event_outcome",
+      "ticket_category",
+      "ticket_message_visibility",
+      "ticket_priority",
+      "ticket_status",
+      "unit_status",
+      "unit_type",
+      "university_type",
+      "verification_decision",
+      "verification_entity_type",
+      "verification_evidence_type",
+      "verification_status"
+    ],
+    "sequences": [
+      "booking_reference_seq",
+      "payment_reference_seq"
+    ],
+    "extensions": [
+      "btree_gist",
+      "citext",
+      "pg_stat_statements",
+      "pgcrypto",
+      "plpgsql",
+      "supabase_vault",
+      "uuid-ossp"
+    ]
+  }
+}

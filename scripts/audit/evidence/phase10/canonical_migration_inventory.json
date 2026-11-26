@@ -1,0 +1,2185 @@
+[
+  {
+    "version": "0000",
+    "filename": "0000_reset_baseline.sql",
+    "purpose": "Reset Baseline",
+    "classification": "schema",
+    "dependencies": [
+      "baseline",
+      "conflict",
+      "migrations",
+      "schema",
+      "schema_migrations",
+      "values"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0001",
+    "filename": "0001_identity_and_roles.sql",
+    "purpose": "Identity, Roles & Permissions Foundation",
+    "classification": "schema",
+    "dependencies": [
+      "auth",
+      "capability",
+      "enum",
+      "identity",
+      "key",
+      "permissions",
+      "principles",
+      "profiles"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0002",
+    "filename": "0002_role_profiles.sql",
+    "purpose": "Role-Specific Profiles",
+    "classification": "schema",
+    "dependencies": [
+      "0003",
+      "agent_profiles",
+      "enum",
+      "landlord_profiles",
+      "profiles",
+      "set_updated_at",
+      "student_profiles",
+      "verification_status"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0003",
+    "filename": "0003_locations_and_universities.sql",
+    "purpose": "University & Location Directory",
+    "classification": "schema",
+    "dependencies": [
+      "campuses",
+      "cities",
+      "enum",
+      "key",
+      "lgas",
+      "neighbourhoods",
+      "state",
+      "states"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0004",
+    "filename": "0004_properties_and_units.sql",
+    "purpose": "Properties, Ownership, Units & Media",
+    "classification": "schema",
+    "dependencies": [
+      "a",
+      "authorization",
+      "booking",
+      "check",
+      "cities",
+      "enum",
+      "fees",
+      "key"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0005",
+    "filename": "0005_agent_assignments.sql",
+    "purpose": "Landlord-Approved Agent Assignments",
+    "classification": "schema",
+    "dependencies": [
+      "check",
+      "enum",
+      "functions",
+      "per",
+      "profiles",
+      "properties",
+      "property_agent_assignments",
+      "role"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0006",
+    "filename": "0006_verification_records.sql",
+    "purpose": "Verification Records & Document Metadata",
+    "classification": "schema",
+    "dependencies": [
+      "check",
+      "enum",
+      "profiles",
+      "properties",
+      "set_updated_at",
+      "verification_cases",
+      "verification_decisions",
+      "verification_documents"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0007",
+    "filename": "0007_favourites.sql",
+    "purpose": "Favourites",
+    "classification": "schema",
+    "dependencies": [
+      "favourite",
+      "favourites",
+      "profiles",
+      "properties",
+      "rls",
+      "same",
+      "unique",
+      "units"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0008",
+    "filename": "0008_referrals.sql",
+    "purpose": "Referral Capability",
+    "classification": "schema",
+    "dependencies": [
+      "check",
+      "enum",
+      "profiles",
+      "referral_codes",
+      "referrals",
+      "unique",
+      "user"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0009",
+    "filename": "0009_audit_and_notifications.sql",
+    "purpose": "Audit Logging & Notification Foundation",
+    "classification": "schema",
+    "dependencies": [
+      "audit_logs",
+      "delivery",
+      "enum",
+      "for",
+      "logging",
+      "notification_preferences",
+      "notifications",
+      "prevent_delete"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0010",
+    "filename": "0010_seed_roles_permissions.sql",
+    "purpose": "Seed Roles & Permission Catalogue",
+    "classification": "schema+data",
+    "dependencies": [
+      "admin",
+      "agent",
+      "api",
+      "conflict",
+      "finance",
+      "governance",
+      "idempotent",
+      "landlord"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0011",
+    "filename": "0011_profile_provisioning.sql",
+    "purpose": "Profile Provisioning",
+    "classification": "schema+data",
+    "dependencies": [
+      "account_status",
+      "conflict",
+      "definer",
+      "fields",
+      "handle_auth_user_change",
+      "nullif",
+      "profiles",
+      "row"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0012",
+    "filename": "0012_authorization_helpers.sql",
+    "purpose": "Centralized Authorization Helpers",
+    "classification": "schema",
+    "dependencies": [
+      "active",
+      "assignment",
+      "authenticated",
+      "can_manage_property",
+      "definer",
+      "deny",
+      "granted",
+      "has_active_assignment"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0013a",
+    "filename": "0013a_identity_catalogue_rls.sql",
+    "purpose": "Identity & Catalogue RLS",
+    "classification": "schema",
+    "dependencies": [
+      "active",
+      "check",
+      "has_permission",
+      "only",
+      "profiles",
+      "rls",
+      "role_permissions",
+      "self_profile_id"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0013b",
+    "filename": "0013b_location_property_rls.sql",
+    "purpose": "Location & Property RLS",
+    "classification": "schema",
+    "dependencies": [
+      "can_manage_property",
+      "check",
+      "directory",
+      "facilities",
+      "has_active_assignment",
+      "has_permission",
+      "images",
+      "model"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0013c",
+    "filename": "0013c_assignment_verification_audit_rls.sql",
+    "purpose": "Assignment, Verification, Referrals, Audit, Notifications RLS",
+    "classification": "schema",
+    "dependencies": [
+      "check",
+      "enable",
+      "favourites",
+      "for",
+      "has_permission",
+      "logs",
+      "owns_property",
+      "preferences"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0014",
+    "filename": "0014_grants.sql",
+    "purpose": "Least-Privilege Grants & Function Restrictions",
+    "classification": "schema",
+    "dependencies": [
+      "all",
+      "can_manage_property",
+      "everything",
+      "format",
+      "functions",
+      "handle_auth_user_change",
+      "has_active_assignment",
+      "has_permission"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0015",
+    "filename": "0015_revoke_anon_function_execute.sql",
+    "purpose": "Revoke anon EXECUTE on SECURITY DEFINER helpers",
+    "classification": "schema",
+    "dependencies": [
+      "access",
+      "can_manage_property",
+      "execute",
+      "h1",
+      "handle_auth_user_change",
+      "has_active_assignment",
+      "has_permission",
+      "has_role"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0016",
+    "filename": "0016_audit_logs_trustworthy.sql",
+    "purpose": "Trustworthy audit logging (fixes M1)",
+    "classification": "schema",
+    "dependencies": [
+      "actions",
+      "actor_user_id",
+      "check",
+      "events",
+      "id",
+      "key",
+      "logging",
+      "self_profile_id"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0017",
+    "filename": "0017_least_privilege_delete.sql",
+    "purpose": "Least-privilege DELETE grants (fixes M2)",
+    "classification": "schema",
+    "dependencies": [
+      "authenticated",
+      "favourites",
+      "grants",
+      "notification_preferences",
+      "policies",
+      "reviewed",
+      "rows",
+      "service_role"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0018",
+    "filename": "0018_storage_policies.sql",
+    "purpose": "Storage policy remediation (fixes M3/M4/M5)",
+    "classification": "schema",
+    "dependencies": [
+      "attachments",
+      "buckets",
+      "check",
+      "evidence",
+      "has_permission",
+      "images",
+      "officers",
+      "photos"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0019",
+    "filename": "0019_trusted_audit_events.sql",
+    "purpose": "Trusted Audit Event Writer (resolves M1)",
+    "classification": "schema+data",
+    "dependencies": [
+      "actor",
+      "audit_logs",
+      "authenticated",
+      "caller",
+      "callers",
+      "enum",
+      "events",
+      "function"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0020",
+    "filename": "0020_favourites_uniqueness.sql",
+    "purpose": "Favourites uniqueness race condition fix",
+    "classification": "other",
+    "dependencies": [
+      "duplicates",
+      "favourites",
+      "from",
+      "in",
+      "unique",
+      "uniqueness"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0021",
+    "filename": "0021_fix_has_permission_auth_uid.sql",
+    "purpose": "Fix has_permission/is_account_active auth.uid() resolution",
+    "classification": "schema",
+    "dependencies": [
+      "can_manage_property",
+      "has_active_assignment",
+      "has_permission",
+      "has_role",
+      "id",
+      "is_account_active",
+      "is_verified",
+      "owns_property"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0022",
+    "filename": "0022_block_direct_ownership_insert.sql",
+    "purpose": "Block direct client ownership INSERT (security fix)",
+    "classification": "schema",
+    "dependencies": [
+      "authenticated",
+      "client",
+      "has_permission",
+      "property",
+      "strengthening"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0023",
+    "filename": "0023_fix_rls_self_profile_id.sql",
+    "purpose": "Auto-generated: replace has_permission(auth.uid() with has_permission(public.self_profile_id()",
+    "classification": "schema",
+    "dependencies": [
+      "agent_profiles_select",
+      "assignments_delete_admin",
+      "assignments_insert_landlord",
+      "assignments_select_landlord_or_agent",
+      "audit_logs_select_admin",
+      "campuses_admin_write",
+      "can_manage_property",
+      "check"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0024",
+    "filename": "0024_transactional_property_creation.sql",
+    "purpose": "Transactional property + ownership creation RPC",
+    "classification": "schema+data",
+    "dependencies": [
+      "audit_logs",
+      "create_property_with_ownership",
+      "creation",
+      "definer",
+      "has_permission",
+      "is_account_active",
+      "ownership",
+      "properties"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0025",
+    "filename": "0025_cloudinary_image_columns.sql",
+    "purpose": "Cloudinary image metadata columns",
+    "classification": "schema",
+    "dependencies": [
+      "check",
+      "compatibility",
+      "lookups",
+      "profiles",
+      "property_images",
+      "unit_images"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0026",
+    "filename": "0026_restore_image_delete_grant.sql",
+    "purpose": "Restore DELETE on image tables for authenticated",
+    "classification": "schema",
+    "dependencies": [
+      "0017",
+      "can_manage_property",
+      "self_profile_id"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0027",
+    "filename": "0027_reliable_image_deletion.sql",
+    "purpose": "Reliable image deletion (pending deletion state)",
+    "classification": "schema",
+    "dependencies": [
+      "deletion",
+      "deletions",
+      "enum",
+      "property_images",
+      "reconcile_pending_image_deletions",
+      "reconciled",
+      "unit_images"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0028",
+    "filename": "0028_admin_role_management.sql",
+    "purpose": "Admin Role & Permission Management (Phase 5.6)",
+    "classification": "schema+data",
+    "dependencies": [
+      "access",
+      "assign_role",
+      "assign_root",
+      "audit_logs",
+      "authenticated",
+      "btrim",
+      "check",
+      "fields"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0029",
+    "filename": "0029_fix_assign_revoke_auth_order.sql",
+    "purpose": "Fix assign_role / revoke_role authorization order",
+    "classification": "schema+data",
+    "dependencies": [
+      "assign",
+      "assign_role",
+      "assign_root",
+      "audit_logs",
+      "authorization",
+      "btrim",
+      "check",
+      "has_permission"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0030",
+    "filename": "0030_phase57_slugs_and_lastroot_concurrency.sql",
+    "purpose": "Phase 5.7 public-discovery infrastructure",
+    "classification": "schema+data",
+    "dependencies": [
+      "allowed",
+      "audit_logs",
+      "btrim",
+      "fix",
+      "has_permission",
+      "is_account_active",
+      "isolation",
+      "jsonb_build_object"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0031",
+    "filename": "0031_booking_engine_schema.sql",
+    "purpose": "Booking Engine schema (Phase 6)",
+    "classification": "schema+data",
+    "dependencies": [
+      "all",
+      "booking",
+      "booking_cancellations",
+      "booking_checkins",
+      "booking_checkouts",
+      "booking_cost_breakdowns",
+      "booking_documents",
+      "booking_idempotency_keys"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0032",
+    "filename": "0032_booking_engine_rpcs.sql",
+    "purpose": "Booking engine SECURITY DEFINER RPCs (Phase 6)",
+    "classification": "schema+data",
+    "dependencies": [
+      "audit_logs",
+      "authenticated",
+      "bookable",
+      "booking_cancellations",
+      "booking_checkins",
+      "booking_checkouts",
+      "booking_cost_breakdowns",
+      "booking_idempotency_keys"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0033",
+    "filename": "0033_allow_history_cascade_delete.sql",
+    "purpose": "Allow booking_status_history DELETE via FK cascade",
+    "classification": "schema",
+    "dependencies": [
+      "deleted",
+      "service_role"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0034",
+    "filename": "0034_phase7_preflight_booking_confidentiality.sql",
+    "purpose": "Phase 7 preflight \u2014 fix booking confidentiality",
+    "classification": "schema",
+    "dependencies": [
+      "anon",
+      "listings",
+      "on",
+      "only",
+      "privileges",
+      "records",
+      "tables"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0035",
+    "filename": "0035_payment_integration.sql",
+    "purpose": "Payment integration schema + RPCs (Phase 7)",
+    "classification": "schema+data",
+    "dependencies": [
+      "access",
+      "attempt",
+      "audit_logs",
+      "available",
+      "booking_status_history",
+      "bookings",
+      "check",
+      "create_payment_attempt"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0036",
+    "filename": "0036_financial_ledger.sql",
+    "purpose": "Financial Ledger, Allocation, Payout Controls (Phase 8)",
+    "classification": "schema+data",
+    "dependencies": [
+      "adjustment_account",
+      "booking_financial_allocations",
+      "bookings",
+      "caution_fee_liability",
+      "check",
+      "cleanup",
+      "conflict",
+      "controls"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0037",
+    "filename": "0037_financial_rpcs.sql",
+    "purpose": "Financial RPCs (Phase 8)",
+    "classification": "schema+data",
+    "dependencies": [
+      "allocate_booking_finances",
+      "amount",
+      "approve_payout_request",
+      "audit_logs",
+      "balance",
+      "booking_financial_allocations",
+      "btrim",
+      "callers"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0038",
+    "filename": "0038_fix_allocation_uuid.sql",
+    "purpose": "Fix allocate_booking_finances to use gen_random_uuid",
+    "classification": "schema+data",
+    "dependencies": [
+      "allocate_booking_finances",
+      "amount",
+      "audit_logs",
+      "booking_financial_allocations",
+      "confirmed",
+      "fee",
+      "financial_ledger_entries",
+      "from"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0039",
+    "filename": "0039_phase81_integrity_closure.sql",
+    "purpose": "Phase 8.1 financial integrity closure",
+    "classification": "schema+data",
+    "dependencies": [
+      "allocate_booking_finances",
+      "amount",
+      "audit_logs",
+      "booking_financial_allocations",
+      "confirmed",
+      "content",
+      "enum",
+      "fee"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0040",
+    "filename": "0040_phase82_remediation.sql",
+    "purpose": "Phase 8.2 financial integrity remediation",
+    "classification": "schema+data",
+    "dependencies": [
+      "allocate_booking_finances",
+      "amount",
+      "as",
+      "audit_logs",
+      "balance",
+      "booking_financial_allocations",
+      "check",
+      "claim_outbox_events"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0041",
+    "filename": "0041_fix_claim_outbox_ambiguous.sql",
+    "purpose": "Fix claim_outbox_events (replace 0041)",
+    "classification": "schema",
+    "dependencies": [
+      "as",
+      "claim_outbox_events",
+      "in",
+      "returning",
+      "table",
+      "target"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0042",
+    "filename": "0042_fix_claim_outbox_retry.sql",
+    "purpose": "Fix claim_outbox_events ambiguous columns (retry)",
+    "classification": "schema",
+    "dependencies": [
+      "as",
+      "claim_outbox_events",
+      "columns",
+      "in",
+      "names",
+      "table"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0043",
+    "filename": "0043_fix_claim_outbox_v3.sql",
+    "purpose": "Fix claim_outbox_events using SELECT+UPDATE pattern",
+    "classification": "schema",
+    "dependencies": [
+      "any",
+      "array_agg",
+      "array_length",
+      "claim_outbox_events",
+      "events",
+      "from",
+      "table"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0044",
+    "filename": "0044_fix_claim_outbox_v4.sql",
+    "purpose": "Fix claim_outbox_events using explicit RETURN NEXT",
+    "classification": "schema",
+    "dependencies": [
+      "any",
+      "array_agg",
+      "array_length",
+      "claim_outbox_events",
+      "from",
+      "table"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0045",
+    "filename": "0045_fix_claim_outbox_v5.sql",
+    "purpose": "Superseded by 0046 (no-op)",
+    "classification": "other",
+    "dependencies": [
+      "0046"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0046",
+    "filename": "0046_fix_claim_outbox_drop_recreate.sql",
+    "purpose": "Drop + recreate claim_outbox_events with new return type",
+    "classification": "schema",
+    "dependencies": [
+      "any",
+      "array_agg",
+      "array_length",
+      "claim_outbox_events",
+      "from",
+      "table"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0047",
+    "filename": "0047_phase83_corrected_finding_fee.sql",
+    "purpose": "Phase 8.3 corrected finding-fee business logic",
+    "classification": "schema+data",
+    "dependencies": [
+      "0",
+      "2100",
+      "2a",
+      "2c",
+      "4000",
+      "9000",
+      "account",
+      "allocate_booking_finances"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0048",
+    "filename": "0048_fix_allocation_total.sql",
+    "purpose": "Fix allocation total for waived finding fee",
+    "classification": "schema+data",
+    "dependencies": [
+      "allocate_booking_finances",
+      "allocation_total_check",
+      "amount",
+      "audit_logs",
+      "booking_financial_allocations",
+      "caution",
+      "confirmed",
+      "fee"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0049",
+    "filename": "0049_phase84_fee_waiver_at_source.sql",
+    "purpose": "Phase 8.4 \u2014 finding fee waived at SOURCE",
+    "classification": "schema+data",
+    "dependencies": [
+      "allocate_booking_finances",
+      "amount",
+      "audit_logs",
+      "bookable",
+      "booking_cost_breakdowns",
+      "booking_financial_allocations",
+      "booking_idempotency_keys",
+      "booking_items"
+    ],
+    "fresh_install_status": "DEFECTIVE",
+    "defects": [
+      "missing-semicolon-after-$function$"
+    ],
+    "rollback": "missing"
+  },
+  {
+    "version": "0050",
+    "filename": "0050_phase9_messaging_reviews.sql",
+    "purpose": "Phase 9 Messaging, Reviews & Notification Worker",
+    "classification": "schema+data",
+    "dependencies": [
+      "audit_logs",
+      "bookings",
+      "btrim",
+      "check",
+      "conflict",
+      "conversation_read_state",
+      "conversations",
+      "create_conversation"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0051",
+    "filename": "0051_fix_anon_reviews.sql",
+    "purpose": "Fix anon access to published reviews + notification delivery",
+    "classification": "schema",
+    "dependencies": [
+      "reviews",
+      "using"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0052",
+    "filename": "0052_phase91_backend_remediation.sql",
+    "purpose": "Phase 9.1 backend remediation",
+    "classification": "schema+data",
+    "dependencies": [
+      "agent",
+      "audit",
+      "audit_logs",
+      "authorization",
+      "btrim",
+      "content",
+      "cycle",
+      "decision"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0053",
+    "filename": "0053_phase91_audit_log_fix.sql",
+    "purpose": "Phase 9.1 RPC audit-log column fix",
+    "classification": "schema+data",
+    "dependencies": [
+      "audit_logs",
+      "btrim",
+      "decision",
+      "enum",
+      "has_permission",
+      "in",
+      "is_account_active",
+      "jsonb_build_object"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0054",
+    "filename": "0054_phase11_support_operations.sql",
+    "purpose": "Phase 11 Support & Operations domain",
+    "classification": "schema+data",
+    "dependencies": [
+      "add_ticket_message",
+      "agent",
+      "all",
+      "assign_ticket",
+      "audit",
+      "audit_logs",
+      "bookings",
+      "btrim"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0055",
+    "filename": "0055_phase11_security_fix.sql",
+    "purpose": "Phase 11 security fix \u2014 permission scoping",
+    "classification": "schema",
+    "dependencies": [
+      "1",
+      "2",
+      "3",
+      "has_permission",
+      "in",
+      "notes",
+      "participants",
+      "permission"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0056",
+    "filename": "0056_phase11_severity_cast_fix.sql",
+    "purpose": "Phase 11 fix \u2014 severity cast in change_ticket_status",
+    "classification": "schema+data",
+    "dependencies": [
+      "audit_logs",
+      "btrim",
+      "change_ticket_status",
+      "has_permission",
+      "in",
+      "is_account_active",
+      "jsonb_build_object",
+      "length"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0057",
+    "filename": "0057_phase12_risk_administration.sql",
+    "purpose": "Phase 12 Risk Administration domain",
+    "classification": "schema+data",
+    "dependencies": [
+      "add_risk_note",
+      "audit",
+      "audit_logs",
+      "btrim",
+      "change_risk_flag_status",
+      "check",
+      "create_risk_flag",
+      "dismissed"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0058",
+    "filename": "0058_phase12_severity_cast_fix.sql",
+    "purpose": "Phase 12 fix \u2014 severity cast in risk RPCs",
+    "classification": "schema+data",
+    "dependencies": [
+      "audit_logs",
+      "btrim",
+      "change_risk_flag_status",
+      "create_risk_flag",
+      "from",
+      "has_permission",
+      "in",
+      "is_account_active"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0059",
+    "filename": "0059_phase13_platform_config.sql",
+    "purpose": "Phase 13 Platform Configuration Management",
+    "classification": "schema+data",
+    "dependencies": [
+      "activate_scheduled_config",
+      "activated",
+      "approve",
+      "approve_config_version",
+      "approver",
+      "audit_logs",
+      "btrim",
+      "change"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0060",
+    "filename": "0060_technical_debt_closure.sql",
+    "purpose": "Technical debt closure (TD-01..TD-20)",
+    "classification": "schema+data",
+    "dependencies": [
+      "approve_verification_case_atomic",
+      "audit_logs",
+      "calculate_booking_cost",
+      "changes",
+      "closure",
+      "conversations",
+      "create_agent_conversation",
+      "edit_review"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0061",
+    "filename": "0061_phase1_identity_authz_repairs.sql",
+    "purpose": "Phase 1 Identity & Authorization Repairs",
+    "classification": "schema+data",
+    "dependencies": [
+      "approval",
+      "approve_verification_case_atomic",
+      "assign_default_role_on_user_created",
+      "authenticated",
+      "confirmation",
+      "confirmed",
+      "conflict",
+      "createuser"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0062",
+    "filename": "0062_phase2_avatars_bucket.sql",
+    "purpose": "Phase 2 Avatars Storage Bucket",
+    "classification": "schema+config",
+    "dependencies": [
+      "attachments",
+      "avatar",
+      "bucket",
+      "buckets",
+      "check",
+      "conflict",
+      "evidence",
+      "foldername"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0063",
+    "filename": "0063_phase1_hotfix_phone_confirmed_at.sql",
+    "purpose": "Phase 1 Hotfix \u2014 handle_auth_user_change UPDATE branch",
+    "classification": "data",
+    "dependencies": [
+      "conflict",
+      "handle_auth_user_change",
+      "logic",
+      "nullif",
+      "profiles",
+      "typo",
+      "updated",
+      "values"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0064",
+    "filename": "0064_fix_get_booking_pricing_ambiguous_column.sql",
+    "purpose": "Fix ambiguous column reference in get_booking_pricing",
+    "classification": "schema",
+    "dependencies": [
+      "because",
+      "before",
+      "eligibility",
+      "get_booking_pricing",
+      "in",
+      "property",
+      "rpc",
+      "table"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0065",
+    "filename": "0065_phase8_security_hardening.sql",
+    "purpose": "Phase 8 Security Hardening",
+    "classification": "schema",
+    "dependencies": [
+      "api",
+      "authenticated",
+      "cron",
+      "documentation",
+      "expire_hold",
+      "scan_risk_indicators",
+      "service_role"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0066",
+    "filename": "0066_revoke_admin_rpc_exec_from_authenticated.sql",
+    "purpose": "Revoke EXECUTE from authenticated on admin RPCs",
+    "classification": "schema",
+    "dependencies": [
+      "activate_scheduled_config",
+      "add_risk_note",
+      "approve_config_version",
+      "approve_payout_request",
+      "assign_role",
+      "assign_ticket",
+      "cancel_payout_request",
+      "change_risk_flag_status"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0067",
+    "filename": "0067_fix_status_history_changed_by_nullable.sql",
+    "purpose": "Fix booking_status_history changed_by NOT NULL",
+    "classification": "schema",
+    "dependencies": [
+      "transitions"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0068",
+    "filename": "0068_phase3_schema_gaps.sql",
+    "purpose": "Phase 3 Schema Gaps",
+    "classification": "schema",
+    "dependencies": [
+      "birth",
+      "properties",
+      "published",
+      "rejected",
+      "student_profiles"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0069",
+    "filename": "0069_message_reports.sql",
+    "purpose": "Message reports table",
+    "classification": "schema",
+    "dependencies": [
+      "check",
+      "everything",
+      "in",
+      "length",
+      "message_reports",
+      "messages",
+      "profiles",
+      "queue"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0070",
+    "filename": "0070_review_images_message_attachments.sql",
+    "purpose": "Review images + message attachments",
+    "classification": "schema+config",
+    "dependencies": [
+      "attachments",
+      "buckets",
+      "check",
+      "conflict",
+      "foldername",
+      "images",
+      "message_attachments",
+      "messages"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0071",
+    "filename": "0071_phase14_critical_schema_rls_fixes.sql",
+    "purpose": "Phase 14 critical schema + RLS fixes",
+    "classification": "schema+config+data",
+    "dependencies": [
+      "anon",
+      "bookings",
+      "buckets",
+      "calculate_booking_cost",
+      "check",
+      "columns",
+      "conflict",
+      "has_permission"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0072",
+    "filename": "0072_phase2_mfa_refund_rpc_agent_scope.sql",
+    "purpose": "Phase 2 \u2014 MFA, refund maker-checker RPCs,",
+    "classification": "schema+data",
+    "dependencies": [
+      "0029",
+      "agents",
+      "approve_refund_request",
+      "assign_role",
+      "audit_logs",
+      "auth_user_id",
+      "authorization",
+      "btrim"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0073",
+    "filename": "0073_phase3_permission_catalogue_completion.sql",
+    "purpose": "Phase 3 \u2014 Permission catalogue completion",
+    "classification": "data",
+    "dependencies": [
+      "admin",
+      "agent",
+      "conflict",
+      "has",
+      "has_permission",
+      "idempotent",
+      "in",
+      "landlord"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0074",
+    "filename": "0074_phase6_verification_enforcement_audit_completeness.sql",
+    "purpose": "Phase 6 \u2014 Verification status enforcement +",
+    "classification": "schema+data",
+    "dependencies": [
+      "0040",
+      "approve_payout_request",
+      "approve_refund_request",
+      "audit_logs",
+      "balance",
+      "btrim",
+      "changed",
+      "check_landlord_verified_for_ownership"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0075",
+    "filename": "0075_phase8_service_worker_role.sql",
+    "purpose": "Phase 8 \u2014 service_worker role + background",
+    "classification": "schema+data",
+    "dependencies": [
+      "conflict",
+      "events",
+      "functions",
+      "has_role",
+      "model",
+      "permissions",
+      "role",
+      "role_permissions"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0076",
+    "filename": "0076_phase9_remaining_spec_tables.sql",
+    "purpose": "Phase 9 \u2014 Remaining spec tables with business",
+    "classification": "schema+data",
+    "dependencies": [
+      "access",
+      "bank_accounts",
+      "channel",
+      "check",
+      "code",
+      "conflict",
+      "details",
+      "has_permission"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0077",
+    "filename": "0077_audit_log_user_agent_correlation_id.sql",
+    "purpose": "Audit log user_agent + correlation_id",
+    "classification": "schema+data",
+    "dependencies": [
+      "approve_payout_request",
+      "approve_refund_request",
+      "assign_role",
+      "audit_logs",
+      "btrim",
+      "columns",
+      "correlation_id",
+      "gap"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0078",
+    "filename": "0078_fix_payment_rpc_bugs.sql",
+    "purpose": "0078_fix_payment_rpc_bugs.sql",
+    "classification": "schema+data",
+    "dependencies": [
+      "5",
+      "7",
+      "attempt",
+      "audit_logs",
+      "available",
+      "booking_status_history",
+      "create_payment_attempt",
+      "email"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0079",
+    "filename": "0079_verification_submit_for_review.sql",
+    "purpose": "============================================================================",
+    "classification": "schema+data",
+    "dependencies": [
+      "audit_logs",
+      "drafts",
+      "run",
+      "self_profile_id",
+      "state",
+      "submit_verification_case",
+      "users",
+      "values"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "0080",
+    "filename": "0080_refunds_immutability_and_auth_helpers.sql",
+    "purpose": "Refunds immutability + authorization helpers",
+    "classification": "schema",
+    "dependencies": [
+      "can_access_booking",
+      "can_access_conversation",
+      "conversation",
+      "exist",
+      "has_active_assignment",
+      "has_permission",
+      "inserted",
+      "only"
+    ],
+    "fresh_install_status": "DEFECTIVE",
+    "defects": [
+      "truncated-file"
+    ],
+    "rollback": "missing"
+  },
+  {
+    "version": "0081",
+    "filename": "0081_admin_action_approvals.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "admin_action_approvals",
+      "admin_action_approvals_no_mutate_decided",
+      "btrim",
+      "bypassed",
+      "check",
+      "checker",
+      "correlation",
+      "decided"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0082",
+    "filename": "0082_admin_invitations.sql",
+    "purpose": "============================================================================",
+    "classification": "schema+data",
+    "dependencies": [
+      "accept_admin_invitation",
+      "actor",
+      "admin_invitations",
+      "assign",
+      "assign_role",
+      "audit_logs",
+      "btrim",
+      "check"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0083",
+    "filename": "0083_user_permissions_hardening.sql",
+    "purpose": "============================================================================",
+    "classification": "schema+data",
+    "dependencies": [
+      "audit_logs",
+      "btrim",
+      "check",
+      "constraint",
+      "forbidden",
+      "granted",
+      "has_permission",
+      "is_account_active"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0084",
+    "filename": "0084_property_constraints.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "active",
+      "in",
+      "property_agent_assignments",
+      "property_ownerships",
+      "same",
+      "state",
+      "unique"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0085",
+    "filename": "0085_rls_and_grants.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "0082",
+      "accept_admin_invitation",
+      "access",
+      "all",
+      "approver",
+      "check",
+      "enabled",
+      "has_permission"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0086",
+    "filename": "0086_revoke_anon_function_execute.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "5",
+      "accept_admin_invitation",
+      "admin_action_approvals_no_mutate_decided",
+      "approve_refund_request",
+      "assign_default_role_on_user_created",
+      "calculate_booking_cost",
+      "can_access_booking",
+      "can_access_conversation"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0087",
+    "filename": "0087_revoke_destructive_privs.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "4",
+      "code",
+      "format",
+      "from",
+      "hardening",
+      "in",
+      "on",
+      "only"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0088",
+    "filename": "0088_force_rls_selective.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "3",
+      "admin_invitations",
+      "audit_logs",
+      "booking_status_history",
+      "check",
+      "decision",
+      "details",
+      "inserts"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0089",
+    "filename": "0089_storage_bucket_hardening.sql",
+    "purpose": "============================================================================",
+    "classification": "other",
+    "dependencies": [
+      "8",
+      "attachment",
+      "buckets",
+      "mb",
+      "state",
+      "supabase_storage_admin"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0090",
+    "filename": "0090_fix_get_user_balance.sql",
+    "purpose": "============================================================================",
+    "classification": "other",
+    "dependencies": [
+      "3",
+      "5",
+      "body",
+      "get_user_balance",
+      "hardening",
+      "has_permission",
+      "in",
+      "owns_property"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0091",
+    "filename": "0091_install_btree_gist_resolve_overlap.sql",
+    "purpose": "============================================================================",
+    "classification": "schema+data",
+    "dependencies": [
+      "4",
+      "9",
+      "actor",
+      "audit_logs",
+      "booking",
+      "booking_cancellations",
+      "booking_items",
+      "booking_status_history"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0092",
+    "filename": "0092_booking_items_gist_exclusion.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "4",
+      "9",
+      "additive",
+      "booking",
+      "booking_items",
+      "booking_items_no_overlap_active",
+      "constraint",
+      "database"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0093",
+    "filename": "0093_property_ownership_transfer.sql",
+    "purpose": "============================================================================",
+    "classification": "schema+data",
+    "dependencies": [
+      "4",
+      "actor",
+      "additive",
+      "audit_logs",
+      "check",
+      "has_permission",
+      "has_role",
+      "id"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0094",
+    "filename": "0094_update_create_booking_add_batch_expiry.sql",
+    "purpose": "============================================================================",
+    "classification": "schema+data",
+    "dependencies": [
+      "4",
+      "7",
+      "8",
+      "audit_logs",
+      "behaviour",
+      "bookable",
+      "booking_cost_breakdowns",
+      "booking_idempotency_keys"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0095",
+    "filename": "0095_units_inventory_hardening.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "4",
+      "5",
+      "additive",
+      "bookings",
+      "check",
+      "column",
+      "created_at",
+      "duplicates"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0096",
+    "filename": "0096_expired_hold_release_in_create_booking.sql",
+    "purpose": "============================================================================",
+    "classification": "schema+data",
+    "dependencies": [
+      "1",
+      "2",
+      "audit_logs",
+      "bookable",
+      "booking",
+      "booking_cost_breakdowns",
+      "booking_idempotency_keys",
+      "booking_items"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0097",
+    "filename": "0097_system_actor_cancellation.sql",
+    "purpose": "============================================================================",
+    "classification": "schema+data",
+    "dependencies": [
+      "1",
+      "4",
+      "actions",
+      "audit_logs",
+      "backfilling",
+      "booking_cancellations",
+      "booking_status_history",
+      "bookings"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0098",
+    "filename": "0098_fix_create_booking_cost_breakdowns_columns.sql",
+    "purpose": "============================================================================",
+    "classification": "schema+data",
+    "dependencies": [
+      "1",
+      "audit_logs",
+      "bookable",
+      "booking_cost_breakdowns",
+      "booking_idempotency_keys",
+      "booking_items",
+      "booking_status_history",
+      "bookings"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0099",
+    "filename": "0099_currency_completeness.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "5",
+      "9",
+      "additive",
+      "check",
+      "column",
+      "credit_kobo",
+      "ngn",
+      "payout_requests"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0100",
+    "filename": "0100_duplicate_prevention.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "1",
+      "12",
+      "2",
+      "5",
+      "are",
+      "as",
+      "financial_ledger_entries",
+      "in"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0101",
+    "filename": "0101_reconciliation_views.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "15",
+      "5",
+      "array_agg",
+      "authenticated",
+      "captured",
+      "currency",
+      "filter",
+      "from"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0102",
+    "filename": "0102_f002_financial_fk_indexes.sql",
+    "purpose": "============================================================================",
+    "classification": "schema",
+    "dependencies": [
+      "5",
+      "because",
+      "booking_cancellations",
+      "booking_id",
+      "booking_idempotency_keys",
+      "booking_status_history",
+      "cancelled_by",
+      "changed_by"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0103",
+    "filename": "0103_verification_decision_history_and_state_machine.sql",
+    "purpose": "Verification decision history + reject/resubmission fns",
+    "classification": "schema+data",
+    "dependencies": [
+      "approve_verification_case_atomic",
+      "audit_logs",
+      "callers",
+      "decide",
+      "gate",
+      "if",
+      "in",
+      "is_account_active"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0104",
+    "filename": "0104_security_events_table.sql",
+    "purpose": "Dedicated security_events table",
+    "classification": "schema+data",
+    "dependencies": [
+      "anyone",
+      "audit_logs",
+      "authenticated",
+      "check",
+      "complements",
+      "context",
+      "disposition",
+      "enum"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0105",
+    "filename": "0105_audit_logs_defense_in_depth.sql",
+    "purpose": "audit_logs defense-in-depth (REVOKE + FORCE RLS)",
+    "classification": "schema+data",
+    "dependencies": [
+      "all",
+      "audit_logs_select_admin",
+      "depth",
+      "exempt",
+      "policy",
+      "remains",
+      "role_permissions",
+      "trails"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0106",
+    "filename": "0106_retention_framework.sql",
+    "purpose": "Data retention framework (policy + dry-run, NO auto-delete)",
+    "classification": "schema+data",
+    "dependencies": [
+      "action",
+      "actual",
+      "approval",
+      "archived",
+      "check",
+      "enum",
+      "format",
+      "framework"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0107",
+    "filename": "0107_phase6_fixups.sql",
+    "purpose": "Phase 6 fixups (grants, jsonb redaction, ambiguous column)",
+    "classification": "schema+data",
+    "dependencies": [
+      "approve_verification_case_atomic",
+      "audit_logs",
+      "authenticated",
+      "column",
+      "decide",
+      "enum",
+      "fixups",
+      "format"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0108",
+    "filename": "0108_fk_index_coverage.sql",
+    "purpose": "Foreign-key index coverage (F-002 continued)",
+    "classification": "schema",
+    "dependencies": [
+      "as",
+      "booking_checkins",
+      "booking_checkouts",
+      "booking_id",
+      "bookings",
+      "conversations",
+      "counts",
+      "coverage"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0109",
+    "filename": "0109_ledger_no_delete.sql",
+    "purpose": "financial_ledger_entries DELETE immutability (F-009)",
+    "classification": "schema",
+    "dependencies": [
+      "immutability",
+      "ledger_no_delete",
+      "rls",
+      "trigger"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0110",
+    "filename": "0110_run_retention_authz.sql",
+    "purpose": "run_retention_dry_run internal authorization check (F-010)",
+    "classification": "schema",
+    "dependencies": [
+      "check",
+      "format",
+      "has_permission",
+      "manage",
+      "pg_get_functiondef",
+      "position",
+      "retained",
+      "retention_runs"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0111",
+    "filename": "0111_f007_compensating_entries.sql",
+    "purpose": "F-007 compensating ledger entries (NO deletion, NO overwrite)",
+    "classification": "data",
+    "dependencies": [
+      "65b402e2",
+      "828fc5a4",
+      "9999",
+      "allocate_booking_finances",
+      "array_agg",
+      "audit_logs",
+      "booking_financial_allocations",
+      "cause"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0112",
+    "filename": "0112_f008_property_verification_status.sql",
+    "purpose": "F-008 \u2014 properties.verification_status status model + sync",
+    "classification": "schema",
+    "dependencies": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "cause",
+      "check"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "0113",
+    "filename": "0113_fix_fresh_install_defects.sql",
+    "purpose": "Fix migration-defects discovered during fresh-install replay",
+    "classification": "schema",
+    "dependencies": [
+      "0049",
+      "0080",
+      "can_access_booking",
+      "can_access_conversation",
+      "can_access_financial_record",
+      "database",
+      "defaults",
+      "definitions"
+    ],
+    "fresh_install_status": "valid",
+    "defects": [],
+    "rollback": "available"
+  },
+  {
+    "version": "phase2_verification_queries",
+    "filename": "phase2_verification_queries.sql",
+    "purpose": "Security Test Matrix (verification queries)",
+    "classification": "test",
+    "dependencies": [
+      "any",
+      "array_length",
+      "assignment",
+      "bool_and",
+      "bool_or",
+      "constraint",
+      "in",
+      "level"
+    ],
+    "fresh_install_status": "TEST-SCRIPT-EXCLUDED",
+    "defects": [],
+    "rollback": "missing"
+  },
+  {
+    "version": "phase3_security_tests",
+    "filename": "phase3_security_tests.sql",
+    "purpose": "Database Security Test Suite (v3)",
+    "classification": "test",
+    "dependencies": [
+      "access",
+      "aclexplode",
+      "anon",
+      "bypassrls",
+      "catalogue",
+      "cover",
+      "escalation",
+      "in"
+    ],
+    "fresh_install_status": "TEST-SCRIPT-EXCLUDED",
+    "defects": [],
+    "rollback": "missing"
+  }
+]

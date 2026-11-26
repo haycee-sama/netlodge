@@ -27,6 +27,11 @@
 -- deleted, now or automatically later.
 -- ============================================================================
 
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (12 INSERTs, tables: public.permissions, public.retention_policies, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 BEGIN;
 
 -- ---------------------------------------------------------------------------
@@ -250,75 +255,23 @@ GRANT EXECUTE ON FUNCTION public.run_retention_dry_run(uuid) TO authenticated, s
 -- ---------------------------------------------------------------------------
 -- 8. Register admin.compliance.read + admin.compliance.manage permissions
 -- ---------------------------------------------------------------------------
-INSERT INTO public.permissions (code, description, category)
-SELECT 'admin.compliance.read', 'Read retention policies and run history', 'compliance'
-WHERE NOT EXISTS (SELECT 1 FROM public.permissions WHERE code='admin.compliance.read');
 
-INSERT INTO public.permissions (code, description, category)
-SELECT 'admin.compliance.manage', 'Create/approve retention policies and trigger dry-runs', 'compliance'
-WHERE NOT EXISTS (SELECT 1 FROM public.permissions WHERE code='admin.compliance.manage');
 
 -- Grant read to risk_admin, operations_admin, super_admin, root_admin, support_supervisor
-INSERT INTO public.role_permissions (role_id, permission_id)
-SELECT r.id, p.id
-FROM public.roles r, public.permissions p
-WHERE p.code = 'admin.compliance.read'
-  AND r.name IN ('risk_admin','operations_admin','super_admin','root_admin','support_supervisor')
-  AND NOT EXISTS (SELECT 1 FROM public.role_permissions rp
-                  WHERE rp.role_id=r.id AND rp.permission_id=p.id);
 
 -- Grant manage to operations_admin, super_admin, root_admin only
-INSERT INTO public.role_permissions (role_id, permission_id)
-SELECT r.id, p.id
-FROM public.roles r, public.permissions p
-WHERE p.code = 'admin.compliance.manage'
-  AND r.name IN ('operations_admin','super_admin','root_admin')
-  AND NOT EXISTS (SELECT 1 FROM public.role_permissions rp
-                  WHERE rp.role_id=r.id AND rp.permission_id=p.id);
 
 -- ---------------------------------------------------------------------------
 -- 9. Seed catalogue rows for the data categories the directive lists (§8).
 --    retention_period_days is NULL — awaiting business/legal approval.
 -- ---------------------------------------------------------------------------
-INSERT INTO public.retention_policies (data_category, target_table, action, description)
-SELECT 'kyc_records', 'public.verification_cases', 'archive',
-       'KYC verification cases — retention period pending legal approval'
-WHERE NOT EXISTS (SELECT 1 FROM public.retention_policies WHERE data_category='kyc_records');
 
-INSERT INTO public.retention_policies (data_category, target_table, action, description)
-SELECT 'kyc_documents', 'public.verification_documents', 'archive',
-       'KYC evidence documents — retention period pending legal approval'
-WHERE NOT EXISTS (SELECT 1 FROM public.retention_policies WHERE data_category='kyc_documents');
 
-INSERT INTO public.retention_policies (data_category, target_table, action, description)
-SELECT 'audit_logs', 'public.audit_logs', 'archive',
-       'Administrative audit trail — retention period pending legal approval'
-WHERE NOT EXISTS (SELECT 1 FROM public.retention_policies WHERE data_category='audit_logs');
 
-INSERT INTO public.retention_policies (data_category, target_table, action, description)
-SELECT 'security_events', 'public.security_events', 'archive',
-       'Security event investigation feed — retention period pending legal approval'
-WHERE NOT EXISTS (SELECT 1 FROM public.retention_policies WHERE data_category='security_events');
 
-INSERT INTO public.retention_policies (data_category, target_table, action, description)
-SELECT 'payment_attempts', 'public.payment_attempts', 'archive',
-       'Payment attempt history — retention period pending finance approval'
-WHERE NOT EXISTS (SELECT 1 FROM public.retention_policies WHERE data_category='payment_attempts');
 
-INSERT INTO public.retention_policies (data_category, target_table, action, description)
-SELECT 'financial_ledger', 'public.financial_ledger_entries', 'archive',
-       'Financial ledger entries — retention period pending finance approval (long-term)'
-WHERE NOT EXISTS (SELECT 1 FROM public.retention_policies WHERE data_category='financial_ledger');
 
-INSERT INTO public.retention_policies (data_category, target_table, action, description)
-SELECT 'booking_history', 'public.bookings', 'archive',
-       'Booking history — retention period pending operations approval'
-WHERE NOT EXISTS (SELECT 1 FROM public.retention_policies WHERE data_category='booking_history');
 
-INSERT INTO public.retention_policies (data_category, target_table, action, description)
-SELECT 'property_ownership_transfers', 'public.property_ownership_transfers', 'archive',
-       'Ownership transfer history — permanent retention recommended (no deletion)'
-WHERE NOT EXISTS (SELECT 1 FROM public.retention_policies WHERE data_category='property_ownership_transfers');
 
 -- ---------------------------------------------------------------------------
 -- Verification queries

@@ -33,6 +33,11 @@
 -- 1. payment_methods — saved payment method tokens
 -- ---------------------------------------------------------------------------
 
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (1 INSERTs, tables: public.notification_templates) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create table if not exists public.payment_methods (
   id              uuid primary key default extensions.uuid_generate_v4(),
   user_id         uuid not null references public.profiles(id) on delete cascade,
@@ -194,39 +199,5 @@ grant all on public.notification_templates to service_role;
 -- (section 16). Each has an in_app + email variant. Templates use
 -- {{variable}} syntax for runtime substitution.
 
-insert into public.notification_templates (code, channel, subject, body_template) values
-  -- Account & security
-  ('account.welcome', 'email', 'Welcome to NetLodge', 'Hello {{first_name}},\n\nWelcome to NetLodge! Your account has been created. Click here to complete your profile: {{verify_url}}'),
-  ('account.welcome', 'in_app', 'Welcome!', 'Welcome to NetLodge! Complete your profile to get started.'),
-  ('account.email_verified', 'email', 'Email verified', 'Your email address has been verified. You can now access all NetLodge features.'),
-  ('account.security_alert', 'email', 'Security alert', 'A new login was detected on your account. If this was not you, please secure your account immediately. Details: {{login_details}}'),
-
-  -- Verification
-  ('verification.submitted', 'in_app', 'Verification submitted', 'Your verification documents have been submitted and are under review.'),
-  ('verification.approved', 'email', 'Verification approved', 'Hello {{first_name}},\n\nYour verification has been approved. You can now access all platform features.'),
-  ('verification.approved', 'in_app', 'Verification approved', 'Your verification has been approved.'),
-  ('verification.rejected', 'email', 'Verification requires attention', 'Your verification was not approved. Reason: {{reason}}. Please resubmit with the correct documents.'),
-  ('verification.rejected', 'in_app', 'Verification needs attention', 'Your verification was not approved. Please review and resubmit.'),
-
-  -- Booking & payment
-  ('booking.created', 'email', 'Booking created', 'Your booking for {{property_name}} has been created. Reference: {{booking_reference}}. Complete payment to confirm your reservation.'),
-  ('booking.created', 'in_app', 'Booking created', 'Booking {{booking_reference}} created for {{property_name}}.'),
-  ('payment.confirmed', 'email', 'Payment confirmed', 'Your payment of {{amount}} for booking {{booking_reference}} has been confirmed. Your booking is now confirmed.'),
-  ('payment.confirmed', 'in_app', 'Payment confirmed', 'Payment confirmed for booking {{booking_reference}}.'),
-  ('payment.failed', 'email', 'Payment failed', 'Your payment of {{amount}} for booking {{booking_reference}} failed. Reason: {{reason}}. Please retry.'),
-  ('payment.failed', 'in_app', 'Payment failed', 'Payment failed for booking {{booking_reference}}.'),
-  ('booking.cancelled', 'email', 'Booking cancelled', 'Your booking {{booking_reference}} has been cancelled. If eligible, a refund will be processed.'),
-  ('booking.checked_in', 'in_app', 'Checked in', 'Your booking {{booking_reference}} has been checked in. Enjoy your stay!'),
-  ('booking.checked_out', 'in_app', 'Checked out', 'Your booking {{booking_reference}} has been checked out. Please leave a review.'),
-
-  -- Messaging
-  ('message.received', 'in_app', 'New message', 'You have a new message from {{sender_name}}: {{message_preview}}'),
-
-  -- Reviews
-  ('review.eligible', 'in_app', 'Review your stay', 'You can now review {{property_name}}. Share your experience!'),
-
-  -- Support
-  ('support.ticket_updated', 'in_app', 'Support ticket updated', 'Your support ticket {{ticket_reference}} has been updated: {{status}}')
-on conflict (code, channel) do nothing;
 
 -- Done.

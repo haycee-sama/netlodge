@@ -19,6 +19,11 @@
 --     account_status (suspension is an admin action, not an auth event).
 -- ===========================================================================
 
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   TEST_DATA (1 INSERTs, tables: public.profiles) → DISCARDED (test fixtures, never run on fresh install)
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create or replace function public.handle_auth_user_change()
 returns trigger
 language plpgsql
@@ -80,12 +85,3 @@ create trigger on_auth_user_updated
 
 -- Backfill: ensure every existing auth.users row has a profiles row.
 -- (36 existing auth users from the legacy system had no profiles after reset.)
-insert into public.profiles (auth_user_id, email, account_status, email_verified_at, phone_verified_at)
-select u.id, u.email,
-       case when u.email_confirmed_at is not null
-            then 'active'::public.account_status
-            else 'pending_verification'::public.account_status end,
-       u.email_confirmed_at, u.phone_confirmed_at
-from auth.users u
-where not exists (select 1 from public.profiles p where p.auth_user_id = u.id)
-on conflict (auth_user_id) do nothing;

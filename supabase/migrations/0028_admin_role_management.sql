@@ -77,27 +77,11 @@
 -- ---------------------------------------------------------------------------
 -- 1. New permissions for break-glass role governance
 -- ---------------------------------------------------------------------------
-insert into public.permissions (code, description, category)
-values
-  ('admin.roles.assign_root',
-   'Assign the root_admin break-glass role. Held only by root_admin.',
-   'admin'),
-  ('admin.roles.revoke_root',
-   'Revoke the root_admin break-glass role. Held only by root_admin.',
-   'admin')
-on conflict do nothing;
 
 -- Map both new permissions ONLY to root_admin. No other role receives them.
 -- (If root_admin currently has zero role_permissions rows, this is the first
 --  grant the role receives — establishing root_admin as the break-glass
 --  authority over its own membership.)
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where r.name = 'root_admin'
-  and p.code in ('admin.roles.assign_root', 'admin.roles.revoke_root')
-on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 2. Unique partial index: at most one ACTIVE assignment per (user, role)
@@ -106,6 +90,11 @@ on conflict do nothing;
 -- only to status='active'. This is the atomic guard against concurrent
 -- duplicate assignment attempts that would otherwise race past an
 -- application-level pre-check.
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.permissions, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create unique index if not exists
   user_roles_one_active_per_role_idx
 on public.user_roles (user_id, role_id)

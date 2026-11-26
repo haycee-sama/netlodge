@@ -37,6 +37,11 @@
 -- ---------------------------------------------------------------------------
 -- 1. Enums
 -- ---------------------------------------------------------------------------
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.permissions, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create type public.risk_flag_status as enum (
   'open',              -- created, awaiting investigation
   'investigating',     -- assigned and under investigation
@@ -153,34 +158,10 @@ alter type public.audit_event_type add value if not exists 'risk.flag.dismissed'
 -- ---------------------------------------------------------------------------
 -- 6. New permissions
 -- ---------------------------------------------------------------------------
-insert into public.permissions (code, description, category)
-values
-  ('risk.flags.read',         'Read risk flags', 'risk'),
-  ('risk.flags.investigate',  'Investigate risk flags, add notes, change status', 'risk'),
-  ('risk.flags.resolve',      'Resolve or dismiss risk flags', 'risk'),
-  ('risk.flags.manage_all',   'Supervisor: all risk queues, metrics, escalation', 'risk')
-on conflict do nothing;
 
 -- Map risk permissions to risk_admin and super_admin.
 -- risk_admin gets operational permissions (read, investigate, resolve).
 -- super_admin gets all including manage_all.
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where
-  (
-    (r.name = 'risk_admin' and p.code in (
-      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.resolve'
-    ))
-    or (r.name = 'super_admin' and p.code in (
-      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.resolve', 'risk.flags.manage_all'
-    ))
-    or (r.name = 'finance_admin' and p.code in (
-      'risk.flags.read', 'risk.flags.investigate'
-    ))
-  )
-on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 7. Grants

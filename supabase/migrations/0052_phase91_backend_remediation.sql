@@ -34,16 +34,7 @@
 -- ---------------------------------------------------------------------------
 -- 1. New permission: students may report reviews
 -- ---------------------------------------------------------------------------
-insert into public.permissions (code, description, category)
-values ('student.reviews.report', 'Report a published review for moderation', 'student')
-on conflict do nothing;
 
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where r.name = 'student' and p.code = 'student.reviews.report'
-on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 2. DEFECT-2 fix: send_message now notifies non-sender participants
@@ -60,6 +51,11 @@ on conflict do nothing;
 -- This is additive: existing notifications to the direct counterpart are
 -- unchanged; only the missing agent-path notifications are added.
 -- ---------------------------------------------------------------------------
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.permissions, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create or replace function public.send_message(
   p_conversation_id uuid,
   p_body text

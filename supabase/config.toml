@@ -1,0 +1,13 @@
+# Supabase project configuration — Phase 10 (migration tracking only)
+# This config enables `supabase migration list/repair/push` against a linked
+# project. It does NOT configure local development (use `supabase start` for that).
+[api]
+enabled = false
+
+[db]
+# Direct connection (port 5432) for migration execution — pgbouncer (6543)
+# doesn't support all DDL/session state required by migrations.
+shadow_port = 54320
+
+[studio]
+enabled = false

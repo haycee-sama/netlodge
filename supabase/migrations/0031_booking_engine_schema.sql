@@ -35,6 +35,11 @@
 -- ---------------------------------------------------------------------------
 -- 1. New enum types
 -- ---------------------------------------------------------------------------
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.permissions, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create type public.booking_status as enum (
   'draft',
   'pending_payment',
@@ -456,34 +461,8 @@ create policy booking_idempotency_select_own on public.booking_idempotency_keys
 -- ---------------------------------------------------------------------------
 -- 12. Permissions for booking management
 -- ---------------------------------------------------------------------------
-insert into public.permissions (code, description, category)
-values
-  ('student.bookings.create',  'Create a booking as a student', 'student'),
-  ('student.bookings.read_own', 'Read own bookings', 'student'),
-  ('student.bookings.cancel_own', 'Cancel own unpaid bookings', 'student'),
-  ('landlord.bookings.read_managed', 'Read bookings for managed properties', 'landlord'),
-  ('landlord.bookings.checkin', 'Check in a booking', 'landlord'),
-  ('landlord.bookings.checkout', 'Check out a booking', 'landlord'),
-  ('agent.bookings.read_assigned', 'Read bookings for assigned properties', 'agent')
-on conflict do nothing;
 
 -- Map the new permissions to the appropriate roles.
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where
-  (r.name = 'student' and p.code in (
-     'student.bookings.create',
-     'student.bookings.read_own',
-     'student.bookings.cancel_own'))
-  or (r.name = 'landlord' and p.code in (
-     'landlord.bookings.read_managed',
-     'landlord.bookings.checkin',
-     'landlord.bookings.checkout'))
-  or (r.name = 'agent' and p.code in (
-     'agent.bookings.read_assigned'))
-on conflict do nothing;
 
 -- ===========================================================================
 -- End of migration 0031

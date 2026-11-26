@@ -26,6 +26,11 @@
 -- Existing booking snapshots (service_fee_rate_pct, finding_fee_rate_pct in
 -- booking_cost_breakdowns) remain immutable — only NEW bookings are affected.
 -- Falls back to hard-coded defaults if config table is empty.
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.role_permissions, public.roles) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create or replace function public.calculate_booking_cost(
   p_unit_id uuid,
   p_check_in date default null,
@@ -390,25 +395,8 @@ revoke execute on function public.edit_review(uuid, integer, text, text) from an
 -- ---------------------------------------------------------------------------
 -- TD-15: support_supervisor DB role
 -- ---------------------------------------------------------------------------
-insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api)
-select 'support_supervisor', 'Support Supervisor', 'Senior support staff with supervisor access', true, true
-where not exists (select 1 from public.roles where name = 'support_supervisor');
 
 -- Map supervisor permissions to support_supervisor
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where r.name = 'support_supervisor'
-  and p.code in (
-    'support.tickets.create', 'support.tickets.read',
-    'support.tickets.assign', 'support.tickets.escalate',
-    'support.tickets.resolve', 'support.tickets.close',
-    'support.tickets.internal_notes', 'support.tickets.manage_all',
-    'support.users.read_basic',
-    'risk.flags.read', 'risk.flags.investigate', 'risk.flags.resolve', 'risk.flags.manage_all'
-  )
-on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- TD-16: scan_risk_indicators RPC (auto-detection)

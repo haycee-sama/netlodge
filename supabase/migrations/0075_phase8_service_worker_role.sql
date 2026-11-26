@@ -32,6 +32,11 @@
 -- 1. Create PostgreSQL NOLOGIN roles
 -- ---------------------------------------------------------------------------
 
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (3 INSERTs, tables: public.permissions, public.role_permissions, public.roles) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 do $$
 begin
   -- Parent service_worker role
@@ -87,61 +92,16 @@ grant service_worker to config_activation_worker;
 -- 2. Insert service_worker into the application role catalogue
 -- ---------------------------------------------------------------------------
 
-insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api)
-select
-  'service_worker',
-  'Service Worker',
-  'Background system process for cron jobs and workers. Not a human user. Has narrowly scoped per-worker privileges.',
-  false,
-  false
-where not exists (select 1 from public.roles where name = 'service_worker');
 
 -- ---------------------------------------------------------------------------
 -- 3. Insert per-worker permission codes
 -- ---------------------------------------------------------------------------
 
-insert into public.permissions (code, description, category)
-values
-  ('worker.notifications.process',
-   'Process notification outbox events (claim, deliver, retry)',
-   'worker'),
-  ('worker.reconciliation.run',
-   'Run daily financial reconciliation scan',
-   'worker'),
-  ('worker.retention.process',
-   'Process data retention cleanup',
-   'worker'),
-  ('worker.risk.scan',
-   'Auto-detect risk indicators',
-   'worker'),
-  ('worker.saved_searches.process',
-   'Check new properties matching saved searches',
-   'worker'),
-  ('worker.security.drift_scan',
-   'Detect security configuration drift',
-   'worker'),
-  ('worker.deletions.process',
-   'Process pending account deletion requests',
-   'worker'),
-  ('worker.commissions.process',
-   'Process pending agent commission payouts',
-   'worker'),
-  ('worker.config.activate',
-   'Auto-activate scheduled config versions',
-   'worker')
-on conflict (code) do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 4. Map all worker permissions to the service_worker application role
 -- ---------------------------------------------------------------------------
 
-insert into public.role_permissions (role_id, permission_id)
-select r.id, p.id
-from public.roles r
-cross join public.permissions p
-where r.name = 'service_worker'
-  and p.code like 'worker.%'
-on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 5. Documentation: per-worker privilege model (target state)

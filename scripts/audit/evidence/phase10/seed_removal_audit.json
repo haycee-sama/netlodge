@@ -1,0 +1,596 @@
+{
+  "modified_files": [
+    {
+      "file": "0010_seed_roles_permissions.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.roles"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0011_profile_provisioning.sql",
+      "catalogue_removed": 0,
+      "test_data_removed": 1,
+      "unknown_removed": 0,
+      "catalogue_tables": [],
+      "test_data_tables": [
+        "public.profiles"
+      ],
+      "unknown_tables": []
+    },
+    {
+      "file": "0028_admin_role_management.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0031_booking_engine_schema.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0036_financial_ledger.sql",
+      "catalogue_removed": 4,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.financial_accounts",
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0050_phase9_messaging_reviews.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0052_phase91_backend_remediation.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0054_phase11_support_operations.sql",
+      "catalogue_removed": 4,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0057_phase12_risk_administration.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0059_phase13_platform_config.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.platform_config_definitions",
+        "public.platform_config_versions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0060_technical_debt_closure.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.role_permissions",
+        "public.roles"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0071_phase14_critical_schema_rls_fixes.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0073_phase3_permission_catalogue_completion.sql",
+      "catalogue_removed": 11,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0075_phase8_service_worker_role.sql",
+      "catalogue_removed": 3,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions",
+        "public.roles"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0076_phase9_remaining_spec_tables.sql",
+      "catalogue_removed": 1,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.notification_templates"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0104_security_events_table.sql",
+      "catalogue_removed": 2,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0105_audit_logs_defense_in_depth.sql",
+      "catalogue_removed": 1,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0106_retention_framework.sql",
+      "catalogue_removed": 12,
+      "test_data_removed": 0,
+      "unknown_removed": 0,
+      "catalogue_tables": [
+        "public.permissions",
+        "public.retention_policies",
+        "public.role_permissions"
+      ],
+      "test_data_tables": [],
+      "unknown_tables": []
+    },
+    {
+      "file": "0111_f007_compensating_entries.sql",
+      "catalogue_removed": 0,
+      "test_data_removed": 3,
+      "unknown_removed": 0,
+      "catalogue_tables": [],
+      "test_data_tables": [
+        "public.audit_logs",
+        "public.financial_ledger_entries"
+      ],
+      "unknown_tables": []
+    }
+  ],
+  "total_catalogue_removed": 56,
+  "total_test_data_removed": 4,
+  "total_unknown_removed": 0,
+  "catalogue_inserts": [
+    {
+      "source_file": "0010_seed_roles_permissions.sql",
+      "table": "public.roles",
+      "line": 14,
+      "statement_preview": "insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api) values\n  ('student',              'Student',              'Accommodation seeker who searches, books"
+    },
+    {
+      "source_file": "0010_seed_roles_permissions.sql",
+      "table": "public.permissions",
+      "line": 29,
+      "statement_preview": "insert into public.permissions (code, description, category) values\n  -- identity / profile\n  ('profile.read_own',           'Read own profile', 'identity'),\n  ('profile.update_own',         'Update o"
+    },
+    {
+      "source_file": "0028_admin_role_management.sql",
+      "table": "public.permissions",
+      "line": 80,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues\n  ('admin.roles.assign_root',\n   'Assign the root_admin break-glass role. Held only by root_admin.',\n   'admin'),\n  ('admin.roles.re"
+    },
+    {
+      "source_file": "0028_admin_role_management.sql",
+      "table": "public.role_permissions",
+      "line": 94,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'root_admin'\n  and p.code in ('admin.roles.assign_root"
+    },
+    {
+      "source_file": "0031_booking_engine_schema.sql",
+      "table": "public.permissions",
+      "line": 459,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues\n  ('student.bookings.create',  'Create a booking as a student', 'student'),\n  ('student.bookings.read_own', 'Read own bookings', 'st"
+    },
+    {
+      "source_file": "0031_booking_engine_schema.sql",
+      "table": "public.role_permissions",
+      "line": 471,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere\n  (r.name = 'student' and p.code in (\n     'student.bookings.cr"
+    },
+    {
+      "source_file": "0036_financial_ledger.sql",
+      "table": "public.financial_accounts",
+      "line": 81,
+      "statement_preview": "insert into public.financial_accounts (code, name, type, description) values\n  ('1000', 'Payment Clearing',        'asset',     'Money received from students, pre-allocation'),\n  ('2000', 'NetLodge Se"
+    },
+    {
+      "source_file": "0036_financial_ledger.sql",
+      "table": "public.permissions",
+      "line": 252,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues\n  ('landlord.finance.read_own',        'Read own financial overview and ledger', 'landlord'),\n  ('landlord.finance.payout.request', "
+    },
+    {
+      "source_file": "0036_financial_ledger.sql",
+      "table": "public.role_permissions",
+      "line": 264,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere\n  (r.name = 'landlord' and p.code in ('landlord.finance.read_ow"
+    },
+    {
+      "source_file": "0036_financial_ledger.sql",
+      "table": "public.role_permissions",
+      "line": 281,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name in ('student', 'landlord', 'agent')\n  and p.code in ('re"
+    },
+    {
+      "source_file": "0050_phase9_messaging_reviews.sql",
+      "table": "public.permissions",
+      "line": 133,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues\n  ('student.messaging.send',       'Send messages in authorized conversations', 'student'),\n  ('student.messaging.read',       'Read"
+    },
+    {
+      "source_file": "0050_phase9_messaging_reviews.sql",
+      "table": "public.role_permissions",
+      "line": 148,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere\n  (r.name = 'student' and p.code in ('student.messaging.send', "
+    },
+    {
+      "source_file": "0052_phase91_backend_remediation.sql",
+      "table": "public.permissions",
+      "line": 37,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues ('student.reviews.report', 'Report a published review for moderation', 'student')\non conflict do nothing;"
+    },
+    {
+      "source_file": "0052_phase91_backend_remediation.sql",
+      "table": "public.role_permissions",
+      "line": 41,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'student' and p.code = 'student.reviews.report'\non con"
+    },
+    {
+      "source_file": "0054_phase11_support_operations.sql",
+      "table": "public.permissions",
+      "line": 215,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues\n  ('support.tickets.assign',         'Assign/reassign support tickets', 'support'),\n  ('support.tickets.escalate',       'Escalate s"
+    },
+    {
+      "source_file": "0054_phase11_support_operations.sql",
+      "table": "public.role_permissions",
+      "line": 227,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere\n  (\n    (r.name = 'support_admin' and p.code in (\n      'suppor"
+    },
+    {
+      "source_file": "0054_phase11_support_operations.sql",
+      "table": "public.role_permissions",
+      "line": 248,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere\n  r.name in ('student', 'landlord', 'agent')\n  and p.code = 'su"
+    },
+    {
+      "source_file": "0054_phase11_support_operations.sql",
+      "table": "public.role_permissions",
+      "line": 259,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere\n  r.name in ('student', 'landlord', 'agent')\n  and p.code = 'su"
+    },
+    {
+      "source_file": "0057_phase12_risk_administration.sql",
+      "table": "public.permissions",
+      "line": 156,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues\n  ('risk.flags.read',         'Read risk flags', 'risk'),\n  ('risk.flags.investigate',  'Investigate risk flags, add notes, change s"
+    },
+    {
+      "source_file": "0057_phase12_risk_administration.sql",
+      "table": "public.role_permissions",
+      "line": 167,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere\n  (\n    (r.name = 'risk_admin' and p.code in (\n      'risk.flag"
+    },
+    {
+      "source_file": "0059_phase13_platform_config.sql",
+      "table": "public.platform_config_definitions",
+      "line": 124,
+      "statement_preview": "insert into public.platform_config_definitions (key, category, value_type, description, default_value, validation_rules, requires_approval, requires_effective_date, unit, can_edit_in_production)\nvalue"
+    },
+    {
+      "source_file": "0059_phase13_platform_config.sql",
+      "table": "public.platform_config_versions",
+      "line": 191,
+      "statement_preview": "insert into public.platform_config_versions (config_key, version_number, value, status, effective_from, change_reason, created_by, approved_by, approved_at)\nselect\n  d.key, 1, d.default_value, 'active"
+    },
+    {
+      "source_file": "0060_technical_debt_closure.sql",
+      "table": "public.roles",
+      "line": 393,
+      "statement_preview": "insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api)\nselect 'support_supervisor', 'Support Supervisor', 'Senior support staff with supervisor access', t"
+    },
+    {
+      "source_file": "0060_technical_debt_closure.sql",
+      "table": "public.role_permissions",
+      "line": 398,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'support_supervisor'\n  and p.code in (\n    'support.ti"
+    },
+    {
+      "source_file": "0071_phase14_critical_schema_rls_fixes.sql",
+      "table": "public.permissions",
+      "line": 49,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues (\n  'admin.properties.manage_all',\n  'Manage all properties (cross-owner administrative access)',\n  'admin'\n)\non conflict (code) do "
+    },
+    {
+      "source_file": "0071_phase14_critical_schema_rls_fixes.sql",
+      "table": "public.role_permissions",
+      "line": 57,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name in ('super_admin', 'root_admin')\n  and p.code = 'admin.p"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.permissions",
+      "line": 23,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues\n  -- Student (7 codes \u2014 includes the critical student.reviews.update_own fix)\n  ('student.payments.create',          'Initiate payme"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 148,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'student'\n  and p.code in (\n    'student.payments.crea"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 164,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'landlord'\n  and p.code in (\n    'landlord.verificatio"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 185,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'agent'\n  and p.code in (\n    'agent.verification.subm"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 205,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'support_admin'\n  and p.code in (\n    'support.tickets"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 222,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'operations_admin'\n  and p.code in (\n    'operations.p"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 238,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'verification_officer'\n  and p.code in (\n    'verifica"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 253,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'finance_admin'\n  and p.code in (\n    'finance.dashboa"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 270,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'risk_admin'\n  and p.code in (\n    'risk.users.read_fl"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 287,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'super_admin'\n  and p.code in (\n    -- admin.* permiss"
+    },
+    {
+      "source_file": "0073_phase3_permission_catalogue_completion.sql",
+      "table": "public.role_permissions",
+      "line": 326,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'root_admin'\n  and p.code in (\n    'admin.permissions."
+    },
+    {
+      "source_file": "0075_phase8_service_worker_role.sql",
+      "table": "public.roles",
+      "line": 90,
+      "statement_preview": "insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api)\nselect\n  'service_worker',\n  'Service Worker',\n  'Background system process for cron jobs and worke"
+    },
+    {
+      "source_file": "0075_phase8_service_worker_role.sql",
+      "table": "public.permissions",
+      "line": 103,
+      "statement_preview": "insert into public.permissions (code, description, category)\nvalues\n  ('worker.notifications.process',\n   'Process notification outbox events (claim, deliver, retry)',\n   'worker'),\n  ('worker.reconci"
+    },
+    {
+      "source_file": "0075_phase8_service_worker_role.sql",
+      "table": "public.role_permissions",
+      "line": 138,
+      "statement_preview": "insert into public.role_permissions (role_id, permission_id)\nselect r.id, p.id\nfrom public.roles r\ncross join public.permissions p\nwhere r.name = 'service_worker'\n  and p.code like 'worker.%'\non confl"
+    },
+    {
+      "source_file": "0076_phase9_remaining_spec_tables.sql",
+      "table": "public.notification_templates",
+      "line": 197,
+      "statement_preview": "insert into public.notification_templates (code, channel, subject, body_template) values\n  -- Account & security\n  ('account.welcome', 'email', 'Welcome to NetLodge', 'Hello {{first_name}},\\n\\nWelcome"
+    },
+    {
+      "source_file": "0104_security_events_table.sql",
+      "table": "public.permissions",
+      "line": 294,
+      "statement_preview": "INSERT INTO public.permissions (code, description, category)\nSELECT 'admin.security.read', 'Read security_events investigation feed', 'security'\nWHERE NOT EXISTS (\n  SELECT 1 FROM public.permissions W"
+    },
+    {
+      "source_file": "0104_security_events_table.sql",
+      "table": "public.role_permissions",
+      "line": 302,
+      "statement_preview": "INSERT INTO public.role_permissions (role_id, permission_id)\nSELECT r.id, p.id\nFROM public.roles r, public.permissions p\nWHERE p.code = 'admin.security.read'\n  AND r.name IN ('risk_admin','operations_"
+    },
+    {
+      "source_file": "0105_audit_logs_defense_in_depth.sql",
+      "table": "public.role_permissions",
+      "line": 66,
+      "statement_preview": "INSERT INTO public.role_permissions (role_id, permission_id)\nSELECT r.id, p.id\nFROM public.roles r, public.permissions p\nWHERE p.code = 'admin.audit.read'\n  AND r.name = 'service_worker'\n  AND NOT EXI"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.permissions",
+      "line": 253,
+      "statement_preview": "INSERT INTO public.permissions (code, description, category)\nSELECT 'admin.compliance.read', 'Read retention policies and run history', 'compliance'\nWHERE NOT EXISTS (SELECT 1 FROM public.permissions "
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.permissions",
+      "line": 257,
+      "statement_preview": "INSERT INTO public.permissions (code, description, category)\nSELECT 'admin.compliance.manage', 'Create/approve retention policies and trigger dry-runs', 'compliance'\nWHERE NOT EXISTS (SELECT 1 FROM pu"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.role_permissions",
+      "line": 262,
+      "statement_preview": "INSERT INTO public.role_permissions (role_id, permission_id)\nSELECT r.id, p.id\nFROM public.roles r, public.permissions p\nWHERE p.code = 'admin.compliance.read'\n  AND r.name IN ('risk_admin','operation"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.role_permissions",
+      "line": 271,
+      "statement_preview": "INSERT INTO public.role_permissions (role_id, permission_id)\nSELECT r.id, p.id\nFROM public.roles r, public.permissions p\nWHERE p.code = 'admin.compliance.manage'\n  AND r.name IN ('operations_admin','s"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.retention_policies",
+      "line": 283,
+      "statement_preview": "INSERT INTO public.retention_policies (data_category, target_table, action, description)\nSELECT 'kyc_records', 'public.verification_cases', 'archive',\n       'KYC verification cases \u2014 retention period"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.retention_policies",
+      "line": 288,
+      "statement_preview": "INSERT INTO public.retention_policies (data_category, target_table, action, description)\nSELECT 'kyc_documents', 'public.verification_documents', 'archive',\n       'KYC evidence documents \u2014 retention "
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.retention_policies",
+      "line": 293,
+      "statement_preview": "INSERT INTO public.retention_policies (data_category, target_table, action, description)\nSELECT 'audit_logs', 'public.audit_logs', 'archive',\n       'Administrative audit trail \u2014 retention period pend"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.retention_policies",
+      "line": 298,
+      "statement_preview": "INSERT INTO public.retention_policies (data_category, target_table, action, description)\nSELECT 'security_events', 'public.security_events', 'archive',\n       'Security event investigation feed \u2014 rete"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.retention_policies",
+      "line": 303,
+      "statement_preview": "INSERT INTO public.retention_policies (data_category, target_table, action, description)\nSELECT 'payment_attempts', 'public.payment_attempts', 'archive',\n       'Payment attempt history \u2014 retention pe"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.retention_policies",
+      "line": 308,
+      "statement_preview": "INSERT INTO public.retention_policies (data_category, target_table, action, description)\nSELECT 'financial_ledger', 'public.financial_ledger_entries', 'archive',\n       'Financial ledger entries \u2014 ret"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.retention_policies",
+      "line": 313,
+      "statement_preview": "INSERT INTO public.retention_policies (data_category, target_table, action, description)\nSELECT 'booking_history', 'public.bookings', 'archive',\n       'Booking history \u2014 retention period pending oper"
+    },
+    {
+      "source_file": "0106_retention_framework.sql",
+      "table": "public.retention_policies",
+      "line": 318,
+      "statement_preview": "INSERT INTO public.retention_policies (data_category, target_table, action, description)\nSELECT 'property_ownership_transfers', 'public.property_ownership_transfers', 'archive',\n       'Ownership tran"
+    }
+  ],
+  "test_data_inserts": [
+    {
+      "table": "public.profiles",
+      "line": 83,
+      "statement_preview": "insert into public.profiles (auth_user_id, email, account_status, email_verified_at, phone_verified_at)\nselect u.id, u.email,\n       case when u.email_confirmed_at is not null\n            then 'active"
+    },
+    {
+      "table": "public.financial_ledger_entries",
+      "line": 74,
+      "statement_preview": "INSERT INTO public.financial_ledger_entries\n  (transaction_id, entry_type, source_type, source_id, booking_id,\n   account_code, debit_kobo, credit_kobo, currency, description,\n   actor_user_id, idempo"
+    },
+    {
+      "table": "public.financial_ledger_entries",
+      "line": 95,
+      "statement_preview": "INSERT INTO public.financial_ledger_entries\n  (transaction_id, entry_type, source_type, source_id, booking_id,\n   account_code, debit_kobo, credit_kobo, currency, description,\n   actor_user_id, idempo"
+    },
+    {
+      "table": "public.audit_logs",
+      "line": 116,
+      "statement_preview": "INSERT INTO public.audit_logs (action, actor_user_id, resource_type, resource_id, severity, new_value)\nSELECT 'finance.f007_corrected'::text, NULL::uuid, 'booking'::text,\n       'f5317136-454b-4b98-8a"
+    }
+  ],
+  "unknown_inserts": []
+}

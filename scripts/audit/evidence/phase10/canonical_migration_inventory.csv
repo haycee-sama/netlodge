@@ -1,0 +1,119 @@
+version,filename,purpose,classification,status,defects,rollback
+0000,0000_reset_baseline.sql,"Reset Baseline",schema,valid,,missing
+0001,0001_identity_and_roles.sql,"Identity; Roles & Permissions Foundation",schema,valid,,missing
+0002,0002_role_profiles.sql,"Role-Specific Profiles",schema,valid,,missing
+0003,0003_locations_and_universities.sql,"University & Location Directory",schema,valid,,missing
+0004,0004_properties_and_units.sql,"Properties; Ownership; Units & Media",schema,valid,,missing
+0005,0005_agent_assignments.sql,"Landlord-Approved Agent Assignments",schema,valid,,missing
+0006,0006_verification_records.sql,"Verification Records & Document Metadata",schema,valid,,missing
+0007,0007_favourites.sql,"Favourites",schema,valid,,missing
+0008,0008_referrals.sql,"Referral Capability",schema,valid,,missing
+0009,0009_audit_and_notifications.sql,"Audit Logging & Notification Foundation",schema,valid,,missing
+0010,0010_seed_roles_permissions.sql,"Seed Roles & Permission Catalogue",schema+data,valid,,missing
+0011,0011_profile_provisioning.sql,"Profile Provisioning",schema+data,valid,,missing
+0012,0012_authorization_helpers.sql,"Centralized Authorization Helpers",schema,valid,,missing
+0013a,0013a_identity_catalogue_rls.sql,"Identity & Catalogue RLS",schema,valid,,missing
+0013b,0013b_location_property_rls.sql,"Location & Property RLS",schema,valid,,missing
+0013c,0013c_assignment_verification_audit_rls.sql,"Assignment; Verification; Referrals; Audit; Notifications RLS",schema,valid,,missing
+0014,0014_grants.sql,"Least-Privilege Grants & Function Restrictions",schema,valid,,missing
+0015,0015_revoke_anon_function_execute.sql,"Revoke anon EXECUTE on SECURITY DEFINER helpers",schema,valid,,missing
+0016,0016_audit_logs_trustworthy.sql,"Trustworthy audit logging (fixes M1)",schema,valid,,missing
+0017,0017_least_privilege_delete.sql,"Least-privilege DELETE grants (fixes M2)",schema,valid,,missing
+0018,0018_storage_policies.sql,"Storage policy remediation (fixes M3/M4/M5)",schema,valid,,missing
+0019,0019_trusted_audit_events.sql,"Trusted Audit Event Writer (resolves M1)",schema+data,valid,,missing
+0020,0020_favourites_uniqueness.sql,"Favourites uniqueness race condition fix",other,valid,,missing
+0021,0021_fix_has_permission_auth_uid.sql,"Fix has_permission/is_account_active auth.uid() resolution",schema,valid,,missing
+0022,0022_block_direct_ownership_insert.sql,"Block direct client ownership INSERT (security fix)",schema,valid,,missing
+0023,0023_fix_rls_self_profile_id.sql,"Auto-generated: replace has_permission(auth.uid() with has_permission(public.sel",schema,valid,,missing
+0024,0024_transactional_property_creation.sql,"Transactional property + ownership creation RPC",schema+data,valid,,missing
+0025,0025_cloudinary_image_columns.sql,"Cloudinary image metadata columns",schema,valid,,missing
+0026,0026_restore_image_delete_grant.sql,"Restore DELETE on image tables for authenticated",schema,valid,,missing
+0027,0027_reliable_image_deletion.sql,"Reliable image deletion (pending deletion state)",schema,valid,,missing
+0028,0028_admin_role_management.sql,"Admin Role & Permission Management (Phase 5.6)",schema+data,valid,,missing
+0029,0029_fix_assign_revoke_auth_order.sql,"Fix assign_role / revoke_role authorization order",schema+data,valid,,missing
+0030,0030_phase57_slugs_and_lastroot_concurrency.sql,"Phase 5.7 public-discovery infrastructure",schema+data,valid,,missing
+0031,0031_booking_engine_schema.sql,"Booking Engine schema (Phase 6)",schema+data,valid,,missing
+0032,0032_booking_engine_rpcs.sql,"Booking engine SECURITY DEFINER RPCs (Phase 6)",schema+data,valid,,missing
+0033,0033_allow_history_cascade_delete.sql,"Allow booking_status_history DELETE via FK cascade",schema,valid,,missing
+0034,0034_phase7_preflight_booking_confidentiality.sql,"Phase 7 preflight — fix booking confidentiality",schema,valid,,missing
+0035,0035_payment_integration.sql,"Payment integration schema + RPCs (Phase 7)",schema+data,valid,,missing
+0036,0036_financial_ledger.sql,"Financial Ledger; Allocation; Payout Controls (Phase 8)",schema+data,valid,,missing
+0037,0037_financial_rpcs.sql,"Financial RPCs (Phase 8)",schema+data,valid,,missing
+0038,0038_fix_allocation_uuid.sql,"Fix allocate_booking_finances to use gen_random_uuid",schema+data,valid,,missing
+0039,0039_phase81_integrity_closure.sql,"Phase 8.1 financial integrity closure",schema+data,valid,,missing
+0040,0040_phase82_remediation.sql,"Phase 8.2 financial integrity remediation",schema+data,valid,,missing
+0041,0041_fix_claim_outbox_ambiguous.sql,"Fix claim_outbox_events (replace 0041)",schema,valid,,missing
+0042,0042_fix_claim_outbox_retry.sql,"Fix claim_outbox_events ambiguous columns (retry)",schema,valid,,missing
+0043,0043_fix_claim_outbox_v3.sql,"Fix claim_outbox_events using SELECT+UPDATE pattern",schema,valid,,missing
+0044,0044_fix_claim_outbox_v4.sql,"Fix claim_outbox_events using explicit RETURN NEXT",schema,valid,,missing
+0045,0045_fix_claim_outbox_v5.sql,"Superseded by 0046 (no-op)",other,valid,,missing
+0046,0046_fix_claim_outbox_drop_recreate.sql,"Drop + recreate claim_outbox_events with new return type",schema,valid,,missing
+0047,0047_phase83_corrected_finding_fee.sql,"Phase 8.3 corrected finding-fee business logic",schema+data,valid,,missing
+0048,0048_fix_allocation_total.sql,"Fix allocation total for waived finding fee",schema+data,valid,,missing
+0049,0049_phase84_fee_waiver_at_source.sql,"Phase 8.4 — finding fee waived at SOURCE",schema+data,DEFECTIVE,missing-semicolon-after-$function$,missing
+0050,0050_phase9_messaging_reviews.sql,"Phase 9 Messaging; Reviews & Notification Worker",schema+data,valid,,missing
+0051,0051_fix_anon_reviews.sql,"Fix anon access to published reviews + notification delivery",schema,valid,,missing
+0052,0052_phase91_backend_remediation.sql,"Phase 9.1 backend remediation",schema+data,valid,,missing
+0053,0053_phase91_audit_log_fix.sql,"Phase 9.1 RPC audit-log column fix",schema+data,valid,,missing
+0054,0054_phase11_support_operations.sql,"Phase 11 Support & Operations domain",schema+data,valid,,missing
+0055,0055_phase11_security_fix.sql,"Phase 11 security fix — permission scoping",schema,valid,,missing
+0056,0056_phase11_severity_cast_fix.sql,"Phase 11 fix — severity cast in change_ticket_status",schema+data,valid,,missing
+0057,0057_phase12_risk_administration.sql,"Phase 12 Risk Administration domain",schema+data,valid,,missing
+0058,0058_phase12_severity_cast_fix.sql,"Phase 12 fix — severity cast in risk RPCs",schema+data,valid,,missing
+0059,0059_phase13_platform_config.sql,"Phase 13 Platform Configuration Management",schema+data,valid,,missing
+0060,0060_technical_debt_closure.sql,"Technical debt closure (TD-01..TD-20)",schema+data,valid,,missing
+0061,0061_phase1_identity_authz_repairs.sql,"Phase 1 Identity & Authorization Repairs",schema+data,valid,,missing
+0062,0062_phase2_avatars_bucket.sql,"Phase 2 Avatars Storage Bucket",schema+config,valid,,missing
+0063,0063_phase1_hotfix_phone_confirmed_at.sql,"Phase 1 Hotfix — handle_auth_user_change UPDATE branch",data,valid,,missing
+0064,0064_fix_get_booking_pricing_ambiguous_column.sql,"Fix ambiguous column reference in get_booking_pricing",schema,valid,,missing
+0065,0065_phase8_security_hardening.sql,"Phase 8 Security Hardening",schema,valid,,missing
+0066,0066_revoke_admin_rpc_exec_from_authenticated.sql,"Revoke EXECUTE from authenticated on admin RPCs",schema,valid,,missing
+0067,0067_fix_status_history_changed_by_nullable.sql,"Fix booking_status_history changed_by NOT NULL",schema,valid,,missing
+0068,0068_phase3_schema_gaps.sql,"Phase 3 Schema Gaps",schema,valid,,missing
+0069,0069_message_reports.sql,"Message reports table",schema,valid,,missing
+0070,0070_review_images_message_attachments.sql,"Review images + message attachments",schema+config,valid,,missing
+0071,0071_phase14_critical_schema_rls_fixes.sql,"Phase 14 critical schema + RLS fixes",schema+config+data,valid,,missing
+0072,0072_phase2_mfa_refund_rpc_agent_scope.sql,"Phase 2 — MFA; refund maker-checker RPCs;",schema+data,valid,,missing
+0073,0073_phase3_permission_catalogue_completion.sql,"Phase 3 — Permission catalogue completion",data,valid,,missing
+0074,0074_phase6_verification_enforcement_audit_completeness.sql,"Phase 6 — Verification status enforcement +",schema+data,valid,,missing
+0075,0075_phase8_service_worker_role.sql,"Phase 8 — service_worker role + background",schema+data,valid,,missing
+0076,0076_phase9_remaining_spec_tables.sql,"Phase 9 — Remaining spec tables with business",schema+data,valid,,missing
+0077,0077_audit_log_user_agent_correlation_id.sql,"Audit log user_agent + correlation_id",schema+data,valid,,missing
+0078,0078_fix_payment_rpc_bugs.sql,"0078_fix_payment_rpc_bugs.sql",schema+data,valid,,missing
+0079,0079_verification_submit_for_review.sql,"============================================================================",schema+data,valid,,missing
+0080,0080_refunds_immutability_and_auth_helpers.sql,"Refunds immutability + authorization helpers",schema,DEFECTIVE,truncated-file,missing
+0081,0081_admin_action_approvals.sql,"============================================================================",schema,valid,,available
+0082,0082_admin_invitations.sql,"============================================================================",schema+data,valid,,available
+0083,0083_user_permissions_hardening.sql,"============================================================================",schema+data,valid,,available
+0084,0084_property_constraints.sql,"============================================================================",schema,valid,,available
+0085,0085_rls_and_grants.sql,"============================================================================",schema,valid,,available
+0086,0086_revoke_anon_function_execute.sql,"============================================================================",schema,valid,,available
+0087,0087_revoke_destructive_privs.sql,"============================================================================",schema,valid,,available
+0088,0088_force_rls_selective.sql,"============================================================================",schema,valid,,available
+0089,0089_storage_bucket_hardening.sql,"============================================================================",other,valid,,available
+0090,0090_fix_get_user_balance.sql,"============================================================================",other,valid,,available
+0091,0091_install_btree_gist_resolve_overlap.sql,"============================================================================",schema+data,valid,,available
+0092,0092_booking_items_gist_exclusion.sql,"============================================================================",schema,valid,,available
+0093,0093_property_ownership_transfer.sql,"============================================================================",schema+data,valid,,available
+0094,0094_update_create_booking_add_batch_expiry.sql,"============================================================================",schema+data,valid,,available
+0095,0095_units_inventory_hardening.sql,"============================================================================",schema,valid,,available
+0096,0096_expired_hold_release_in_create_booking.sql,"============================================================================",schema+data,valid,,available
+0097,0097_system_actor_cancellation.sql,"============================================================================",schema+data,valid,,available
+0098,0098_fix_create_booking_cost_breakdowns_columns.sql,"============================================================================",schema+data,valid,,available
+0099,0099_currency_completeness.sql,"============================================================================",schema,valid,,available
+0100,0100_duplicate_prevention.sql,"============================================================================",schema,valid,,available
+0101,0101_reconciliation_views.sql,"============================================================================",schema,valid,,available
+0102,0102_f002_financial_fk_indexes.sql,"============================================================================",schema,valid,,available
+0103,0103_verification_decision_history_and_state_machine.sql,"Verification decision history + reject/resubmission fns",schema+data,valid,,available
+0104,0104_security_events_table.sql,"Dedicated security_events table",schema+data,valid,,available
+0105,0105_audit_logs_defense_in_depth.sql,"audit_logs defense-in-depth (REVOKE + FORCE RLS)",schema+data,valid,,available
+0106,0106_retention_framework.sql,"Data retention framework (policy + dry-run; NO auto-delete)",schema+data,valid,,available
+0107,0107_phase6_fixups.sql,"Phase 6 fixups (grants; jsonb redaction; ambiguous column)",schema+data,valid,,available
+0108,0108_fk_index_coverage.sql,"Foreign-key index coverage (F-002 continued)",schema,valid,,available
+0109,0109_ledger_no_delete.sql,"financial_ledger_entries DELETE immutability (F-009)",schema,valid,,available
+0110,0110_run_retention_authz.sql,"run_retention_dry_run internal authorization check (F-010)",schema,valid,,available
+0111,0111_f007_compensating_entries.sql,"F-007 compensating ledger entries (NO deletion; NO overwrite)",data,valid,,available
+0112,0112_f008_property_verification_status.sql,"F-008 — properties.verification_status status model + sync",schema,valid,,available
+0113,0113_fix_fresh_install_defects.sql,"Fix migration-defects discovered during fresh-install replay",schema,valid,,available
+phase2_verification_queries,phase2_verification_queries.sql,"Security Test Matrix (verification queries)",test,TEST-SCRIPT-EXCLUDED,,missing
+phase3_security_tests,phase3_security_tests.sql,"Database Security Test Suite (v3)",test,TEST-SCRIPT-EXCLUDED,,missing

@@ -5,6 +5,15 @@
 -- not at allocation time. The cost snapshot excludes the finding fee for
 -- same-property repeat bookings. No account 9000 adjustment is needed.
 -- ===========================================================================
+-- PHASE 10 REPAIR (2026-11-26): The four CREATE FUNCTION statements in this
+-- file originally used `AS $function$ ... $function$` WITHOUT a trailing
+-- semicolon after the closing $function$ tag. PostgreSQL 17 rejects this
+-- ("syntax error at or near grant") because the parser treats the next
+-- statement as a continuation of the CREATE FUNCTION. The missing semicolons
+-- have been added after each $function$ close. Function bodies are unchanged.
+-- Existing TEST/PROD environments that applied the original defective file
+-- via a lenient tool are protected by migration 0113 (CREATE OR REPLACE).
+-- ===========================================================================
 
 -- Helper function
 CREATE OR REPLACE FUNCTION public.has_prior_qualifying_booking(p_student_id uuid, p_property_id uuid)
@@ -27,7 +36,7 @@ AS $function$
       and b.property_id = p_property_id
       and b.status in ('pending_payment', 'payment_processing')
   );
-$function$
+$function$;
 
 
 grant execute on function public.has_prior_qualifying_booking(uuid, uuid) to authenticated;
@@ -93,7 +102,7 @@ begin
     'NGN'::text, p_rental_period, v_service_rate, v_finding_rate,
     v_referrer, v_rule_version;
 end;
-$function$
+$function$;
 
 
 grant execute on function public.get_booking_pricing(uuid, date, date, public.rental_period, uuid) to authenticated;
@@ -254,7 +263,7 @@ begin
 
   return v_booking_id;
 end;
-$function$
+$function$;
 
 
 grant execute on function public.create_booking(uuid, uuid, date, date, public.rental_period, text, text, integer) to authenticated;
@@ -436,7 +445,7 @@ begin
 
   return v_transaction_id;
 end;
-$function$
+$function$;
 
 
 grant execute on function public.allocate_booking_finances(uuid) to service_role;

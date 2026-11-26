@@ -35,6 +35,11 @@
 --   - UPDATE / DELETE: blocked by trigger for ALL roles (append-only).
 -- ============================================================================
 
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.permissions, public.role_permissions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 BEGIN;
 
 -- ---------------------------------------------------------------------------
@@ -291,23 +296,9 @@ GRANT INSERT ON public.security_events TO service_role;
 -- ---------------------------------------------------------------------------
 -- (Permissions catalogue is managed by Phase 2 migrations; we only add the
 --  row if it does not already exist, to avoid duplicate-key errors.)
-INSERT INTO public.permissions (code, description, category)
-SELECT 'admin.security.read', 'Read security_events investigation feed', 'security'
-WHERE NOT EXISTS (
-  SELECT 1 FROM public.permissions WHERE code = 'admin.security.read'
-);
 
 -- Best-effort: grant to the security/risk/operations/super/root admin roles
 -- if the role_permissions rows do not already exist.
-INSERT INTO public.role_permissions (role_id, permission_id)
-SELECT r.id, p.id
-FROM public.roles r, public.permissions p
-WHERE p.code = 'admin.security.read'
-  AND r.name IN ('risk_admin','operations_admin','super_admin','root_admin','support_supervisor')
-  AND NOT EXISTS (
-    SELECT 1 FROM public.role_permissions rp
-    WHERE rp.role_id = r.id AND rp.permission_id = p.id
-  );
 
 -- ---------------------------------------------------------------------------
 -- Verification queries

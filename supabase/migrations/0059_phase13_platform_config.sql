@@ -29,6 +29,11 @@
 -- ---------------------------------------------------------------------------
 -- 1. Enums
 -- ---------------------------------------------------------------------------
+-- [PHASE 10 WORKSTREAM C 2026-11-26] The following application-data INSERT
+-- statements were removed from this migration and relocated:
+--   CATALOGUE (2 INSERTs, tables: public.platform_config_definitions, public.platform_config_versions) → supabase/bootstrap/reference_data.sql
+-- The schema DDL in this migration is unchanged. See Phase 10 report.
+
 create type public.config_category as enum (
   'financial',      -- fee rates, payout settings
   'booking',        -- booking expiry, hold durations
@@ -121,88 +126,10 @@ create index platform_config_versions_active_idx on public.platform_config_versi
 -- ---------------------------------------------------------------------------
 -- These are the ONLY settings that can be managed through the config API.
 -- New definitions cannot be created at runtime — only via migration.
-insert into public.platform_config_definitions (key, category, value_type, description, default_value, validation_rules, requires_approval, requires_effective_date, unit, can_edit_in_production)
-values
-  -- Financial settings
-  ('finance.service_fee_rate', 'financial', 'number',
-   'Student service fee rate as a fraction of rent (0.055 = 5.5%)',
-   '0.055'::jsonb,
-   '{"min": 0, "max": 0.20, "unit": "fraction"}'::jsonb,
-   true, true, 'fraction', true),
-  ('finance.finding_fee_rate', 'financial', 'number',
-   'Finding fee rate as a fraction of rent (0.10 = 10%)',
-   '0.10'::jsonb,
-   '{"min": 0, "max": 0.25, "unit": "fraction"}'::jsonb,
-   true, true, 'fraction', true),
-  -- Booking settings
-  ('booking.hold_duration_minutes', 'booking', 'integer',
-   'How long a booking hold lasts before expiring (in minutes)',
-   '30'::jsonb,
-   '{"min": 5, "max": 1440, "unit": "minutes"}'::jsonb,
-   false, false, 'minutes', true),
-  ('booking.expiry_hours', 'booking', 'integer',
-   'How long a pending booking remains valid before expiring (in hours)',
-   '24'::jsonb,
-   '{"min": 1, "max": 168, "unit": "hours"}'::jsonb,
-   false, false, 'hours', true),
-  -- Platform settings
-  ('platform.name', 'platform', 'string',
-   'Public platform name displayed across the application',
-   '"NetLodge"'::jsonb,
-   '{"max_length": 100}'::jsonb,
-   false, false, null, true),
-  ('platform.support_email', 'platform', 'string',
-   'Public support contact email',
-   '"support@netlodge.ng"'::jsonb,
-   '{"max_length": 200, "pattern": "^[^@]+@[^@]+\\.[^@]+$"}'::jsonb,
-   false, false, null, true),
-  -- Operational settings
-  ('operational.sla_first_response_hours', 'operational', 'integer',
-   'Target first response time for support tickets (in hours)',
-   '4'::jsonb,
-   '{"min": 1, "max": 72, "unit": "hours"}'::jsonb,
-   false, false, 'hours', true),
-  ('operational.sla_resolution_hours', 'operational', 'integer',
-   'Target resolution time for support tickets (in hours)',
-   '48'::jsonb,
-   '{"min": 4, "max": 720, "unit": "hours"}'::jsonb,
-   false, false, 'hours', true),
-  -- Feature flags
-  ('feature.messaging_enabled', 'feature_flag', 'boolean',
-   'Whether the messaging feature is available to users',
-   'true'::jsonb,
-   '{}'::jsonb,
-   true, false, null, true),
-  ('feature.reviews_enabled', 'feature_flag', 'boolean',
-   'Whether the reviews feature is available to users',
-   'true'::jsonb,
-   '{}'::jsonb,
-   true, false, null, true),
-  ('feature.payouts_enabled', 'feature_flag', 'boolean',
-   'Whether payout execution is enabled. When false, payouts can be requested and approved but not executed.',
-   'false'::jsonb,
-   '{}'::jsonb,
-   true, false, null, true)
-on conflict (key) do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 5. Seed initial active versions for all definitions
 -- ---------------------------------------------------------------------------
-insert into public.platform_config_versions (config_key, version_number, value, status, effective_from, change_reason, created_by, approved_by, approved_at)
-select
-  d.key, 1, d.default_value, 'active', now(), 'Initial configuration',
-  -- Use the first super_admin profile as the creator/approver
-  (select p.id from public.profiles p
-   join public.user_roles ur on ur.user_id = p.id
-   join public.roles r on r.id = ur.role_id
-   where r.name = 'super_admin' limit 1),
-  (select p.id from public.profiles p
-   join public.user_roles ur on ur.user_id = p.id
-   join public.roles r on r.id = ur.role_id
-   where r.name = 'super_admin' limit 1),
-  now()
-from public.platform_config_definitions d
-on conflict (config_key, version_number) do nothing;
 
 -- ---------------------------------------------------------------------------
 -- 6. Grants
