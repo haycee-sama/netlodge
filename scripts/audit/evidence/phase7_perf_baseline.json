@@ -1,0 +1,1169 @@
+{
+  "project_ref": "mmepornkpjfuvsmbzrlg",
+  "sections": {
+    "top_tables_by_size": [
+      [
+        "notification_outbox",
+        "1072 kB",
+        "712 kB",
+        "320 kB",
+        1637
+      ],
+      [
+        "notifications",
+        "856 kB",
+        "640 kB",
+        "176 kB",
+        1544
+      ],
+      [
+        "audit_logs",
+        "840 kB",
+        "472 kB",
+        "328 kB",
+        1502
+      ],
+      [
+        "profiles",
+        "480 kB",
+        "112 kB",
+        "328 kB",
+        757
+      ],
+      [
+        "user_roles",
+        "240 kB",
+        "56 kB",
+        "152 kB",
+        362
+      ],
+      [
+        "financial_ledger_entries",
+        "200 kB",
+        "8192 bytes",
+        "152 kB",
+        2
+      ],
+      [
+        "support_tickets",
+        "192 kB",
+        "8192 bytes",
+        "144 kB",
+        18
+      ],
+      [
+        "bookings",
+        "192 kB",
+        "8192 bytes",
+        "160 kB",
+        17
+      ],
+      [
+        "properties",
+        "176 kB",
+        "8192 bytes",
+        "128 kB",
+        5
+      ],
+      [
+        "universities",
+        "160 kB",
+        "8192 bytes",
+        "112 kB",
+        1
+      ],
+      [
+        "property_agent_assignments",
+        "144 kB",
+        "8192 bytes",
+        "112 kB",
+        6
+      ],
+      [
+        "units",
+        "144 kB",
+        "8192 bytes",
+        "96 kB",
+        13
+      ],
+      [
+        "risk_flags",
+        "144 kB",
+        "0 bytes",
+        "120 kB",
+        0
+      ],
+      [
+        "payment_attempts",
+        "144 kB",
+        "8192 bytes",
+        "128 kB",
+        9
+      ],
+      [
+        "platform_config_versions",
+        "136 kB",
+        "32 kB",
+        "64 kB",
+        56
+      ],
+      [
+        "student_profiles",
+        "128 kB",
+        "40 kB",
+        "48 kB",
+        232
+      ],
+      [
+        "permissions",
+        "128 kB",
+        "32 kB",
+        "64 kB",
+        184
+      ],
+      [
+        "property_ownerships",
+        "120 kB",
+        "8192 bytes",
+        "80 kB",
+        12
+      ],
+      [
+        "payout_requests",
+        "120 kB",
+        "8192 bytes",
+        "88 kB",
+        1
+      ],
+      [
+        "favourites",
+        "120 kB",
+        "8192 bytes",
+        "96 kB",
+        0
+      ]
+    ],
+    "table_stats": [
+      [
+        "role_permissions",
+        327,
+        22,
+        183675,
+        17878802,
+        486,
+        59,
+        null,
+        null,
+        null,
+        "2026-11-16 07:22:47.584820+00:00"
+      ],
+      [
+        "notification_outbox",
+        1638,
+        196,
+        4514,
+        6791287,
+        8266,
+        54300,
+        null,
+        "2026-11-12 20:36:03.253187+00:00",
+        null,
+        "2026-11-12 20:46:03.488984+00:00"
+      ],
+      [
+        "permissions",
+        197,
+        6,
+        70095,
+        4251775,
+        487853,
+        488273,
+        null,
+        null,
+        null,
+        "2026-11-16 07:22:47.581562+00:00"
+      ],
+      [
+        "profiles",
+        761,
+        148,
+        12361,
+        897431,
+        1008063,
+        635529,
+        null,
+        "2026-11-12 05:44:45.062261+00:00",
+        null,
+        "2026-11-13 11:03:52.926329+00:00"
+      ],
+      [
+        "user_roles",
+        383,
+        87,
+        4377,
+        725365,
+        245187,
+        87037,
+        null,
+        "2026-11-12 05:55:45.264876+00:00",
+        null,
+        "2026-11-12 06:43:46.308206+00:00"
+      ],
+      [
+        "properties",
+        14,
+        43,
+        19260,
+        114072,
+        5656,
+        6207,
+        null,
+        "2026-11-12 05:50:45.100163+00:00",
+        null,
+        "2026-11-12 06:14:45.718333+00:00"
+      ],
+      [
+        "property_ownerships",
+        12,
+        42,
+        11962,
+        78136,
+        1550,
+        1378,
+        null,
+        "2026-11-12 05:50:45.095204+00:00",
+        null,
+        "2026-11-12 06:15:45.632616+00:00"
+      ],
+      [
+        "landlord_profiles",
+        99,
+        44,
+        1323,
+        77716,
+        1533,
+        474,
+        null,
+        "2026-11-11 08:47:11.054998+00:00",
+        null,
+        "2026-11-11 18:57:31.271900+00:00"
+      ],
+      [
+        "student_profiles",
+        233,
+        17,
+        978,
+        67214,
+        3077,
+        1719,
+        null,
+        "2026-11-12 10:30:50.803558+00:00",
+        null,
+        "2026-11-12 05:32:44.650054+00:00"
+      ],
+      [
+        "units",
+        13,
+        18,
+        8466,
+        39979,
+        3499,
+        6806,
+        null,
+        "2026-11-12 06:13:45.602259+00:00",
+        null,
+        "2026-11-12 06:16:45.736937+00:00"
+      ],
+      [
+        "audit_logs",
+        1636,
+        131,
+        191,
+        38300,
+        2796,
+        4851,
+        null,
+        "2026-11-11 17:05:28.890362+00:00",
+        null,
+        "2026-11-12 06:14:45.707981+00:00"
+      ],
+      [
+        "bookings",
+        11,
+        47,
+        8027,
+        25842,
+        2692,
+        2359,
+        null,
+        "2026-11-11 18:47:31.071007+00:00",
+        null,
+        "2026-11-20 07:24:28.371657+00:00"
+      ],
+      [
+        "property_agent_assignments",
+        6,
+        41,
+        14321,
+        21889,
+        202,
+        172,
+        null,
+        "2026-11-11 12:07:15.872801+00:00",
+        null,
+        "2026-11-11 15:55:27.276601+00:00"
+      ],
+      [
+        "notifications",
+        1590,
+        0,
+        42,
+        21744,
+        1230,
+        531,
+        null,
+        "2026-11-12 18:01:00.099968+00:00",
+        null,
+        "2026-11-12 21:01:33.777354+00:00"
+      ],
+      [
+        "financial_ledger_entries",
+        2,
+        6,
+        3908,
+        18241,
+        155,
+        208,
+        null,
+        "2026-11-13 06:37:46.568769+00:00",
+        null,
+        "2026-11-11 17:41:29.678627+00:00"
+      ],
+      [
+        "unit_images",
+        9,
+        18,
+        3101,
+        18122,
+        508,
+        386,
+        null,
+        "2026-11-12 06:13:45.617038+00:00",
+        null,
+        "2026-11-12 06:16:45.748301+00:00"
+      ],
+      [
+        "support_tickets",
+        20,
+        35,
+        2036,
+        15087,
+        834,
+        545,
+        null,
+        "2026-11-12 05:19:44.398656+00:00",
+        null,
+        "2026-11-12 06:17:45.680964+00:00"
+      ],
+      [
+        "platform_config_versions",
+        63,
+        17,
+        412,
+        14926,
+        1858,
+        1165,
+        null,
+        "2026-11-12 06:14:45.725874+00:00",
+        null,
+        "2026-11-12 06:12:45.653028+00:00"
+      ],
+      [
+        "agent_profiles",
+        17,
+        28,
+        1454,
+        12352,
+        672,
+        195,
+        null,
+        "2026-11-11 08:00:09.741724+00:00",
+        null,
+        "2026-11-11 17:15:29.023679+00:00"
+      ],
+      [
+        "unit_facilities",
+        9,
+        36,
+        2008,
+        10285,
+        586,
+        506,
+        null,
+        "2026-11-12 06:11:45.516213+00:00",
+        null,
+        "2026-11-12 06:16:45.739513+00:00"
+      ],
+      [
+        "universities",
+        1,
+        48,
+        9947,
+        9695,
+        835,
+        554,
+        null,
+        "2026-11-11 18:59:31.321483+00:00",
+        null,
+        "2026-11-12 06:13:45.641180+00:00"
+      ],
+      [
+        "property_images",
+        6,
+        12,
+        2845,
+        9280,
+        3351,
+        5457,
+        null,
+        "2026-11-12 06:13:45.610576+00:00",
+        null,
+        "2026-11-12 06:16:45.745836+00:00"
+      ],
+      [
+        "neighbourhoods",
+        2,
+        48,
+        5383,
+        8719,
+        783,
+        247,
+        null,
+        "2026-11-11 18:59:31.294867+00:00",
+        null,
+        "2026-11-12 05:49:45.022175+00:00"
+      ],
+      [
+        "payment_attempts",
+        9,
+        34,
+        3290,
+        6982,
+        1067,
+        683,
+        null,
+        "2026-11-11 17:21:29.303795+00:00",
+        null,
+        "2026-11-11 17:21:29.314698+00:00"
+      ],
+      [
+        "states",
+        1,
+        6,
+        6906,
+        6901,
+        1023,
+        761,
+        null,
+        "2026-11-12 05:50:45.078198+00:00",
+        null,
+        "2026-11-11 18:59:31.284598+00:00"
+      ]
+    ],
+    "fk_index_coverage": {
+      "total_fk": 171,
+      "covered_fk": 117,
+      "uncovered_fk": 54
+    },
+    "uncovered_fk_list": [
+      [
+        "admin_invitations_accepted_by_fkey",
+        "admin_invitations",
+        "accepted_by"
+      ],
+      [
+        "admin_invitations_rejected_by_fkey",
+        "admin_invitations",
+        "rejected_by"
+      ],
+      [
+        "admin_invitations_revoked_by_fkey",
+        "admin_invitations",
+        "revoked_by"
+      ],
+      [
+        "booking_checkins_checked_in_by_fkey",
+        "booking_checkins",
+        "checked_in_by"
+      ],
+      [
+        "booking_checkouts_checked_out_by_fkey",
+        "booking_checkouts",
+        "checked_out_by"
+      ],
+      [
+        "bookings_cancelled_by_fkey",
+        "bookings",
+        "cancelled_by"
+      ],
+      [
+        "campuses_city_id_fkey",
+        "campuses",
+        "city_id"
+      ],
+      [
+        "conversation_read_state_user_id_fkey",
+        "conversation_read_state",
+        "user_id"
+      ],
+      [
+        "conversations_booking_id_fkey",
+        "conversations",
+        "booking_id"
+      ],
+      [
+        "favourites_unit_id_fkey",
+        "favourites",
+        "unit_id"
+      ],
+      [
+        "message_attachments_uploaded_by_fkey",
+        "message_attachments",
+        "uploaded_by"
+      ],
+      [
+        "message_reports_reviewed_by_fkey",
+        "message_reports",
+        "reviewed_by"
+      ],
+      [
+        "platform_config_versions_approved_by_fkey",
+        "platform_config_versions",
+        "approved_by"
+      ],
+      [
+        "platform_config_versions_created_by_fkey",
+        "platform_config_versions",
+        "created_by"
+      ],
+      [
+        "platform_config_versions_rejected_by_fkey",
+        "platform_config_versions",
+        "rejected_by"
+      ],
+      [
+        "property_agent_assignments_approved_by_fkey",
+        "property_agent_assignments",
+        "approved_by"
+      ],
+      [
+        "property_agent_assignments_revoked_by_fkey",
+        "property_agent_assignments",
+        "revoked_by"
+      ],
+      [
+        "property_documents_uploaded_by_fkey",
+        "property_documents",
+        "uploaded_by"
+      ],
+      [
+        "property_images_uploaded_by_fkey",
+        "property_images",
+        "uploaded_by"
+      ],
+      [
+        "property_ownership_transfers_initiated_by_fkey",
+        "property_ownership_transfers",
+        "initiated_by"
+      ],
+      [
+        "referral_attribution_snapshots_referral_id_fkey",
+        "referral_attribution_snapshots",
+        "referral_id"
+      ],
+      [
+        "referrals_referral_code_id_fkey",
+        "referrals",
+        "referral_code_id"
+      ],
+      [
+        "retention_policies_approved_by_fkey",
+        "retention_policies",
+        "approved_by"
+      ],
+      [
+        "retention_runs_initiated_by_fkey",
+        "retention_runs",
+        "initiated_by"
+      ],
+      [
+        "review_images_uploaded_by_fkey",
+        "review_images",
+        "uploaded_by"
+      ],
+      [
+        "review_reports_reviewed_by_fkey",
+        "review_reports",
+        "reviewed_by"
+      ],
+      [
+        "review_responses_responder_id_fkey",
+        "review_responses",
+        "responder_id"
+      ],
+      [
+        "risk_flags_raised_by_fkey",
+        "risk_flags",
+        "raised_by"
+      ],
+      [
+        "risk_flags_resolved_by_fkey",
+        "risk_flags",
+        "resolved_by"
+      ],
+      [
+        "risk_notes_author_id_fkey",
+        "risk_notes",
+        "author_id"
+      ],
+      [
+        "risk_status_history_changed_by_fkey",
+        "risk_status_history",
+        "changed_by"
+      ],
+      [
+        "role_permissions_permission_id_fkey",
+        "role_permissions",
+        "permission_id"
+      ],
+      [
+        "security_events_disposition_by_fkey",
+        "security_events",
+        "disposition_by"
+      ],
+      [
+        "student_profiles_university_fk",
+        "student_profiles",
+        "university_id"
+      ],
+      [
+        "support_tickets_booking_id_fkey",
+        "support_tickets",
+        "booking_id"
+      ],
+      [
+        "support_tickets_escalated_by_fkey",
+        "support_tickets",
+        "escalated_by"
+      ],
+      [
+        "support_tickets_payment_attempt_id_fkey",
+        "support_tickets",
+        "payment_attempt_id"
+      ],
+      [
+        "support_tickets_property_id_fkey",
+        "support_tickets",
+        "property_id"
+      ],
+      [
+        "support_tickets_review_id_fkey",
+        "support_tickets",
+        "review_id"
+      ],
+      [
+        "support_tickets_verification_case_id_fkey",
+        "support_tickets",
+        "verification_case_id"
+      ],
+      [
+        "ticket_assignments_assigned_by_fkey",
+        "ticket_assignments",
+        "assigned_by"
+      ],
+      [
+        "ticket_assignments_assigned_to_fkey",
+        "ticket_assignments",
+        "assigned_to"
+      ],
+      [
+        "ticket_attachments_uploaded_by_fkey",
+        "ticket_attachments",
+        "uploaded_by"
+      ],
+      [
+        "ticket_status_history_changed_by_fkey",
+        "ticket_status_history",
+        "changed_by"
+      ],
+      [
+        "unit_images_uploaded_by_fkey",
+        "unit_images",
+        "uploaded_by"
+      ],
+      [
+        "user_permissions_granted_by_fkey",
+        "user_permissions",
+        "granted_by"
+      ],
+      [
+        "user_permissions_permission_id_fkey",
+        "user_permissions",
+        "permission_id"
+      ],
+      [
+        "user_roles_assigned_by_fkey",
+        "user_roles",
+        "assigned_by"
+      ],
+      [
+        "user_roles_revoked_by_fkey",
+        "user_roles",
+        "revoked_by"
+      ],
+      [
+        "user_status_history_changed_by_fkey",
+        "user_status_history",
+        "changed_by"
+      ],
+      [
+        "verification_cases_reviewed_by_fkey",
+        "verification_cases",
+        "reviewed_by"
+      ],
+      [
+        "verification_decisions_decided_by_fkey",
+        "verification_decisions",
+        "decided_by"
+      ],
+      [
+        "verification_documents_uploaded_by_fkey",
+        "verification_documents",
+        "uploaded_by"
+      ],
+      [
+        "webhook_events_payment_attempt_id_fkey",
+        "webhook_events",
+        "payment_attempt_id"
+      ]
+    ],
+    "zero_scan_indexes": [
+      [
+        "public",
+        "units",
+        "units_unit_type_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "referral_codes",
+        "referral_codes_code_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "properties",
+        "properties_city_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "units",
+        "units_status_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "units",
+        "units_property_name_active_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "property_agent_assignments",
+        "property_agent_assignments_status_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "cities",
+        "cities_lga_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "user_roles",
+        "user_roles_status_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "properties",
+        "properties_state_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "properties",
+        "properties_slug_unique_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "verification_cases",
+        "verification_cases_status_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "units",
+        "units_rent_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "property_agent_assignments",
+        "property_agent_assignments_one_active_per_agent_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "property_agent_assignments",
+        "property_agent_assignments_property_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "landlord_profiles",
+        "landlord_profiles_verification_status_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "agent_profiles",
+        "agent_profiles_verification_status_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "user_permissions",
+        "user_permissions_user_active_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "notification_templates",
+        "notification_templates_code_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "notification_templates",
+        "notification_templates_active_idx",
+        0,
+        "16 kB"
+      ],
+      [
+        "public",
+        "property_ownerships",
+        "property_ownerships_one_primary_per_property_idx",
+        0,
+        "16 kB"
+      ]
+    ],
+    "redundant_index_groups": [
+      [
+        "bank_accounts",
+        "user_id",
+        [
+          "bank_accounts_user_idx",
+          "bank_accounts_verified_idx"
+        ]
+      ],
+      [
+        "booking_items",
+        "unit_id",
+        [
+          "booking_items_no_overlap_active",
+          "booking_items_unit_idx"
+        ]
+      ],
+      [
+        "bookings",
+        "hold_expires_at",
+        [
+          "bookings_hold_expires_idx",
+          "bookings_pending_expiry_idx"
+        ]
+      ],
+      [
+        "bookings",
+        "status",
+        [
+          "bookings_availability_idx",
+          "bookings_status_idx"
+        ]
+      ],
+      [
+        "notification_outbox",
+        "status",
+        [
+          "outbox_pending_idx",
+          "outbox_status_idx"
+        ]
+      ],
+      [
+        "notification_templates",
+        "code",
+        [
+          "notification_templates_active_idx",
+          "notification_templates_code_idx"
+        ]
+      ],
+      [
+        "notifications",
+        "user_id",
+        [
+          "notifications_unread_idx",
+          "notifications_user_idx"
+        ]
+      ],
+      [
+        "payout_requests",
+        "reviewed_by",
+        [
+          "payout_requests_reviewed_by_idx",
+          "payout_requests_reviewed_idx"
+        ]
+      ],
+      [
+        "platform_config_versions",
+        "config_key",
+        [
+          "platform_config_versions_active_idx",
+          "platform_config_versions_key_status_idx"
+        ]
+      ]
+    ],
+    "dead_tuples": [
+      [
+        "notification_outbox",
+        1638,
+        196,
+        "11.97",
+        null,
+        "2026-11-12 20:36:03.253187+00:00"
+      ],
+      [
+        "profiles",
+        761,
+        148,
+        "19.45",
+        null,
+        "2026-11-12 05:44:45.062261+00:00"
+      ],
+      [
+        "audit_logs",
+        1636,
+        131,
+        "8.01",
+        null,
+        "2026-11-11 17:05:28.890362+00:00"
+      ],
+      [
+        "user_roles",
+        383,
+        87,
+        "22.72",
+        null,
+        "2026-11-12 05:55:45.264876+00:00"
+      ],
+      [
+        "reviews",
+        1,
+        50,
+        "5000.00",
+        null,
+        "2026-11-11 16:59:28.658370+00:00"
+      ],
+      [
+        "risk_status_history",
+        0,
+        49,
+        null,
+        null,
+        null
+      ],
+      [
+        "property_facilities",
+        14,
+        48,
+        "342.86",
+        null,
+        "2026-11-12 05:50:45.092650+00:00"
+      ],
+      [
+        "universities",
+        1,
+        48,
+        "4800.00",
+        null,
+        "2026-11-11 18:59:31.321483+00:00"
+      ],
+      [
+        "neighbourhoods",
+        2,
+        48,
+        "2400.00",
+        null,
+        "2026-11-11 18:59:31.294867+00:00"
+      ],
+      [
+        "bookings",
+        11,
+        47,
+        "427.27",
+        null,
+        "2026-11-11 18:47:31.071007+00:00"
+      ],
+      [
+        "referral_codes",
+        5,
+        47,
+        "940.00",
+        null,
+        null
+      ],
+      [
+        "conversations",
+        1,
+        46,
+        "4600.00",
+        null,
+        null
+      ],
+      [
+        "booking_idempotency_keys",
+        10,
+        45,
+        "450.00",
+        null,
+        null
+      ],
+      [
+        "landlord_profiles",
+        99,
+        44,
+        "44.44",
+        null,
+        "2026-11-11 08:47:11.054998+00:00"
+      ],
+      [
+        "booking_financial_allocations",
+        0,
+        44,
+        null,
+        null,
+        "2026-11-11 12:30:16.697859+00:00"
+      ]
+    ],
+    "long_running_txns": [],
+    "pg_stat_statements_available": true,
+    "top_slow_queries": [
+      [
+        77089,
+        "516946.5",
+        "6.71",
+        77089,
+        "SELECT wal->>$5 as type,\n       wal->>$6 as schema,\n       wal->>$7 as table,\n       COALESCE(wal->>"
+      ],
+      [
+        499,
+        "60994.4",
+        "122.23",
+        298402,
+        "SELECT name FROM pg_timezone_names"
+      ],
+      [
+        4081,
+        "47488.6",
+        "11.64",
+        4081,
+        "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT \"public\".\"recover_stalled_outbox_e"
+      ],
+      [
+        499,
+        "37477.1",
+        "75.10",
+        52980,
+        "WITH\n-- Recursively get the base types of domains\nbase_types AS (\n  WITH RECURSIVE\n  recurse AS (\n  "
+      ],
+      [
+        349,
+        "36638.5",
+        "104.98",
+        349,
+        "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT \"public\".\"scan_risk_indicators\"() "
+      ],
+      [
+        59,
+        "26766.8",
+        "453.67",
+        4602,
+        "SELECT\n  e.name,\n  n.nspname AS schema,\n  e.default_version,\n  x.extversion AS installed_version,\n  "
+      ],
+      [
+        499,
+        "25430.2",
+        "50.96",
+        27470,
+        "WITH\n-- Recursively get the base types of domains\nbase_types AS (\n  WITH RECURSIVE\n  recurse AS (\n  "
+      ],
+      [
+        1705,
+        "15631.5",
+        "9.17",
+        1705,
+        "INSERT INTO \"users\" (\"aud\", \"banned_until\", \"confirmation_sent_at\", \"confirmation_token\", \"created_a"
+      ],
+      [
+        5504,
+        "9192.0",
+        "1.67",
+        5504,
+        "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_data) pgrst_payload, LA"
+      ],
+      [
+        30,
+        "9004.7",
+        "300.16",
+        30,
+        "SELECT case when pg_is_in_recovery() then $2 else (pg_walfile_name_offset(lsn)).file_name end, lsn::"
+      ]
+    ],
+    "size_summary": {
+      "total_db_size": "9592 kB",
+      "total_table_size": "2560 kB",
+      "total_index_size": "5416 kB",
+      "table_count": 79
+    }
+  }
+}

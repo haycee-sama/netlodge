@@ -1,0 +1,59 @@
+{
+  "blocker": null,
+  "schema_objects": {
+    "tables": 79,
+    "views": 4,
+    "functions": 343,
+    "triggers": 27,
+    "constraints": 355,
+    "indexes": 344,
+    "enums": 54,
+    "rls_policies": 165
+  },
+  "row_counts": {
+    "profiles": 761,
+    "student_profiles": 233,
+    "landlord_profiles": 99,
+    "agent_profiles": 17,
+    "properties": 14,
+    "units": 13,
+    "bookings": 11,
+    "booking_items": 10,
+    "payment_attempts": 9,
+    "financial_ledger_entries": 2,
+    "refunds": 0,
+    "payout_requests": 1,
+    "audit_logs": 1636,
+    "verification_cases": 11,
+    "verification_decisions": 0,
+    "security_events": 0,
+    "user_roles": 383,
+    "user_permissions": 2,
+    "roles": 12,
+    "permissions": 197,
+    "retention_policies": 8,
+    "retention_runs": 0,
+    "webhook_events": 4,
+    "notification_outbox": 1638,
+    "notifications": 1590
+  },
+  "backup_layer": {
+    "provider": "Supabase-managed (project-level)",
+    "pitr_visible_from_db": false,
+    "pitr_note": "Supabase PITR is configured at the project level via the Supabase dashboard/management API, not queryable from the DB connection. The management API token is not available in this sandbox.",
+    "logical_dump_available": false,
+    "logical_dump_note": "pg_dump is not installed in this sandbox and cannot be installed without root. A schema-only dump was produced via catalog queries as the maximum feasible substitute.",
+    "schema_dump_path": "scripts/audit/evidence/phase7_schema_dump.sql",
+    "blocker": "A full live restore to a disposable database cannot be performed: no pg_dump, no local PostgreSQL server, no Docker, no root. Schema recoverability is verified via the exported DDL; live restore testing requires a Supabase project with PITR enabled and a management API token."
+  },
+  "schema_dump_bytes": 369548,
+  "schema_dump_lines": 9027,
+  "integrity_checks": {
+    "Every booking has a valid student": 0,
+    "Every booking_item has a valid booking + unit": 0,
+    "Every payment_attempt has a valid booking": 0,
+    "Every verification_case has exactly one entity": 0,
+    "Every financial_ledger_entry balances per transaction": 2,
+    "Every user_role has a valid user + role": 0
+  }
+}

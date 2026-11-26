@@ -1,0 +1,106 @@
+{
+  "partitioning_candidates": [
+    [
+      "notification_outbox",
+      "1072 kB",
+      1637,
+      1
+    ],
+    [
+      "notifications",
+      "856 kB",
+      1544,
+      1
+    ],
+    [
+      "audit_logs",
+      "840 kB",
+      1502,
+      1
+    ],
+    [
+      "bookings",
+      "208 kB",
+      11,
+      1
+    ],
+    [
+      "financial_ledger_entries",
+      "200 kB",
+      2,
+      1
+    ],
+    [
+      "payment_attempts",
+      "144 kB",
+      9,
+      1
+    ],
+    [
+      "verification_cases",
+      "128 kB",
+      11,
+      1
+    ],
+    [
+      "webhook_events",
+      "112 kB",
+      4,
+      1
+    ],
+    [
+      "security_events",
+      "104 kB",
+      -1,
+      1
+    ]
+  ],
+  "count_audit_logs": 1636,
+  "count_security_events": 0,
+  "count_payment_attempts": 9,
+  "count_financial_ledger_entries": 2,
+  "count_bookings": 11,
+  "count_webhook_events": 4,
+  "count_notification_outbox": 1638,
+  "count_notifications": 1590,
+  "count_verification_cases": 11,
+  "count_verification_decisions": 0,
+  "count_retention_runs": 0,
+  "pg_version": "PostgreSQL 17.11 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+  "extensions": [
+    [
+      "btree_gist",
+      "1.7"
+    ],
+    [
+      "citext",
+      "1.6"
+    ],
+    [
+      "pg_stat_statements",
+      "1.11"
+    ],
+    [
+      "pgcrypto",
+      "1.3"
+    ],
+    [
+      "plpgsql",
+      "1.0"
+    ],
+    [
+      "supabase_vault",
+      "0.3.1"
+    ],
+    [
+      "uuid-ossp",
+      "1.1"
+    ]
+  ],
+  "backup_tables_visible": 1,
+  "replication_slots": [],
+  "server_settings": [
+    "17.11",
+    "60"
+  ]
+}
