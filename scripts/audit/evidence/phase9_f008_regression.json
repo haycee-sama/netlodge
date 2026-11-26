@@ -1,0 +1,43 @@
+{
+  "passed": 6,
+  "failed": 0,
+  "total": 6,
+  "results": [
+    {
+      "id": "F008-1",
+      "name": "CHECK rejects invalid verification_status",
+      "passed": true,
+      "detail": "new row for relation \"properties\" violates check constraint \"properties_verification_status_check\"\nDETAIL:  Failing row "
+    },
+    {
+      "id": "F008-2",
+      "name": "Default verification_status is 'not_submitted'",
+      "passed": true,
+      "detail": "got=not_submitted"
+    },
+    {
+      "id": "F008-3",
+      "name": "All existing values in permitted set (no NULLs, no strays)",
+      "passed": true,
+      "detail": "bad=0"
+    },
+    {
+      "id": "F008-4",
+      "name": "Sync trigger updates property to 'approved' on case approval",
+      "passed": true,
+      "detail": "got=approved"
+    },
+    {
+      "id": "F008-4b",
+      "name": "Sync trigger updates property to 'rejected' on case rejection",
+      "passed": true,
+      "detail": "got=rejected"
+    },
+    {
+      "id": "F008-5",
+      "name": "Property INSERT works with default verification_status",
+      "passed": true,
+      "detail": "got=not_submitted"
+    }
+  ]
+}

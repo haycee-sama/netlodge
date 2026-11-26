@@ -1,0 +1,44 @@
+{
+  "column_def": [
+    "verification_status",
+    "text",
+    "text",
+    "YES",
+    null
+  ],
+  "value_distribution": [
+    [
+      "verified",
+      10
+    ],
+    [
+      "<NULL>",
+      4
+    ]
+  ],
+  "check_constraints": [],
+  "referencing_functions": [
+    [
+      "approve_verification_case_atomic",
+      "p_case_id uuid, p_decision_notes text"
+    ],
+    [
+      "is_verified",
+      "p_user uuid, p_type text"
+    ],
+    [
+      "reject_verification_case",
+      "p_case_id uuid, p_decision verification_decision, p_decision_notes text"
+    ]
+  ],
+  "triggers": [
+    [
+      "properties_set_updated_at",
+      "CREATE TRIGGER properties_set_updated_at BEFORE UPDATE ON public.properties FOR EACH ROW EXECUTE FUNCTION set_updated_at"
+    ]
+  ],
+  "referencing_views": [],
+  "referencing_policies": [],
+  "case_vs_property_status": [],
+  "verified_at_by_columns": []
+}

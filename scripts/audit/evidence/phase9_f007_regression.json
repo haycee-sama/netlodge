@@ -1,0 +1,55 @@
+{
+  "passed": 8,
+  "failed": 0,
+  "total": 8,
+  "results": [
+    {
+      "id": "F007-1",
+      "name": "Full-ledger reconciliation: zero unbalanced transactions",
+      "passed": true,
+      "detail": "unbalanced=0"
+    },
+    {
+      "id": "F007-2",
+      "name": "Both F-007 transactions balance after compensating entries",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "F007-3",
+      "name": "Original orphan entries preserved (2 entries, original types)",
+      "passed": true,
+      "detail": "count=2 types={landlord_payable,legal_fee_allocation}"
+    },
+    {
+      "id": "F007-4",
+      "name": "Compensating correction entries present (2, acct 9000, type correction)",
+      "passed": true,
+      "detail": "count=2 keys=['f007-corr-65b402e2', 'f007-corr-828fc5a4']"
+    },
+    {
+      "id": "F007-5",
+      "name": "Unbalanced partial write detected by v_unbalanced_journals",
+      "passed": true,
+      "detail": "detected=1"
+    },
+    {
+      "id": "F007-6",
+      "name": "allocate_booking_finances refuses affected booking (raises precondition error)",
+      "passed": true,
+      "detail": "Cost snapshot not found\nCONTEXT:  PL/pgSQL function allocate_booking_finances(uuid) line 43 at RAISE\n"
+    },
+    {
+      "id": "F007-7a",
+      "name": "Ledger UPDATE blocked (ledger_no_update trigger)",
+      "passed": true,
+      "detail": "financial_ledger_entries is immutable; UPDATE and DELETE are not permitted\nCONTEXT:  PL/pgSQL functi"
+    },
+    {
+      "id": "F007-7b",
+      "name": "Ledger DELETE blocked (ledger_no_delete trigger)",
+      "passed": true,
+      "detail": "current transaction is aborted, commands ignored until end of transaction block\n"
+    }
+  ]
+}

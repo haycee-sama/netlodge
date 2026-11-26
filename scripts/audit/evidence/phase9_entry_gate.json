@@ -1,0 +1,38 @@
+{
+  "project_ref": "mmepornkpjfuvsmbzrlg",
+  "ledger": [
+    "0103_verification_decision_history_and_state_machine",
+    "0104_security_events_table",
+    "0105_audit_logs_defense_in_depth",
+    "0106_retention_framework",
+    "0107_phase6_fixups",
+    "0108_fk_index_coverage",
+    "0109_ledger_no_delete",
+    "0110_run_retention_authz"
+  ],
+  "objects": {
+    "0103 verification_decisions_no_mutate trigger": true,
+    "0103 verification_cases_guard_status_transition trigger": true,
+    "0103 reject_verification_case function": true,
+    "0104 security_events table": true,
+    "0104 log_security_event function": true,
+    "0105 FORCE RLS on audit_logs": true,
+    "0105 service_role has NO DELETE on audit_logs": true,
+    "0106 retention_policies table": true,
+    "0106 run_retention_dry_run function": true,
+    "0107 approve fn has authenticated EXECUTE": true,
+    "0108 FK coverage (148 covered)": true,
+    "0109 ledger_no_delete trigger": true,
+    "0110 run_retention_dry_run has authz check": true
+  },
+  "baseline": {
+    "pg_version": "PostgreSQL 17.11 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit",
+    "schema_inventory": {
+      "tables": 79,
+      "functions": 344,
+      "triggers": 28,
+      "indexes": 344,
+      "rls_policies": 165
+    }
+  }
+}
