@@ -1,0 +1,105 @@
+/**
+ * Unit tests: src/lib/api/rate-limit.ts
+ * ===========================================================================
+ * Covers enforceRateLimit's fail-closed / fail-open behaviour when the Upstash
+ * Redis backend is unavailable (no env vars configured). These paths are the
+ * security-critical decisions documented in API-0:
+ *
+ *   - mutation tier: FAIL-CLOSED → 503 when Redis is down (secure default)
+ *   - read tier:     FAIL-OPEN   → null (allow) when Redis is down
+ *
+ * The "limiter.limit() returns success/denied" paths require a live Upstash
+ * instance and are covered by scripts/tests/rate-limit.test.ts (BLOCKED in
+ * this sandbox — see API_PHASE_1A_KNOWN_GAPS.md).
+ *
+ * The module caches limiters in module-level vars, so we isolate by clearing
+ * env vars AND using vi.resetModules() to get a fresh module instance per
+ * test. This is the documented Vitest pattern for testing module-cached state.
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+// Ensure no Upstash env vars leak from the host — we test the "no backend"
+// path exclusively here.
+beforeEach(() => {
+  delete process.env.UPSTASH_REDIS_REST_URL;
+  delete process.env.UPSTASH_REDIS_REST_TOKEN;
+});
+
+// Mock server-only (rate-limit.ts imports it).
+vi.mock("server-only", () => ({}));
+
+// We import dynamically inside each test after resetting modules so the
+// module-level _redis/_mutationLimiter/_readLimiter cache is fresh.
+async function importFresh() {
+  vi.resetModules();
+  return (await import("@/lib/api/rate-limit")).enforceRateLimit;
+}
+
+describe("enforceRateLimit — backend unavailable (no Upstash env)", () => {
+  it("returns null (ALLOW) for the READ tier — fail-open", async () => {
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("user-1:GET:/api/v1/me", "read");
+    expect(res).toBeNull();
+  });
+
+  it("returns a 503 Response for the MUTATION tier — fail-closed", async () => {
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("user-1:POST:/api/v1/student/bookings", "mutation");
+    expect(res).not.toBeNull();
+    expect(res!.status).toBe(503);
+    const body = await res!.json();
+    expect(body.error.code).toBe("rate_limited");
+  });
+
+  it("defaults to the READ tier when tier is omitted — fail-open (null)", async () => {
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("user-1:GET:/api/v1/me");
+    expect(res).toBeNull();
+  });
+});
+
+describe("enforceRateLimit — 503 response shape (mutation fail-closed)", () => {
+  it("returns JSON content-type", async () => {
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("k", "mutation");
+    expect(res!.headers.get("content-type")).toContain("application/json");
+  });
+
+  it("does not leak the rate-limit key or internal details in the body", async () => {
+    const enforceRateLimit = await importFresh();
+    const sensitiveKey = "profile-secret-uuid:POST:/api/v1/admin/users";
+    const res = await enforceRateLimit(sensitiveKey, "mutation");
+    const text = await res!.text();
+    expect(text).not.toContain("profile-secret-uuid");
+    expect(text).not.toContain("/api/v1/admin/users");
+  });
+
+  it("uses the stable 'rate_limited' error code (consistent with the error contract)", async () => {
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("k", "mutation");
+    const body = await res!.json();
+    expect(body.error.code).toBe("rate_limited");
+  });
+});
+
+describe("enforceRateLimit — security invariant", () => {
+  it("a mutation is NEVER silently allowed when the backend is down (fail-closed holds)", async () => {
+    const enforceRateLimit = await importFresh();
+    // Run many times — every single mutation call must be denied (503),
+    // never null. This is the security guarantee.
+    for (let i = 0; i < 5; i++) {
+      const res = await enforceRateLimit(`user-${i}:POST:/api/v1/x`, "mutation");
+      expect(res, `mutation ${i} must be denied when backend is down`).not.toBeNull();
+      expect(res!.status).toBe(503);
+    }
+  });
+
+  it("the rate-limit key is caller-supplied (not derived from a request body user id)", async () => {
+    // enforceRateLimit takes a key string + optional tier — it does NOT read
+    // a user id from a request. The caller (the route handler) is responsible
+    // for building the key from the authenticated profileId. This is a static
+    // contract check. `.length` is 1 because `tier` has a default value.
+    const enforceRateLimit = await importFresh();
+    expect(enforceRateLimit.length).toBe(1); // key (tier has a default) — no user/request param
+  });
+});
