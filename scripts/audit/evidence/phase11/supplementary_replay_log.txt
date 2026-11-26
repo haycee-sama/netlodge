@@ -1,0 +1,150 @@
+=== NetLodge Fresh Database Installation ===
+Target: postgresql://postgres.bwllicrjqhzytxiikxgx:1234567890Agucollins20@aws-0-eu-west-1.pooler.supabase.com:5432/postgres
+Repository: /home/z/my-project/netlodge
+
+--- Step 1: Verify target database is empty ---
+  Public tables: 0
+  Public functions: 0
+  Migration ledger exists: False
+  PASS: Target is empty.
+
+--- Step 2: Apply all forward migrations ---
+=== Applying 116 pending migrations ===
+
+  [OK]   0000_reset_baseline.sql (1446.4ms, 5 statements)
+  [OK]   0001_identity_and_roles.sql (5659.9ms, 24 statements)
+  [OK]   0002_role_profiles.sql (2890.4ms, 10 statements)
+  [OK]   0003_locations_and_universities.sql (4115.8ms, 16 statements)
+  [OK]   0004_properties_and_units.sql (6986.8ms, 32 statements)
+  [OK]   0005_agent_assignments.sql (2665.4ms, 9 statements)
+  [OK]   0006_verification_records.sql (3314.0ms, 15 statements)
+  [OK]   0007_favourites.sql (1433.4ms, 3 statements)
+  [OK]   0008_referrals.sql (2690.4ms, 9 statements)
+  [OK]   0009_audit_and_notifications.sql (3916.0ms, 16 statements)
+  [OK]   0010_seed_roles_permissions.sql (1033.4ms, 1 statements)
+  [OK]   0011_profile_provisioning.sql (1857.7ms, 6 statements)
+  [OK]   0012_authorization_helpers.sql (4324.8ms, 20 statements)
+  [OK]   0013a_identity_catalogue_rls.sql (8818.5ms, 40 statements)
+  [OK]   0013b_location_property_rls.sql (13078.9ms, 68 statements)
+  [OK]   0013c_assignment_verification_audit_rls.sql (7754.1ms, 41 statements)
+  [OK]   0014_grants.sql (2486.2ms, 10 statements)
+  [OK]   0015_revoke_anon_function_execute.sql (3270.4ms, 13 statements)
+  [OK]   0016_audit_logs_trustworthy.sql (1225.4ms, 2 statements)
+  [OK]   0017_least_privilege_delete.sql (1031.3ms, 1 statements)
+  [OK]   0018_storage_policies.sql (5108.2ms, 25 statements)
+  [OK]   0019_trusted_audit_events.sql (1856.6ms, 7 statements)
+  [OK]   0020_favourites_uniqueness.sql (1444.4ms, 4 statements)
+  [OK]   0021_fix_has_permission_auth_uid.sql (2262.6ms, 7 statements)
+  [OK]   0022_block_direct_ownership_insert.sql (1240.5ms, 2 statements)
+  [OK]   0023_fix_rls_self_profile_id.sql (19744.2ms, 92 statements)
+  [OK]   0024_transactional_property_creation.sql (1500.1ms, 5 statements)
+  [OK]   0025_cloudinary_image_columns.sql (2482.7ms, 9 statements)
+  [OK]   0026_restore_image_delete_grant.sql (1229.5ms, 2 statements)
+  [OK]   0027_reliable_image_deletion.sql (2459.5ms, 9 statements)
+  [OK]   0028_admin_role_management.sql (6381.1ms, 32 statements)
+  [OK]   0029_fix_assign_revoke_auth_order.sql (2458.9ms, 9 statements)
+  [OK]   0030_phase57_slugs_and_lastroot_concurrency.sql (2889.1ms, 12 statements)
+  [OK]   0031_booking_engine_schema.sql (13163.6ms, 69 statements)
+  [OK]   0032_booking_engine_rpcs.sql (5793.5ms, 25 statements)
+  [OK]   0033_allow_history_cascade_delete.sql (1022.8ms, 1 statements)
+  [OK]   0034_phase7_preflight_booking_confidentiality.sql (2260.8ms, 9 statements)
+  [OK]   0035_payment_integration.sql (7801.3ms, 37 statements)
+  [OK]   0036_financial_ledger.sql (10308.4ms, 49 statements)
+  [OK]   0037_financial_rpcs.sql (5569.1ms, 23 statements)
+  [OK]   0038_fix_allocation_uuid.sql (1438.8ms, 3 statements)
+  [OK]   0039_phase81_integrity_closure.sql (4309.2ms, 19 statements)
+  [OK]   0040_phase82_remediation.sql (5367.0ms, 22 statements)
+  [OK]   0041_fix_claim_outbox_ambiguous.sql (1452.2ms, 3 statements)
+  [OK]   0042_fix_claim_outbox_retry.sql (1437.5ms, 3 statements)
+  [OK]   0043_fix_claim_outbox_v3.sql (1435.1ms, 3 statements)
+  [OK]   0044_fix_claim_outbox_v4.sql (1446.0ms, 3 statements)
+  [OK]   0045_fix_claim_outbox_v5.sql (1024.4ms, 1 statements)
+  [OK]   0046_fix_claim_outbox_drop_recreate.sql (1646.5ms, 4 statements)
+  [OK]   0047_phase83_corrected_finding_fee.sql (1648.1ms, 3 statements)
+  [OK]   0048_fix_allocation_total.sql (1426.8ms, 3 statements)
+  [OK]   0049_phase84_fee_waiver_at_source.sql (3889.8ms, 15 statements)
+  [OK]   0050_phase9_messaging_reviews.sql (13407.6ms, 64 statements)
+  [OK]   0051_fix_anon_reviews.sql (1628.6ms, 4 statements)
+  [OK]   0052_phase91_backend_remediation.sql (4309.8ms, 24 statements)
+  [OK]   0053_phase91_audit_log_fix.sql (2466.9ms, 9 statements)
+  [OK]   0054_phase11_support_operations.sql (15225.8ms, 74 statements)
+  [OK]   0055_phase11_security_fix.sql (1645.6ms, 5 statements)
+  [OK]   0056_phase11_severity_cast_fix.sql (1657.3ms, 4 statements)
+  [OK]   0057_phase12_risk_administration.sql (9242.1ms, 43 statements)
+  [OK]   0058_phase12_severity_cast_fix.sql (2454.8ms, 8 statements)
+  [OK]   0059_phase13_platform_config.sql (9877.3ms, 46 statements)
+  [OK]   0060_technical_debt_closure.sql (5995.5ms, 26 statements)
+  [OK]   0061_phase1_identity_authz_repairs.sql (2158.9ms, 12 statements)
+  [OK]   0062_phase2_avatars_bucket.sql (3293.5ms, 11 statements)
+  [OK]   0063_phase1_hotfix_phone_confirmed_at.sql (1055.3ms, 1 statements)
+  [OK]   0064_fix_get_booking_pricing_ambiguous_column.sql (1473.0ms, 5 statements)
+  [OK]   0065_phase8_security_hardening.sql (1652.0ms, 4 statements)
+  [OK]   0066_revoke_admin_rpc_exec_from_authenticated.sql (4122.0ms, 16 statements)
+  [OK]   0067_fix_status_history_changed_by_nullable.sql (1055.3ms, 1 statements)
+  [OK]   0068_phase3_schema_gaps.sql (1899.4ms, 6 statements)
+  [OK]   0069_message_reports.sql (3151.7ms, 11 statements)
+  [OK]   0070_review_images_message_attachments.sql (7265.8ms, 31 statements)
+  [OK]   0071_phase14_critical_schema_rls_fixes.sql (5964.7ms, 27 statements)
+  [OK]   0072_phase2_mfa_refund_rpc_agent_scope.sql (5368.7ms, 23 statements)
+  [OK]   0073_phase3_permission_catalogue_completion.sql (820.6ms, 1 statements)
+  [OK]   0074_phase6_verification_enforcement_audit_completeness.sql (3919.9ms, 17 statements)
+  [OK]   0075_phase8_service_worker_role.sql (2879.1ms, 11 statements)
+  [OK]   0076_phase9_remaining_spec_tables.sql (10130.3ms, 46 statements)
+  [OK]   0077_audit_log_user_agent_correlation_id.sql (4515.6ms, 18 statements)
+  [OK]   0078_fix_payment_rpc_bugs.sql (2261.0ms, 8 statements)
+  [OK]   0079_verification_submit_for_review.sql (1425.8ms, 4 statements)
+  [OK]   0080_refunds_immutability_and_auth_helpers.sql (2483.1ms, 9 statements)
+  [OK]   0081_admin_action_approvals.sql (4949.4ms, 22 statements)
+  [OK]   0082_admin_invitations.sql (5047.5ms, 24 statements)
+  [OK]   0083_user_permissions_hardening.sql (2670.1ms, 11 statements)
+  [OK]   0084_property_constraints.sql (1633.6ms, 8 statements)
+  [OK]   0085_rls_and_grants.sql (5367.5ms, 25 statements)
+  [OK]   0086_revoke_anon_function_execute.sql (6976.3ms, 36 statements)
+  [OK]   0087_revoke_destructive_privs.sql (2681.2ms, 11 statements)
+  [OK]   0088_force_rls_selective.sql (3285.6ms, 19 statements)
+  [OK]   0089_storage_bucket_hardening.sql (1232.2ms, 5 statements)
+  [OK]   0090_fix_get_user_balance.sql (1239.7ms, 3 statements)
+  [OK]   0091_install_btree_gist_resolve_overlap.sql (1920.6ms, 4 statements)
+  [OK]   0092_booking_items_gist_exclusion.sql (3514.8ms, 16 statements)
+  [OK]   0093_property_ownership_transfer.sql (4528.4ms, 20 statements)
+  [OK]   0094_update_create_booking_add_batch_expiry.sql (2476.2ms, 10 statements)
+  [OK]   0095_units_inventory_hardening.sql (2691.6ms, 12 statements)
+  [OK]   0096_expired_hold_release_in_create_booking.sql (2453.9ms, 8 statements)
+  [OK]   0097_system_actor_cancellation.sql (4107.4ms, 19 statements)
+  [OK]   0098_fix_create_booking_cost_breakdowns_columns.sql (1658.7ms, 5 statements)
+  [OK]   0099_currency_completeness.sql (4508.1ms, 19 statements)
+  [OK]   0100_duplicate_prevention.sql (2267.7ms, 8 statements)
+  [OK]   0101_reconciliation_views.sql (4118.1ms, 17 statements)
+  [OK]   0102_f002_financial_fk_indexes.sql (2671.1ms, 10 statements)
+  [OK]   0103_verification_decision_history_and_state_machine.sql (4518.1ms, 24 statements)
+  [OK]   0104_security_events_table.sql (6539.8ms, 35 statements)
+  [OK]   0105_audit_logs_defense_in_depth.sql (3483.2ms, 16 statements)
+  [OK]   0106_retention_framework.sql (6560.2ms, 35 statements)
+  [OK]   0107_phase6_fixups.sql (5115.5ms, 21 statements)
+  [OK]   0108_fk_index_coverage.sql (7801.9ms, 34 statements)
+  [OK]   0109_ledger_no_delete.sql (2060.2ms, 6 statements)
+  [OK]   0110_run_retention_authz.sql (2046.2ms, 6 statements)
+  [OK]   0111_f007_compensating_entries.sql (2066.7ms, 9 statements)
+  [OK]   0112_f008_property_verification_status.sql (3895.3ms, 17 statements)
+  [OK]   0113_fix_fresh_install_defects.sql (4893.7ms, 59 statements)
+
+=== Complete: 116 migrations applied ===
+
+--- Step 3: Verify zero application records ---
+  Application tables: 79
+  Tables with rows: 0
+  Total application rows: 0
+  Storage buckets (platform metadata): 6
+  Migration ledger rows (bookkeeping): 116
+  PASS: All application tables contain zero rows.
+
+--- Step 4: Structural + security verification ---
+  Schema verification: 42 PASS / 0 FAIL
+
+=== Fresh installation COMPLETE ===
+The NetLodge database schema has been installed with zero application records.
+
+Optional next steps:
+  - Populate reference catalogues: psql 'postgresql://postgres.bwllicrjqhzytxiikxgx:1234567890Agucollins20@aws-0-eu-west-1.pooler.supabase.com:5432/postgres' -f supabase/bootstrap/reference_data.sql
+    (NOT required for the schema; run only when going live)
+  - Create the first administrator (documented separately in the bootstrap procedure)

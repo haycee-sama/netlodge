@@ -1,0 +1,115 @@
+{
+  "passed": 18,
+  "failed": 0,
+  "total": 18,
+  "tests": [
+    {
+      "test": "1. Fresh installation",
+      "status": "PASS",
+      "evidence": "ledger=116, tables=79",
+      "desc": "116 migrations + 79 tables from supplementary replay"
+    },
+    {
+      "test": "2. Dry run",
+      "status": "PASS",
+      "evidence": "rc=0, output=No pending migrations. Database is up to date.",
+      "desc": "--dry-run on applied DB reports no pending"
+    },
+    {
+      "test": "3. Status reporting",
+      "status": "PASS",
+      "evidence": "rc=0, applied_line=YES, pending_line=YES",
+      "desc": "--status shows 116 applied, 0 pending, no drift"
+    },
+    {
+      "test": "4. Repeated installation",
+      "status": "PASS",
+      "evidence": "rc1=0, rc2=0, ledger_after=116, msg=No pending migrations. Database is up to date.",
+      "desc": "Re-running --apply is a no-op; ledger stays at 116"
+    },
+    {
+      "test": "5. Interrupted migration recovery",
+      "status": "PASS",
+      "evidence": "deleted=1, rc=0, re_recorded=1, ledger=116",
+      "desc": "Deleted 0113 ledger entry, --apply re-applied it (idempotent), ledger restored to 116"
+    },
+    {
+      "test": "6. Migration failure handling",
+      "status": "PASS",
+      "evidence": "rc=1, broken_recorded=0, fail_in_output=True",
+      "desc": "Broken migration 9999 fails, is NOT recorded in ledger, runner exits 1"
+    },
+    {
+      "test": "7. Safe retry after failure",
+      "status": "PASS",
+      "evidence": "ledger=116, status_rc=0",
+      "desc": "After failure + retry, ledger intact at 116, status clean"
+    },
+    {
+      "test": "8. Duplicate migration detection",
+      "status": "PASS",
+      "evidence": "ledger=116, duplicates=0",
+      "desc": "--repair on fully-applied DB creates no duplicates"
+    },
+    {
+      "test": "9. Missing migration detection",
+      "status": "PASS",
+      "evidence": "orphan_reported=True, rc=2",
+      "desc": "Fake ledger entry FAKE_ORPHAN_TEST reported as orphaned, exit 2"
+    },
+    {
+      "test": "10. Unexpected migration detection",
+      "status": "PASS",
+      "evidence": "pending_reported=True",
+      "desc": "Removed 0113 ledger entry, --status reports it as pending"
+    },
+    {
+      "test": "11. Modified historical migration detection",
+      "status": "PASS",
+      "evidence": "drift_reported=True, rc=2",
+      "desc": "Corrupted content_hash for 0001, --hash-check reports drift, exit 2"
+    },
+    {
+      "test": "12. Migration ordering (0013a/b/c)",
+      "status": "PASS",
+      "evidence": "order=['0013a_identity_catalogue_rls', '0013b_location_property_rls', '0013c_assignment_verification_audit_rls']",
+      "desc": "Letter-suffixed migrations 0013a/b/c applied in deterministic sorted order"
+    },
+    {
+      "test": "13. Ledger consistency",
+      "status": "PASS",
+      "evidence": "total=116, distinct=116, null_hashes=0",
+      "desc": "116 entries, 116 distinct, 0 null content_hashes"
+    },
+    {
+      "test": "14. Wrong-environment protection",
+      "status": "PASS",
+      "evidence": "blocked_msg=YES",
+      "desc": "DSN with 'prod' + NETLODGE_ENV=prod blocked without NETLODGE_ALLOW_PROD=1"
+    },
+    {
+      "test": "14b. Non-prod not blocked",
+      "status": "PASS",
+      "evidence": "blocked=False",
+      "desc": "Normal DSN not blocked by prod guard"
+    },
+    {
+      "test": "15. Database connection failure",
+      "status": "PASS",
+      "evidence": "rc=5, handled=YES",
+      "desc": "Bad DSN handled gracefully with 'Connection failure' message, exit 5"
+    },
+    {
+      "test": "16. Permission failure",
+      "status": "PASS",
+      "evidence": "rc=5, handled=YES",
+      "desc": "Low-privilege DSN handled gracefully (auth/permission error, non-zero exit)"
+    },
+    {
+      "test": "17. Concurrent runner execution",
+      "status": "PASS",
+      "evidence": "proc1_rc=0, proc2_rc=0, test_ledger=125/125",
+      "desc": "Concurrent runs: no duplicate ledger entries, no corruption; advisory lock serialized execution"
+    }
+  ]
+}

@@ -1,0 +1,4977 @@
+{
+  "tables": [
+    {
+      "name": "admin_action_approvals",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase6_report.js",
+        "scripts/reports/phase9_readiness_report.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "admin_invitations",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "scripts/reports/phase7_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "agent_profiles",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/verification/cases/[id]/request-correction/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/reject/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/approve/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "audit_logs",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/api/v1/admin/system-health/route.ts",
+        "src/app/api/v1/admin/reviews/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "bank_accounts",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": false,
+      "app_files": [],
+      "classification": "Uncertain \u2014 no references found",
+      "recommendation": "investigate"
+    },
+    {
+      "name": "booking_cancellations",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/landlord/bookings/[id]/page.tsx",
+        "src/app/api/v1/landlord/refunds/route.ts",
+        "src/app/api/v1/landlord/bookings/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "booking_checkins",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/landlord/bookings/[id]/page.tsx",
+        "src/app/api/v1/landlord/properties/[propertyId]/units/[unitId]/occupants/route.ts",
+        "src/app/api/v1/landlord/bookings/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "booking_checkouts",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/landlord/bookings/[id]/page.tsx",
+        "src/app/api/v1/landlord/bookings/[id]/route.ts",
+        "src/app/api/v1/student/bookings/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "booking_cost_breakdowns",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/admin/bookings/page.tsx",
+        "src/app/(app)/landlord/bookings/page.tsx",
+        "src/app/(app)/landlord/bookings/[id]/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "booking_financial_allocations",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/finance/reconciliation/route.ts",
+        "src/app/api/v1/admin/finance/payment-exceptions/route.ts",
+        "src/app/api/v1/admin/finance/transactions/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "booking_idempotency_keys",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/generate-landlord-audit-v2.js",
+        "scripts/db/seed_public_discovery.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "booking_items",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/landlord/bookings/page.tsx",
+        "src/app/(app)/landlord/bookings/[id]/page.tsx",
+        "src/app/api/v1/landlord/properties/[propertyId]/units/[unitId]/occupants/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "booking_status_history",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/landlord/bookings/[id]/page.tsx",
+        "src/app/api/v1/landlord/bookings/[id]/route.ts",
+        "src/app/api/v1/student/bookings/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "bookings",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/admin/operations/page.tsx",
+        "src/app/(app)/admin/bookings/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "campuses",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "src/lib/i18n/dictionaries.ts",
+        "scripts/reports/phase7_report.js"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "cities",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/landlord/properties/page.tsx",
+        "src/app/(app)/student/favourites/page.tsx",
+        "src/app/(app)/agent/properties/[id]/page.tsx"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "conversation_read_state",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/student/conversations/route.ts",
+        "src/components/shared/messaging-page.tsx",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "conversations",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/landlord/reports/page.tsx",
+        "src/app/(public)/properties/[slug]/property-detail-page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "favourites",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/student/settings/page.tsx",
+        "src/app/(app)/student/favourites/page.tsx"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "financial_accounts",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/lib/supabase/database.types.ts",
+        "scripts/generate-landlord-audit-v2.js"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "financial_ledger_entries",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/api/v1/referrer/finance/ledger/route.ts",
+        "src/app/api/v1/admin/finance/overview/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "landlord_profiles",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/verification/cases/[id]/request-correction/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/reject/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/approve/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "lgas",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/reports/phase10_sub_reports.py"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "message_attachments",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/student/conversations/[id]/attachments/upload-auth/route.ts",
+        "src/app/api/v1/student/conversations/[id]/messages/route.ts",
+        "src/lib/cloudinary/server.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "message_reports",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/student/conversations/[id]/messages/[messageId]/report/route.ts"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "messages",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/admin/support/tickets/[id]/page.tsx",
+        "src/app/(app)/landlord/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "neighbourhoods",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(public)/universities/[slug]/page.tsx",
+        "src/app/api/v1/student/favourites/route.ts",
+        "src/app/api/public/locations/route.ts"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "notification_outbox",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/internal/notification-worker/route.ts",
+        "src/app/api/v1/admin/system-health/route.ts",
+        "src/app/api/cron/security-drift/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "notification_preferences",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/internal/notification-worker/route.ts",
+        "src/app/api/v1/landlord/notification-preferences/route.ts",
+        "src/app/api/cron/notification-worker/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "notification_templates",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "scripts/reports/phase10_consolidation_report.js",
+        "scripts/reports/fresh_install_report.js"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "notifications",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/landlord/reports/page.tsx",
+        "src/app/(app)/landlord/notifications/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "payment_attempts",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/api/v1/admin/system-health/route.ts",
+        "src/app/api/v1/admin/finance/overview/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "payment_methods",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": false,
+      "app_files": [],
+      "classification": "Uncertain \u2014 no references found",
+      "recommendation": "investigate"
+    },
+    {
+      "name": "payout_requests",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/referrer/finance/payouts/route.ts",
+        "src/app/api/v1/admin/system-health/route.ts",
+        "src/app/api/v1/admin/finance/overview/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "permissions",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/admin/roles/page.tsx",
+        "src/app/(app)/landlord/staff/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "platform_config_definitions",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/api/v1/admin/config/route.ts",
+        "src/app/api/v1/admin/config/versions/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "platform_config_versions",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/api/v1/admin/config/route.ts",
+        "src/app/api/v1/admin/config/versions/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "profiles",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/proxy.ts",
+        "src/app/(app)/student/settings/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "properties",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/sitemap.ts",
+        "src/app/(app)/admin/properties/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "property_agent_assignments",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/api/v1/landlord/overview/route.ts",
+        "src/app/api/v1/landlord/agents/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "property_documents",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/reports/phase7_report.js",
+        "scripts/db/security_test.py"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "property_facilities",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/student/favourites/page.tsx",
+        "src/app/(public)/properties/[slug]/property-detail-page.tsx",
+        "src/app/api/v1/landlord/properties/[propertyId]/facilities/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "property_images",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/student/favourites/page.tsx",
+        "src/app/(public)/page.tsx",
+        "src/app/(public)/properties/[slug]/property-detail-page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "property_ownership_transfers",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "scripts/reports/phase8_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "property_ownerships",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/admin/properties/page.tsx",
+        "src/app/api/v1/admin/properties/route.ts",
+        "src/app/api/v1/landlord/overview/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "referral_attribution_snapshots",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/finance/commissions/route.ts",
+        "src/app/api/cron/process-agent-commissions/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "referral_codes",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/referrer/profile/route.ts",
+        "src/app/api/v1/landlord/referrals/route.ts",
+        "src/app/api/v1/agent/referrals/route.ts"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "referrals",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/landlord/referrals/page.tsx",
+        "src/app/(app)/student/referrals/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "refunds",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/admin/finance/refunds/page.tsx",
+        "src/app/(app)/student/refunds/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "retention_policies",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "scripts/reports/phase10_consolidation_report.js",
+        "scripts/reports/phase6_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "retention_runs",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "scripts/reports/phase6_report.js",
+        "scripts/reports/phase7_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "review_images",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/student/reviews/route.ts",
+        "src/app/api/v1/student/reviews/images/upload-auth/route.ts",
+        "src/lib/cloudinary/server.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "review_reports",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/review-reports/route.ts",
+        "src/app/api/v1/admin/reviews/[id]/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "review_responses",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/admin/reviews/page.tsx",
+        "src/app/(app)/admin/reviews/[id]/page.tsx",
+        "src/app/(app)/landlord/reviews/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "reviews",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/admin/page.tsx",
+        "src/app/(app)/admin/operations/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "risk_flags",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/system-health/route.ts",
+        "src/app/api/v1/admin/risk/flags/route.ts",
+        "src/app/api/v1/admin/risk/flags/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "risk_notes",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/risk/flags/[id]/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/tests/http-phase12.test.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "risk_status_history",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/risk/flags/[id]/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/tests/http-phase12.test.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "role_permissions",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/api/v1/admin/roles/route.ts",
+        "src/app/api/v1/admin/roles/[roleId]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "roles",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/admin/roles/page.tsx",
+        "src/app/(app)/student/kyc/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "security_events",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase9_security_report.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "states",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/student/favourites/page.tsx",
+        "src/app/(app)/agent/properties/[id]/page.tsx",
+        "src/app/api/v1/student/discover/route.ts"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "student_profiles",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/verification/cases/[id]/request-correction/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/reject/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/approve/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "support_tickets",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(app)/landlord/reports/page.tsx",
+        "src/app/(public)/contact/contact-page.tsx",
+        "src/app/api/v1/admin/system-health/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ticket_assignments",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/support/tickets/[id]/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/tests/http-phase11.test.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ticket_attachments",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/support/tickets/[id]/attachments/[attachmentId]/download/route.ts",
+        "src/app/api/v1/landlord/support/tickets/[id]/route.ts",
+        "src/app/api/v1/support/tickets/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ticket_messages",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/landlord/support/tickets/[id]/route.ts",
+        "src/app/api/v1/support/tickets/[id]/route.ts",
+        "src/app/api/v1/student/support/tickets/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ticket_status_history",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/landlord/support/tickets/[id]/route.ts",
+        "src/app/api/v1/support/tickets/[id]/route.ts",
+        "src/app/api/v1/student/support/tickets/[id]/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "unit_facilities",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(public)/rooms/[id]/room-detail-page.tsx",
+        "src/app/api/v1/landlord/properties/[propertyId]/units/[unitId]/facilities/route.ts",
+        "src/lib/supabase/property-service.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "unit_images",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/(public)/properties/[slug]/property-detail-page.tsx",
+        "src/app/(public)/rooms/[id]/room-detail-page.tsx",
+        "src/app/api/v1/landlord/properties/[propertyId]/units/[unitId]/images/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "units",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/sitemap.ts",
+        "src/app/(app)/admin/operations/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "universities",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/not-found.tsx",
+        "src/app/sitemap.ts"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "user_permissions",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/reports/phase7_report.js",
+        "scripts/db/security_test.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "user_roles",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/api/v1/admin/users/[id]/route.ts",
+        "src/app/api/v1/admin/users/[id]/roles/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "user_status_history",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/users/[id]/status/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "verification_cases",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/admin/verification/page.tsx",
+        "src/app/api/v1/admin/overview/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "verification_decisions",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/v1/admin/verification/cases/[id]/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/request-correction/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/reject/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "verification_documents",
+      "type": "table",
+      "internal_refs": true,
+      "app_refs": true,
+      "app_files": [
+        "supabase/bootstrap/reference_data.sql",
+        "src/app/(app)/landlord/verification/page.tsx",
+        "src/app/(app)/agent/verification/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "webhook_events",
+      "type": "table",
+      "internal_refs": false,
+      "app_refs": true,
+      "app_files": [
+        "src/app/api/webhooks/paystack/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/reports/phase7_report.js"
+      ],
+      "classification": "Conditionally required (app-referenced)",
+      "recommendation": "retain"
+    }
+  ],
+  "functions": [
+    {
+      "name": "accept_admin_invitation",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "activate_scheduled_config",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 3,
+      "app_files": [
+        "src/app/api/v1/admin/config/versions/[id]/activate/route.ts",
+        "src/app/api/cron/config-activate/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "add_risk_note",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/app/api/v1/admin/risk/flags/[id]/notes/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "add_ticket_message",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 6,
+      "app_files": [
+        "src/app/api/v1/landlord/support/tickets/[id]/messages/route.ts",
+        "src/app/api/v1/support/tickets/[id]/messages/route.ts",
+        "src/app/api/v1/student/support/tickets/[id]/messages/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "admin_action_approvals_no_mutate_decided",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 2,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase6_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "allocate_booking_finances",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 10,
+      "app_files": [
+        "src/lib/supabase/auth-service.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/reports/phase8_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "approve_config_version",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/app/api/v1/admin/config/versions/[id]/approve/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "approve_payout_request",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 6,
+      "app_files": [
+        "src/app/api/v1/admin/finance/payouts/[id]/approve/route.ts",
+        "src/app/api/v1/admin/finance/payouts/[id]/approve/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "approve_payout_request",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 6,
+      "app_files": [
+        "src/app/api/v1/admin/finance/payouts/[id]/approve/route.ts",
+        "src/app/api/v1/admin/finance/payouts/[id]/approve/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "approve_refund_request",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/admin/finance/refunds/[id]/approve/route.ts",
+        "src/app/api/v1/admin/finance/refunds/[id]/approve/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "approve_refund_request",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/admin/finance/refunds/[id]/approve/route.ts",
+        "src/app/api/v1/admin/finance/refunds/[id]/approve/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "approve_verification_case_atomic",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 6,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase9_security_report.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "assign_default_role_on_user_created",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "assign_role",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 14,
+      "app_files": [
+        "src/app/api/v1/admin/users/[id]/roles/route.ts",
+        "src/app/api/v1/admin/users/[id]/roles/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "assign_role",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 14,
+      "app_files": [
+        "src/app/api/v1/admin/users/[id]/roles/route.ts",
+        "src/app/api/v1/admin/users/[id]/roles/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "assign_ticket",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/app/api/v1/support/tickets/[id]/assign/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "calculate_booking_cost",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 1,
+      "app_files": [
+        "scripts/db/phase3a_recover_0060.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "can_access_booking",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 4,
+      "app_files": [
+        "scripts/reports/phase10_consolidation_report.js",
+        "scripts/reports/fresh_install_report.js",
+        "scripts/install/verify_schema.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "can_access_conversation",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "scripts/reports/phase10_consolidation_report.js",
+        "scripts/reports/fresh_install_report.js",
+        "scripts/install/verify_schema.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "can_access_financial_record",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "scripts/reports/phase10_consolidation_report.js",
+        "scripts/reports/fresh_install_report.js",
+        "scripts/install/verify_schema.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "can_manage_property",
+      "type": "function",
+      "internal_callers": 19,
+      "app_refs": 6,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "src/lib/auth/authorization.ts",
+        "scripts/generate-landlord-audit-v2.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "cancel_booking",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/student/bookings/[id]/cancel/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/generate-landlord-audit-v2.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "cancel_booking_system",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "cancel_payout_request",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 1,
+      "app_files": [
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "cash_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "change_risk_flag_status",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/app/api/v1/admin/risk/flags/[id]/status/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "change_ticket_status",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 6,
+      "app_files": [
+        "src/app/api/v1/landlord/support/tickets/[id]/reopen/route.ts",
+        "src/app/api/v1/support/tickets/[id]/status/route.ts",
+        "src/app/api/v1/student/support/tickets/[id]/reopen/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "check_landlord_verified_for_ownership",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "check_student_verified_for_booking",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 9,
+      "app_files": [
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase9_security_report.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 9,
+      "app_files": [
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase9_security_report.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 9,
+      "app_files": [
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase9_security_report.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_cmp",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_eq",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_ge",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_gt",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_hash",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_hash_extended",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_larger",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_le",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_lt",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_ne",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_pattern_cmp",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_pattern_ge",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_pattern_gt",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_pattern_le",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_pattern_lt",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citext_smaller",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citextin",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citextout",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citextrecv",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "citextsend",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "claim_outbox_events",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/api/internal/notification-worker/route.ts",
+        "src/app/api/cron/notification-worker/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "complete_outbox_event",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/api/internal/notification-worker/route.ts",
+        "src/app/api/cron/notification-worker/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "create_agent_conversation",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 3,
+      "app_files": [
+        "src/app/api/v1/agent/conversations/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/db/phase3a_recover_0060.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "create_booking",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 13,
+      "app_files": [
+        "src/app/(public)/rooms/[id]/room-detail-page.tsx",
+        "src/app/api/v1/student/bookings/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "create_config_draft",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 3,
+      "app_files": [
+        "src/app/api/v1/admin/config/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/tests/http-phase13.test.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "create_conversation",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/(public)/properties/[slug]/property-detail-page.tsx",
+        "src/app/api/v1/student/conversations/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "create_payment_attempt",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 3,
+      "app_files": [
+        "src/app/api/v1/student/bookings/[id]/payment/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/tests/e2e-paystack-real.test.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "create_property_with_ownership",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/landlord/properties/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/create-landlord-test-account.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "create_risk_flag",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/app/api/v1/admin/risk/flags/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "create_ticket",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/api/v1/landlord/support/tickets/route.ts",
+        "src/app/api/v1/student/support/tickets/route.ts",
+        "src/app/api/v1/agent/support/tickets/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "date_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "edit_review",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 3,
+      "app_files": [
+        "src/app/api/v1/student/reviews/[id]/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/db/phase3a_recover_0060.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "expire_hold",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 3,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/generate-landlord-audit-v2.js",
+        "scripts/reports/phase10_consolidation_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "expire_holds_batch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "expire_overlapping_holds_for_unit",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "fail_outbox_event",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/api/internal/notification-worker/route.ts",
+        "src/app/api/cron/notification-worker/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "float4_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "float8_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bit_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bit_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bit_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bit_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bit_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bit_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bool_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bool_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bool_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bool_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bool_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bool_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bool_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bpchar_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bpchar_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bytea_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bytea_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bytea_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bytea_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bytea_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_bytea_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_cash_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_cash_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_cash_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_cash_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_cash_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_cash_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_cash_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_cash_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_date_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_date_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_date_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_date_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_date_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_date_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_date_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_date_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_decompress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_enum_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_enum_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_enum_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_enum_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_enum_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_enum_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_enum_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float4_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float4_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float4_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float4_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float4_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float4_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float4_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float4_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float8_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float8_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float8_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float8_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float8_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float8_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float8_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_float8_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_inet_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_inet_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_inet_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_inet_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_inet_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_inet_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int2_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int2_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int2_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int2_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int2_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int2_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int2_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int2_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int4_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int4_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int4_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int4_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int4_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int4_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int4_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int4_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int8_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int8_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int8_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int8_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int8_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int8_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int8_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_int8_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_intv_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_intv_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_intv_decompress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_intv_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_intv_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_intv_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_intv_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_intv_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_intv_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad8_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad8_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad8_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad8_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad8_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad8_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad8_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_macad_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_numeric_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_numeric_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_numeric_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_numeric_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_numeric_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_numeric_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_oid_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_oid_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_oid_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_oid_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_oid_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_oid_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_oid_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_oid_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_text_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_text_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_text_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_text_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_text_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_text_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_time_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_time_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_time_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_time_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_time_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_time_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_time_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_time_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_timetz_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_timetz_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_ts_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_ts_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_ts_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_ts_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_ts_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_ts_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_ts_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_ts_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_tstz_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_tstz_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_tstz_distance",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_uuid_compress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_uuid_consistent",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_uuid_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_uuid_penalty",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_uuid_picksplit",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_uuid_same",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_uuid_union",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_var_decompress",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbt_var_fetch",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey16_in",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey16_out",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey2_in",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey2_out",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey32_in",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey32_out",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey4_in",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey4_out",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey8_in",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey8_out",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey_var_in",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "gbtreekey_var_out",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "get_active_config_value",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/api/v1/student/bookings/route.ts",
+        "src/app/api/cron/security-drift/route.ts",
+        "src/app/api/cron/reconciliation/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "get_booking_pricing",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 7,
+      "app_files": [
+        "src/app/(public)/rooms/[id]/room-detail-page.tsx",
+        "src/app/api/v1/student/bookings/pricing/route.ts",
+        "src/lib/supabase/property-service.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "get_property_review_aggregate",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/db/phase3a_recover_0060.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "get_user_balance",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 7,
+      "app_files": [
+        "src/app/api/v1/referrer/profile/route.ts",
+        "src/app/api/v1/referrer/finance/overview/route.ts",
+        "src/app/api/v1/landlord/overview/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "handle_auth_user_change",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 1,
+      "app_files": [
+        "scripts/db/post_remediation_audit.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "has_active_assignment",
+      "type": "function",
+      "internal_callers": 17,
+      "app_refs": 8,
+      "app_files": [
+        "src/app/api/v1/agent/bookings/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "src/lib/auth/authorization.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "has_assignment_with_scope",
+      "type": "function",
+      "internal_callers": 4,
+      "app_refs": 1,
+      "app_files": [
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "has_permission",
+      "type": "function",
+      "internal_callers": 183,
+      "app_refs": 12,
+      "app_files": [
+        "src/app/api/v1/admin/properties/route.ts",
+        "src/app/api/v1/landlord/properties/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "has_prior_qualifying_booking",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/student/bookings/pricing/route.ts",
+        "scripts/reports/phase10_consolidation_report.js",
+        "scripts/reports/fresh_install_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "has_role",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 6,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "src/lib/auth/authorization.ts",
+        "scripts/reports/phase6_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "has_verified_mfa",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 2,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "src/lib/auth/authorization.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "int2_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "int4_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "int8_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "interval_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "is_account_active",
+      "type": "function",
+      "internal_callers": 49,
+      "app_refs": 6,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "src/lib/auth/authorization.ts",
+        "scripts/phase91_db_deep.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "is_authorized_admin",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "scripts/reports/phase10_consolidation_report.js",
+        "scripts/reports/phase6_report.js",
+        "scripts/reports/fresh_install_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "is_ticket_participant",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 1,
+      "app_files": [
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "is_verified",
+      "type": "function",
+      "internal_callers": 7,
+      "app_refs": 7,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/generate-landlord-audit-v2.js",
+        "scripts/reports/phase6_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "issue_admin_invitation",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "landlord_check_in",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/landlord/bookings/[id]/check-in/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/generate-landlord-audit-v2.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "landlord_check_out",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 3,
+      "app_files": [
+        "src/app/api/v1/landlord/bookings/[id]/check-out/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/generate-landlord-audit-v2.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ledger_no_delete",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 7,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase9_financial_report.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "log_audit_event",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 50,
+      "app_files": [
+        "src/app/api/v1/admin/users/[id]/status/route.ts",
+        "src/app/api/v1/admin/users/[id]/status/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/request-correction/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "log_audit_event",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 50,
+      "app_files": [
+        "src/app/api/v1/admin/users/[id]/status/route.ts",
+        "src/app/api/v1/admin/users/[id]/status/route.ts",
+        "src/app/api/v1/admin/verification/cases/[id]/request-correction/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "log_security_event",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase6_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "mark_conversation_read",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/student/conversations/[id]/read/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/phase91_db_audit.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "mark_message_delivered",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/db/phase3a_recover_0060.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "mark_message_read",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/lib/supabase/database.types.ts",
+        "scripts/db/phase3a_recover_0060.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "moderate_review",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 6,
+      "app_files": [
+        "src/app/(app)/admin/reviews/[id]/page.tsx",
+        "src/app/api/v1/admin/reviews/[id]/route.ts",
+        "src/app/api/v1/admin/reviews/[id]/moderate/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "oid_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "owns_property",
+      "type": "function",
+      "internal_callers": 31,
+      "app_refs": 11,
+      "app_files": [
+        "src/app/(app)/landlord/reviews/page.tsx",
+        "src/app/api/v1/landlord/reviews/route.ts",
+        "src/app/api/v1/landlord/bookings/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "populate_booking_items_snapshot",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "prevent_booking_status_history_modification",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "prevent_delete",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "prevent_ledger_modification",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "prevent_property_ownership_transfer_modification",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "prevent_update",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 1,
+      "app_files": [
+        "scripts/tests/http-role-mgmt.test.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "process_verified_payment",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 3,
+      "app_files": [
+        "src/app/api/webhooks/paystack/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/tests/http-finance-api.test.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "reconcile_pending_image_deletions",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 1,
+      "app_files": [
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "record_payment_failure",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/student/bookings/[id]/payment/route.ts",
+        "src/app/api/webhooks/paystack/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "record_security_event_disposition",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 1,
+      "app_files": [
+        "scripts/reports/phase6_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "recover_stalled_outbox_events",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/api/internal/notification-worker/route.ts",
+        "src/app/api/cron/notification-worker/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_match",
+      "type": "function",
+      "internal_callers": 4,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_match",
+      "type": "function",
+      "internal_callers": 4,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_matches",
+      "type": "function",
+      "internal_callers": 4,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_matches",
+      "type": "function",
+      "internal_callers": 4,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_replace",
+      "type": "function",
+      "internal_callers": 7,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_replace",
+      "type": "function",
+      "internal_callers": 7,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_split_to_array",
+      "type": "function",
+      "internal_callers": 5,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_split_to_array",
+      "type": "function",
+      "internal_callers": 5,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_split_to_table",
+      "type": "function",
+      "internal_callers": 4,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "regexp_split_to_table",
+      "type": "function",
+      "internal_callers": 4,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "register_ticket_attachment",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 1,
+      "app_files": [
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "reject_config_version",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/app/api/v1/admin/config/versions/[id]/reject/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "reject_payout_request",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 6,
+      "app_files": [
+        "src/app/api/v1/admin/finance/payouts/[id]/reject/route.ts",
+        "src/app/api/v1/admin/finance/payouts/[id]/reject/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "reject_payout_request",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 6,
+      "app_files": [
+        "src/app/api/v1/admin/finance/payouts/[id]/reject/route.ts",
+        "src/app/api/v1/admin/finance/payouts/[id]/reject/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "reject_refund_request",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/admin/finance/refunds/[id]/reject/route.ts",
+        "src/app/api/v1/admin/finance/refunds/[id]/reject/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "reject_refund_request",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/admin/finance/refunds/[id]/reject/route.ts",
+        "src/app/api/v1/admin/finance/refunds/[id]/reject/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "reject_verification_case",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 3,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase6_report.js",
+        "scripts/reports/phase9_findings_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "replace",
+      "type": "function",
+      "internal_callers": 8,
+      "app_refs": 90,
+      "app_files": [
+        "src/proxy.ts",
+        "src/app/(app)/admin/system-health/page.tsx",
+        "src/app/(app)/admin/properties/page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "report_review",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/api/v1/student/reviews/[id]/report/route.ts",
+        "src/components/shared/review-section.tsx",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "request_payout",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/api/v1/referrer/finance/payouts/route.ts",
+        "src/app/api/v1/landlord/finance/payouts/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "resolve_review_report",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/api/v1/admin/review-reports/[id]/resolve/route.ts",
+        "src/app/api/v1/admin/reviews/[id]/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "respond_to_review",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 6,
+      "app_files": [
+        "src/app/(app)/landlord/reviews/page.tsx",
+        "src/app/api/v1/landlord/reviews/[id]/respond/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "resubmit_verification_case",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/v1/verification/cases/[id]/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/generate-landlord-audit-v2.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "retention_runs_no_mutate",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 2,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase9_backup_report.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "revoke_admin_invitation",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "revoke_role",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 3,
+      "app_files": [
+        "src/app/api/v1/admin/users/[id]/roles/[roleId]/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/tests/http-role-mgmt.test.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "revoke_user_permission",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "run_financial_reconciliation",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 6,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase10_consolidation_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "run_retention_dry_run",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase6_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "scan_risk_indicators",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 4,
+      "app_files": [
+        "src/app/api/cron/risk-scan/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/reports/phase7_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "security_events_no_mutate",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 4,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase9_backup_report.py",
+        "scripts/reports/fresh_install_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "self_profile_id",
+      "type": "function",
+      "internal_callers": 326,
+      "app_refs": 17,
+      "app_files": [
+        "src/app/(public)/properties/[slug]/property-detail-page.tsx",
+        "src/app/api/v1/verification/cases/route.ts",
+        "src/app/api/v1/landlord/properties/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "send_message",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 8,
+      "app_files": [
+        "src/app/api/v1/landlord/conversations/[id]/messages/route.ts",
+        "src/app/api/v1/student/conversations/[id]/messages/route.ts",
+        "src/app/api/v1/agent/conversations/[id]/messages/route.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "set_updated_at",
+      "type": "function",
+      "internal_callers": 13,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "split_part",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "strpos",
+      "type": "function",
+      "internal_callers": 7,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "submit_config_for_approval",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 2,
+      "app_files": [
+        "src/app/api/v1/admin/config/versions/[id]/submit/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "submit_review",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 5,
+      "app_files": [
+        "src/app/(app)/student/reviews/page.tsx",
+        "src/app/api/v1/student/reviews/route.ts",
+        "src/lib/supabase/database.types.ts"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "submit_verification_case",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 3,
+      "app_files": [
+        "src/app/api/v1/verification/cases/[id]/route.ts",
+        "src/lib/supabase/database.types.ts",
+        "scripts/db/apply_0079_0080.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "sync_booking_items_snapshot",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "sync_property_verification_status",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 4,
+      "app_files": [
+        "scripts/reports/phase10_consolidation_report.js",
+        "scripts/reports/phase9_findings_report.js",
+        "scripts/reports/phase9_backup_report.py"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "texticlike",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "texticlike",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "texticnlike",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "texticnlike",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "texticregexeq",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "texticregexeq",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "texticregexne",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "texticregexne",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "time_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "transfer_property_ownership",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "translate",
+      "type": "function",
+      "internal_callers": 3,
+      "app_refs": 22,
+      "app_files": [
+        "src/app/(app)/admin/properties/page.tsx",
+        "src/app/(public)/properties/properties-page.tsx",
+        "src/app/(public)/properties/[slug]/property-detail-page.tsx"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ts_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "tstz_dist",
+      "type": "function",
+      "internal_callers": 1,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "validate_booking_item_unit_property",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 0,
+      "app_files": [],
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "verification_cases_guard_status_transition",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 4,
+      "app_files": [
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase6_report.js",
+        "scripts/reports/phase9_findings_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "verification_decisions_no_mutate",
+      "type": "function",
+      "internal_callers": 2,
+      "app_refs": 7,
+      "app_files": [
+        "scripts/reports/phase8_report.js",
+        "scripts/reports/phase9_security_report.py",
+        "scripts/reports/phase6_report.js"
+      ],
+      "classification": "Required",
+      "recommendation": "retain"
+    }
+  ],
+  "views": [
+    {
+      "name": "v_financial_reconciliation_summary",
+      "type": "view",
+      "app_refs": false,
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "v_unbalanced_journals",
+      "type": "view",
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "v_duplicate_provider_refs",
+      "type": "view",
+      "app_refs": false,
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    },
+    {
+      "name": "v_refunds_exceeding_captured",
+      "type": "view",
+      "app_refs": false,
+      "classification": "Required (schema-referenced)",
+      "recommendation": "retain"
+    }
+  ],
+  "enums": [
+    {
+      "name": "account_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "role_assignment_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "verification_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "university_type",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "referral_attribution_source",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "referral_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "audit_severity",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "audit_event_type",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "media_deletion_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "booking_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "booking_status_source",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "rental_period",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "payment_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "reconciliation_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ledger_entry_type",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "account_type",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "payout_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "payout_party_type",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "outbox_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "conversation_type",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "message_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "review_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "review_report_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ticket_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ticket_category",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ticket_priority",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "ticket_message_visibility",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "risk_flag_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "risk_flag_category",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "risk_severity",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "risk_note_visibility",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "config_category",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "config_value_type",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "property_type",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "property_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "unit_type",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "unit_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "media_type",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "property_document_type",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "assignment_scope",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "assignment_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "verification_entity_type",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "verification_evidence_type",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "config_status",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "admin_action_category",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": false,
+      "classification": "Uncertain \u2014 no references found",
+      "recommendation": "retain"
+    },
+    {
+      "name": "admin_approval_decision",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": false,
+      "classification": "Uncertain \u2014 no references found",
+      "recommendation": "retain"
+    },
+    {
+      "name": "admin_invitation_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": false,
+      "classification": "Uncertain \u2014 no references found",
+      "recommendation": "retain"
+    },
+    {
+      "name": "cancellation_actor_type",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": false,
+      "classification": "Uncertain \u2014 no references found",
+      "recommendation": "retain"
+    },
+    {
+      "name": "security_event_category",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": false,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "security_event_outcome",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": false,
+      "classification": "Required",
+      "recommendation": "retain"
+    },
+    {
+      "name": "retention_action",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": false,
+      "classification": "Uncertain \u2014 no references found",
+      "recommendation": "retain"
+    },
+    {
+      "name": "retention_run_mode",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": false,
+      "classification": "Uncertain \u2014 no references found",
+      "recommendation": "retain"
+    },
+    {
+      "name": "retention_run_status",
+      "type": "enum",
+      "internal_refs": false,
+      "app_refs": false,
+      "classification": "Uncertain \u2014 no references found",
+      "recommendation": "retain"
+    },
+    {
+      "name": "verification_decision",
+      "type": "enum",
+      "internal_refs": true,
+      "app_refs": true,
+      "classification": "Required",
+      "recommendation": "retain"
+    }
+  ],
+  "summary": {
+    "total_tables": 79,
+    "total_functions": 346,
+    "total_views": 4,
+    "total_enums": 54,
+    "confirmed_obsolete_tables": 2,
+    "confirmed_obsolete_functions": 0,
+    "classification_counts": {
+      "tables": {
+        "Required": 63,
+        "Uncertain \u2014 no references found": 2,
+        "Conditionally required (app-referenced)": 14
+      }
+    },
+    "recommendation": "No objects qualify for confirmed-obsolete removal. All retained. 0 objects deleted.",
+    "source_files_searched": 519
+  }
+}

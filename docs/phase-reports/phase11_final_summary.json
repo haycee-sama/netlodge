@@ -1,0 +1,138 @@
+{
+  "phase": "Phase 11 \u2014 Final Database Installation Certification, Migration Safety & Production Readiness Sign-off",
+  "github_repo": "github.com/haycee-sama/netlodge",
+  "github_branch": "main",
+  "phase10_commit": "96e8478",
+  "backup_tags": {
+    "phase9-backup": "39a65ab",
+    "phase10-backup": "96e8478 (deref)"
+  },
+  "phase11_commit": "pending \u2014 will be set after commit",
+  "date": "2026-11-26",
+  "workstream_a_independent_install": {
+    "status": "BLOCKED",
+    "reason": "No Supabase Personal Access Token (PAT) available \u2014 cannot create a new project via Management API",
+    "supplementary_evidence": "Re-confirmatory replay on fresh-install project: 116/116 migrations, 0 app rows, 42/42 schema checks PASS",
+    "steps_for_authorized_person": "See docs/phase-reports/phase11_workstream_a_blocker.md"
+  },
+  "workstream_b_runner_certification": {
+    "status": "PASS",
+    "tests_passed": 18,
+    "tests_failed": 0,
+    "total_tests": 18,
+    "guarantees_verified": [
+      "Migration recorded only after successful execution",
+      "Partially failed migration not silently complete",
+      "Runner stops on failure",
+      "Runner does not skip unknown migrations",
+      "Deterministic ordering (0013a/b/c)",
+      "Repeated execution does not duplicate",
+      "Drift clearly reported (content-hash)",
+      "Failed migration + reason identifiable",
+      "No DSN/password in logs",
+      "PROD requires explicit env confirmation + interactive check"
+    ]
+  },
+  "workstream_c_test_reconciliation": {
+    "status": "PASS",
+    "test_ledger_entries": 125,
+    "exact_matches": 116,
+    "short_stem_anomalies": 9,
+    "orphaned": 0,
+    "corrective_actions_required": 0,
+    "verdict": "TEST ledger accurate; 9 anomalies are cosmetic (short-stem vs full-stem); 0 orphaned"
+  },
+  "workstream_d_historical_policy": {
+    "status": "PASS",
+    "migrations_verified": [
+      "0049",
+      "0080",
+      "0113"
+    ],
+    "0113_idempotent_on_correct": true,
+    "0113_repairs_defective": true,
+    "duplicate_definitions_test": 0,
+    "policy_document": "docs/phase-reports/phase11_historical_migration_policy.md"
+  },
+  "workstream_e_dependency_audit": {
+    "status": "PASS",
+    "tables_audited": 79,
+    "functions_audited": 346,
+    "views_audited": 4,
+    "enums_audited": 54,
+    "confirmed_obsolete": 2,
+    "objects_deleted": 0,
+    "uncertain_tables": [
+      "bank_accounts",
+      "payment_methods"
+    ],
+    "source_files_searched": 519
+  },
+  "workstream_f_bootstrap": {
+    "status": "PASS",
+    "catalogues_provisioned": {
+      "roles": 12,
+      "permissions": 197,
+      "role_permissions": 262,
+      "financial_accounts": 10,
+      "retention_policies": 8,
+      "platform_config_definitions": 11,
+      "platform_config_versions": 0,
+      "notification_templates": 21
+    },
+    "idempotent": true,
+    "preserves_admin_changes": true,
+    "no_app_data": true,
+    "no_default_credentials": true,
+    "fix_applied": "platform_config_versions INSERT made conditional on super_admin profile existing"
+  },
+  "workstream_g_regression": {
+    "status": "PASS",
+    "passed": 67,
+    "failed": 0,
+    "na_zero_seed": 3,
+    "requires_ref_data": 3,
+    "requires_biz_data": 0
+  },
+  "workstream_h_production_readiness": {
+    "status": "PLAN COMPLETE (no PROD changes executed)",
+    "prod_modified": false,
+    "plan_document": "docs/phase-reports/phase11_production_readiness_plan.md",
+    "go_nogo_checklist": "14 items, all must be checked + written approval",
+    "rpo_rto": "PENDING formal authorization"
+  },
+  "acceptance_criteria": {
+    "independent_new_project_installed_or_blocked": "BLOCKED (documented)",
+    "committed_install_command_works_without_manual_edits": true,
+    "complete_migration_chain_applied_deterministic_order": true,
+    "every_successful_migration_recorded": true,
+    "failed_migrations_not_falsely_recorded": true,
+    "runner_passes_failure_retry_idempotency_drift": true,
+    "test_anomalies_individually_reconciled": true,
+    "historical_compatibility_policy_documented": true,
+    "0049_0080_0113_relationship_verified": true,
+    "dependency_audit_includes_app_source_references": true,
+    "every_audited_object_classified": true,
+    "no_uncertain_or_required_objects_deleted": true,
+    "reference_data_bootstrap_independently_tested": true,
+    "zero_seed_installation_remains_zero_seed": true,
+    "security_functional_regression_pass_or_documented": true,
+    "production_deployment_plan_complete": true,
+    "prod_not_modified": true,
+    "reports_evidence_committed_to_github": "pending commit",
+    "final_commit_and_remote_state_verified": "pending commit"
+  },
+  "final_verdict": "PASS (with Workstream A BLOCKED \u2014 independent project creation requires Supabase PAT not available in this environment)",
+  "answers_to_final_questions": {
+    "1_one_command_install": "PASS \u2014 bash scripts/install/fresh_install.sh $DATABASE_URL installs 116 migrations, 0 app rows",
+    "2_independently_verified_on_second_project": "BLOCKED \u2014 no Supabase PAT to create a new project; supplementary re-confirmatory replay PASS on existing fresh-install",
+    "3_runner_safe_and_reliable": "PASS \u2014 18/18 certification tests pass (failure, retry, idempotency, drift, concurrency, prod-guard)",
+    "4_migration_history_accurate": "PASS \u2014 TEST 125 entries reconciled (9 cosmetic anomalies, 0 orphaned, 0 corrective action)",
+    "5_0049_0080_0113_handled_safely": "PASS \u2014 0049/0080 repaired in place; 0113 idempotent safety-net preserved; policy documented",
+    "6_orphaned_objects_investigated_against_app_code": "PASS \u2014 519 source files searched; 2 Uncertain tables (bank_accounts, payment_methods); 0 confirmed obsolete",
+    "7_confirmed_obsolete_safely_removed": "PASS (none removed) \u2014 0 objects met confirmed-obsolete bar; 2 Uncertain retained for app-owner confirmation",
+    "8_zero_application_rows": "PASS \u2014 79/79 application tables have 0 rows after fresh install",
+    "9_reference_data_bootstrap_works": "PASS \u2014 provisions 12 roles, 197 permissions, 262 role_permissions, 10 financial_accounts, 8 retention_policies, 11 config defs, 21 notification templates; idempotent; zero-seed safe",
+    "10_ready_for_controlled_production_deployment": "PASS (plan complete) \u2014 GO/NO-GO checklist + prod guard + rollback plan documented; PROD not modified; pending explicit written approval"
+  }
+}

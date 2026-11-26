@@ -1,0 +1,487 @@
+{
+  "passed": 67,
+  "failed": 0,
+  "blocked": 0,
+  "na_zero_seed": 3,
+  "requires_ref_data": 3,
+  "requires_biz_data": 0,
+  "tests": [
+    {
+      "name": "rls_enabled:profiles",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:bookings",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:payment_attempts",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:financial_ledger_entries",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:audit_logs",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:verification_cases",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:properties",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:refunds",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:payout_requests",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:conversations",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:security_events",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:reviews",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:support_tickets",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:risk_flags",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "rls_enabled:admin_invitations",
+      "status": "PASS",
+      "value": true,
+      "category": "rls",
+      "requires": ""
+    },
+    {
+      "name": "anon_denied:run_financial_reconciliation",
+      "status": "PASS",
+      "value": true,
+      "category": "anon-access"
+    },
+    {
+      "name": "anon_denied:create_booking",
+      "status": "PASS",
+      "value": true,
+      "category": "anon-access"
+    },
+    {
+      "name": "anon_denied:cancel_booking",
+      "status": "PASS",
+      "value": true,
+      "category": "anon-access"
+    },
+    {
+      "name": "anon_denied:approve_verification_case_atomic",
+      "status": "PASS",
+      "value": true,
+      "category": "anon-access"
+    },
+    {
+      "name": "anon_denied:assign_ticket",
+      "status": "PASS",
+      "value": true,
+      "category": "anon-access"
+    },
+    {
+      "name": "anon_denied:add_risk_note",
+      "status": "PASS",
+      "value": true,
+      "category": "anon-access"
+    },
+    {
+      "name": "anon_denied:activate_scheduled_config",
+      "status": "PASS",
+      "value": true,
+      "category": "anon-access"
+    },
+    {
+      "name": "anon_denied:approve_config_version",
+      "status": "PASS",
+      "value": true,
+      "category": "anon-access"
+    },
+    {
+      "name": "bookings has SELECT policy (tenant scoping)",
+      "status": "PASS",
+      "value": true,
+      "category": "isolation",
+      "requires": ""
+    },
+    {
+      "name": "properties has SELECT policy (landlord scoping)",
+      "status": "PASS",
+      "value": true,
+      "category": "isolation",
+      "requires": ""
+    },
+    {
+      "name": "conversations has SELECT policy (participant scoping)",
+      "status": "PASS",
+      "value": true,
+      "category": "isolation",
+      "requires": ""
+    },
+    {
+      "name": "payment_attempts has SELECT policy (user scoping)",
+      "status": "PASS",
+      "value": true,
+      "category": "isolation",
+      "requires": ""
+    },
+    {
+      "name": "agent role exists",
+      "status": "PASS",
+      "value": true,
+      "category": "authz",
+      "requires": ""
+    },
+    {
+      "name": "admin role exists",
+      "status": "PASS",
+      "value": true,
+      "category": "authz",
+      "requires": ""
+    },
+    {
+      "name": "support_tickets has agent assignment policy",
+      "status": "PASS",
+      "value": true,
+      "category": "authz",
+      "requires": ""
+    },
+    {
+      "name": "risk_flags has admin policy",
+      "status": "PASS",
+      "value": true,
+      "category": "authz",
+      "requires": ""
+    },
+    {
+      "name": "all SECURITY DEFINER functions pin search_path",
+      "status": "PASS",
+      "value": 0,
+      "category": "secdef",
+      "requires": ""
+    },
+    {
+      "name": "all SECURITY DEFINER functions have fixed search_path (proconfig not null)",
+      "status": "PASS",
+      "value": 0,
+      "category": "secdef",
+      "requires": ""
+    },
+    {
+      "name": "anon denied create_booking",
+      "status": "PASS",
+      "value": true,
+      "category": "rpc-rejection"
+    },
+    {
+      "name": "anon denied cancel_booking",
+      "status": "PASS",
+      "value": true,
+      "category": "rpc-rejection"
+    },
+    {
+      "name": "anon denied run_financial_reconciliation",
+      "status": "PASS",
+      "value": true,
+      "category": "rpc-rejection"
+    },
+    {
+      "name": "storage policies >= 15",
+      "status": "PASS",
+      "value": 21,
+      "category": "storage",
+      "requires": ""
+    },
+    {
+      "name": "booking_items GiST exclusion constraint",
+      "status": "PASS",
+      "value": true,
+      "category": "concurrency",
+      "requires": ""
+    },
+    {
+      "name": "exclusion constraint valid",
+      "status": "PASS",
+      "value": true,
+      "category": "concurrency",
+      "requires": ""
+    },
+    {
+      "name": "expire_hold function exists",
+      "status": "PASS",
+      "value": true,
+      "category": "expiry",
+      "requires": ""
+    },
+    {
+      "name": "bookings.hold_expires_at column exists",
+      "status": "PASS",
+      "value": true,
+      "category": "expiry",
+      "requires": ""
+    },
+    {
+      "name": "expire_hold clears expired holds",
+      "status": "N/A (zero-seed)",
+      "reason": "requires business data (bookings in HOLDING status)",
+      "category": "expiry"
+    },
+    {
+      "name": "booking_idempotency_keys unique constraint",
+      "status": "PASS",
+      "value": true,
+      "category": "payment",
+      "requires": ""
+    },
+    {
+      "name": "booking_idempotency_keys table exists",
+      "status": "PASS",
+      "value": true,
+      "category": "payment",
+      "requires": ""
+    },
+    {
+      "name": "payment_attempts has provider_tx_ref column (provider idempotency)",
+      "status": "PASS",
+      "value": true,
+      "category": "payment",
+      "requires": ""
+    },
+    {
+      "name": "duplicate payment rejected",
+      "status": "N/A (zero-seed)",
+      "reason": "requires business data (existing payment attempts)",
+      "category": "payment"
+    },
+    {
+      "name": "refunds table has RLS",
+      "status": "PASS",
+      "value": true,
+      "category": "refund",
+      "requires": ""
+    },
+    {
+      "name": "refunds table exists",
+      "status": "PASS",
+      "value": true,
+      "category": "refund",
+      "requires": ""
+    },
+    {
+      "name": "v_refunds_exceeding_captured view exists",
+      "status": "PASS",
+      "value": true,
+      "category": "refund",
+      "requires": ""
+    },
+    {
+      "name": "refund cannot exceed captured amount",
+      "status": "N/A (zero-seed)",
+      "reason": "requires business data (payments + refunds)",
+      "category": "refund"
+    },
+    {
+      "name": "ledger_no_delete trigger exists",
+      "status": "PASS",
+      "value": true,
+      "category": "ledger",
+      "requires": ""
+    },
+    {
+      "name": "ledger_no_delete trigger enabled",
+      "status": "PASS",
+      "value": "O",
+      "category": "ledger",
+      "requires": ""
+    },
+    {
+      "name": "financial_ledger_entries has RLS",
+      "status": "PASS",
+      "value": true,
+      "category": "ledger",
+      "requires": ""
+    },
+    {
+      "name": "v_unbalanced_journals view exists",
+      "status": "PASS",
+      "value": true,
+      "category": "ledger",
+      "requires": ""
+    },
+    {
+      "name": "run_financial_reconciliation exists",
+      "status": "PASS",
+      "value": true,
+      "category": "recon",
+      "requires": ""
+    },
+    {
+      "name": "v_unbalanced_journals returns 0 on empty",
+      "status": "PASS",
+      "value": 0,
+      "category": "recon",
+      "requires": ""
+    },
+    {
+      "name": "run_financial_reconciliation executes on empty",
+      "status": "PASS",
+      "value": 1,
+      "category": "recon",
+      "requires": ""
+    },
+    {
+      "name": "audit_logs FORCE RLS",
+      "status": "PASS",
+      "value": true,
+      "category": "audit",
+      "requires": ""
+    },
+    {
+      "name": "audit_logs_no_delete trigger exists",
+      "status": "PASS",
+      "value": true,
+      "category": "audit",
+      "requires": ""
+    },
+    {
+      "name": "audit_logs RLS enabled",
+      "status": "PASS",
+      "value": true,
+      "category": "audit",
+      "requires": ""
+    },
+    {
+      "name": "all app tables zero rows",
+      "status": "PASS",
+      "value": 0,
+      "category": "empty",
+      "requires": ""
+    },
+    {
+      "name": "has_permission returns false on empty",
+      "status": "PASS",
+      "value": false,
+      "category": "empty",
+      "requires": ""
+    },
+    {
+      "name": "can_access_booking returns false on empty",
+      "status": "PASS",
+      "value": false,
+      "category": "empty",
+      "requires": ""
+    },
+    {
+      "name": "roles provisioned",
+      "status": "REQUIRES-REF-DATA",
+      "category": "ref-data"
+    },
+    {
+      "name": "permissions provisioned",
+      "status": "REQUIRES-REF-DATA",
+      "category": "ref-data"
+    },
+    {
+      "name": "financial_accounts provisioned",
+      "status": "REQUIRES-REF-DATA",
+      "category": "ref-data"
+    },
+    {
+      "name": "migration ledger has 116 entries",
+      "status": "PASS",
+      "value": 116,
+      "category": "migration",
+      "requires": ""
+    },
+    {
+      "name": "no duplicate ledger versions",
+      "status": "PASS",
+      "value": 0,
+      "category": "migration",
+      "requires": ""
+    },
+    {
+      "name": "all FKs valid",
+      "status": "PASS",
+      "value": 0,
+      "category": "drift",
+      "requires": ""
+    },
+    {
+      "name": "all indexes valid",
+      "status": "PASS",
+      "value": 0,
+      "category": "drift",
+      "requires": ""
+    },
+    {
+      "name": "all triggers enabled",
+      "status": "PASS",
+      "value": 0,
+      "category": "drift",
+      "requires": ""
+    }
+  ]
+}

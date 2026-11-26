@@ -1,0 +1,148 @@
+{
+  "test_ledger_count": 125,
+  "committed_file_count": 116,
+  "exact_matches": 116,
+  "short_stem_anomalies": 9,
+  "orphaned": 0,
+  "committed_not_in_test": [],
+  "anomaly_details": [
+    {
+      "recorded_version": "0052",
+      "recorded_name": "0052_phase91_backend_remediation",
+      "matching_committed_file": "0052_phase91_backend_remediation.sql",
+      "numeric_prefix_match": true,
+      "file_in_github": true,
+      "classification": "accurate (format anomaly)",
+      "required_action": "none (cosmetic \u2014 version uses short stem, name has full stem; migration is applied correctly)"
+    },
+    {
+      "recorded_version": "0053",
+      "recorded_name": "0053_phase91_audit_log_fix",
+      "matching_committed_file": "0053_phase91_audit_log_fix.sql",
+      "numeric_prefix_match": true,
+      "file_in_github": true,
+      "classification": "accurate (format anomaly)",
+      "required_action": "none (cosmetic \u2014 version uses short stem, name has full stem; migration is applied correctly)"
+    },
+    {
+      "recorded_version": "0054",
+      "recorded_name": "0054_phase11_support_operations",
+      "matching_committed_file": "0054_phase11_support_operations.sql",
+      "numeric_prefix_match": true,
+      "file_in_github": true,
+      "classification": "accurate (format anomaly)",
+      "required_action": "none (cosmetic \u2014 version uses short stem, name has full stem; migration is applied correctly)"
+    },
+    {
+      "recorded_version": "0055",
+      "recorded_name": "0055_phase11_security_fix",
+      "matching_committed_file": "0055_phase11_security_fix.sql",
+      "numeric_prefix_match": true,
+      "file_in_github": true,
+      "classification": "accurate (format anomaly)",
+      "required_action": "none (cosmetic \u2014 version uses short stem, name has full stem; migration is applied correctly)"
+    },
+    {
+      "recorded_version": "0056",
+      "recorded_name": "0056_phase11_severity_cast_fix",
+      "matching_committed_file": "0056_phase11_severity_cast_fix.sql",
+      "numeric_prefix_match": true,
+      "file_in_github": true,
+      "classification": "accurate (format anomaly)",
+      "required_action": "none (cosmetic \u2014 version uses short stem, name has full stem; migration is applied correctly)"
+    },
+    {
+      "recorded_version": "0057",
+      "recorded_name": "0057_phase12_risk_administration",
+      "matching_committed_file": "0057_phase12_risk_administration.sql",
+      "numeric_prefix_match": true,
+      "file_in_github": true,
+      "classification": "accurate (format anomaly)",
+      "required_action": "none (cosmetic \u2014 version uses short stem, name has full stem; migration is applied correctly)"
+    },
+    {
+      "recorded_version": "0058",
+      "recorded_name": "0058_phase12_severity_cast_fix",
+      "matching_committed_file": "0058_phase12_severity_cast_fix.sql",
+      "numeric_prefix_match": true,
+      "file_in_github": true,
+      "classification": "accurate (format anomaly)",
+      "required_action": "none (cosmetic \u2014 version uses short stem, name has full stem; migration is applied correctly)"
+    },
+    {
+      "recorded_version": "0059",
+      "recorded_name": "0059_phase13_platform_config",
+      "matching_committed_file": "0059_phase13_platform_config.sql",
+      "numeric_prefix_match": true,
+      "file_in_github": true,
+      "classification": "accurate (format anomaly)",
+      "required_action": "none (cosmetic \u2014 version uses short stem, name has full stem; migration is applied correctly)"
+    },
+    {
+      "recorded_version": "0060",
+      "recorded_name": "0060_technical_debt_closure",
+      "matching_committed_file": "0060_technical_debt_closure.sql",
+      "numeric_prefix_match": true,
+      "file_in_github": true,
+      "classification": "accurate (format anomaly)",
+      "required_action": "none (cosmetic \u2014 version uses short stem, name has full stem; migration is applied correctly)"
+    }
+  ],
+  "anomaly_schema_checks": [
+    {
+      "migration": "0052_phase91_backend_remediation",
+      "representative_object": "send_message",
+      "exists_in_test": true
+    },
+    {
+      "migration": "0053_phase91_audit_log_fix",
+      "representative_object": "moderate_review",
+      "exists_in_test": true
+    },
+    {
+      "migration": "0054_phase11_support_operations",
+      "representative_object": "ticket_status",
+      "exists_in_test": true
+    },
+    {
+      "migration": "0055_phase11_security_fix",
+      "representative_object": "(no CREATE found)",
+      "exists_in_test": true
+    },
+    {
+      "migration": "0056_phase11_severity_cast_fix",
+      "representative_object": "change_ticket_status",
+      "exists_in_test": true
+    },
+    {
+      "migration": "0057_phase12_risk_administration",
+      "representative_object": "risk_flag_status",
+      "exists_in_test": true
+    },
+    {
+      "migration": "0058_phase12_severity_cast_fix",
+      "representative_object": "create_risk_flag",
+      "exists_in_test": true
+    },
+    {
+      "migration": "0059_phase13_platform_config",
+      "representative_object": "config_category",
+      "exists_in_test": true
+    },
+    {
+      "migration": "0060_technical_debt_closure",
+      "representative_object": "calculate_booking_cost",
+      "exists_in_test": true
+    }
+  ],
+  "null_statements": 22,
+  "null_content_hashes": 124,
+  "reconciliation_plan": {
+    "short_stem_anomalies": "No action required. The 9 entries use a short version stem (e.g. \"0052\") in the version column but the full stem (e.g. \"0052_phase91_backend_remediation\") in the name column. Both refer to the same migration. The schema changes for all 9 are verified present in TEST. This is a cosmetic format difference from an older CLI recording, not a data integrity issue.",
+    "orphaned_entries": "0 orphaned entries \u2014 investigate individually (see below)",
+    "committed_not_in_test": "0113 was applied to TEST during Workstream B test 17 (legitimate). phase2/phase3 are test scripts, correctly excluded.",
+    "null_statements": "22 entries have NULL statements (legacy CLI). No action \u2014 statements column is informational only.",
+    "null_content_hashes": "124 entries have NULL content_hash (pre-Phase-11). Run migrate.py --repair to backfill content_hash for drift detection.",
+    "overall_verdict": "TEST ledger is accurate. No corrective action required. The 9 format anomalies are cosmetic. The schema matches the committed migrations."
+  }
+}

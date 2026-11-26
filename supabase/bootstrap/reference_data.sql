@@ -374,10 +374,15 @@ values
    true, false, null, true)
 on conflict (key) do nothing;
 
+-- platform_config_versions requires a creator profile (created_by FK -> profiles).
+-- On a fresh zero-seed database, no profiles exist yet. This INSERT is
+-- CONDITIONAL: it only provisions versions if a super_admin profile already
+-- exists. On a fresh install, versions are created in Operation B step 4
+-- (after the first administrator is provisioned). This keeps the bootstrap
+-- safe to run on a zero-seed database without violating the FK constraint.
 insert into public.platform_config_versions (config_key, version_number, value, status, effective_from, change_reason, created_by, approved_by, approved_at)
 select
   d.key, 1, d.default_value, 'active', now(), 'Initial configuration',
-  -- Use the first super_admin profile as the creator/approver
   (select p.id from public.profiles p
    join public.user_roles ur on ur.user_id = p.id
    join public.roles r on r.id = ur.role_id
@@ -388,6 +393,12 @@ select
    where r.name = 'super_admin' limit 1),
   now()
 from public.platform_config_definitions d
+where exists (
+  select 1 from public.profiles p
+  join public.user_roles ur on ur.user_id = p.id
+  join public.roles r on r.id = ur.role_id
+  where r.name = 'super_admin'
+)
 on conflict (config_key, version_number) do nothing;
 
 insert into public.roles (name, display_name, description, is_administrative, is_assignable_via_api)

@@ -1,0 +1,71 @@
+{
+  "0049_phase84_fee_waiver_at_source": {
+    "ends_with_semicolon": true,
+    "bare_function": 0,
+    "fixed_function": 4
+  },
+  "0080_refunds_immutability_and_auth_helpers": {
+    "ends_with_semicolon": true,
+    "function_count": 4
+  },
+  "TEST_has_prior_qualifying_booking": {
+    "args_ok": true,
+    "secdef": true,
+    "search_path": true
+  },
+  "TEST_can_access_booking": {
+    "args_ok": false,
+    "secdef": true,
+    "search_path": true
+  },
+  "TEST_can_access_conversation": {
+    "args_ok": false,
+    "secdef": true,
+    "search_path": true
+  },
+  "TEST_can_access_financial_record": {
+    "args_ok": false,
+    "secdef": true,
+    "search_path": true
+  },
+  "TEST_is_authorized_admin": {
+    "args_ok": false,
+    "secdef": true,
+    "search_path": true
+  },
+  "fresh-install_has_prior_qualifying_booking": {
+    "args_ok": true,
+    "secdef": true,
+    "search_path": true
+  },
+  "fresh-install_can_access_booking": {
+    "args_ok": false,
+    "secdef": true,
+    "search_path": true
+  },
+  "fresh-install_can_access_conversation": {
+    "args_ok": false,
+    "secdef": true,
+    "search_path": true
+  },
+  "fresh-install_can_access_financial_record": {
+    "args_ok": false,
+    "secdef": true,
+    "search_path": true
+  },
+  "fresh-install_is_authorized_admin": {
+    "args_ok": false,
+    "secdef": true,
+    "search_path": true
+  },
+  "def_match_has_prior_qualifying_booking": true,
+  "def_match_can_access_booking": true,
+  "def_match_can_access_conversation": true,
+  "def_match_can_access_financial_record": true,
+  "def_match_is_authorized_admin": true,
+  "0113_necessary": true,
+  "0113_idempotent_on_correct": true,
+  "0113_repairs_defective": true,
+  "dups_TEST": 0,
+  "dups_fresh-install": 0
+}

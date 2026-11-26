@@ -1,0 +1,39 @@
+{
+  "pre_state": {
+    "roles": 0,
+    "permissions": 0,
+    "financial_accounts": 0,
+    "profiles": 0,
+    "bookings": 0
+  },
+  "first_run": {
+    "exit": 0,
+    "stderr": ""
+  },
+  "provisioned": {
+    "roles": 12,
+    "permissions": 197,
+    "role_permissions": 262,
+    "financial_accounts": 10,
+    "retention_policies": 8,
+    "platform_config_definitions": 11,
+    "platform_config_versions": 0,
+    "notification_templates": 21
+  },
+  "app_data_after_bootstrap": {
+    "profiles": 0,
+    "user_roles": 0,
+    "properties": 0,
+    "bookings": 0,
+    "payment_attempts": 0,
+    "financial_ledger_entries": 0,
+    "refunds": 0,
+    "audit_logs": 0
+  },
+  "no_app_data": true,
+  "idempotent": true,
+  "preserves_admin_changes": true,
+  "no_default_credentials": true,
+  "no_excessive_grants": true,
+  "overall": "PASS"
+}
