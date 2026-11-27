@@ -1,7 +1,6 @@
-import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok, created, fail } from "@/lib/api/response";
+import { ok, created, fail } from "@/lib/api/response";
 import { requirePropertyManagement } from "@/lib/auth/authorization";
-import { createTypedClient } from "@/lib/supabase/typed-server";
+import { apiHandler } from "@/lib/api/handler";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -16,39 +15,38 @@ const createUnitSchema = z.object({
   available_from: z.string().date().optional().nullable(),
 }).strict();
 
-/** GET /api/v1/landlord/properties/[propertyId]/units — list units in an owned property. */
-export async function GET(_request: Request, { params }: { params: Promise<{ propertyId: string }> }) {
-  return withErrorHandling(async () => {
-    const { propertyId } = await params;
+/** GET /api/v1/landlord/properties/[propertyId]/units — list units in an owned property. (apiHandler pilot) */
+export const GET = apiHandler(
+  { auth: "required", rateLimit: { key: "landlord:units:get", tier: "read" } },
+  async ({ params, supabase }) => {
+    const { propertyId } = params;
     const { profileId } = await requirePropertyManagement(propertyId);
-    const rl = await enforceRateLimit(`${profileId}:landlord:units:get`, "read"); if (rl) return rl;
-    const supabase = await createTypedClient();
     const { data } = await supabase
       .from("units")
       .select("id, name, unit_type, status, capacity, rent_kobo, caution_fee_kobo, legal_fee_kobo, available_from, created_at")
       .eq("property_id", propertyId)
       .order("created_at", { ascending: false });
     return ok(data ?? []);
-  });
-}
+  },
+);
 
-/** POST /api/v1/landlord/properties/[propertyId]/units — create a unit in an owned property. */
-export async function POST(request: Request, { params }: { params: Promise<{ propertyId: string }> }) {
-  return withErrorHandling(async () => {
-    const { propertyId } = await params;
+/** POST /api/v1/landlord/properties/[propertyId]/units — create a unit in an owned property. (apiHandler pilot) */
+export const POST = apiHandler(
+  {
+    auth: "required",
+    rateLimit: { key: "landlord:units:post", tier: "mutation" },
+    bodySchema: createUnitSchema,
+  },
+  async ({ params, body, supabase }) => {
+    const { propertyId } = params;
     const { profileId } = await requirePropertyManagement(propertyId);
-    const rl = await enforceRateLimit(`${profileId}:landlord:units:post`, "mutation"); if (rl) return rl;
-    const body = await request.json().catch(() => null);
-    if (!body) return fail("invalid_request", "Invalid JSON body");
-    const parsed = createUnitSchema.safeParse(body);
-    if (!parsed.success) return fail("validation_failed", "Validation failed", { details: parsed.error.issues });
-    const supabase = await createTypedClient();
+    const parsed = body as z.infer<typeof createUnitSchema>;
     const { data, error } = await supabase
       .from("units")
-      .insert({ ...parsed.data, property_id: propertyId, status: "available" })
+      .insert({ ...parsed, property_id: propertyId, status: "available" })
       .select("id, name, unit_type, status, capacity, rent_kobo, created_at")
       .single();
     if (error) return fail("internal_error", "Unit creation failed");
     return created(data);
-  });
-}
+  },
+);

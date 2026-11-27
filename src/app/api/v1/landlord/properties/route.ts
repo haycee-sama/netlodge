@@ -2,6 +2,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, created, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { apiHandler } from "@/lib/api/handler";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -19,16 +20,19 @@ const createPropertySchema = z.object({
   contact_phone: z.string().max(30).optional(),
 }).strict();
 
-/** GET /api/v1/landlord/properties — list own properties. */
-export function GET(request: Request) {
-  return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("landlord.properties.read_own");
-    const rl = await enforceRateLimit(`${profileId}:landlord:properties:get`, "read"); if (rl) return rl;
+/** GET /api/v1/landlord/properties — list own properties. (apiHandler pilot) */
+export const GET = apiHandler(
+  {
+    auth: "required",
+    permission: "landlord.properties.read_own",
+    rateLimit: { key: "landlord:properties:get", tier: "read" },
+  },
+  async ({ user, request, supabase }) => {
+    const { profileId } = user;
     const url = new URL(request.url);
     const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
     const perPage = Math.min(50, Math.max(1, Number(url.searchParams.get("per_page") ?? 20)));
     const from = (page - 1) * perPage;
-    const supabase = await createTypedClient();
     const { data, count } = await supabase
       .from("property_ownerships")
       .select("property_id, ownership_share, is_primary_owner, assigned_at, properties(id, name, property_type, status, published_at, address, universities(name), cities(name))", { count: "exact" })
@@ -39,8 +43,8 @@ export function GET(request: Request) {
       (data ?? []).map((o) => ({ property_id: o.property_id, ownership_share: o.ownership_share, is_primary_owner: o.is_primary_owner, property: o.properties })),
       { pagination: { page, perPage, total: count ?? 0 } },
     );
-  });
-}
+  },
+);
 
 /** POST /api/v1/landlord/properties — create a property + ownership atomically.
  *  Uses the transactional SECURITY DEFINER RPC (migration 0024). No service-role

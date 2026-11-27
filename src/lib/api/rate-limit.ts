@@ -27,7 +27,7 @@ import "server-only";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
-type LimitTier = "mutation" | "read";
+export type LimitTier = "mutation" | "read";
 
 let _mutationLimiter: Ratelimit | null = null;
 let _readLimiter: Ratelimit | null = null;

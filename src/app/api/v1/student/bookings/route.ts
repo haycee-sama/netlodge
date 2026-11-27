@@ -27,7 +27,7 @@ import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -220,7 +220,32 @@ export async function POST(request: Request) {
       if (/cannot be in the past/i.test(msg)) return fail("validation_failed", "check_in cannot be in the past");
       if (/idempotency key conflict/i.test(msg)) return fail("conflict", "Idempotency key conflict — different payload with same key");
       if (error.code === "23505") return fail("conflict", "Duplicate booking");
-      return fail("internal_error", "Booking creation failed");
+      // GAP-F3 Part 1: capture the raw RPC error for server-side diagnosis
+      // without leaking internal details to the client. The Postgres SQLSTATE
+      // code (e.g. P0001, 42703, 23503) is opaque and safe to surface — it
+      // lets an operator correlate the client's report with this log entry
+      // via the shared correlationId. The message, details, hint, and any
+      // payload are logged server-side ONLY.
+      const cid = randomUUID();
+      console.error("[bookings.create] RPC failed", {
+        correlationId: cid,
+        rpc_error_code: error.code ?? "unknown",
+        rpc_error_message: error.message ?? null,
+        rpc_error_details: error.details ?? null,
+        rpc_error_hint: error.hint ?? null,
+        payload: {
+          unit_id: parsed.data.unit_id,
+          property_id: parsed.data.property_id,
+          check_in: parsed.data.check_in,
+          check_out: parsed.data.check_out,
+          rental_period: parsed.data.rental_period,
+          hold_minutes: holdMinutes,
+        },
+      });
+      return fail("internal_error", "Booking creation failed", {
+        correlationId: cid,
+        details: { rpc_error_code: error.code ?? "unknown" },
+      });
     }
 
     // Fetch the created/replayed booking for the response.
