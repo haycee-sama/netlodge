@@ -1,0 +1,2564 @@
+{
+  "summary": {
+    "total_routes": 191,
+    "by_domain": {
+      "admin": 51,
+      "agent": 24,
+      "cron": 9,
+      "internal": 1,
+      "landlord": 42,
+      "me": 2,
+      "public": 8,
+      "referrer": 4,
+      "student": 35,
+      "support": 8,
+      "verification": 6,
+      "webhooks": 1
+    },
+    "by_status": {
+      "complete": 136,
+      "partial": 55,
+      "missing": 0,
+      "unsafe": 0
+    },
+    "by_auth": {
+      "cron-secret": 9,
+      "ownership": 17,
+      "paystack-webhook": 2,
+      "permission": 109,
+      "public": 9,
+      "session": 6,
+      "session-active": 38,
+      "worker-secret": 1
+    }
+  },
+  "routes": [
+    {
+      "route": "/api/cron/config-activate",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "auto-activate scheduled config changes",
+      "auth": "cron-secret",
+      "authz": "secret/signature",
+      "db_access": "tables:platform_config_versions; rpcs:activate_scheduled_config",
+      "validation": "none",
+      "error_handling": "json-responses",
+      "status": "complete"
+    },
+    {
+      "route": "/api/cron/notification-worker",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "Vercel Cron entry point for the notification delivery worker. Vercel Cron invokes this route on the schedule declared in `vercel.json`",
+      "auth": "cron-secret",
+      "authz": "secret/signature",
+      "db_access": "tables:profiles,notification_preferences,notifications; rpcs:recover_stalled_outbox_events,claim_outbox_events,complete_outbox_event,fail_outbox_event",
+      "validation": "none",
+      "error_handling": "try-catch+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/cron/process-agent-commissions",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "process pending agent commission payouts",
+      "auth": "cron-secret",
+      "authz": "secret/signature",
+      "db_access": "tables:referral_attribution_snapshots",
+      "validation": "none",
+      "error_handling": "json-responses",
+      "status": "complete"
+    },
+    {
+      "route": "/api/cron/process-deletions",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "process account deletion requests",
+      "auth": "cron-secret",
+      "authz": "secret/signature",
+      "db_access": "tables:profiles",
+      "validation": "none",
+      "error_handling": "json-responses",
+      "status": "complete"
+    },
+    {
+      "route": "/api/cron/reconciliation",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "daily financial reconciliation scan",
+      "auth": "cron-secret",
+      "authz": "secret/signature",
+      "db_access": "tables:bookings,payment_attempts,financial_ledger_entries,payout_requests; rpcs:get_active_config_value",
+      "validation": "none",
+      "error_handling": "json-responses",
+      "status": "complete"
+    },
+    {
+      "route": "/api/cron/retention",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "daily data retention cleanup",
+      "auth": "cron-secret",
+      "authz": "secret/signature",
+      "db_access": "tables:bookings,notification_outbox,notifications",
+      "validation": "none",
+      "error_handling": "json-responses",
+      "status": "complete"
+    },
+    {
+      "route": "/api/cron/risk-scan",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "auto-detect risk indicators (TD-16)",
+      "auth": "cron-secret",
+      "authz": "secret/signature",
+      "db_access": "rpcs:scan_risk_indicators",
+      "validation": "none",
+      "error_handling": "json-responses",
+      "status": "complete"
+    },
+    {
+      "route": "/api/cron/saved-searches",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "check for new properties matching saved searches",
+      "auth": "cron-secret",
+      "authz": "secret/signature",
+      "db_access": "none",
+      "validation": "none",
+      "error_handling": "json-responses",
+      "status": "complete"
+    },
+    {
+      "route": "/api/cron/security-drift",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "detect security configuration drift",
+      "auth": "cron-secret",
+      "authz": "secret/signature",
+      "db_access": "tables:notification_outbox,bookings; rpcs:get_active_config_value",
+      "validation": "none",
+      "error_handling": "json-responses",
+      "status": "complete"
+    },
+    {
+      "route": "/api/internal/notification-worker",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "notification delivery worker. in-app notifications table, and records success/failure. Authentication: protected by a server-side secret ...",
+      "auth": "worker-secret",
+      "authz": "secret/signature",
+      "db_access": "tables:notification_outbox,profiles,notification_preferences,notifications; rpcs:recover_stalled_outbox_events,claim_outbox_events,complete_outbox_event,fail_outbox_event",
+      "validation": "none",
+      "error_handling": "try-catch+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/public/faqs",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "public frequently asked questions",
+      "auth": "public",
+      "authz": "none (public)",
+      "db_access": "none",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/public/locations",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "public location hierarchy. Returns states, cities, and/or neighbourhoods based on the requested scope. Query params:",
+      "auth": "public",
+      "authz": "none (public)",
+      "db_access": "none",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/public/pricing",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "public fee information",
+      "auth": "public",
+      "authz": "none (public)",
+      "db_access": "rpcs:get_active_config_value",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/public/properties/[slug]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "public property detail. Returns a single published property by slug. RLS hides unpublished/suspended/ rejected/draft/unpublished/archived...",
+      "auth": "public",
+      "authz": "none (public)",
+      "db_access": "none",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/public/properties/[slug]/units",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "public units for a property. Returns public unit information for the specified PUBLISHED property. If the property does not exist or is n...",
+      "auth": "public",
+      "authz": "none (public)",
+      "db_access": "none",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/public/properties",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "public property listing. Anonymous discovery. Paginated, filtered, sorted. Only returns properties with status='published' (RLS-enforced)",
+      "auth": "public",
+      "authz": "none (public)",
+      "db_access": "none",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/public/reviews",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "published property reviews (anonymous). rating (`meta.aggregate`) calculated from ALL published reviews for the property (or across all p...",
+      "auth": "public",
+      "authz": "none (public)",
+      "db_access": "tables:reviews",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/public/universities",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "public university listing. Returns universities (all rows — RLS allows anon to read all universities since the catalogue itself is not se...",
+      "auth": "public",
+      "authz": "none (public)",
+      "db_access": "none",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/audit-logs",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "audit log access (admin.audit.read)",
+      "auth": "permission",
+      "authz": "admin.audit.read",
+      "db_access": "tables:audit_logs",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/bookings",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list all bookings (admin view). existed. Operations/super admins had no API to browse all bookings. Supports:",
+      "auth": "permission",
+      "authz": "operations.bookings.read_all, admin.properties.manage_all",
+      "db_access": "tables:bookings",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/config",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list config definitions + active values. POST — create draft",
+      "auth": "permission",
+      "authz": "admin.platform.settings.manage",
+      "db_access": "tables:platform_config_definitions,platform_config_versions; rpcs:create_config_draft",
+      "validation": "schemas:createDraftSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/config/versions/[id]/activate",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "activate an approved scheduled version",
+      "auth": "permission",
+      "authz": "admin.platform.settings.manage",
+      "db_access": "rpcs:activate_scheduled_config",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/config/versions/[id]/approve",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "approve pending version",
+      "auth": "permission",
+      "authz": "admin.platform.settings.manage",
+      "db_access": "rpcs:approve_config_version",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/config/versions/[id]/reject",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "reject pending version",
+      "auth": "permission",
+      "authz": "admin.platform.settings.manage",
+      "db_access": "rpcs:reject_config_version",
+      "validation": "schemas:rejectSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/config/versions/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "config version detail + history",
+      "auth": "permission",
+      "authz": "admin.platform.settings.manage",
+      "db_access": "tables:platform_config_versions,platform_config_definitions",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/config/versions/[id]/submit",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "submit draft for approval",
+      "auth": "permission",
+      "authz": "admin.platform.settings.manage",
+      "db_access": "rpcs:submit_config_for_approval",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/finance/commissions",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list commission records",
+      "auth": "permission",
+      "authz": "finance.commissions.approve",
+      "db_access": "tables:referral_attribution_snapshots",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/finance/ledger",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "full ledger (admin)",
+      "auth": "permission",
+      "authz": "finance.ledger.read",
+      "db_access": "tables:financial_ledger_entries",
+      "validation": "schemas:q",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/finance/overview",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "admin financial overview with full metrics. TD-06/TD-17: Enhanced with precise metric categories: - gross_booking_value: sum of total_kob...",
+      "auth": "permission",
+      "authz": "admin.finance.read_all",
+      "db_access": "tables:financial_ledger_entries,booking_cost_breakdowns,bookings,payment_attempts,payout_requests",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/finance/payment-exceptions",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "payment anomalies requiring investigation",
+      "auth": "permission",
+      "authz": "finance.reconciliation.read",
+      "db_access": "tables:payment_attempts,bookings",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/finance/payouts/[id]/approve",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "maker-checker approval",
+      "auth": "permission",
+      "authz": "finance.payout.review",
+      "db_access": "rpcs:approve_payout_request",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/finance/payouts/[id]/reject",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "reject a payout request",
+      "auth": "permission",
+      "authz": "finance.payout.review",
+      "db_access": "rpcs:reject_payout_request",
+      "validation": "schemas:rej",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/finance/payouts",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list all payout requests (admin). POST approve/reject handled by sub-routes",
+      "auth": "permission",
+      "authz": "finance.payout.review",
+      "db_access": "tables:payout_requests",
+      "validation": "schemas:q",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/finance/reconciliation/[id]/resolve",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "mark a payment reconciliation exception as reviewed/resolved. detects discrepancies (unallocated bookings, payment exceptions, payout",
+      "auth": "permission",
+      "authz": "finance.transactions.reconcile",
+      "db_access": "tables:payment_attempts; rpcs:log_audit_event",
+      "validation": "schemas:resolveSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/finance/reconciliation",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "detect financial discrepancies. Identifies: - Confirmed bookings without allocation",
+      "auth": "permission",
+      "authz": "finance.reconciliation.read",
+      "db_access": "tables:bookings,payment_attempts,payout_requests",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/finance/refunds/[id]/approve",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "approve a refund request. (migration 0072) instead of doing a direct table update via the service client. The RPC enforces maker-checker ...",
+      "auth": "permission",
+      "authz": "finance.refunds.approve",
+      "db_access": "rpcs:approve_refund_request",
+      "validation": "schemas:approveSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/finance/refunds/[id]/reject",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "reject a refund request. (migration 0072) instead of doing a direct table update via the service client. The RPC enforces maker-checker (...",
+      "auth": "permission",
+      "authz": "finance.refunds.approve",
+      "db_access": "rpcs:reject_refund_request",
+      "validation": "schemas:rejectSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/finance/refunds",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list refund requests",
+      "auth": "permission",
+      "authz": "finance.refunds.approve",
+      "db_access": "tables:refunds",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/finance/transactions/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "transaction detail with linked records",
+      "auth": "permission",
+      "authz": "finance.transactions.read",
+      "db_access": "tables:payment_attempts,bookings,financial_ledger_entries",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/finance/transactions",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "search transactions by reference, booking, or payment",
+      "auth": "permission",
+      "authz": "finance.transactions.read",
+      "db_access": "tables:payment_attempts,bookings",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/operations/overview",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "operations admin dashboard data",
+      "auth": "permission",
+      "authz": "operations.properties.read_all",
+      "db_access": "tables:properties,profiles,bookings,units,reviews,support_tickets",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/overview",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "administrative summary",
+      "auth": "permission",
+      "authz": "admin.users.read_all",
+      "db_access": "tables:profiles,verification_cases",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/permissions",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "permission catalogue. - code, description, category Authorization: admin.users.read_all",
+      "auth": "permission",
+      "authz": "admin.users.read_all",
+      "db_access": "tables:permissions",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/properties",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list all properties (admin view). list route existed. Operations/super admins had no API to browse all properties across all landlords",
+      "auth": "permission",
+      "authz": "operations.properties.read_all, admin.properties.manage_all",
+      "db_access": "tables:properties",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/review-reports/[id]/resolve",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "mark a report reviewed/dismissed/actioned",
+      "auth": "permission",
+      "authz": "admin.reviews.moderate",
+      "db_access": "rpcs:resolve_review_report",
+      "validation": "schemas:resolveSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/review-reports",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list pending/all review reports",
+      "auth": "permission",
+      "authz": "admin.reviews.moderate",
+      "db_access": "tables:review_reports",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/reviews/[id]/moderate",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "publish/hide/remove a review with a mandatory reason",
+      "auth": "permission",
+      "authz": "admin.reviews.moderate",
+      "db_access": "rpcs:moderate_review",
+      "validation": "schemas:moderateSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/reviews/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "review detail incl. responses, reports, moderation audit history",
+      "auth": "permission",
+      "authz": "admin.reviews.moderate",
+      "db_access": "tables:reviews,review_reports,audit_logs",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/reviews/queue",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "moderation queue (all reviews, filterable by status)",
+      "auth": "permission",
+      "authz": "admin.reviews.moderate",
+      "db_access": "tables:reviews",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/risk/flags/[id]/notes",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "add investigation note",
+      "auth": "permission",
+      "authz": "risk.flags.read",
+      "db_access": "rpcs:add_risk_note",
+      "validation": "schemas:noteSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/risk/flags/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "risk flag detail with notes + history",
+      "auth": "permission",
+      "authz": "risk.flags.read",
+      "db_access": "tables:risk_flags,risk_notes,risk_status_history,audit_logs",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/risk/flags/[id]/status",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "change risk flag status",
+      "auth": "permission",
+      "authz": "risk.flags.investigate, risk.flags.resolve",
+      "db_access": "rpcs:change_risk_flag_status",
+      "validation": "schemas:statusSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/risk/flags",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list risk flags. POST — create",
+      "auth": "permission",
+      "authz": "risk.flags.read, risk.flags.investigate",
+      "db_access": "tables:risk_flags; rpcs:create_risk_flag",
+      "validation": "schemas:createSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/roles/[roleId]/permissions",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "role permission detail. Read-only — no mutation capability is exposed (per §4.G: \"do not implement permission-mapping mutation unless the...",
+      "auth": "permission",
+      "authz": "admin.users.read_all",
+      "db_access": "tables:roles,role_permissions",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/roles/[roleId]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "role detail. - Role info (id, name, display_name, description, is_administrative, is_assignable_via_api)",
+      "auth": "permission",
+      "authz": "admin.users.read_all",
+      "db_access": "tables:roles,role_permissions,user_roles",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/roles",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "role catalogue. assignment count for each role. Authorization: admin.users.read_all. Catalogue fields exposed:",
+      "auth": "permission",
+      "authz": "admin.users.read_all",
+      "db_access": "tables:roles,role_permissions,user_roles",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/support/tickets/[id]/attachments/[attachmentId]/download",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "signed URL for attachment",
+      "auth": "permission",
+      "authz": "support.tickets.read",
+      "db_access": "tables:ticket_attachments",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/system-health",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "platform health + security overview. system-health or security dashboard endpoint existed. Only the background cron/security-drift worker...",
+      "auth": "permission",
+      "authz": "admin.system.health.read",
+      "db_access": "tables:profiles,properties,bookings,payment_attempts,payout_requests,refunds,verification_cases,support_tickets,risk_flags,notification_outbox,audit_logs",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/admin/users/[id]/roles/[roleId]",
+      "methods": [
+        "DELETE"
+      ],
+      "purpose": "revoke a role. Body (or ?reason= query): { reason: string } - reason is mandatory",
+      "auth": "permission",
+      "authz": "admin.roles.revoke, admin.roles.revoke_root",
+      "db_access": "tables:roles; rpcs:revoke_role",
+      "validation": "schemas:revokeSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/users/[id]/roles",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "assign a role. GET returns the target user's active AND historical (revoked) assignments",
+      "auth": "permission",
+      "authz": "admin.users.read_all, admin.roles.assign, admin.roles.assign_root, mfa+root-admin-target",
+      "db_access": "tables:profiles,user_roles,roles; rpcs:assign_role",
+      "validation": "schemas:assignSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/users/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "user detail (admin only)",
+      "auth": "permission",
+      "authz": "admin.users.read_all",
+      "db_access": "tables:profiles,user_roles",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/users/[id]/status",
+      "methods": [
+        "PATCH"
+      ],
+      "purpose": "change user account status",
+      "auth": "permission",
+      "authz": "admin.users.manage",
+      "db_access": "tables:profiles,user_status_history; rpcs:log_audit_event",
+      "validation": "schemas:statusSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/users",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list users (admin only)",
+      "auth": "permission",
+      "authz": "admin.users.read_all",
+      "db_access": "tables:profiles",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/verification/cases/[id]/approve",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "POST approve",
+      "auth": "permission",
+      "authz": "verification.students.approve",
+      "db_access": "tables:verification_cases,verification_decisions; rpcs:log_audit_event",
+      "validation": "schemas:decisionSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/verification/cases/[id]/documents/[documentId]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "signed download URL for reviewer",
+      "auth": "permission",
+      "authz": "verification.documents.read",
+      "db_access": "tables:verification_documents",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/verification/cases/[id]/reject",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "POST reject",
+      "auth": "permission",
+      "authz": "verification.students.approve",
+      "db_access": "tables:verification_cases,verification_decisions; rpcs:log_audit_event",
+      "validation": "schemas:decisionSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/verification/cases/[id]/request-correction",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "POST request correction",
+      "auth": "permission",
+      "authz": "verification.students.review",
+      "db_access": "tables:verification_cases,verification_decisions; rpcs:log_audit_event",
+      "validation": "schemas:correctionSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/verification/cases/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "reviewer case detail",
+      "auth": "permission",
+      "authz": "verification.students.read",
+      "db_access": "tables:verification_cases,verification_documents,verification_decisions",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/admin/verification/cases",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "review queue",
+      "auth": "permission",
+      "authz": "verification.students.read",
+      "db_access": "tables:verification_cases,profiles",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/account",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "safe account info for the agent",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:profiles,user_roles,agent_profiles",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/agent/assignments/[id]/accept",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "agent accepts a pending assignment invitation",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:property_agent_assignments; rpcs:log_audit_event",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/assignments/[id]/reject",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "agent rejects a pending assignment invitation",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:property_agent_assignments; rpcs:log_audit_event",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/assignments/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "own assignment detail",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:property_agent_assignments",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/assignments",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list own assignments",
+      "auth": "permission",
+      "authz": "agent.assignments.read_own",
+      "db_access": "tables:property_agent_assignments",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/bookings/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "read-only booking detail for an agent with an active assignment to the booking's property. agent's assignment has expired or been revoked...",
+      "auth": "permission",
+      "authz": "agent.bookings.read_assigned",
+      "db_access": "tables:bookings",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/bookings",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "read-only bookings for properties where the agent has an active, approved assignment. assigned properties via has_active_assignment(). Th...",
+      "auth": "permission",
+      "authz": "agent.bookings.read_assigned",
+      "db_access": "tables:bookings",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/commissions",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list own commission records. existed but had no API route. Commissions are derived from booking_financial_allocations where referrer_user...",
+      "auth": "permission",
+      "authz": "agent.commissions.read_own",
+      "db_access": "tables:booking_financial_allocations",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/agent/conversations/[id]/messages",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list messages. POST — send message",
+      "auth": "permission",
+      "authz": "agent.messaging.read, agent.messaging.send",
+      "db_access": "tables:messages; rpcs:send_message",
+      "validation": "schemas:sendSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/conversations",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "start a new conversation with a student about a property the agent is assigned to. Uses the",
+      "auth": "permission",
+      "authz": "agent.messaging.read, agent.messaging.send",
+      "db_access": "tables:conversations; rpcs:create_agent_conversation",
+      "validation": "schemas:createSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/overview",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "comprehensive agent dashboard data",
+      "auth": "permission",
+      "authz": "agent.assignments.read_own",
+      "db_access": "tables:property_agent_assignments,agent_profiles,units,bookings,reviews,conversations,notifications,support_tickets",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/agent/payouts",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list own payout requests. existed but had no API route. Agents (as referrers) can request payouts via POST /api/v1/referrer/finance/payou...",
+      "auth": "permission",
+      "authz": "agent.payouts.read_own",
+      "db_access": "tables:payout_requests",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/agent/profile",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "purpose": "own agent profile + personal info",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:agent_profiles,profiles; rpcs:log_audit_event",
+      "validation": "schemas:agentProfileUpdateSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/properties/[id]/images",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "request upload authorization (Cloudinary signed params). Requires at least listing_agent scope",
+      "auth": "ownership",
+      "authz": "requireActiveAssignment",
+      "db_access": "tables:property_images",
+      "validation": "schemas:uploadAuthSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/properties/[id]",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "purpose": "update permitted listing info. Requires at least listing_agent scope",
+      "auth": "ownership",
+      "authz": "requireActiveAssignment",
+      "db_access": "tables:properties; rpcs:log_audit_event",
+      "validation": "schemas:updateSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/properties/[id]/submit",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "request landlord approval to publish/update the property listing. This doesn't directly publish — it transitions the property to",
+      "auth": "ownership",
+      "authz": "requireActiveAssignment",
+      "db_access": "tables:properties,verification_cases; rpcs:log_audit_event",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/agent/properties/[id]/units/[unitId]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "unit detail in an assigned property. Verifies both the property assignment AND the unit-to-property relationship",
+      "auth": "ownership",
+      "authz": "requireActiveAssignment",
+      "db_access": "tables:units",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/properties/[id]/units",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "units in an assigned property",
+      "auth": "ownership",
+      "authz": "requireActiveAssignment",
+      "db_access": "tables:units",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/properties",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "update property listing within scope",
+      "auth": "permission",
+      "authz": "agent.properties.read_assigned",
+      "db_access": "tables:property_agent_assignments,properties",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/referrals",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "the agent's referral code, referred students, and commission stats. Same pattern as /api/v1/landlord/referrals but for the agent role",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:referral_codes,referrals",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/agent/support/tickets/[id]/messages",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "requester replies",
+      "auth": "session-active",
+      "authz": "rpc-delegated:add_ticket_message",
+      "db_access": "rpcs:add_ticket_message",
+      "validation": "schemas:msgSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/support/tickets/[id]/reopen",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "requester reopens a resolved/closed ticket",
+      "auth": "session-active",
+      "authz": "rpc-delegated:change_ticket_status",
+      "db_access": "rpcs:change_ticket_status",
+      "validation": "schemas:reopenSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/support/tickets/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "view own ticket + messages + history",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:support_tickets,ticket_messages,ticket_attachments,ticket_status_history",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/agent/support/tickets",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list own support tickets. POST — create",
+      "auth": "permission",
+      "authz": "support.tickets.create",
+      "db_access": "tables:support_tickets; rpcs:create_ticket",
+      "validation": "schemas:createSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/agents/[id]/approve",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "approve a pending agent assignment",
+      "auth": "permission",
+      "authz": "landlord.agents.authorize",
+      "db_access": "tables:property_agent_assignments",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/agents/[id]/revoke",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "revoke an agent assignment",
+      "auth": "permission",
+      "authz": "landlord.agents.revoke",
+      "db_access": "tables:property_agent_assignments",
+      "validation": "schemas:revokeSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/agents",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list agent assignments for owned properties. POST — invite/assign agent",
+      "auth": "permission",
+      "authz": "landlord.agents.read_assigned, landlord.agents.invite",
+      "db_access": "tables:property_ownerships,property_agent_assignments; rpcs:owns_property",
+      "validation": "schemas:assignSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/agents/search",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "search for registered agents by email or name. Returns up to 10 matches with their user_id (needed for the POST /api/v1/landlord/agents a...",
+      "auth": "permission",
+      "authz": "landlord.agents.invite",
+      "db_access": "tables:profiles,roles,user_roles",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/bookings/[id]/check-in",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "landlord checks in a confirmed booking. inside the transactional boundary",
+      "auth": "permission",
+      "authz": "landlord.bookings.checkin",
+      "db_access": "rpcs:landlord_check_in",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/bookings/[id]/check-out",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "landlord checks out a checked-in or occupied booking. inside the transactional boundary",
+      "auth": "permission",
+      "authz": "landlord.bookings.checkout",
+      "db_access": "rpcs:landlord_check_out",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/bookings/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "fetch a booking detail for a property the landlord owns. RLS: bookings_select_own_or_manager — landlord sees bookings for owned",
+      "auth": "permission",
+      "authz": "landlord.bookings.read_managed",
+      "db_access": "tables:bookings",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/bookings",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list bookings for properties the authenticated landlord owns. for properties they own (via owns_property())",
+      "auth": "permission",
+      "authz": "landlord.bookings.read_managed",
+      "db_access": "tables:bookings",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/conversations/[id]/messages",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list messages. POST — send message",
+      "auth": "permission",
+      "authz": "landlord.messaging.read, landlord.messaging.send",
+      "db_access": "tables:messages; rpcs:send_message",
+      "validation": "schemas:sendSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/conversations",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list conversations for owned properties",
+      "auth": "permission",
+      "authz": "landlord.messaging.read",
+      "db_access": "tables:conversations",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/documents",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "upload landlord verification document metadata",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:verification_cases,verification_documents",
+      "validation": "schemas:docSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/finance/export",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "export the landlord's ledger as CSV. Streams a CSV file with columns: Date, Type, Account, Credit (NGN), Debit (NGN), Description, Bookin...",
+      "auth": "public",
+      "authz": "none (public)",
+      "db_access": "tables:financial_ledger_entries",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/finance/ledger",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "landlord's ledger entries (RLS-gated)",
+      "auth": "permission",
+      "authz": "landlord.finance.read_own",
+      "db_access": "tables:financial_ledger_entries",
+      "validation": "schemas:q",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/finance/overview",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "landlord financial overview",
+      "auth": "permission",
+      "authz": "landlord.finance.read_own",
+      "db_access": "rpcs:get_user_balance",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/finance/payouts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "request a payout",
+      "auth": "permission",
+      "authz": "landlord.finance.read_own, landlord.finance.payout.request",
+      "db_access": "tables:payout_requests,landlord_profiles; rpcs:request_payout",
+      "validation": "schemas:req",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/notification-preferences",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "purpose": "update preferences",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:notification_preferences",
+      "validation": "schemas:updateSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/overview",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "comprehensive landlord dashboard data",
+      "auth": "permission",
+      "authz": "landlord.properties.read_own",
+      "db_access": "tables:property_ownerships,properties,units,bookings,conversations,reviews,payout_requests,notifications,support_tickets,property_agent_assignments,landlord_profiles; rpcs:get_user_balance",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/profile",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "purpose": "Fields the landlord can update. Personal fields (first_name, last_name, phone) live on `profiles`; business field (company_name) lives on...",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:landlord_profiles,profiles; rpcs:log_audit_event",
+      "validation": "schemas:landlordProfileUpdateSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/facilities",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "purpose": "list property facilities",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:property_facilities",
+      "validation": "schemas:facilitySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/images/[imageId]",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "purpose": "update metadata",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:property_images",
+      "validation": "schemas:patchSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/images/register",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "confirm upload. Verifies the asset exists in Cloudinary via the Admin API, validates the public_id matches the expected server-generated ...",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:property_images; rpcs:log_audit_event",
+      "validation": "schemas:registerSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/images",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list property images",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:property_images",
+      "validation": "schemas:uploadAuthSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "purpose": "own property detail",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:properties; rpcs:log_audit_event",
+      "validation": "schemas:updatePropertySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/submit",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "POST /api/v1/landlord/properties/[propertyId]/submit Submits a draft property for verification. Transitions the property status from 'dra...",
+      "auth": "permission",
+      "authz": "landlord.properties.submit_verification, requirePropertyManagement",
+      "db_access": "tables:properties,verification_cases; rpcs:log_audit_event",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/units/[unitId]/facilities",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "purpose": "GET /api/v1/landlord/properties/[propertyId]/units/[unitId]/facilities POST /api/v1/landlord/properties/[propertyId]/units/[unitId]/facil...",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:unit_facilities",
+      "validation": "schemas:facilitySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/units/[unitId]/images/[imageId]",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "purpose": "PATCH — update unit image metadata (cover/order)",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:unit_images",
+      "validation": "schemas:patchSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/units/[unitId]/images/register",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "POST — verify Cloudinary asset + register unit image metadata",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:units,unit_images; rpcs:log_audit_event",
+      "validation": "schemas:registerSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/units/[unitId]/images",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list unit images",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:units,unit_images",
+      "validation": "schemas:uploadAuthSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/units/[unitId]/occupants",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "bookings where status is 'checked_in' or 'occupied'",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:bookings,booking_items,profiles,booking_checkins",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/units/[unitId]",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "purpose": "unit detail",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:units",
+      "validation": "schemas:updateUnitSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties/[propertyId]/units",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list units in an owned property",
+      "auth": "ownership",
+      "authz": "requirePropertyManagement",
+      "db_access": "tables:units",
+      "validation": "schemas:createUnitSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/properties",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list own properties",
+      "auth": "permission",
+      "authz": "landlord.properties.read_own, landlord.properties.create",
+      "db_access": "tables:property_ownerships,properties; rpcs:create_property_with_ownership",
+      "validation": "schemas:createPropertySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/referrals",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "the landlord's referral code, referred students, and commission history. Returns:",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:referral_codes,referrals",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/refunds",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list cancellations (which trigger refunds) for bookings on the landlord's properties. Returns booking_cancellations joined with the booki...",
+      "auth": "permission",
+      "authz": "landlord.finance.read_own",
+      "db_access": "tables:property_ownerships,booking_cancellations",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/reviews/[id]/respond",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "landlord responds to a review",
+      "auth": "permission",
+      "authz": "landlord.reviews.respond",
+      "db_access": "rpcs:respond_to_review",
+      "validation": "schemas:respondSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/reviews",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list reviews for properties owned by this landlord",
+      "auth": "permission",
+      "authz": "landlord.reviews.respond",
+      "db_access": "tables:reviews,property_ownerships",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/support/tickets/[id]/messages",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "requester replies",
+      "auth": "session-active",
+      "authz": "rpc-delegated:add_ticket_message",
+      "db_access": "rpcs:add_ticket_message",
+      "validation": "schemas:msgSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/support/tickets/[id]/reopen",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "requester reopens a resolved/closed ticket",
+      "auth": "session-active",
+      "authz": "rpc-delegated:change_ticket_status",
+      "db_access": "rpcs:change_ticket_status",
+      "validation": "schemas:reopenSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/support/tickets/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "view own ticket + messages + history",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:support_tickets,ticket_messages,ticket_attachments,ticket_status_history",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/support/tickets",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list own support tickets. POST — create",
+      "auth": "permission",
+      "authz": "support.tickets.create",
+      "db_access": "tables:support_tickets; rpcs:create_ticket",
+      "validation": "schemas:createSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/landlord/verification-cases",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "create a new landlord verification case. A verification case is the container for a KYC submission. When created,",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:verification_cases,landlord_profiles; rpcs:log_audit_event",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/landlord/verification-status",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "read-only verification status",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:landlord_profiles",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/me/permissions",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "current active roles + effective permission codes. 403 for pending-verification users. This was inconsistent with `/api/v1/me` (which use...",
+      "auth": "session",
+      "authz": "rls-ownership-scope",
+      "db_access": "tables:user_roles,roles,role_permissions,permissions",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/me",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "current authenticated user + profile",
+      "auth": "session",
+      "authz": "rls-ownership-scope",
+      "db_access": "tables:profiles",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/referrer/finance/ledger",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "referrer's attributed ledger entries",
+      "auth": "permission",
+      "authz": "referrer.finance.read_own",
+      "db_access": "tables:financial_ledger_entries",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/referrer/finance/overview",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "referrer earnings overview",
+      "auth": "permission",
+      "authz": "referrer.finance.read_own",
+      "db_access": "rpcs:get_user_balance",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/referrer/finance/payouts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "request a referrer payout",
+      "auth": "permission",
+      "authz": "referrer.finance.read_own, referrer.finance.payout.request",
+      "db_access": "tables:payout_requests; rpcs:request_payout",
+      "validation": "schemas:req",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/referrer/profile",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "returns the authenticated user's referral code, shareable link, referral history, and commission overview. - referral_codes table (the us...",
+      "auth": "session",
+      "authz": "rls-ownership-scope",
+      "db_access": "tables:referral_codes,referrals; rpcs:get_user_balance",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/student/account/deletion-request",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "purpose": "request account deletion. GET — check if a deletion request is pending. DELETE — cancel a pending deletion request",
+      "auth": "session",
+      "authz": "rls-ownership-scope",
+      "db_access": "tables:account_deletion_requests; rpcs:request_account_deletion,cancel_account_deletion",
+      "validation": "schemas:requestSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/account",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "safe account information for the student. Does not duplicate /me; returns student-specific account view",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:profiles,user_roles",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/student/avatar",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "upload or replace the student's profile photo. Accepts multipart/form-data with a single `file` field. Validates file type (jpeg/png/webp...",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:profiles,avatars; rpcs:log_audit_event",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/student/bookings/[id]/cancel",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "cancel an eligible unpaid booking. status can be cancelled (Phase 6 does not process refunds for paid bookings). Body: { \"reason\": \"<1..1...",
+      "auth": "permission",
+      "authz": "student.bookings.cancel_own",
+      "db_access": "rpcs:cancel_booking",
+      "validation": "schemas:cancelSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/bookings/[id]/payment",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "retrieve payment status. POST flow:",
+      "auth": "paystack-webhook",
+      "authz": "rpc-delegated:record_payment_failure",
+      "db_access": "tables:profiles,payment_attempts,audit_logs; rpcs:create_payment_attempt,record_payment_failure",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/bookings/[id]/receipt",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "return receipt data in the PaymentWithBooking shape that the client-side jsPDF generator (src/lib/utils/receipt-pdf.ts) consumes",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:bookings",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/bookings/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "fetch a booking belonging to the authenticated student. RLS: bookings_select_own_or_manager — a student sees only their own rows",
+      "auth": "permission",
+      "authz": "student.bookings.read_own",
+      "db_access": "tables:bookings",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/bookings/pricing",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "authoritative fee breakdown for a unit. Calls the get_booking_pricing RPC (migration 0049) which computes: rent_kobo, service_fee_kobo, f...",
+      "auth": "session",
+      "authz": "rls-ownership-scope",
+      "db_access": "rpcs:get_booking_pricing",
+      "validation": "schemas:querySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/bookings",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "create a booking (atomic, idempotent). POST body:",
+      "auth": "permission",
+      "authz": "student.bookings.read_own, student.bookings.create",
+      "db_access": "tables:bookings; rpcs:get_active_config_value,create_booking",
+      "validation": "schemas:listQuerySchema,createSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/conversations/[id]/attachments/upload-auth",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "Message attachment upload (Phase 3 partial completion). The previous POST /api/v1/student/conversations/[id]/messages only accepted",
+      "auth": "permission",
+      "authz": "student.messaging.send",
+      "db_access": "tables:conversations",
+      "validation": "schemas:uploadAuthSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/conversations/[id]/messages/[messageId]/report",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "report an inappropriate message. (migration 0069). RLS ensures only conversation participants can report",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:messages,message_reports",
+      "validation": "schemas:reportSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/conversations/[id]/messages",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list messages. POST — send message",
+      "auth": "permission",
+      "authz": "student.messaging.read, student.messaging.send",
+      "db_access": "tables:messages,message_attachments; rpcs:send_message",
+      "validation": "schemas:sendSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/conversations/[id]/read",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "mark conversation as read",
+      "auth": "permission",
+      "authz": "student.messaging.read",
+      "db_access": "rpcs:mark_conversation_read",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/conversations",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list own conversations. POST — create conversation",
+      "auth": "permission",
+      "authz": "student.messaging.read, student.messaging.send",
+      "db_access": "tables:conversations,conversation_read_state,messages; rpcs:create_conversation",
+      "validation": "schemas:createSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/discover",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "browse published accommodation. Returns published properties with starting rent (min unit rent) and available-unit count. Private ownersh...",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:properties",
+      "validation": "schemas:discoverQuerySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/documents",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "upload verification document metadata",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:verification_cases,verification_documents",
+      "validation": "schemas:docSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/favourites/[id]",
+      "methods": [
+        "DELETE"
+      ],
+      "purpose": "delete own favourite. RLS ensures only the user's own favourites are visible/deletable; another user's favourite id returns 404 (conceale...",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:favourites",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/favourites",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list own favourites with property details. units (for price range + availability), and facilities — so the favourites page can render pro...",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:favourites,units,properties",
+      "validation": "schemas:createFavouriteSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/notifications/[id]/read",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "mark a single notification as read. RLS: notifications_update_self (user_id = self_profile_id()) ensures a student can only mark their ow...",
+      "auth": "permission",
+      "authz": "student.notifications.read_own",
+      "db_access": "tables:notifications",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/notifications/read-all",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "mark all own notifications as read. RLS: notifications_update_self (user_id = self_profile_id())",
+      "auth": "permission",
+      "authz": "student.notifications.read_own",
+      "db_access": "tables:notifications",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/student/notifications",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list own notifications. written by the worker but had no REST read endpoint. The notification bell component queries via the Supabase cli...",
+      "auth": "permission",
+      "authz": "student.notifications.read_own",
+      "db_access": "tables:notifications",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/student/overview",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "comprehensive student dashboard data",
+      "auth": "session",
+      "authz": "rls-ownership-scope",
+      "db_access": "tables:profiles,student_profiles,favourites,bookings,payment_attempts,conversations,reviews,support_tickets,notifications",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/student/payments/[id]/retry",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "retry a failed payment",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:payment_attempts,bookings",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/payments",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list the authenticated student's payment attempts (joined with booking + property + unit). The underlying table is `payment_attempts` (no...",
+      "auth": "permission",
+      "authz": "student.bookings.read_own",
+      "db_access": "tables:payment_attempts",
+      "validation": "schemas:listQuerySchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/profile",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "purpose": "Fields a student is permitted to edit on their own profile. Privileged fields (account_status, verification_status, user_id, email, verif...",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:profiles,student_profiles; rpcs:log_audit_event",
+      "validation": "schemas:profileUpdateSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/refunds",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "list the student's refund-related support tickets. table, this endpoint queries support_tickets with category='refund_enquiry' that belon...",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:support_tickets",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/student/reviews/[id]/report",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "student reports a published review",
+      "auth": "permission",
+      "authz": "student.reviews.report",
+      "db_access": "rpcs:report_review",
+      "validation": "schemas:reportSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/reviews/[id]",
+      "methods": [
+        "PATCH"
+      ],
+      "purpose": "edit own review within allowed period. Calls the edit_review RPC (migration 0060) which enforces: - Review belongs to the caller",
+      "auth": "permission",
+      "authz": "student.reviews.update_own",
+      "db_access": "rpcs:edit_review",
+      "validation": "schemas:editSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/reviews/eligible",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "bookings the student may review (completed/checked_out without a review)",
+      "auth": "permission",
+      "authz": "student.reviews.submit",
+      "db_access": "tables:bookings,reviews",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/student/reviews/images/upload-auth",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "Review image upload (Phase 3 partial completion). The previous POST /api/v1/student/reviews only accepted pre-uploaded",
+      "auth": "permission",
+      "authz": "student.reviews.submit",
+      "db_access": "none",
+      "validation": "schemas:uploadAuthSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/reviews",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list own reviews. POST — submit a review",
+      "auth": "permission",
+      "authz": "student.reviews.read, student.reviews.submit",
+      "db_access": "tables:reviews,review_images; rpcs:submit_review",
+      "validation": "schemas:reviewSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/support/tickets/[id]/messages",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "requester replies",
+      "auth": "session-active",
+      "authz": "rpc-delegated:add_ticket_message",
+      "db_access": "rpcs:add_ticket_message",
+      "validation": "schemas:msgSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/support/tickets/[id]/reopen",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "requester reopens a resolved/closed ticket",
+      "auth": "session-active",
+      "authz": "rpc-delegated:change_ticket_status",
+      "db_access": "rpcs:change_ticket_status",
+      "validation": "schemas:reopenSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/support/tickets/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "view own ticket + messages + history",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:support_tickets,ticket_messages,ticket_attachments,ticket_status_history",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/student/support/tickets",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list own support tickets. POST — create",
+      "auth": "permission",
+      "authz": "support.tickets.create",
+      "db_access": "tables:support_tickets; rpcs:create_ticket",
+      "validation": "schemas:createSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/support/operations/metrics",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "operational performance summaries",
+      "auth": "permission",
+      "authz": "support.tickets.manage_all",
+      "db_access": "tables:support_tickets",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/support/operations/queue",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "supervisor queue overview (overdue, escalated, unassigned)",
+      "auth": "permission",
+      "authz": "support.tickets.manage_all",
+      "db_access": "tables:support_tickets",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/support/operations/workload",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "staff workload distribution",
+      "auth": "permission",
+      "authz": "support.tickets.manage_all",
+      "db_access": "tables:support_tickets",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/support/tickets/[id]/assign",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "assign/reassign a ticket",
+      "auth": "permission",
+      "authz": "support.tickets.assign",
+      "db_access": "rpcs:assign_ticket",
+      "validation": "schemas:assignSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/support/tickets/[id]/messages",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "staff reply (public or internal note)",
+      "auth": "permission",
+      "authz": "support.tickets.read",
+      "db_access": "rpcs:add_ticket_message",
+      "validation": "schemas:msgSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/support/tickets/[id]",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "staff ticket detail with messages, history, assignments, attachments",
+      "auth": "permission",
+      "authz": "support.tickets.read",
+      "db_access": "tables:support_tickets,ticket_messages,ticket_attachments,ticket_status_history,ticket_assignments,audit_logs",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/support/tickets/[id]/status",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "change ticket status (staff transitions)",
+      "auth": "permission",
+      "authz": "support.tickets.assign, support.tickets.escalate, support.tickets.resolve, support.tickets.close",
+      "db_access": "rpcs:change_ticket_status",
+      "validation": "schemas:statusSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/support/tickets",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "staff ticket queue with filtering",
+      "auth": "permission",
+      "authz": "support.tickets.read",
+      "db_access": "tables:support_tickets",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/verification/cases/[id]/documents/[documentId]",
+      "methods": [
+        "GET",
+        "DELETE"
+      ],
+      "purpose": "delete evidence. Only permitted when the case status allows modification (pending, resubmission_required)",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:verification_cases,verification_documents",
+      "validation": "parse (no schema name)",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/verification/cases/[id]/documents",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list own case documents",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:verification_cases,verification_documents",
+      "validation": "schemas:uploadAuthSchema,registerSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/verification/cases/[id]",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "purpose": "resubmit a case. The PATCH resubmission previously used the service-role client to UPDATE",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:verification_cases,verification_decisions; rpcs:submit_verification_case,resubmit_verification_case",
+      "validation": "schemas:patchSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/verification/cases",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "purpose": "list own verification cases",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:verification_cases; rpcs:log_audit_event",
+      "validation": "schemas:querySchema,createCaseSchema",
+      "error_handling": "withErrorHandling+json",
+      "status": "complete"
+    },
+    {
+      "route": "/api/v1/verification/requirements",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "verification requirements for the authenticated user",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:user_roles",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/v1/verification",
+      "methods": [
+        "GET"
+      ],
+      "purpose": "authenticated user's verification overview",
+      "auth": "session-active",
+      "authz": "rls-active-account + ownership-scope",
+      "db_access": "tables:verification_cases,student_profiles,landlord_profiles,agent_profiles",
+      "validation": "none",
+      "error_handling": "withErrorHandling+json",
+      "status": "partial"
+    },
+    {
+      "route": "/api/webhooks/paystack",
+      "methods": [
+        "POST"
+      ],
+      "purpose": "Paystack webhook handler. 'confirmed'. The flow: 1. Read the raw request body (NOT parsed JSON — needed for signature)",
+      "auth": "paystack-webhook",
+      "authz": "rpc-delegated:record_payment_failure,record_payment_failure,process_verified_payment,record_payment_failure",
+      "db_access": "tables:webhook_events,payment_attempts,audit_logs,bookings; rpcs:record_payment_failure,process_verified_payment",
+      "validation": "parse (no schema name)",
+      "error_handling": "try-catch+json",
+      "status": "complete"
+    }
+  ]
+}

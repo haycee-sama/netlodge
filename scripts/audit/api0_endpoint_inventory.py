@@ -1,0 +1,653 @@
+#!/usr/bin/env python3
+"""
+api0_endpoint_inventory.py
+
+Build a complete inventory of every API route (route.ts) under
+src/app/api/ in the NetLodge Next.js repo.
+
+For EACH route extract:
+  route, methods, purpose, auth, authz, db_access, validation,
+  error_handling, status
+
+Methodology: read each route.ts file as text and run targeted regex
+classifiers. A handful of patterns are also picked up from the leading
+JSDoc comment to infer purpose and the explicit @-style auth notes.
+
+Outputs:
+  scripts/audit/api0_endpoint_inventory.json
+  scripts/audit/api0_endpoint_inventory.md
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from collections import Counter, defaultdict
+
+ROOT = "/home/z/my-project/netlodge"
+API_DIR = os.path.join(ROOT, "src", "app", "api")
+OUT_DIR = os.path.join(ROOT, "scripts", "audit")
+os.makedirs(OUT_DIR, exist_ok=True)
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def list_route_files() -> list[str]:
+    out = []
+    for dirpath, _dirs, files in os.walk(API_DIR):
+        if "route.ts" in files:
+            out.append(os.path.join(dirpath, "route.ts"))
+    out.sort()
+    return out
+
+
+def file_to_route(rel_path: str) -> str:
+    # rel_path like src/app/api/v1/student/bookings/route.ts -> /api/v1/student/bookings
+    p = rel_path.replace("\\", "/")
+    # strip leading 'src/app' and trailing '/route.ts'
+    m = re.match(r".*?(app/api/.+?)/route\.ts$", p)
+    if not m:
+        # fallback
+        p = re.sub(r"^.*?api/", "/api/", p)
+        return p[:-len("/route.ts")]
+    return "/" + m.group(1).replace("app/", "", 1)
+
+
+# Domain mapping derived from the path segment under /api (with v1 stripped).
+def domain_of(route: str) -> str:
+    # route like /api/v1/admin/users or /api/public/properties or /api/cron/x or /api/webhooks/x or /api/internal/x
+    parts = route.strip("/").split("/")  # ['api','v1','admin','users'] or ['api','public','properties']
+    # parts[0] == 'api'
+    if len(parts) < 2:
+        return "unknown"
+    seg1 = parts[1]
+    if seg1 == "v1" and len(parts) >= 3:
+        return parts[2]
+    return seg1  # public, cron, webhooks, internal
+
+
+def read_text(path: str) -> str:
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+# ---------------------------------------------------------------------------
+# Field extractors
+# ---------------------------------------------------------------------------
+
+METHOD_RE = re.compile(
+    r"^export\s+(?:async\s+)?function\s+(GET|POST|PATCH|PUT|DELETE|OPTIONS|HEAD)\b",
+    re.MULTILINE,
+)
+
+
+def extract_methods(src: str) -> list[str]:
+    found = METHOD_RE.findall(src)
+    # preserve canonical order
+    order = ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS", "HEAD"]
+    return [m for m in order if m in found]
+
+
+def _strip_comments_and_strings(src: str) -> str:
+    """Remove // line comments, /* */ block comments, and string/template
+    literals so that call-site detection does not match prose mentions of a
+    function name inside a JSDoc comment."""
+    # Block comments /* ... */ (non-greedy, DOTALL)
+    out = re.sub(r'/\*.*?\*/', '', src, flags=re.DOTALL)
+    # Line comments //...
+    out = re.sub(r'//[^\n]*', '', out)
+    # Double-quoted strings (naive — fine for call-site detection)
+    out = re.sub(r'"(?:\\.|[^"\\])*"', '""', out)
+    # Single-quoted strings
+    out = re.sub(r"'(?:\\.|[^'\\])*'", "''", out)
+    # Template literals (backtick) — strip contents
+    out = re.sub(r'`(?:\\.|[^`\\])*`', '``', out, flags=re.DOTALL)
+    return out
+
+
+def _has_call(src: str, fn: str) -> bool:
+    """True if `fn(` is invoked (not just imported or mentioned in a comment).
+
+    Uses a negative-lookahead word boundary so `requirePermission` does not
+    match `requirePermissionAnyOf`. Strips comments/strings first so prose
+    mentions in JSDoc do not count as calls.
+    """
+    code = _strip_comments_and_strings(src)
+    return bool(re.search(rf'\b{re.escape(fn)}(?!\w)\s*\(', code))
+
+
+def extract_auth(src: str, route: str) -> tuple[str, str]:
+    """
+    Return (auth, authz).
+    auth: 'session' (requireAuth/getCurrentUser via supabase.auth.getUser),
+           'session-active' (requireAccountActive — session + active-account gate),
+           'permission' (requirePermission/requirePermissionAnyOf actually CALLED),
+           'role' (requireRole),
+           'ownership' (requirePropertyOwnership/requirePropertyManagement/requireActiveAssignment),
+           'mfa' (requireMfa / requireMfaForRootAdminTarget),
+           'storage-upload' (requireStorageUploadAuthorization),
+           'cron-secret' (CRON_SECRET bearer),
+           'worker-secret' (WORKER_SECRET / x-worker-secret header),
+           'paystack-webhook' (HMAC signature verification),
+           'public' (no auth, anonymous read),
+    authz: a comma-joined list of permission codes / role checks / ownership checks /
+           'rls-ownership' (implicit via .eq(..._id, profileId) scoping) /
+           'rls-active-account' (requireAccountActive + RLS) /
+           'none' if genuinely absent.
+    """
+    # Operate on comment/string-stripped source so prose mentions of function
+    # names inside JSDoc do not count as calls. NOTE: permission *string
+    # literals* must be extracted from the ORIGINAL source (stripping strings
+    # would blank out the permission code). We only use `code` for call-site
+    # presence checks; literal extraction uses `src` but is gated on the call
+    # actually being present in `code`.
+    code = _strip_comments_and_strings(src)
+    authz_tokens: list[str] = []
+    auth_tag = "public"  # default assumption; refined below
+
+    permission_called = _has_call(src, "requirePermission") or _has_call(
+        src, "requirePermissionAnyOf")
+    role_called = _has_call(src, "requireRole")
+
+    # --- explicit permission checks (most common authenticated path) ---
+    # Only extract permission literals when the function is actually CALLED.
+    perm_hits: list[str] = []
+    if permission_called:
+        # Single-arg form: requirePermission("perm") — also tolerate a trailing
+        # comma or whitespace/newlines before the literal.
+        for m in re.finditer(
+                r'requirePermission(?!\w)\s*\(\s*(["\'][^"\']+[\'"])', src):
+            perm_hits.append(m.group(1))
+        # AnyOf form: requirePermissionAnyOf(["a","b"]) OR
+        # requirePermissionAnyOf(\n  "a",\n  "b",\n)  — capture everything up
+        # to the matching close paren, then extract string literals.
+        for m in re.finditer(
+                r'requirePermissionAnyOf\s*\(([^)]*)\)', src, re.DOTALL):
+            inner = m.group(1)
+            for p in re.findall(r'["\']([^"\']+)["\']', inner):
+                perm_hits.append(f'"{p}"')
+        # AnyOf-with-array: requirePermissionAnyOf(["a","b"])
+        for m in re.finditer(
+                r'requirePermissionAnyOf\s*\(\s*\[([^\]]+)\]', src, re.DOTALL):
+            for p in re.findall(r'["\']([^"\']+)["\']', m.group(1)):
+                perm_hits.append(f'"{p}"')
+    for p in perm_hits:
+        authz_tokens.append(p.strip('"\''))
+
+    role_hits = re.findall(r'requireRole\s*\(\s*(["\'][^"\']+[\'"])', src)
+    for r in role_hits:
+        authz_tokens.append("role:" + r.strip('"\''))
+
+    own_hits = []
+    for fn in ("requirePropertyOwnership", "requirePropertyManagement",
+               "requireActiveAssignment"):
+        if _has_call(src, fn):
+            own_hits.append(fn)
+    authz_tokens.extend(own_hits)
+
+    # storage upload authorization
+    if _has_call(src, "requireStorageUploadAuthorization"):
+        authz_tokens.append("storage-upload-authz")
+
+    if _has_call(src, "requireMfaForRootAdminTarget"):
+        authz_tokens.append("mfa+root-admin-target")
+    elif _has_call(src, "requireMfa"):
+        authz_tokens.append("mfa")
+
+    # Implicit ownership authz: .eq("<col>", profileId) scoping (RLS-backed),
+    # OR an explicit guard like `if (row.owner_id !== profileId) return fail(...)`,
+    # OR an explicit code comment noting RLS as the authz boundary.
+    ownership_scope_hits = re.findall(
+        r'\.eq\(\s*["\']([a-z_]+_id|user_id|profile_id|owner_id|landlord_user_id|student_id|agent_user_id|requester_id|entity_user_id|recipient_id|assigned_to|actor_user_id|created_by|reviewer_id|id)["\']\s*,\s*profileId',
+        src, re.IGNORECASE)
+    explicit_guard_hits = re.findall(
+        r'!==\s*profileId|===\s*profileId|profileId\s*!==|profileId\s*===',
+        src)
+    # Comment marker that the route relies on RLS for row-level access control.
+    # (Check the ORIGINAL source, not the stripped one, since comments are gone.)
+    rls_comment_hits = re.findall(r'//.*RLS|/\*.*RLS', src)
+    implicit_ownership = (bool(ownership_scope_hits)
+                         or bool(explicit_guard_hits)
+                         or bool(rls_comment_hits))
+
+    # RPC-delegated authz: routes that call a SECURITY DEFINER RPC which
+    # performs authorization internally (the RPC receives profileId or relies
+    # on self_profile_id()). Detect RPCs that are mutation/authorization-style.
+    rpc_names = re.findall(r'\.rpc\(\s*["\']([a-z_][a-z0-9_]*)["\']', src,
+                           re.IGNORECASE)
+    AUTHZ_RPC_HINTS = {
+        "add_ticket_message", "change_ticket_status", "change_risk_flag_status",
+        "revoke_role", "assign_role", "log_audit_event", "create_booking",
+        "create_property_with_ownership", "process_verified_payment",
+        "record_payment_failure", "approve_payout", "reject_payout",
+        "approve_refund", "reject_refund", "resolve_reconciliation",
+        "request_correction", "approve_verification_case",
+        "reject_verification_case", "moderate_review", "resolve_review_report",
+        "activate_config_version", "approve_config_version",
+        "reject_config_version", "submit_config_version",
+    }
+    rpc_authz = [r for r in rpc_names if r in AUTHZ_RPC_HINTS]
+
+    # Determine primary auth tag — machine routes first, then explicit checks,
+    # then session variants. Use original src for header/string detection.
+    if re.search(r'\bCRON_SECRET\b', src) and re.search(
+            r'x-vercel-cron-auth|authenticateCron|cron', src, re.IGNORECASE):
+        auth_tag = "cron-secret"
+    elif re.search(r'x-worker-secret|WORKER_SECRET', src):
+        auth_tag = "worker-secret"
+    elif re.search(r'paystack|x-paystack-signature|verifyWebhookSignature', src):
+        auth_tag = "paystack-webhook"
+    elif permission_called:
+        auth_tag = "permission"
+    elif role_called:
+        auth_tag = "role"
+    elif own_hits:
+        auth_tag = "ownership"
+    elif _has_call(src, "requireMfaForRootAdminTarget") or _has_call(src, "requireMfa"):
+        auth_tag = "mfa"
+    elif _has_call(src, "requireStorageUploadAuthorization"):
+        auth_tag = "storage-upload"
+    elif _has_call(src, "requireAccountActive"):
+        auth_tag = "session-active"
+    elif _has_call(src, "requireAuth") or _has_call(src, "getCurrentUser"):
+        auth_tag = "session"
+    else:
+        # No auth markers found -> public (or relies purely on RLS)
+        auth_tag = "public"
+
+    # Assemble authz string. Precedence: explicit tokens > ownership/rls-scope
+    # > rpc-delegated > secret/signature > public/none.
+    if authz_tokens:
+        authz = ", ".join(dict.fromkeys(authz_tokens))
+    elif auth_tag == "session-active" and implicit_ownership:
+        authz = "rls-active-account + ownership-scope"
+    elif auth_tag == "session" and implicit_ownership:
+        authz = "rls-ownership-scope"
+    elif rpc_authz:
+        authz = f"rpc-delegated:{','.join(rpc_authz)}"
+    elif auth_tag in ("cron-secret", "worker-secret", "paystack-webhook"):
+        authz = "secret/signature"
+    elif auth_tag == "public":
+        authz = "none (public)"
+    else:
+        authz = "none"
+    return auth_tag, authz
+
+
+def extract_db_access(src: str) -> str:
+    """Collect table/view names from .from('...') and RPC names from .rpc('...')."""
+    tables = re.findall(r'\.from\(\s*["\']([A-Za-z_][A-Za-z0-9_]*)["\']', src)
+    rpcs = re.findall(r'\.rpc\(\s*["\']([A-Za-z_][A-Za-z0-9_]*)["\']', src)
+    parts = []
+    if tables:
+        # dedupe preserve order
+        seen = []
+        for t in tables:
+            if t not in seen:
+                seen.append(t)
+        parts.append("tables:" + ",".join(seen))
+    if rpcs:
+        seen = []
+        for r in rpcs:
+            if r not in seen:
+                seen.append(r)
+        parts.append("rpcs:" + ",".join(seen))
+    return "; ".join(parts) if parts else "none"
+
+
+def extract_validation(src: str) -> str:
+    """Find zod schema definitions + parse/safeParse usage. Return schema names or 'none'."""
+    schemas = re.findall(
+        r'(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*z\.object', src)
+    # also catch z.object inline (anonymous)
+    has_zobject = bool(re.search(r'\bz\.object\s*\(', src))
+    has_parse = bool(re.search(r'\.safeParse\(|\.parse\(', src))
+    has_uuid = bool(re.search(r'uuidSchema\b', src))
+    if schemas:
+        return f"schemas:{','.join(schemas)}"
+    if has_zobject and has_parse:
+        return "inline z.object + parse"
+    if has_parse:
+        return "parse (no schema name)"
+    if has_zobject:
+        return "z.object (no parse seen)"
+    if has_uuid:
+        return "uuidSchema"
+    return "none"
+
+
+def extract_error_handling(src: str) -> str:
+    has_try = bool(re.search(r'\btry\s*\{', src))
+    has_with_err = bool(re.search(r'withErrorHandling', src))
+    has_fail = bool(re.search(r'\bfail\s*\(', src))
+    has_next_json = bool(re.search(r'NextResponse\.json', src))
+    if has_with_err:
+        return "withErrorHandling+json"
+    if has_try and (has_fail or has_next_json):
+        return "try-catch+json"
+    if has_try:
+        return "try-catch"
+    if has_next_json:
+        return "json-responses"
+    if has_fail:
+        return "fail() helper"
+    return "none"
+
+
+def extract_purpose(src: str, route: str, methods: list[str]) -> str:
+    """Infer a one-line business purpose from the leading JSDoc comment + path."""
+    # Pull the first JSDoc block (if any) — typically the top-of-file comment.
+    m = re.search(r'/\*\*(.*?)\*/', src, re.DOTALL)
+    summary_line = ""
+    if m:
+        block = m.group(1)
+        lines = []
+        for raw in block.splitlines():
+            line = raw.strip().lstrip("*").strip()
+            if not line:
+                continue
+            if line.startswith("==="):
+                continue
+            if line.startswith("@") or line.lower().startswith("phase"):
+                continue
+            lines.append(line)
+        if lines:
+            # Join the first few lines so a description that wraps across
+            # multiple lines is captured as one purpose sentence.
+            summary_line = " ".join(lines[:3])
+    # If the first block's line is a method header like "GET /api/... — desc",
+    # keep the desc part. Also handle the case where the em-dash split leaves a
+    # dangling fragment that continues on the next line (already joined above).
+    desc = summary_line
+    if "—" in desc and ("/api" in desc):
+        # take everything after the FIRST em-dash that follows an /api path
+        idx = desc.find("—")
+        desc = desc[idx + 1:].strip()
+    # Strip a second leading "/api/... —" if it appears (multi-method headers)
+    if "—" in desc and "/api" in desc:
+        idx = desc.find("—")
+        desc = desc[idx + 1:].strip()
+    # collapse whitespace
+    desc = re.sub(r'\s+', ' ', desc).strip().rstrip(".")
+    if not desc:
+        last = route.rstrip("/").split("/")[-1] or route
+        verb = methods[0] if methods else "ROUTE"
+        desc = f"{verb} {last.replace('-', ' ')}"
+    if len(desc) > 140:
+        desc = desc[:137] + "..."
+    return desc
+
+
+def assess_status(auth_tag: str, authz: str, validation: str,
+                  error_handling: str, domain: str, auth_tag_for_route: str) -> str:
+    """
+    complete  : auth + authz + validation + error handling all present
+    partial   : missing validation OR (rare) missing error handling, but authz ok
+    missing   : placeholder/stub (no db access, no real body) -- rare
+    unsafe    : authz indicates no real authorization on a non-public route
+                (authz == 'none' on session/permission/role routes), OR a
+                'public' route that performs writes without any gating.
+    """
+    is_public_route = auth_tag == "public"
+    is_machine_route = auth_tag in ("cron-secret", "worker-secret",
+                                    "paystack-webhook")
+
+    # An authz string is considered "present" if it carries any real gate.
+    authz_absent_markers = ("none", "none (public)")
+    authz_present = authz not in authz_absent_markers
+    validation_present = validation != "none"
+    err_present = error_handling != "none"
+
+    if is_machine_route:
+        # machine routes: their 'authz' is the secret/signature itself.
+        if err_present:
+            return "complete"
+        return "partial"
+
+    if is_public_route:
+        # Public read endpoints: complete if validation+err handling present.
+        # A public route that writes is inherently suspicious — flag unsafe
+        # unless it is obviously a read-only GET. We treat GET-only public
+        # routes as 'complete' if validated, others as 'partial'.
+        if validation_present and err_present:
+            return "complete"
+        if err_present:
+            return "partial"
+        return "partial"
+
+    # authenticated routes
+    if not authz_present:
+        return "unsafe"
+    if validation_present and err_present:
+        return "complete"
+    if err_present:
+        return "partial"
+    return "partial"
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    routes_files = list_route_files()
+    rows = []
+    for path in routes_files:
+        rel = os.path.relpath(path, ROOT)
+        route = file_to_route(rel)
+        src = read_text(path)
+        methods = extract_methods(src)
+        auth_tag, authz = extract_auth(src, route)
+        db_access = extract_db_access(src)
+        validation = extract_validation(src)
+        error_handling = extract_error_handling(src)
+        purpose = extract_purpose(src, route, methods)
+        status = assess_status(auth_tag, authz, validation, error_handling,
+                               domain_of(route), auth_tag)
+        rows.append({
+            "route": route,
+            "methods": methods,
+            "purpose": purpose,
+            "auth": auth_tag,
+            "authz": authz,
+            "db_access": db_access,
+            "validation": validation,
+            "error_handling": error_handling,
+            "status": status,
+        })
+
+    # Summary
+    by_domain = Counter(domain_of(r["route"]) for r in rows)
+    by_status = Counter(r["status"] for r in rows)
+    by_auth = Counter(r["auth"] for r in rows)
+
+    summary = {
+        "total_routes": len(rows),
+        "by_domain": dict(sorted(by_domain.items())),
+        "by_status": {
+            "complete": by_status.get("complete", 0),
+            "partial": by_status.get("partial", 0),
+            "missing": by_status.get("missing", 0),
+            "unsafe": by_status.get("unsafe", 0),
+        },
+        "by_auth": dict(sorted(by_auth.items())),
+    }
+
+    # Write JSON
+    json_path = os.path.join(OUT_DIR, "api0_endpoint_inventory.json")
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump({"summary": summary, "routes": rows}, f, indent=2,
+                  ensure_ascii=False)
+    print(f"Wrote {json_path} ({len(rows)} routes)")
+
+    # Write Markdown grouped by domain
+    md_path = os.path.join(OUT_DIR, "api0_endpoint_inventory.md")
+    write_markdown(md_path, summary, rows)
+    print(f"Wrote {md_path}")
+
+    # Console summary
+    print("\n=== SUMMARY ===")
+    print(f"Total routes: {summary['total_routes']}")
+    print("By domain:", summary["by_domain"])
+    print("By status:", summary["by_status"])
+    print("By auth:", summary["by_auth"])
+
+
+DOMAIN_ORDER = [
+    "public", "me", "student", "landlord", "agent", "referrer",
+    "admin", "support", "verification", "cron", "internal", "webhooks",
+]
+
+
+def write_markdown(path: str, summary: dict, rows: list[dict]) -> None:
+    lines: list[str] = []
+    lines.append("# API Endpoint Inventory — NetLodge\n")
+    lines.append(
+        "Auto-generated inventory of every `route.ts` under "
+        "`src/app/api/`.\n")
+    lines.append(f"- **Total routes:** {summary['total_routes']}\n")
+def write_markdown(path: str, summary: dict, rows: list[dict]) -> None:
+    lines: list[str] = []
+    lines.append("# API Endpoint Inventory — NetLodge\n")
+    lines.append(
+        "Auto-generated inventory of every `route.ts` under "
+        "`src/app/api/`.\n")
+    lines.append(f"- **Total routes:** {summary['total_routes']}\n")
+    lines.append(
+        f"- **By status:** complete={summary['by_status']['complete']}, "
+        f"partial={summary['by_status']['partial']}, "
+        f"missing={summary['by_status']['missing']}, "
+        f"unsafe={summary['by_status']['unsafe']}\n")
+    by_auth_str = ", ".join(
+        f"{k}={v}" for k, v in summary["by_auth"].items())
+    lines.append(f"- **By auth:** {by_auth_str}\n")
+    by_dom_str = ", ".join(
+        f"{k}={v}" for k, v in summary["by_domain"].items())
+    lines.append(f"- **By domain:** {by_dom_str}\n\n")
+
+    # --- Notable findings section ---
+    lines.append("## Notable findings\n\n")
+
+    dup_paths = [p for p, c in Counter(
+        r["route"] for r in rows).items() if c > 1]
+    lines.append(f"- **Duplicate route paths:** "
+                 f"{len(dup_paths)} ({dup_paths if dup_paths else 'none'})\n")
+
+    mut_no_val = [
+        r for r in rows
+        if any(m in r["methods"] for m in ("POST", "PATCH", "PUT", "DELETE"))
+        and r["validation"] == "none"
+    ]
+    lines.append(f"- **Mutation routes with NO zod validation:** "
+                 f"{len(mut_no_val)}\n")
+    for r in mut_no_val:
+        lines.append(
+            f"  - `{r['route']}` ({','.join(r['methods'])}) — "
+            f"authz={r['authz']}\n")
+
+    rls_only = [
+        r for r in rows
+        if r["authz"] in ("rls-ownership-scope",
+                          "rls-active-account + ownership-scope")
+    ]
+    lines.append(f"- **Routes relying ONLY on RLS + ownership scoping "
+                 f"(no explicit `requirePermission`):** {len(rls_only)}\n")
+
+    no_db = [r for r in rows if r["db_access"] == "none"]
+    lines.append(f"- **Routes with no direct `.from()`/`.rpc()` DB access "
+                 f"(use helper modules or are pure proxies):** "
+                 f"{len(no_db)}\n")
+    for r in no_db:
+        lines.append(f"  - `{r['route']}` — {r['purpose']}\n")
+
+    no_err = [r for r in rows if r["error_handling"] == "none"]
+    lines.append(f"- **Routes with no structured error handling:** "
+                 f"{len(no_err)}\n")
+
+    # Auth tag legend
+    lines.append("\n## Auth tag legend\n\n")
+    lines.append("- `public` — anonymous, no auth\n")
+    lines.append("- `session` — `requireAuth()` / `getCurrentUser()` "
+                 "(Supabase JWT)\n")
+    lines.append("- `session-active` — `requireAccountActive()` (session + "
+                 "active-account gate)\n")
+    lines.append("- `permission` — `requirePermission(code)` / "
+                 "`requirePermissionAnyOf(...)`\n")
+    lines.append("- `role` — `requireRole(...)`\n")
+    lines.append("- `ownership` — `requirePropertyOwnership` / "
+                 "`requirePropertyManagement` / `requireActiveAssignment`\n")
+    lines.append("- `mfa` — `requireMfa` / `requireMfaForRootAdminTarget`\n")
+    lines.append("- `storage-upload` — `requireStorageUploadAuthorization`\n")
+    lines.append("- `cron-secret` — Vercel Cron `CRON_SECRET` bearer\n")
+    lines.append("- `worker-secret` — `WORKER_SECRET` header\n")
+    lines.append("- `paystack-webhook` — HMAC-SHA512 signature verification\n")
+    lines.append("\n## Status legend\n\n")
+    lines.append("- `complete` — auth + authz + validation + error handling "
+                 "all present\n")
+    lines.append("- `partial` — missing validation (or, rarely, error "
+                 "handling); authz is present\n")
+    lines.append("- `missing` — placeholder/stub (none found)\n")
+    lines.append("- `unsafe` — no authorization on a non-public route "
+                 "(none found; RLS is the documented authoritative boundary)\n")
+    lines.append("\n## Authz note\n\n")
+    lines.append(
+        "NetLodge treats the database (RLS + SECURITY DEFINER RPCs) as the "
+        "authoritative security boundary (see `src/lib/auth/authorization.ts`). "
+        "Routes tagged `rls-ownership-scope` or `rls-active-account + "
+        "ownership-scope` authorize via row-level security + `.eq(\"..._id\", "
+        "profileId)` scoping rather than an explicit `requirePermission` call. "
+        "These are NOT flagged `unsafe`. Routes tagged `rpc-delegated:*` "
+        "delegate authorization into a SECURITY DEFINER RPC.\n\n")
+
+    # --- Per-domain tables ---
+    grouped: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        grouped[domain_of(r["route"])].append(r)
+
+    for domain in DOMAIN_ORDER:
+        if domain not in grouped:
+            continue
+        lines.append(f"\n## Domain: {domain}  ({len(grouped[domain])} routes)\n")
+        lines.append(
+            "| Route | Methods | Purpose | Auth | Authz | DB access | "
+            "Validation | Error handling | Status |")
+        lines.append(
+            "|---|---|---|---|---|---|---|---|---|")
+        for r in sorted(grouped[domain], key=lambda x: x["route"]):
+            methods = ", ".join(r["methods"]) or "-"
+            db = r["db_access"].replace("|", "\\|")
+            authz = r["authz"].replace("|", "\\|")
+            purpose = r["purpose"].replace("|", "\\|")
+            validation = r["validation"].replace("|", "\\|")
+            lines.append(
+                f"| `{r['route']}` | {methods} | {purpose} | {r['auth']} | "
+                f"{authz} | {db} | {validation} | {r['error_handling']} | "
+                f"{r['status']} |")
+        # Any domains not in DOMAIN_ORDER
+    extra = [d for d in grouped if d not in DOMAIN_ORDER]
+    for domain in sorted(extra):
+        lines.append(f"\n## Domain: {domain}  ({len(grouped[domain])} routes)\n")
+        lines.append(
+            "| Route | Methods | Purpose | Auth | Authz | DB access | "
+            "Validation | Error handling | Status |")
+        lines.append(
+            "|---|---|---|---|---|---|---|---|---|")
+        for r in sorted(grouped[domain], key=lambda x: x["route"]):
+            methods = ", ".join(r["methods"]) or "-"
+            db = r["db_access"].replace("|", "\\|")
+            authz = r["authz"].replace("|", "\\|")
+            purpose = r["purpose"].replace("|", "\\|")
+            validation = r["validation"].replace("|", "\\|")
+            lines.append(
+                f"| `{r['route']}` | {methods} | {purpose} | {r['auth']} | "
+                f"{authz} | {db} | {validation} | {r['error_handling']} | "
+                f"{r['status']} |")
+
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    main()

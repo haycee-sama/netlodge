@@ -1,0 +1,543 @@
+{
+  "tables": [
+    "admin_action_approvals",
+    "admin_invitations",
+    "agent_profiles",
+    "audit_logs",
+    "bank_accounts",
+    "booking_cancellations",
+    "booking_checkins",
+    "booking_checkouts",
+    "booking_cost_breakdowns",
+    "booking_financial_allocations",
+    "booking_idempotency_keys",
+    "booking_items",
+    "booking_status_history",
+    "bookings",
+    "campuses",
+    "cities",
+    "conversation_read_state",
+    "conversations",
+    "favourites",
+    "financial_accounts",
+    "financial_ledger_entries",
+    "landlord_profiles",
+    "lgas",
+    "message_attachments",
+    "message_reports",
+    "messages",
+    "neighbourhoods",
+    "notification_outbox",
+    "notification_preferences",
+    "notification_templates",
+    "notifications",
+    "payment_attempts",
+    "payment_methods",
+    "payout_requests",
+    "permissions",
+    "platform_config_definitions",
+    "platform_config_versions",
+    "profiles",
+    "properties",
+    "property_agent_assignments",
+    "property_documents",
+    "property_facilities",
+    "property_images",
+    "property_ownership_transfers",
+    "property_ownerships",
+    "referral_attribution_snapshots",
+    "referral_codes",
+    "referrals",
+    "refunds",
+    "retention_policies",
+    "retention_runs",
+    "review_images",
+    "review_reports",
+    "review_responses",
+    "reviews",
+    "risk_flags",
+    "risk_notes",
+    "risk_status_history",
+    "role_permissions",
+    "roles",
+    "security_events",
+    "states",
+    "student_profiles",
+    "supabase_migrations",
+    "support_tickets",
+    "ticket_assignments",
+    "ticket_attachments",
+    "ticket_messages",
+    "ticket_status_history",
+    "unit_facilities",
+    "unit_images",
+    "units",
+    "universities",
+    "user_permissions",
+    "user_roles",
+    "user_status_history",
+    "verification_cases",
+    "verification_decisions",
+    "verification_documents",
+    "webhook_events"
+  ],
+  "views": [
+    "v_duplicate_provider_refs",
+    "v_financial_reconciliation_summary",
+    "v_refunds_exceeding_captured",
+    "v_unbalanced_journals"
+  ],
+  "materialized_views": [],
+  "functions_rpcs": [
+    "accept_admin_invitation",
+    "activate_scheduled_config",
+    "add_risk_note",
+    "add_ticket_message",
+    "admin_action_approvals_no_mutate_decided",
+    "allocate_booking_finances",
+    "approve_config_version",
+    "approve_payout_request",
+    "approve_refund_request",
+    "approve_verification_case_atomic",
+    "assign_default_role_on_user_created",
+    "assign_role",
+    "assign_ticket",
+    "calculate_booking_cost",
+    "can_access_booking",
+    "can_access_conversation",
+    "can_access_financial_record",
+    "can_manage_property",
+    "cancel_booking",
+    "cancel_booking_system",
+    "cancel_payout_request",
+    "change_risk_flag_status",
+    "change_ticket_status",
+    "check_landlord_verified_for_ownership",
+    "check_student_verified_for_booking",
+    "claim_outbox_events",
+    "complete_outbox_event",
+    "create_agent_conversation",
+    "create_booking",
+    "create_config_draft",
+    "create_conversation",
+    "create_payment_attempt",
+    "create_property_with_ownership",
+    "create_risk_flag",
+    "create_ticket",
+    "edit_review",
+    "expire_hold",
+    "expire_holds_batch",
+    "expire_overlapping_holds_for_unit",
+    "fail_outbox_event",
+    "get_active_config_value",
+    "get_booking_pricing",
+    "get_property_review_aggregate",
+    "get_user_balance",
+    "handle_auth_user_change",
+    "has_active_assignment",
+    "has_assignment_with_scope",
+    "has_permission",
+    "has_prior_qualifying_booking",
+    "has_role",
+    "has_verified_mfa",
+    "is_account_active",
+    "is_authorized_admin",
+    "is_ticket_participant",
+    "is_verified",
+    "issue_admin_invitation",
+    "landlord_check_in",
+    "landlord_check_out",
+    "ledger_no_delete",
+    "log_audit_event",
+    "log_security_event",
+    "mark_conversation_read",
+    "mark_message_delivered",
+    "mark_message_read",
+    "moderate_review",
+    "owns_property",
+    "populate_booking_items_snapshot",
+    "prevent_booking_status_history_modification",
+    "prevent_delete",
+    "prevent_ledger_modification",
+    "prevent_property_ownership_transfer_modification",
+    "prevent_update",
+    "process_verified_payment",
+    "reconcile_pending_image_deletions",
+    "record_payment_failure",
+    "record_security_event_disposition",
+    "recover_stalled_outbox_events",
+    "register_ticket_attachment",
+    "reject_config_version",
+    "reject_payout_request",
+    "reject_refund_request",
+    "reject_verification_case",
+    "report_review",
+    "request_payout",
+    "resolve_review_report",
+    "respond_to_review",
+    "resubmit_verification_case",
+    "retention_runs_no_mutate",
+    "revoke_admin_invitation",
+    "revoke_role",
+    "revoke_user_permission",
+    "run_financial_reconciliation",
+    "run_retention_dry_run",
+    "scan_risk_indicators",
+    "security_events_no_mutate",
+    "self_profile_id",
+    "send_message",
+    "set_updated_at",
+    "statement",
+    "statements",
+    "submit_config_for_approval",
+    "submit_review",
+    "submit_verification_case",
+    "sync_booking_items_snapshot",
+    "sync_property_verification_status",
+    "transfer_property_ownership",
+    "validate_booking_item_unit_property",
+    "verification_cases_guard_status_transition",
+    "verification_decisions_no_mutate"
+  ],
+  "enums": [
+    "account_status",
+    "account_type",
+    "admin_action_category",
+    "admin_approval_decision",
+    "admin_invitation_status",
+    "assignment_scope",
+    "assignment_status",
+    "audit_event_type",
+    "audit_severity",
+    "booking_status",
+    "booking_status_source",
+    "cancellation_actor_type",
+    "config_category",
+    "config_status",
+    "config_value_type",
+    "conversation_type",
+    "ledger_entry_type",
+    "media_deletion_status",
+    "media_type",
+    "message_status",
+    "outbox_status",
+    "payment_status",
+    "payout_party_type",
+    "payout_status",
+    "property_document_type",
+    "property_status",
+    "property_type",
+    "reconciliation_status",
+    "referral_attribution_source",
+    "referral_status",
+    "rental_period",
+    "retention_action",
+    "retention_run_mode",
+    "retention_run_status",
+    "review_report_status",
+    "review_status",
+    "risk_flag_category",
+    "risk_flag_status",
+    "risk_note_visibility",
+    "risk_severity",
+    "role_assignment_status",
+    "security_event_category",
+    "security_event_outcome",
+    "ticket_category",
+    "ticket_message_visibility",
+    "ticket_priority",
+    "ticket_status",
+    "unit_status",
+    "unit_type",
+    "university_type",
+    "verification_decision",
+    "verification_entity_type",
+    "verification_evidence_type",
+    "verification_status"
+  ],
+  "triggers": [
+    "admin_action_approvals_no_mutate_decided",
+    "admin_action_approvals_set_updated_at",
+    "admin_invitations_set_updated_at",
+    "agent_profiles_set_updated_at",
+    "audit_logs_no_delete",
+    "audit_logs_no_update",
+    "booking_items_populate_snapshot",
+    "booking_items_validate_unit_property",
+    "booking_status_history_no_delete",
+    "booking_status_history_no_update",
+    "bookings_sync_items_snapshot",
+    "bookings_verify_student_before_insert",
+    "landlord_profiles_set_updated_at",
+    "ledger_no_delete",
+    "ledger_no_update",
+    "notification_preferences_set_updated_at",
+    "on_auth_user_created",
+    "on_auth_user_role_assign",
+    "on_auth_user_updated",
+    "ownerships_verify_landlord_before_insert",
+    "profiles_set_updated_at",
+    "properties_set_updated_at",
+    "property_agent_assignments_set_updated_at",
+    "property_ownership_transfers_no_update",
+    "retention_runs_no_mutate",
+    "security_events_no_mutate",
+    "student_profiles_set_updated_at",
+    "sync_property_verification_status",
+    "units_set_updated_at",
+    "user_roles_set_updated_at",
+    "verification_cases_guard_status_transition",
+    "verification_cases_set_updated_at",
+    "verification_decisions_no_mutate"
+  ],
+  "counts": {
+    "tables": 80,
+    "views": 4,
+    "matviews": 0,
+    "functions": 109,
+    "enums": 54,
+    "triggers": 33
+  },
+  "table_migration_provenance": {
+    "admin_action_approvals": [
+      "0081_admin_action_approvals.sql"
+    ],
+    "admin_invitations": [
+      "0082_admin_invitations.sql"
+    ],
+    "agent_profiles": [
+      "0002_role_profiles.sql"
+    ],
+    "audit_logs": [
+      "0009_audit_and_notifications.sql"
+    ],
+    "bank_accounts": [
+      "0076_phase9_remaining_spec_tables.sql"
+    ],
+    "booking_cancellations": [
+      "0031_booking_engine_schema.sql"
+    ],
+    "booking_checkins": [
+      "0031_booking_engine_schema.sql"
+    ],
+    "booking_checkouts": [
+      "0031_booking_engine_schema.sql"
+    ],
+    "booking_cost_breakdowns": [
+      "0031_booking_engine_schema.sql"
+    ],
+    "booking_financial_allocations": [
+      "0036_financial_ledger.sql"
+    ],
+    "booking_idempotency_keys": [
+      "0031_booking_engine_schema.sql"
+    ],
+    "booking_items": [
+      "0031_booking_engine_schema.sql"
+    ],
+    "booking_status_history": [
+      "0031_booking_engine_schema.sql"
+    ],
+    "bookings": [
+      "0031_booking_engine_schema.sql"
+    ],
+    "campuses": [
+      "0003_locations_and_universities.sql"
+    ],
+    "cities": [
+      "0003_locations_and_universities.sql"
+    ],
+    "conversation_read_state": [
+      "0050_phase9_messaging_reviews.sql"
+    ],
+    "conversations": [
+      "0050_phase9_messaging_reviews.sql"
+    ],
+    "favourites": [
+      "0007_favourites.sql"
+    ],
+    "financial_accounts": [
+      "0036_financial_ledger.sql"
+    ],
+    "financial_ledger_entries": [
+      "0036_financial_ledger.sql"
+    ],
+    "landlord_profiles": [
+      "0002_role_profiles.sql"
+    ],
+    "lgas": [
+      "0003_locations_and_universities.sql"
+    ],
+    "message_attachments": [
+      "0070_review_images_message_attachments.sql"
+    ],
+    "message_reports": [
+      "0069_message_reports.sql"
+    ],
+    "messages": [
+      "0050_phase9_messaging_reviews.sql"
+    ],
+    "neighbourhoods": [
+      "0003_locations_and_universities.sql"
+    ],
+    "notification_outbox": [
+      "0039_phase81_integrity_closure.sql"
+    ],
+    "notification_preferences": [
+      "0009_audit_and_notifications.sql"
+    ],
+    "notification_templates": [
+      "0076_phase9_remaining_spec_tables.sql"
+    ],
+    "notifications": [
+      "0009_audit_and_notifications.sql"
+    ],
+    "payment_attempts": [
+      "0035_payment_integration.sql"
+    ],
+    "payment_methods": [
+      "0076_phase9_remaining_spec_tables.sql"
+    ],
+    "payout_requests": [
+      "0036_financial_ledger.sql"
+    ],
+    "permissions": [
+      "0001_identity_and_roles.sql"
+    ],
+    "platform_config_definitions": [
+      "0059_phase13_platform_config.sql"
+    ],
+    "platform_config_versions": [
+      "0059_phase13_platform_config.sql"
+    ],
+    "profiles": [
+      "0001_identity_and_roles.sql"
+    ],
+    "properties": [
+      "0004_properties_and_units.sql"
+    ],
+    "property_agent_assignments": [
+      "0005_agent_assignments.sql"
+    ],
+    "property_documents": [
+      "0004_properties_and_units.sql"
+    ],
+    "property_facilities": [
+      "0004_properties_and_units.sql"
+    ],
+    "property_images": [
+      "0004_properties_and_units.sql"
+    ],
+    "property_ownership_transfers": [
+      "0093_property_ownership_transfer.sql"
+    ],
+    "property_ownerships": [
+      "0004_properties_and_units.sql"
+    ],
+    "referral_attribution_snapshots": [
+      "0036_financial_ledger.sql"
+    ],
+    "referral_codes": [
+      "0008_referrals.sql"
+    ],
+    "referrals": [
+      "0008_referrals.sql"
+    ],
+    "refunds": [
+      "0071_phase14_critical_schema_rls_fixes.sql"
+    ],
+    "retention_policies": [
+      "0106_retention_framework.sql"
+    ],
+    "retention_runs": [
+      "0106_retention_framework.sql"
+    ],
+    "review_images": [
+      "0070_review_images_message_attachments.sql"
+    ],
+    "review_reports": [
+      "0050_phase9_messaging_reviews.sql"
+    ],
+    "review_responses": [
+      "0050_phase9_messaging_reviews.sql"
+    ],
+    "reviews": [
+      "0050_phase9_messaging_reviews.sql"
+    ],
+    "risk_flags": [
+      "0057_phase12_risk_administration.sql"
+    ],
+    "risk_notes": [
+      "0057_phase12_risk_administration.sql"
+    ],
+    "risk_status_history": [
+      "0057_phase12_risk_administration.sql"
+    ],
+    "role_permissions": [
+      "0001_identity_and_roles.sql"
+    ],
+    "roles": [
+      "0001_identity_and_roles.sql"
+    ],
+    "security_events": [
+      "0104_security_events_table.sql"
+    ],
+    "states": [
+      "0003_locations_and_universities.sql"
+    ],
+    "student_profiles": [
+      "0002_role_profiles.sql"
+    ],
+    "supabase_migrations": [
+      "0000_reset_baseline.sql"
+    ],
+    "support_tickets": [
+      "0054_phase11_support_operations.sql"
+    ],
+    "ticket_assignments": [
+      "0054_phase11_support_operations.sql"
+    ],
+    "ticket_attachments": [
+      "0054_phase11_support_operations.sql"
+    ],
+    "ticket_messages": [
+      "0054_phase11_support_operations.sql"
+    ],
+    "ticket_status_history": [
+      "0054_phase11_support_operations.sql"
+    ],
+    "unit_facilities": [
+      "0004_properties_and_units.sql"
+    ],
+    "unit_images": [
+      "0004_properties_and_units.sql"
+    ],
+    "units": [
+      "0004_properties_and_units.sql"
+    ],
+    "universities": [
+      "0003_locations_and_universities.sql"
+    ],
+    "user_permissions": [
+      "0001_identity_and_roles.sql"
+    ],
+    "user_roles": [
+      "0001_identity_and_roles.sql"
+    ],
+    "user_status_history": [
+      "0001_identity_and_roles.sql"
+    ],
+    "verification_cases": [
+      "0006_verification_records.sql"
+    ],
+    "verification_decisions": [
+      "0006_verification_records.sql"
+    ],
+    "verification_documents": [
+      "0006_verification_records.sql"
+    ],
+    "webhook_events": [
+      "0035_payment_integration.sql"
+    ]
+  }
+}

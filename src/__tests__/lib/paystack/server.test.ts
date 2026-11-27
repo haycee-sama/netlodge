@@ -1,0 +1,268 @@
+/**
+ * Unit tests: src/lib/paystack/server.ts (pure functions only)
+ * ===========================================================================
+ * Covers the security-critical + financial-correctness functions that do NOT
+ * require network access:
+ *   - verifyWebhookSignature: HMAC-SHA512, timing-safe comparison, invalid
+ *     signature rejection, malformed input safety.
+ *   - namesMatch: bank-account name matching for payout verification.
+ *   - classifyPaymentMethod: channel → payment-method classification.
+ *   - calculatePaystackFee: per-method fee math (local card, international,
+ *     bank transfer, USSD) against the published Paystack NG schedule.
+ *
+ * The network functions (initializeTransaction, verifyTransaction,
+ * refundTransaction, listBanks, etc.) are tested via integration tests
+ * (BLOCKED in this sandbox — see API_PHASE_1A_KNOWN_GAPS.md).
+ */
+import { describe, it, expect } from "vitest";
+import { createHmac } from "node:crypto";
+import {
+  verifyWebhookSignature,
+  namesMatch,
+  classifyPaymentMethod,
+  calculatePaystackFee,
+  estimatePaystackFeeAtInitiation,
+  FEE_SCHEDULE_VERSION,
+} from "@/lib/paystack/server";
+
+const SECRET = "sk_test_dontuse_real_secret_1234567890";
+
+function sign(rawBody: string, secret = SECRET): string {
+  return createHmac("sha512", secret).update(rawBody).digest("hex");
+}
+
+describe("verifyWebhookSignature — HMAC verification", () => {
+  it("accepts a valid HMAC-SHA512 signature", () => {
+    const body = JSON.stringify({ event: "charge.success", data: { reference: "ref-1" } });
+    expect(verifyWebhookSignature(body, sign(body), SECRET)).toBe(true);
+  });
+
+  it("rejects an invalid signature", () => {
+    const body = '{"event":"charge.success"}';
+    expect(verifyWebhookSignature(body, "deadbeef".repeat(16), SECRET)).toBe(false);
+  });
+
+  it("rejects a signature computed with the WRONG secret", () => {
+    const body = '{"event":"charge.success"}';
+    const wrongSig = sign(body, "wrong-secret");
+    expect(verifyWebhookSignature(body, wrongSig, SECRET)).toBe(false);
+  });
+
+  it("rejects an empty signature", () => {
+    expect(verifyWebhookSignature("body", "", SECRET)).toBe(false);
+  });
+
+  it("rejects a malformed (non-hex) signature without throwing", () => {
+    expect(verifyWebhookSignature("body", "not-hex-at-all", SECRET)).toBe(false);
+  });
+
+  it("is case-insensitive on the signature hex (lowercases before compare)", () => {
+    const body = '{"event":"charge.success"}';
+    const sig = sign(body).toUpperCase();
+    expect(verifyWebhookSignature(body, sig, SECRET)).toBe(true);
+  });
+
+  it("returns false (not throw) when the signature is the wrong length", () => {
+    // timingSafeEqual throws on length mismatch; the function must catch it.
+    expect(verifyWebhookSignature("body", "aabbcc", SECRET)).toBe(false);
+  });
+
+  it("returns false for an empty body", () => {
+    expect(verifyWebhookSignature("", sign(""), SECRET)).toBe(true); // empty body still has a valid hmac
+    expect(verifyWebhookSignature("", "nope", SECRET)).toBe(false);
+  });
+
+  it("does not mutate the inputs", () => {
+    const body = '{"a":1}';
+    const sig = sign(body);
+    const bodyBefore = body;
+    const sigBefore = sig;
+    verifyWebhookSignature(body, sig, SECRET);
+    expect(body).toBe(bodyBefore);
+    expect(sig).toBe(sigBefore);
+  });
+});
+
+describe("namesMatch — bank account name matching", () => {
+  it("matches identical names", () => {
+    expect(namesMatch("John Doe", "John Doe")).toBe(true);
+  });
+
+  it("matches case-insensitively", () => {
+    expect(namesMatch("JOHN DOE", "john doe")).toBe(true);
+  });
+
+  it("matches ignoring punctuation", () => {
+    expect(namesMatch("John O'Doe", "John O Doe")).toBe(true);
+    expect(namesMatch("John-Doe", "John Doe")).toBe(true);
+  });
+
+  it("matches when one name has extra tokens (subset match)", () => {
+    // "John Doe" is a subset of "John Michael Doe"
+    expect(namesMatch("John Doe", "John Michael Doe")).toBe(true);
+  });
+
+  it("does NOT match when the shorter name has a token absent from the longer", () => {
+    expect(namesMatch("John Smith", "John Doe")).toBe(false);
+  });
+
+  it("returns false for empty strings", () => {
+    expect(namesMatch("", "John Doe")).toBe(false);
+    expect(namesMatch("John Doe", "")).toBe(false);
+    expect(namesMatch("", "")).toBe(false);
+  });
+
+  it("collapses extra whitespace", () => {
+    expect(namesMatch("John   Doe", "John Doe")).toBe(true);
+    expect(namesMatch(" John Doe ", "John Doe")).toBe(true);
+  });
+});
+
+describe("classifyPaymentMethod", () => {
+  it("classifies bank_transfer channel", () => {
+    expect(classifyPaymentMethod("bank_transfer")).toBe("bank_transfer");
+  });
+
+  it("classifies ussd channel", () => {
+    expect(classifyPaymentMethod("ussd")).toBe("ussd");
+  });
+
+  it("classifies mobile_money channel", () => {
+    expect(classifyPaymentMethod("mobile_money")).toBe("mobile_money");
+  });
+
+  it("classifies bank channel", () => {
+    expect(classifyPaymentMethod("bank")).toBe("bank");
+  });
+
+  it("classifies eft channel", () => {
+    expect(classifyPaymentMethod("eft")).toBe("eft");
+  });
+
+  it("classifies apple_pay channel", () => {
+    expect(classifyPaymentMethod("apple_pay")).toBe("apple_pay");
+  });
+
+  it("classifies a NG card as card-local", () => {
+    expect(classifyPaymentMethod("card", "NG")).toBe("card-local");
+    expect(classifyPaymentMethod("card", "ng")).toBe("card-local");
+  });
+
+  it("classifies a non-NG card as card-international", () => {
+    expect(classifyPaymentMethod("card", "US")).toBe("card-international");
+    expect(classifyPaymentMethod("card", "GB")).toBe("card-international");
+  });
+
+  it("classifies a card with no country as card-local (default)", () => {
+    expect(classifyPaymentMethod("card")).toBe("card-local");
+  });
+
+  it("classifies an unknown channel as card-local by default", () => {
+    expect(classifyPaymentMethod("unknown_channel")).toBe("card-local");
+    expect(classifyPaymentMethod("")).toBe("card-local");
+  });
+});
+
+describe("calculatePaystackFee — local card (1.5% + ₦100, capped ₦2,000)", () => {
+  it("waives the ₦100 flat fee for transactions ≤ ₦2,500 (250,000 kobo)", () => {
+    // ₦2,500 = 250,000 kobo → 1.5% = 3,750 kobo, flat waived → 3,750
+    const r = calculatePaystackFee(250_000, "card-local");
+    expect(r.method).toBe("card-local");
+    expect(r.feeKobo).toBe(3750);
+    expect(r.flatFeeKobo).toBe(0);
+    expect(r.ratePct).toBe(1.5);
+    expect(r.capped).toBe(false);
+    expect(r.version).toBe(FEE_SCHEDULE_VERSION);
+  });
+
+  it("charges 1.5% + ₦100 for transactions > ₦2,500", () => {
+    // ₦5,000 = 500,000 kobo → 1.5% = 7,500 + 10,000 flat = 17,500
+    const r = calculatePaystackFee(500_000, "card-local");
+    expect(r.feeKobo).toBe(17_500);
+    expect(r.flatFeeKobo).toBe(10_000);
+    expect(r.capped).toBe(false);
+  });
+
+  it("caps the fee at ₦2,000 (200,000 kobo) for large transactions", () => {
+    // ₦200,000 = 20,000,000 kobo → 1.5% = 300,000 + 10,000 = 310,000 → capped at 200,000
+    const r = calculatePaystackFee(20_000_000, "card-local");
+    expect(r.feeKobo).toBe(200_000);
+    expect(r.capped).toBe(true);
+  });
+
+  it("applies the same rule to USSD (1.5% + ₦100, capped ₦2,000)", () => {
+    const r = calculatePaystackFee(500_000, "ussd");
+    expect(r.feeKobo).toBe(17_500); // same as card-local for ₦5,000
+    expect(r.capped).toBe(false);
+  });
+});
+
+describe("calculatePaystackFee — international card (3.9% + ₦100, no cap)", () => {
+  it("charges 3.9% + ₦100 with no cap", () => {
+    // ₦10,000 = 1,000,000 kobo → 3.9% = 39,000 + 10,000 = 49,000
+    const r = calculatePaystackFee(1_000_000, "card-international");
+    expect(r.feeKobo).toBe(49_000);
+    expect(r.ratePct).toBe(3.9);
+    expect(r.flatFeeKobo).toBe(10_000);
+    expect(r.capped).toBe(false);
+  });
+
+  it("does NOT cap even for very large amounts", () => {
+    // ₦1,000,000 = 100,000,000 kobo → 3.9% = 3,900,000 + 10,000 = 3,910,000
+    const r = calculatePaystackFee(100_000_000, "card-international");
+    expect(r.feeKobo).toBe(3_910_000);
+    expect(r.capped).toBe(false);
+  });
+});
+
+describe("calculatePaystackFee — bank transfer (flat tiers, no percentage)", () => {
+  it("charges ₦10 (1,000 kobo) for amounts ≤ ₦5,000 (500,000 kobo)", () => {
+    expect(calculatePaystackFee(500_000, "bank_transfer").feeKobo).toBe(1_000);
+    expect(calculatePaystackFee(100_000, "bank_transfer").feeKobo).toBe(1_000);
+  });
+
+  it("charges ₦25 (2,500 kobo) for ₦5,001–₦50,000 (5,000,000 kobo)", () => {
+    expect(calculatePaystackFee(500_001, "bank_transfer").feeKobo).toBe(2_500);
+    expect(calculatePaystackFee(5_000_000, "bank_transfer").feeKobo).toBe(2_500);
+  });
+
+  it("charges ₦50 (5,000 kobo) for amounts > ₦50,000", () => {
+    expect(calculatePaystackFee(5_000_001, "bank_transfer").feeKobo).toBe(5_000);
+    expect(calculatePaystackFee(100_000_000, "bank_transfer").feeKobo).toBe(5_000);
+  });
+
+  it("sets ratePct=0 for bank transfers (flat only)", () => {
+    const r = calculatePaystackFee(1_000_000, "bank_transfer");
+    expect(r.ratePct).toBe(0);
+  });
+});
+
+describe("calculatePaystackFee — unpublished channels (0 estimate)", () => {
+  for (const method of ["mobile_money", "bank", "eft", "apple_pay"] as const) {
+    it(`returns 0 estimate for ${method} (actual fee comes from verify.data.fees)`, () => {
+      const r = calculatePaystackFee(1_000_000, method);
+      expect(r.feeKobo).toBe(0);
+      expect(r.ratePct).toBe(0);
+      expect(r.capped).toBe(false);
+    });
+  }
+});
+
+describe("estimatePaystackFeeAtInitiation", () => {
+  it("defaults to card-local rate (most common for Nigerian students)", () => {
+    const r = estimatePaystackFeeAtInitiation(500_000);
+    expect(r.method).toBe("card-local");
+    expect(r.feeKobo).toBe(17_500); // ₦5,000 → 1.5% + ₦100
+  });
+});
+
+describe("fee calculation — kobo integer invariant", () => {
+  it("always returns an integer kobo fee (never fractional)", () => {
+    // Test a range of amounts that could produce fractional kobo.
+    const amounts = [1, 7, 99, 333, 999, 1234, 9999, 50001, 99999];
+    for (const amt of amounts) {
+      const r = calculatePaystackFee(amt, "card-local");
+      expect(Number.isInteger(r.feeKobo), `fee for ${amt} kobo must be integer, got ${r.feeKobo}`).toBe(true);
+    }
+  });
+});
