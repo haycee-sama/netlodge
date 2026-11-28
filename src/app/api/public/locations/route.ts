@@ -12,6 +12,8 @@
  * array of nodes with `type` and `parent_id` for client-side tree-building.
  */
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { getClientIp } from "@/lib/api/client-ip";
 import { listPublicLocations } from "@/lib/public/property-queries";
 import { z } from "zod";
 
@@ -25,6 +27,10 @@ const querySchema = z.object({
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
+    // API-1C Batch 1: IP-keyed read rate-limit (anonymous scraping protection).
+    const rl = await enforceRateLimit(`ip:${getClientIp(request)}:public:locations`, "read");
+    if (rl) return rl;
+
     const url = new URL(request.url);
     const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
     if (!parsed.success) {

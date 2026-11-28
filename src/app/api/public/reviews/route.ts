@@ -8,6 +8,8 @@
  * loaded page — misleading when reviews paginated.
  */
 import { withErrorHandling, ok } from "@/lib/api/response";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { getClientIp } from "@/lib/api/client-ip";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
 
@@ -21,6 +23,10 @@ const querySchema = z.object({
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
+    // API-1C Batch 1: IP-keyed read rate-limit (anonymous scraping protection).
+    const rl = await enforceRateLimit(`ip:${getClientIp(request)}:public:reviews`, "read");
+    if (rl) return rl;
+
     const url = new URL(request.url);
     const p = querySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
     if (!p.success) return ok([], { pagination: { page: 1, perPage: 10, total: 0 }, aggregate: null });

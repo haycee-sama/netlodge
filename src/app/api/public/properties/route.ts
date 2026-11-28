@@ -20,6 +20,8 @@
  *   pageSize       — items per page (default 20, max 50)
  */
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { getClientIp } from "@/lib/api/client-ip";
 import { listPublicProperties } from "@/lib/public/property-queries";
 import { z } from "zod";
 
@@ -45,6 +47,11 @@ const querySchema = z.object({
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
+    // API-1C Batch 1: IP-keyed read rate-limit (anonymous scraping protection).
+    // 60/min, fail-open (read tier) — rejects scrapers before any DB work.
+    const rl = await enforceRateLimit(`ip:${getClientIp(request)}:public:properties:list`, "read");
+    if (rl) return rl;
+
     const url = new URL(request.url);
     const rawParams = Object.fromEntries(url.searchParams.entries());
     const parsed = querySchema.safeParse(rawParams);

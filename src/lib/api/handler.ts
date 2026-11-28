@@ -31,6 +31,7 @@ import type { ZodType } from "zod";
 
 import { withErrorHandling, fail } from "@/lib/api/response";
 import { enforceRateLimit, type LimitTier } from "@/lib/api/rate-limit";
+import { getClientIp } from "@/lib/api/client-ip";
 import {
   requireAuth,
   requirePermission,
@@ -177,18 +178,4 @@ export function apiHandler<Auth extends AuthMode = "none">(
       });
     });
   };
-}
-
-/**
- * Best-effort client IP extraction for anonymous rate-limit keys.
- * Falls back to "unknown" — rate limiting still works (all anonymous traffic
- * shares one bucket), just less granular. Never throws.
- */
-function getClientIp(request: Request): string {
-  const headers = new Headers(request.headers);
-  return (
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers.get("x-real-ip") ||
-    "unknown"
-  );
 }

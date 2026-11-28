@@ -1,11 +1,17 @@
 /** GET /api/public/pricing — public fee information. */
 import { withErrorHandling, ok } from "@/lib/api/response";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { getClientIp } from "@/lib/api/client-ip";
 import { serviceClient } from "@/lib/api/service-client";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export function GET(request: Request) {
   return withErrorHandling(async () => {
+    // API-1C Batch 1: IP-keyed read rate-limit (anonymous abuse protection).
+    const rl = await enforceRateLimit(`ip:${getClientIp(request)}:public:pricing`, "read");
+    if (rl) return rl;
+
     const svc = serviceClient();
     // Read fee rates from the config registry (or fall back to defaults)
     let serviceFeeRate = 0.055;
