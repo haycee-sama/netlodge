@@ -1,7 +1,7 @@
 /** GET /api/v1/support/tickets/[id] — staff ticket detail with messages, history, assignments, attachments. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePermission, checkPermission } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 
@@ -12,29 +12,38 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid ticket id");
+    // This route requires support.tickets.read. requirePermission() throws
+    // AuthError(403) when the permission is absent, so every caller who reaches
+    // the query below is a full-queue reader by definition. There is therefore
+    // NO application-level requester-or-assigned scope branch on this route:
+    // such a branch could never execute (it would depend on a permission the
+    // preceding requirePermission call already proved the caller holds).
+    //
+    // Ticket-row visibility is enforced by the database. The RLS policy
+    // `support_tickets_select` (migration 0054) scopes every SELECT on
+    // support_tickets to rows where the caller is the requester, the assigned
+    // staff member, or a holder of support.tickets.read. Because
+    // createTypedClient() carries the caller's cookie session, auth.uid()
+    // resolves inside that policy and RLS is enforced. A ticket the caller may
+    // not see is simply absent from the result set; the route maps that absence
+    // to a 404 `not_found` (concealment), matching the existing contract. RLS
+    // is the authoritative boundary.
+    //
+    // (An earlier Batch 3 draft added a non-throwing checkPermission() call
+    // here as "defense-in-depth" and branched on it to append a
+    // requester/assigned OR filter; that branch was structurally unreachable
+    // because requirePermission() had already established the permission. It
+    // was removed as dead code; no access was widened and no RLS protection was
+    // weakened.)
     const { profileId } = await requirePermission("support.tickets.read");
     const rl = await enforceRateLimit(`${profileId}:support:detail`, "read"); if (rl) return rl;
 
-    // API-1C Batch 3 — queue-scope backstop (detail). The RLS policy
-    // support_tickets_select (migration 0054) already restricts SELECT to
-    // requester / assigned-to-self / support.tickets.read holders. This
-    // app-level pre-check is defense-in-depth: callers without
-    // support.tickets.read are explicitly limited to tickets assigned to them
-    // (or that they requested), and out-of-scope access returns 404
-    // (concealment). RLS remains the authoritative boundary.
-    const canReadAllQueue = await checkPermission("support.tickets.read");
-
     const supabase = await createTypedClient();
-    let ticketQuery = supabase
+    const { data: ticket, error } = await supabase
       .from("support_tickets")
       .select(`*, properties(id, name, slug)`)
-      .eq("id", parsed.data);
-    if (!canReadAllQueue) {
-      // Assigned-only scope: requester OR assigned-to-self. RLS enforces this
-      // too; the explicit OR keeps the route honest if RLS regresses.
-      ticketQuery = ticketQuery.or(`requester_id.eq.${profileId},assigned_to.eq.${profileId}`);
-    }
-    const { data: ticket, error } = await ticketQuery.maybeSingle();
+      .eq("id", parsed.data)
+      .maybeSingle();
     if (error || !ticket) return fail("not_found", "Ticket not available");
 
     // Messages — staff sees ALL messages including internal notes (RLS allows

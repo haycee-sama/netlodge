@@ -2,9 +2,9 @@
 
 **Programme:** Close API-1A, Execute API-1B, Prepare API-1C
 **Author:** Engineering (automated)
-**Date:** 2026-11-29 (updated for Batch 3 implementation)
-**Branch:** `feature/api-programme-1a-1b-1c` (active, HEAD at `2363e38` = Batch 2). `main` at `4f0b87e` — unchanged throughout.
-**Working tree:** Batch 1 and Batch 2 committed and pushed. **Batch 3 implemented and verified, pending commit/push.** Pre-existing mode-only drift remains unstaged.
+**Date:** 2026-11-29 (updated for Batch 3 publication and final acceptance remediation)
+**Branch:** `feature/api-programme-1a-1b-1c` (active, HEAD at the final acceptance remediation commit). `main` at `4f0b87e` — unchanged throughout.
+**Working tree:** Batches 1, 2 and 3 committed and pushed. A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two conditions within this programme's scope (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit. Pre-existing mode-only drift remains unstaged.
 
 ---
 
@@ -15,9 +15,9 @@
 | **Stage 0** — Close GAP-F3 Part 1 | ✅ **Complete and verified** | Closure in §2 below; `API_1B_GAP_F3_PART1_DIAGNOSTICS.md` preserved |
 | **Stage 1** — API-1A acceptance | ✅ **Complete and verified** | `API_1A_ACCEPTANCE_REPORT.md` |
 | **Stage 2** — API-1B handler pilot | ✅ **Complete and verified** | `API_1B_HANDLER_DESIGN.md`, `API_1B_PILOT_REPORT.md` |
-| **Stage 3** — API-1C security assessment | ✅ **Assessment complete; Batches 1 & 2 published; Batch 3 implemented (pending publication)** | `API_1C_SECURITY_RISK_ASSESSMENT.md`, `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md` |
+| **Stage 3** — API-1C security assessment | ✅ **Assessment complete; Batches 1, 2 & 3 published; final acceptance audit complete (ACCEPTED WITH CONDITIONS), conditions remediated** | `API_1C_SECURITY_RISK_ASSESSMENT.md`, `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md`, `API_FINAL_ACCEPTANCE_REPORT.md` |
 
-**Execution order honored:** Stage 0 → Stage 1 → Stage 2 → Stage 3 assessment → Batch 1 (published) → Batch 2 (published) → Batch 3 (implemented, pending publication).
+**Execution order honored:** Stage 0 → Stage 1 → Stage 2 → Stage 3 assessment → Batch 1 (published) → Batch 2 (published) → Batch 3 (published, `ba5c331`) → final acceptance audit → remediation commit (`fix(api): resolve final acceptance findings`).
 
 ---
 
@@ -92,7 +92,7 @@ All 6 met: handler documented ✓, pilots use it ✓, contracts preserved ✓, a
 
 ## 5. Stage 3 — API-1C security assessment, Batches 1, 2 & 3 implementation
 
-**Status: assessment complete; Batches 1 & 2 committed and pushed; Batch 3 implemented and verified, pending commit/push.** Full reports: `API_1C_SECURITY_RISK_ASSESSMENT.md`, `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md`.
+**Status: assessment complete; Batches 1, 2 & 3 committed and pushed; final acceptance audit complete (ACCEPTED WITH CONDITIONS), in-scope conditions remediated.** Full reports: `API_1C_SECURITY_RISK_ASSESSMENT.md`, `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md`, `API_FINAL_ACCEPTANCE_REPORT.md`.
 
 ### Assessment findings
 
@@ -111,7 +111,7 @@ All 6 met: handler documented ✓, pilots use it ✓, contracts preserved ✓, a
 - **Batch 2 (P1):** ✅ **Implemented, tested, committed and pushed** (2026-11-29, commit `2363e38`). Service-role access control: 12 reviewable routes swapped from `serviceClient` → `createTypedClient` (RLS suffices); 1 NEEDS_AUTHZ route (`landlord/.../occupants`) fixed with a `unitId`→`propertyId` ownership pre-check; 12 routes kept as REQUIRED_LEGITIMATE with documented reasons; 1 deferred (schema gap). Type-drift fixes in `database.types.ts` (`universities.slug`, `message_attachments`, `review_images`). CI allowlist test added. 17 new tests; full suite 226 passed / 33 skipped / 0 failed; typecheck and lint clean. See `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md`.
   - **Assessment-claim correction:** the assessment's "favourites has a slug column" rationale was incorrect — the real type-drift was `universities.slug`, now fixed.
   - **Deferred:** `public/pricing` (needs anon-read RLS policy — DB migration out of scope), `student/account/deletion-request` (table+RPCs missing from migrations — schema gap), `student/avatar` (kept on service-role out of caution re: multipart-upload cookie timing).
-- **Batch 3 (P2):** ✅ **Implemented and verified; pending commit/push** (2026-11-29). Authorization backstops + rate-limit hardening: (1) `admin/users/[id]/status` root_admin target privilege-escalation backstop (mirrors `assign_role`/`revoke_role` break-glass model, no new permission/rank system); (2) `support/tickets` list+detail queue-scope defense-in-depth (RLS already scopes correctly; app-level pre-check added); (3) `student/account/deletion-request` deferred as schema gap (full DB-change proposal in Batch 3 report §6); (4) new `expensive_read` rate-limit tier (10/min, fail-open) on 5 aggregate/dashboard routes; (5) new `public_read` tier (120/min, fail-open) on `/public/pricing` (FAQ reviewed separately, kept at 60/min). 18 new tests; full suite 244 passed / 33 skipped / 0 failed; typecheck and lint clean. See `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md`.
+- **Batch 3 (P2):** ✅ **Implemented, tested, committed and pushed** (2026-11-29, commit `ba5c331`). Authorization backstops + rate-limit hardening: (1) `admin/users/[id]/status` root_admin target privilege-escalation backstop (mirrors `assign_role`/`revoke_role` break-glass model, no new permission/rank system); (2) `support/tickets` list+detail — RLS already scopes correctly; no application-level backstop (an original "defense-in-depth" attempt was found unreachable dead code by the final acceptance audit and removed in the remediation commit); (3) `student/account/deletion-request` deferred as schema gap (full DB-change proposal in Batch 3 report §6); (4) new `expensive_read` rate-limit tier (10/min, fail-open) on 5 aggregate/dashboard routes; (5) new `public_read` tier (120/min, fail-open) on `/public/pricing` (FAQ reviewed separately, kept at 60/min). 20 tests post-remediation; full suite 246 passed / 33 skipped / 0 failed; typecheck and lint clean. See `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md`.
 
 ---
 
@@ -172,11 +172,11 @@ Stages 0, 1, 2 are complete and verified. Stage 3 assessment is complete. No blo
 
 1. ~~**API-1C Batch 1** — implement rate-limiting on the 8 public routes + tighten auth/recovery routes.~~ **✅ Authorized, implemented, tested, committed and pushed (2026-11-28).** See `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md`.
 2. ~~**API-1C Batch 2** — service-role allowlist enforcement + `database.types.ts` regeneration + CI lint.~~ **✅ Implemented, tested, committed and pushed (2026-11-29, commit `2363e38`).** See `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md`.
-3. ~~**API-1C Batch 3** — authorization backstop verification (privilege-escalation, queue scoping, deletion self-scoping) + expensive-read rate limits.~~ **✅ Implemented and verified (2026-11-29); pending commit/push.** See `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md`.
+3. ~~**API-1C Batch 3** — authorization backstop verification (privilege-escalation, queue scoping, deletion self-scoping) + expensive-read rate limits.~~ **✅ Implemented, tested, committed and pushed (2026-11-29, commit `ba5c331`).** See `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md`.
 4. **API-1C Batch 3 deferred DB change — `account_deletion_requests` schema.** The `student/account/deletion-request` route is non-functional: the `account_deletion_requests` table and the `request_account_deletion`/`cancel_account_deletion` RPCs are missing from all migrations and `database.types.ts`. A complete DB-change proposal (table, self-scoped RLS, lifecycle, idempotency, admin access, audit, migration, tests) is in `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md` §6. Requires separate authorization because it creates a migration + RLS policy.
 5. **GAP-F3 root-cause reproduction** — a live `POST /api/v1/student/bookings` against TEST with the GAP-F3 Part 1 instrumentation in place, to capture the real `rpc_error_code`. Requires authorization because it creates a real booking.
 6. **API-1B handler expansion** — rolling the `apiHandler` to the remaining ~177 eligible routes. Requires approval (directive B5).
-7. **Commit/push Batch 3** — the Batch 3 changes are in the working tree, verified, but not yet committed. Committing/pushing requires explicit authorization (programme rule §10).
+7. ~~**Commit/push Batch 3** — the Batch 3 changes are in the working tree, verified, but not yet committed.~~ **✅ Committed (`ba5c331`) and pushed.** A subsequent remediation commit (`fix(api): resolve final acceptance findings`) corrected the P2-1 support-ticket dead-code finding and the D-1 stale publication text from the final acceptance audit.
 
 ### Not authorized (and correctly so)
 
@@ -219,7 +219,8 @@ All programme deliverables (in `/home/z/my-project/netlodge/docs/api/`):
 | `API_1C_SECURITY_RISK_ASSESSMENT.md` | 3 (C1-C5) | Assessment complete |
 | `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md` | 3 (Batch 1) | Implemented, tested, committed and pushed |
 | `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md` | 3 (Batch 2) | Implemented, tested, committed and pushed (commit `2363e38`) |
-| `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md` | 3 (Batch 3) | Implemented and verified; pending commit/push |
+| `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md` | 3 (Batch 3) | Implemented, tested, committed and pushed (commit `ba5c331`); P2-1/D-1 remediated in follow-up commit |
+| `API_FINAL_ACCEPTANCE_REPORT.md` | Final acceptance | ACCEPTED WITH CONDITIONS; in-scope conditions remediated |
 | `API_PROGRAMME_STATUS.md` | Final | This document |
 | `API_1B_B0_INTEGRATION_REPORT.md` | Prior (preserved) | Intact |
 | `API_1B_B0_BOOKING_DIAGNOSTIC.md` | Prior (preserved) | Intact |
@@ -237,4 +238,4 @@ All programme deliverables (in `/home/z/my-project/netlodge/docs/api/`):
 
 ---
 
-*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 implemented. Batch 3 pending commit/push; the deletion-request schema gap awaits separate DB-change authorization. Awaiting the Chief Engineer's review and next authorizations.*
+*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 implemented, committed and pushed (Batch 3 = `ba5c331`). A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two in-scope conditions (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit (`fix(api): resolve final acceptance findings`). The deletion-request schema gap awaits separate DB-change authorization; GAP-F3 root-cause reproduction, API-1B handler expansion, and live integration execution remain separate authorizations. Production readiness is NOT declared.*

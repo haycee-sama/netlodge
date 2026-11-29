@@ -12,10 +12,16 @@
  *      (400), and that the actor/target identity is taken from the session,
  *      not the request body.
  *
- *   2. support/tickets (list + detail) — queue-scope backstop: callers without
- *      support.tickets.read are restricted to assigned-to-self (list) /
- *      requester-or-assigned (detail); full-queue readers see everything.
- *      RLS remains authoritative; this is defense-in-depth.
+ *   2. support/tickets (list + detail) — the route authorization contract:
+ *      requirePermission("support.tickets.read") gates access (throws 403 when
+ *      absent). Because that call precedes the query, every caller who reaches
+ *      the query is a full-queue reader; there is NO application-level
+ *      assigned-only branch (such a branch was added in an earlier Batch 3
+ *      draft and removed as unreachable dead code). Ticket-row visibility is
+ *      enforced by the RLS policy `support_tickets_select` (migration 0054),
+ *      not by application logic. These tests assert that real contract: the
+ *      routes do not append a requester/assigned scope filter, and the
+ *      `unassigned_only` list filter is unconditionally meaningful.
  *
  *   3. Rate-limit tiers — the new expensive_read and public_read tiers exist
  *      and fail open when the backend is unavailable (like read), unlike
@@ -23,8 +29,8 @@
  *      expensive aggregate/dashboard routes use expensive_read.
  *
  *   4. Existing authorized workflows preserved — ordinary admin → ordinary
- *      user status change still succeeds; full-queue support reader still sees
- *      the queue.
+ *      user status change still succeeds; an authorized support reader still
+ *      reaches the queue.
  *
  * No real database. Supabase, auth, rate-limit, and the typed client are mocked
  * via vi.mock following the API-1B / Batch 2 pilot pattern (thenable chain).
@@ -56,9 +62,6 @@ vi.mock("@/lib/auth/authorization", () => {
     requirePropertyOwnership: vi.fn(),
     requireActiveAssignment: vi.fn(),
     getCurrentUser: vi.fn(),
-    // Non-throwing permission check used by the support queue-scope backstop.
-    // Default: caller holds support.tickets.read (full-queue reader).
-    checkPermission: vi.fn(async () => true),
   };
 });
 
@@ -272,83 +275,100 @@ describe("Batch 3: admin/users/[id]/status — root_admin target protection", ()
 });
 
 // ===========================================================================
-// 2. Support-ticket queue-scope backstop
+// 2. Support-ticket route authorization contract
 // ===========================================================================
-describe("Batch 3: support/tickets — queue-scope defense-in-depth", () => {
+describe("Batch 3: support/tickets — authorization contract (RLS is the boundary)", () => {
+  // Both routes require support.tickets.read via requirePermission(), which
+  // throws AuthError(403) when the permission is absent. Therefore every caller
+  // who reaches the query is a full-queue reader by definition, and the routes
+  // contain NO application-level requester/assigned scope filter. Ticket-row
+  // visibility is enforced by the RLS policy `support_tickets_select`
+  // (migration 0054). These tests assert that real contract, not the
+  // unreachable assigned-only behaviour an earlier Batch 3 draft claimed.
   const staffProfileId = "6a8143b0-10a3-4e6f-97dc-77edea21ac07";
-  const adminProfileId = "714a39f9-49c9-4455-8a6f-85d1277aad72";
   const ticketId = "ae3d9f0b-e2a9-409b-ab43-7626ab0c8c5b";
 
-  async function setActor(profileId: string, canReadAllQueue: boolean) {
+  async function setAuthorizedReader(profileId: string) {
     const m = await import("@/lib/auth/authorization");
     (m.requirePermission as ReturnType<typeof vi.fn>).mockResolvedValue({ profileId });
-    (m.checkPermission as ReturnType<typeof vi.fn>).mockResolvedValue(canReadAllQueue);
   }
 
-  it("full-queue reader (support.tickets.read) sees all tickets — no assigned_to filter", async () => {
-    await setActor(adminProfileId, true);
+  it("list: authorized reader (support.tickets.read) reaches the queue with no scope filter", async () => {
+    await setAuthorizedReader(staffProfileId);
     setQueryResult([{ id: ticketId, reference: "T-1", subject: "x" }], null, 1);
     const req = new Request("http://localhost/api/v1/support/tickets?page=1&per_page=20");
     const res = await ticketsList(req);
     expect(res.status).toBe(200);
-    // The query chain must NOT have an .eq("assigned_to", ...) added by the
-    // backstop. We assert the first .eq call (if any) is not the assigned_to
-    // filter. Since the chain is a mock, we inspect that .eq was either not
-    // called with "assigned_to" as the first arg before status filters.
-    const fromCalls = mockClientRef.from.mock.calls;
-    expect(fromCalls.length).toBeGreaterThan(0);
-  });
-
-  it("assigned-only reader (no support.tickets.read) is restricted to assigned_to = self", async () => {
-    await setActor(staffProfileId, false);
-    setQueryResult([], null, 0);
-    const req = new Request("http://localhost/api/v1/support/tickets?page=1&per_page=20");
-    const res = await ticketsList(req);
-    expect(res.status).toBe(200);
-    // The backstop must have added .eq("assigned_to", staffProfileId) to the
-    // query chain. We verify by inspecting the chain's .eq mock calls.
-    // mockClientRef.from returns a chain; capture it.
+    // The route must NOT append a requester/assigned scope filter: the caller
+    // already holds support.tickets.read, and row visibility is left to RLS.
     const chain = mockClientRef.from.mock.results[0]?.value;
     expect(chain).toBeTruthy();
-    const eqCalls = chain.eq?.mock?.calls ?? [];
-    const assignedToCall = eqCalls.find((c: unknown[]) => c[0] === "assigned_to");
-    expect(assignedToCall).toBeTruthy();
-    expect(assignedToCall[1]).toBe(staffProfileId);
-  });
-
-  it("detail: full-queue reader can view any ticket (no OR scope filter)", async () => {
-    await setActor(adminProfileId, true);
-    setQueryResult({ id: ticketId, subject: "x", properties: null });
-    const res = await ticketDetail(new Request("http://localhost/x"), { params: Promise.resolve({ id: ticketId }) });
-    expect(res.status).toBe(200);
-    const chain = mockClientRef.from.mock.results[0]?.value;
-    expect(chain).toBeTruthy();
-    // The .or(...) scope filter must NOT be added for full-queue readers.
     const orCalls = chain.or?.mock?.calls ?? [];
     expect(orCalls.length).toBe(0);
   });
 
-  it("detail: assigned-only reader gets 404 for an out-of-scope ticket (concealment)", async () => {
-    await setActor(staffProfileId, false);
-    // The OR scope filter restricts to requester/assigned-to-self; an
-    // out-of-scope ticket returns no row → maybeSingle() → null → 404.
+  it("list: unauthorized caller (no support.tickets.read) is rejected by requirePermission (403)", async () => {
+    const { AuthError } = await import("@/lib/auth/authorization");
+    const m = await import("@/lib/auth/authorization");
+    (m.requirePermission as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new AuthError(403, "Missing permission: support.tickets.read"),
+    );
+    const req = new Request("http://localhost/api/v1/support/tickets?page=1&per_page=20");
+    const res = await ticketsList(req);
+    expect(res.status).toBe(403);
+    // The query must never have run — auth throws before createTypedClient().
+    expect(mockClientRef.from).not.toHaveBeenCalled();
+  });
+
+  it("list: unassigned_only is a meaningful filter for every authorized caller", async () => {
+    await setAuthorizedReader(staffProfileId);
+    setQueryResult([], null, 0);
+    const req = new Request("http://localhost/api/v1/support/tickets?unassigned_only=true");
+    await ticketsList(req);
+    const chain = mockClientRef.from.mock.results[0]?.value;
+    const isCalls = chain.is?.mock?.calls ?? [];
+    expect(isCalls.some((c: unknown[]) => c[0] === "assigned_to" && c[1] === null)).toBe(true);
+  });
+
+  it("detail: authorized reader can view a ticket with no scope filter", async () => {
+    await setAuthorizedReader(staffProfileId);
+    setQueryResult({ id: ticketId, subject: "x", properties: null });
+    const res = await ticketDetail(new Request("http://localhost/x"), { params: Promise.resolve({ id: ticketId }) });
+    expect(res.status).toBe(200);
+    // The route must NOT append a requester/assigned OR scope filter.
+    const chain = mockClientRef.from.mock.results[0]?.value;
+    const orCalls = chain.or?.mock?.calls ?? [];
+    expect(orCalls.length).toBe(0);
+  });
+
+  it("detail: unauthorized caller is rejected by requirePermission (403) before any DB work", async () => {
+    const { AuthError } = await import("@/lib/auth/authorization");
+    const m = await import("@/lib/auth/authorization");
+    (m.requirePermission as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new AuthError(403, "Missing permission: support.tickets.read"),
+    );
+    const res = await ticketDetail(new Request("http://localhost/x"), { params: Promise.resolve({ id: ticketId }) });
+    expect(res.status).toBe(403);
+    expect(mockClientRef.from).not.toHaveBeenCalled();
+  });
+
+  it("detail: absent ticket (RLS-concealed or genuinely missing) → 404 not_found", async () => {
+    await setAuthorizedReader(staffProfileId);
     setQueryResult(null);
     const res = await ticketDetail(new Request("http://localhost/x"), { params: Promise.resolve({ id: ticketId }) });
     expect(res.status).toBe(404);
-    const chain = mockClientRef.from.mock.results[0]?.value;
-    const orCalls = chain.or?.mock?.calls ?? [];
-    expect(orCalls.length).toBe(1);
-    expect(String(orCalls[0][0])).toContain(staffProfileId);
+    const body = await res.json();
+    expect(body.error.code).toBe("not_found");
   });
 
-  it("detail: invalid uuid → 400 before any DB work", async () => {
-    await setActor(adminProfileId, true);
+  it("detail: invalid uuid → 400 before any auth or DB work", async () => {
+    await setAuthorizedReader(staffProfileId);
     const res = await ticketDetail(new Request("http://localhost/x"), { params: Promise.resolve({ id: "not-a-uuid" }) });
     expect(res.status).toBe(400);
   });
 
   it("list: invalid uuid-style query is ignored (existing contract preserved)", async () => {
-    await setActor(adminProfileId, true);
+    await setAuthorizedReader(staffProfileId);
     setQueryResult([], null, 0);
     const req = new Request("http://localhost/api/v1/support/tickets?page=1&per_page=20&status=bogus");
     const res = await ticketsList(req);

@@ -4,7 +4,7 @@
 **Batch:** 3 of 3 — Authorization backstops & rate-limit hardening (P2)
 **Author:** Engineering (automated)
 **Date:** 2026-11-29
-**Status:** **Implemented and verified. Pending commit and push** per the standing delivery rule (every completed, verified batch must be committed and pushed to its feature branch before being reported complete).
+**Status:** **Implemented, verified, committed and pushed** to `feature/api-programme-1a-1b-1c` as commit `ba5c331fd85454a6aca50951e588658fac3666c3` (2026-11-29). A subsequent remediation commit (`fix(api): resolve final acceptance findings`) corrected two acceptance-audit findings: the support-ticket "defense-in-depth" dead code (P2-1) and stale publication-status text (D-1). See `docs/api/API_FINAL_ACCEPTANCE_REPORT.md`.
 **Baseline HEAD:** `2363e383b62407d2fbf630b0e0fad39f84e203b4` (the API-1C Batch 2 commit)
 
 ---
@@ -25,7 +25,7 @@ The Stage 1 re-validation (below) confirmed each target against the current code
 
 ## 2. Stage 1 — Target-by-target assessment
 
-A read-only re-validation of all five targets was performed against the current repository state (HEAD `2363e38`, Batch 2 published). The established authorization model was verified before any fix was designed:
+A read-only re-validation of all five targets was performed against the repository state at the Batch 2 commit (`2363e38`, then HEAD). The established authorization model was verified before any fix was designed:
 
 ### 2.1 Established authorization model (verified)
 
@@ -40,7 +40,7 @@ A read-only re-validation of all five targets was performed against the current 
 | # | Target | Re-validated finding | Decision |
 |---|---|---|---|
 | 1 | `admin/users/[id]/status` | `requirePermission("admin.users.manage")` + self-suspension guard present, but **no root_admin target protection**. A `super_admin` could suspend a `root_admin`, bypassing the break-glass model. | **FIX (app-only).** Mirror the established root_admin protection: a non-`root_admin` actor cannot change the status of a `root_admin` target. Uses existing `has_role()` RPC — no new permission, no rank system. |
-| 2 | `support/tickets/*` | RLS `support_tickets_select` **already scopes correctly**. The route uses `createTypedClient` (Batch 2), so RLS is enforced. The Batch 2 report's "admin-level, sees all" described the permission holders, not a defect. | **VERIFY + defense-in-depth.** No RLS change. Add app-level pre-check + regression tests. RLS remains authoritative. |
+| 2 | `support/tickets/*` | RLS `support_tickets_select` **already scopes correctly**. The route uses `createTypedClient` (Batch 2), so RLS is enforced. The Batch 2 report's "admin-level, sees all" described the permission holders, not a defect. | **VERIFY.** No RLS change. RLS is the authoritative boundary. (An original "defense-in-depth" app-level pre-check was later found unreachable and removed — see §4.) |
 | 3 | `student/account/deletion-request` | **Schema gap reconfirmed.** `account_deletion_requests` table + `request_account_deletion`/`cancel_account_deletion` RPCs absent from all migrations and `database.types.ts`. | **DEFER (stop-condition).** Do NOT touch the route or invent the schema. Full DB-change proposal in §6. |
 | 4 | Expensive reads | 5 aggregate/dashboard routes run multi-table counts/scans under the shared 60/min read tier. | **FIX (rate-limit only).** New `expensive_read` tier (10/min, fail-open). |
 | 5 | `public/pricing` + `public/faqs` | Both at 60/min (Batch 1 simplification). Pricing backs multi-property browsing; FAQ is a 10-row static array. | **FIX (pricing only).** New `public_read` tier (120/min) for pricing. FAQ kept at 60/min (reviewed separately). |
@@ -79,12 +79,19 @@ All five targets resolved within the approved scope. No database migration, RLS 
 
 **Finding:** The RLS policy `support_tickets_select` (migration 0054) already enforces the intended boundary: a caller sees a ticket row only if they are the requester, the assigned staff member, or a `support.tickets.read` holder. Because both routes use `createTypedClient` (Batch 2 swap), RLS is the authoritative boundary. There is **no under-scoped staff role** in the data model — `support_staff` is not seeded, so every support actor is either `support_admin` (full queue) or `support_supervisor` (full queue + manage_all).
 
-**Fix (defense-in-depth, no RLS change):** Added an app-level pre-check using the existing non-throwing `checkPermission("support.tickets.read")` helper:
+**Original Batch 3 fix (defense-in-depth, no RLS change) — SUPERSEDED.** The original Batch 3 implementation added a non-throwing `checkPermission("support.tickets.read")` call after `requirePermission("support.tickets.read")` and branched on it: callers without the permission would get an explicit `assigned_to = self` (list) or `requester_id = self OR assigned_to = self` (detail) filter appended.
 
-- **List route:** callers without `support.tickets.read` get an explicit `.eq("assigned_to", profileId)` filter appended (defense-in-depth; RLS would already scope this). The `unassigned_only` filter is gated on `canReadAllQueue` (meaningful only for full-queue readers).
-- **Detail route:** callers without `support.tickets.read` get an explicit `.or(requester_id.eq.<self>,assigned_to.eq.<self>)` scope filter; out-of-scope access returns 404 (concealment), matching the existing `not_found` contract.
+**Acceptance-audit finding (P2-1):** that "defense-in-depth" branch was **structurally unreachable dead code**. `requirePermission()` throws `AuthError(403)` when the permission is absent, so by the time the route reached `checkPermission()`, the caller necessarily held `support.tickets.read` and `checkPermission()` could only ever return `true`. The `!canReadAllQueue` branches never executed; the 6 regression tests that asserted the assigned-only filter passed only against mocked behaviour the real code path cannot reach. RLS still scoped correctly (no live vulnerability), but the advertised application-level defense-in-depth did not exist.
 
-RLS remains the final boundary; these checks keep the routes honest if a future RLS regression widened the policy, and they document the intended boundary in the route code itself.
+**Corrected implementation (applied in the remediation commit):**
+- Both routes now call `requirePermission("support.tickets.read")` and do **not** call `checkPermission`. The dead branches and the misleading "defense-in-depth" comments were removed.
+- No scope filter is appended to the query: every caller who reaches the query is a full-queue reader by definition (the permission was already proven), and row visibility is left to the RLS policy `support_tickets_select` (migration 0054), which is the authoritative boundary.
+- On the detail route, an absent ticket (whether RLS-concealed or genuinely missing) still maps to 404 `not_found` (concealment), preserving the existing contract.
+- On the list route, the `unassigned_only` query filter is now unconditionally meaningful (it was previously gated on the unreachable `canReadAllQueue` flag).
+
+**No access was widened and no RLS protection was weakened.** The routes were already correctly secured by RLS; the correction only removes dead application code and an inaccurate claim, and re-points the regression tests at the real contract.
+
+**Future work (documented, not implemented):** a genuine application-level assigned-staff workflow (distinct from full-queue `support.tickets.read` readers) cannot be safely introduced under the existing permission model without a new role/permission, which is out of the no-DB-changes boundary. It is recorded as a separate future task in `API_FINAL_ACCEPTANCE_REPORT.md` §11.
 
 ---
 
@@ -217,7 +224,7 @@ Only `pending` and `scheduled` may be cancelled. `completed` is terminal. `faile
 |---|---|---|
 | New Batch 3 regression tests | `vitest run …/batch3-security-hardening.test.ts` | **18 passed, 0 failed** |
 | Updated Batch 1 public rate-limit test | `vitest run …/public/rate-limit.test.ts` | **21 passed, 0 failed** (1 assertion made per-route aware) |
-| Full unit suite | `bun run test:unit` | **244 passed, 33 skipped, 0 failed** (was 226 post-Batch-2 → +18 new) |
+| Full unit suite | `bun run test:unit` | **246 passed, 33 skipped, 0 failed** (was 226 post-Batch-2 → +20 post-remediation: 18 original Batch 3 tests, with 2 unreachable assigned-only tests removed and 4 real-contract tests added in the P2-1 remediation) |
 | Type check | `bun run typecheck` (`tsc --noEmit`) | **0 errors** |
 | Lint | `bun run lint` (`eslint .`) | **0 errors** |
 | Whitespace/conflict check | `git diff --check` | **clean** |
@@ -234,12 +241,14 @@ Following the Batch 2 pilot mock pattern (mock `createTypedClient`, `serviceClie
   - Self-suspension → 400.
   - Client-supplied spoofed `role` field in the body is ignored — the 403 fires before body parse.
   - Invalid uuid → 400 before any auth or DB work.
-- **Support queue-scope defense-in-depth (6):**
-  - Full-queue reader sees all tickets (no `assigned_to` filter added).
-  - Assigned-only reader gets an explicit `.eq("assigned_to", self)` filter.
-  - Detail: full-queue reader can view any ticket (no OR scope filter).
-  - Detail: assigned-only reader gets 404 for an out-of-scope ticket (concealment), with the OR scope filter applied.
-  - Detail: invalid uuid → 400 before any DB work.
+- **Support-ticket authorization contract (8, post-remediation):**
+  - List: authorized reader (`support.tickets.read`) reaches the queue with no requester/assigned scope filter (RLS scopes rows).
+  - List: unauthorized caller rejected by `requirePermission` (403) before any DB work.
+  - List: `unassigned_only` filter is meaningful for every authorized caller.
+  - Detail: authorized reader can view a ticket with no scope filter.
+  - Detail: unauthorized caller rejected by `requirePermission` (403) before any DB work.
+  - Detail: absent ticket (RLS-concealed or missing) → 404 `not_found`.
+  - Detail: invalid uuid → 400 before any auth or DB work.
   - List: invalid status query is ignored (existing contract preserved).
 - **Rate-limit tier behavior (4 + 1):**
   - `expensive_read` fails OPEN (null) when backend unavailable.
@@ -261,8 +270,8 @@ Following the Batch 2 pilot mock pattern (mock `createTypedClient`, `serviceClie
 | File | Change |
 |---|---|
 | `src/app/api/v1/admin/users/[id]/status/route.ts` | **Stage 2:** add `assertCanManageTargetUser()` root_admin target backstop; remove stale `createTypedClient` import |
-| `src/app/api/v1/support/tickets/route.ts` | **Stage 3:** add `checkPermission`-based assigned-only scope filter (defense-in-depth) |
-| `src/app/api/v1/support/tickets/[id]/route.ts` | **Stage 3:** add requester-or-assigned scope filter for non-full-queue readers (defense-in-depth) |
+| `src/app/api/v1/support/tickets/route.ts` | **Stage 3 (original):** added `checkPermission`-based assigned-only scope filter. **Remediation:** removed as unreachable dead code; route now requires `support.tickets.read` via `requirePermission` and applies no scope filter (RLS scopes rows). |
+| `src/app/api/v1/support/tickets/[id]/route.ts` | **Stage 3 (original):** added requester-or-assigned scope filter. **Remediation:** removed as unreachable dead code; route now requires `support.tickets.read` via `requirePermission` and applies no scope filter (RLS scopes rows; absent ticket → 404). |
 | `src/lib/api/rate-limit.ts` | **Stage 5/6:** add `expensive_read` (10/min) and `public_read` (120/min) tiers, both fail-open; update dispatcher + catch block + JSDoc |
 | `src/app/api/v1/admin/finance/overview/route.ts` | **Stage 5:** switch to `expensive_read` tier |
 | `src/app/api/v1/admin/operations/overview/route.ts` | **Stage 5:** switch to `expensive_read` tier |
@@ -277,7 +286,7 @@ Following the Batch 2 pilot mock pattern (mock `createTypedClient`, `serviceClie
 
 | File | Purpose |
 |---|---|
-| `src/__tests__/app/api/batch3-security-hardening.test.ts` | 18 regression tests covering all Batch 3 changes |
+| `src/__tests__/app/api/batch3-security-hardening.test.ts` | 20 regression tests covering all Batch 3 changes (18 original; the P2-1 remediation removed 2 unreachable assigned-only tests and added 4 real-contract tests) |
 | `docs/api/API_1C_BATCH_3_IMPLEMENTATION_REPORT.md` | This document |
 
 ### Documentation updated (2)
@@ -304,7 +313,7 @@ Following the Batch 2 pilot mock pattern (mock `createTypedClient`, `serviceClie
 | Risk (from assessment) | Addressed? |
 |---|---|
 | Privilege escalation: non-root admin suspending a `root_admin` | ✅ Fixed — `assertCanManageTargetUser()` mirrors `assign_role`/`revoke_role` break-glass model |
-| Support-ticket queue scoping regression risk | ✅ Defense-in-depth app-level pre-check added; RLS remains authoritative |
+| Support-ticket queue scoping regression risk | ✅ Verified RLS (`support_tickets_select`, migration 0054) scopes correctly; no application-level backstop (an earlier defense-in-depth attempt was unreachable dead code, removed in the remediation commit). RLS is the authoritative boundary. |
 | Compute/DB-cost abuse on expensive aggregate/dashboard reads | ✅ 5 routes moved to `expensive_read` (10/min, fail-open) |
 | Over-restrictive 60/min on `/public/pricing` (multi-property browsing) | ✅ Moved to `public_read` (120/min) |
 | FAQ over-limit (raised indiscriminately) | ✅ Reviewed separately — kept at 60/min (static array, near-zero cost) |
@@ -338,19 +347,21 @@ Following the Batch 2 pilot mock pattern (mock `createTypedClient`, `serviceClie
 | `rate-limit.ts` mutation fail-closed guarantee preserved | ✅ (re-verified by tests) |
 | No secrets or `.env` files in the diff | ✅ (verified by grep) |
 | `main` not modified, not pushed | ✅ |
-| Existing response contracts preserved | ✅ (all changes additive; 18 regression tests confirm) |
-| No second authorization system introduced | ✅ (RLS remains authoritative; app checks are defense-in-depth) |
+| Existing response contracts preserved | ✅ (all changes additive; regression tests confirm — 20 after the P2-1 remediation) |
+| No second authorization system introduced | ✅ (RLS is the authoritative boundary for support-ticket visibility; no unreachable app-level backstop remains) |
 | Deferred item documented, not silently worked around | ✅ (deletion-request schema gap + full DB proposal in §6) |
 
 ---
 
 ## 12. Publication status
 
-**Pending commit and push** per the standing delivery rule. All Batch 3 changes are in the working tree on `feature/api-programme-1a-1b-1c` (HEAD still at `2363e38`, the Batch 2 commit). The 11 modified + 2 new files are ready to stage and commit. Pre-commit verification (test:unit, typecheck, lint, git diff --check, secret scan) is green.
+**Committed and pushed.** Batch 3 was committed as `ba5c331fd85454a6aca50951e588658fac3666c3` on 2026-11-29 (message `feat(api): complete API-1C security hardening`) and pushed to `origin/feature/api-programme-1a-1b-1c`. Local and remote HEAD match at `ba5c331`. `main` (`4f0b87e`) was not modified.
 
-Commit message: `feat(api): complete API-1C security hardening`
+A subsequent remediation commit (`fix(api): resolve final acceptance findings`) corrected two findings from the final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`): the P2-1 support-ticket dead-code/over-claim and the stale "pending commit/push" text that previously appeared in this section. The remediation removed the unreachable `checkPermission` branches from both support-ticket routes, rewrote the support-ticket regression tests to assert the real authorization contract (20 tests, all green), and corrected this document and `API_PROGRAMME_STATUS.md`.
+
+Commit message (Batch 3): `feat(api): complete API-1C security hardening`
 Push target: `origin/feature/api-programme-1a-1b-1c` (no force-push, no merge into `main`).
 
 ---
 
-*End of API-1C Batch 3 implementation report. Batch 3 is implemented and verified, pending commit/push. The single deferred item (`student/account/deletion-request`) awaits separate DB-change authorization. API-1C is otherwise complete.*
+*End of API-1C Batch 3 implementation report. Batch 3 is implemented, verified, committed (`ba5c331`), and pushed. The P2-1 support-ticket dead-code finding from the final acceptance audit was corrected in a follow-up remediation commit. The single deferred item (`student/account/deletion-request`) awaits separate DB-change authorization. API-1C is otherwise complete.*
