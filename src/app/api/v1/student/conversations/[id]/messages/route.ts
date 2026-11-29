@@ -93,8 +93,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (asset.bytes !== p.data.attachment.file_size) {
         return fail("validation_failed", "Reported file size does not match uploaded asset");
       }
-      const svc = (await import("@/lib/api/service-client")).serviceClient();
-      await (svc as any).from("message_attachments").insert({
+      // API-1C Batch 2: use the RLS-respecting typed client. The send_message
+      // RPC (above) already verified the caller is a conversation participant
+      // and set sender_id = self_profile_id(); the message_attachments_insert_sender
+      // RLS policy enforces sender-only insert. service-role was unnecessary.
+      await supabase.from("message_attachments").insert({
         message_id: messageId,
         storage_path: publicId,
         file_name: p.data.attachment.file_name,

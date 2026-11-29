@@ -61,7 +61,10 @@ export async function POST(request: Request) {
     // Each public_id MUST live under the caller's own folder — this is what
     // makes the upload-auth endpoint's server-controlled public_id useful.
     if (p.data.image_public_ids && p.data.image_public_ids.length > 0 && reviewId) {
-      const svc = (await import("@/lib/api/service-client")).serviceClient();
+      // API-1C Batch 2: use the RLS-respecting typed client. The submit_review
+      // RPC (above) verified booking ownership and set student_id =
+      // self_profile_id(); the review_images_insert_author RLS policy enforces
+      // author-only insert. service-role was unnecessary.
       const callerFolder = `netlodge/review-images/${profileId}/`;
       for (let i = 0; i < p.data.image_public_ids.length; i++) {
         const publicId = p.data.image_public_ids[i];
@@ -72,7 +75,7 @@ export async function POST(request: Request) {
         if (assetErr || !asset) {
           return fail("not_found", "Uploaded image not found in Cloudinary");
         }
-        await (svc as any).from("review_images").insert({
+        await supabase.from("review_images").insert({
           review_id: reviewId,
           storage_path: publicId,
           cloudinary_public_id: publicId,

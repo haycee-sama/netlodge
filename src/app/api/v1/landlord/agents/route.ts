@@ -20,7 +20,12 @@ export function GET() {
     const propIds = (ownerships ?? []).map(o => o.property_id);
     if (propIds.length === 0) return ok([]);
 
-    // Get agent assignments for owned properties
+    // Get agent assignments for owned properties.
+    // API-1C Batch 2: service-role REQUIRED here — the select joins
+    // profiles (the agent's profile) cross-tenant, and profiles_select_self_or_admin
+    // RLS would block the agent's profile columns on the typed client. The
+    // property_agent_assignments rows themselves are RLS-scoped, but the
+    // agent_profile join is the legitimate cross-tenant read.
     const svc = serviceClient();
     const { data, error } = await svc
       .from("property_agent_assignments")

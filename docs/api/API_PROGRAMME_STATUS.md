@@ -2,9 +2,9 @@
 
 **Programme:** Close API-1A, Execute API-1B, Prepare API-1C
 **Author:** Engineering (automated)
-**Date:** 2026-11-28 (updated for Batch 1 publication)
-**Branch:** `feature/api-programme-1a-1b-1c` (active). `main` at `4f0b87e` — unchanged throughout.
-**Working tree:** API-1A/1B/1C-assessment committed and pushed at `a7ffcb0`. **Batch 1 implemented, tested, committed and pushed** this turn. Pre-existing mode-only drift remains unstaged.
+**Date:** 2026-11-28 (updated for Batch 2 implementation)
+**Branch:** `feature/api-programme-1a-1b-1c` (active, HEAD at `b913915` = Batch 1). `main` at `4f0b87e` — unchanged throughout.
+**Working tree:** Batch 1 committed and pushed. **Batch 2 implemented and verified but NOT committed/pushed** (awaiting authorization). Pre-existing mode-only drift remains unstaged.
 
 ---
 
@@ -15,9 +15,9 @@
 | **Stage 0** — Close GAP-F3 Part 1 | ✅ **Complete and verified** | Closure in §2 below; `API_1B_GAP_F3_PART1_DIAGNOSTICS.md` preserved |
 | **Stage 1** — API-1A acceptance | ✅ **Complete and verified** | `API_1A_ACCEPTANCE_REPORT.md` |
 | **Stage 2** — API-1B handler pilot | ✅ **Complete and verified** | `API_1B_HANDLER_DESIGN.md`, `API_1B_PILOT_REPORT.md` |
-| **Stage 3** — API-1C security assessment | ✅ **Assessment complete; Batch 1 implemented & published** | `API_1C_SECURITY_RISK_ASSESSMENT.md`, `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md` |
+| **Stage 3** — API-1C security assessment | ✅ **Assessment complete; Batch 1 published; Batch 2 implemented (uncommitted)** | `API_1C_SECURITY_RISK_ASSESSMENT.md`, `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md` |
 
-**Execution order honored:** Stage 0 → Stage 1 → Stage 2 → Stage 3 assessment → Stage 3 Batch 1. Batches 2 and 3 remain unimplemented, awaiting separate authorization.
+**Execution order honored:** Stage 0 → Stage 1 → Stage 2 → Stage 3 assessment → Batch 1 (published) → Batch 2 (implemented, uncommitted). Batch 3 remains unimplemented.
 
 ---
 
@@ -90,9 +90,9 @@ All 6 met: handler documented ✓, pilots use it ✓, contracts preserved ✓, a
 
 ---
 
-## 5. Stage 3 — API-1C security assessment & Batch 1 implementation
+## 5. Stage 3 — API-1C security assessment, Batch 1 & Batch 2 implementation
 
-**Status: assessment complete; Batch 1 implemented, tested, committed and pushed.** Full reports: `API_1C_SECURITY_RISK_ASSESSMENT.md` (assessment) and `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md` (Batch 1).
+**Status: assessment complete; Batch 1 committed and pushed; Batch 2 implemented and verified but NOT committed/pushed (awaiting authorization).** Full reports: `API_1C_SECURITY_RISK_ASSESSMENT.md`, `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md`, `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md`.
 
 ### Assessment findings
 
@@ -108,7 +108,9 @@ All 6 met: handler documented ✓, pilots use it ✓, contracts preserved ✓, a
 - **Batch 1 (P0, low-risk):** ✅ **Implemented, tested, committed and pushed** (2026-11-28). Rate limits added to all 8 public routes via the existing `enforceRateLimit` read tier (60 req/min/IP, independent per-route buckets). Shared `client-ip.ts` helper introduced; `handler.ts` refactored to use it (pure refactor). 21 new regression tests; full suite 209 passed / 33 skipped / 0 failed; typecheck and lint clean. See `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md`.
   - **Accepted deviation:** 60 req/min for `/public/pricing` and `/public/faqs` (assessment proposed 120/min). Approved by the operator as a deliberate simplification — no new limiter, `rate-limit.ts` unchanged. 120/min differentiation flagged as a Batch 3 tuning candidate.
   - **Auth/recovery sub-item:** verified — no app-layer auth/recovery API routes exist to tighten (Supabase Auth handles these client-side). Supabase project-level auth rate limits are outside this codebase.
-- **Batch 2 (P1):** ⏸️ Not implemented. Service-role allowlist enforcement + type regeneration (~15 files + CI lint). Awaiting separate authorization.
+- **Batch 2 (P1):** ✅ **Implemented and verified; NOT committed/pushed** (2026-11-28, awaiting authorization). Service-role access control: 12 reviewable routes swapped from `serviceClient` → `createTypedClient` (RLS suffices); 1 NEEDS_AUTHZ route (`landlord/.../occupants`) fixed with a `unitId`→`propertyId` ownership pre-check; 12 routes kept as REQUIRED_LEGITIMATE with documented reasons; 1 deferred (schema gap). Type-drift fixes in `database.types.ts` (`universities.slug`, `message_attachments`, `review_images`). CI allowlist test added. 17 new tests; full suite 226 passed / 33 skipped / 0 failed; typecheck and lint clean. See `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md`.
+  - **Assessment-claim correction:** the assessment's "favourites has a slug column" rationale was incorrect — the real type-drift was `universities.slug`, now fixed.
+  - **Deferred:** `public/pricing` (needs anon-read RLS policy — DB migration out of scope), `student/account/deletion-request` (table+RPCs missing from migrations — schema gap), `student/avatar` (kept on service-role out of caution re: multipart-upload cookie timing).
 - **Batch 3 (P2):** ⏸️ Not implemented. Authorization backstop verification + expensive-read limits (~6 files + audit tests). Awaiting separate authorization.
 
 ---
@@ -152,10 +154,10 @@ All 6 met: handler documented ✓, pilots use it ✓, contracts preserved ✓, a
 
 | Suite | Result |
 |---|---|
-| `bun run test:unit` (full, post-Batch-1) | **209 passed, 33 skipped, 0 failed** (9 passed / 1 skipped files; +21 new Batch 1 tests) |
+| `bun run test:unit` (full, post-Batch-2) | **226 passed, 33 skipped, 0 failed** (11 passed / 1 skipped files; +21 Batch 1 + 17 Batch 2 new tests) |
 | `bun run typecheck` | **0 errors** |
 | `bun run lint` | **0 errors** |
-| `git diff --check` (Batch 1) | **clean** (no whitespace errors, no conflict markers) |
+| `git diff --check` (Batch 2) | **clean** (no whitespace errors, no conflict markers) |
 | Live integration suites (`scripts/tests/*`) | **Not run** — require live env + would create real bookings/payments (forbidden by programme safety rule §6) |
 
 ---
@@ -169,10 +171,11 @@ Stages 0, 1, 2 are complete and verified. Stage 3 assessment is complete. No blo
 ### Awaiting approval (explicit asks)
 
 1. ~~**API-1C Batch 1** — implement rate-limiting on the 8 public routes + tighten auth/recovery routes.~~ **✅ Authorized, implemented, tested, committed and pushed (2026-11-28).** See `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md`.
-2. **API-1C Batch 2** — service-role allowlist enforcement + `database.types.ts` regeneration + CI lint. ~15 files. Requires per-route RLS verification.
+2. ~~**API-1C Batch 2** — service-role allowlist enforcement + `database.types.ts` regeneration + CI lint.~~ **✅ Implemented and verified (2026-11-28); NOT committed/pushed — awaiting separate authorization.** 12 routes swapped to typed client, 1 NEEDS_AUTHZ fix, 12 kept REQUIRED with documented reasons, CI allowlist test added. See `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md`.
 3. **API-1C Batch 3** — authorization backstop verification (privilege-escalation, queue scoping, deletion self-scoping) + expensive-read rate limits. ~6 files + audit tests.
 4. **GAP-F3 root-cause reproduction** — a live `POST /api/v1/student/bookings` against TEST with the GAP-F3 Part 1 instrumentation in place, to capture the real `rpc_error_code`. Requires authorization because it creates a real booking.
 5. **API-1B handler expansion** — rolling the `apiHandler` to the remaining ~177 eligible routes. Requires approval (directive B5).
+6. **Commit/push Batch 2** — the Batch 2 changes are in the working tree, verified, but not committed. Committing/pushing requires explicit authorization (programme rule §10).
 
 ### Not authorized (and correctly so)
 
@@ -214,6 +217,7 @@ All programme deliverables (in `/home/z/my-project/netlodge/docs/api/`):
 | `API_1B_PILOT_REPORT.md` | 2 (B2-B5) | Complete |
 | `API_1C_SECURITY_RISK_ASSESSMENT.md` | 3 (C1-C5) | Assessment complete |
 | `API_1C_BATCH_1_IMPLEMENTATION_REPORT.md` | 3 (Batch 1) | Implemented, tested, committed and pushed |
+| `API_1C_BATCH_2_IMPLEMENTATION_REPORT.md` | 3 (Batch 2) | Implemented and verified; NOT committed/pushed (awaiting authorization) |
 | `API_PROGRAMME_STATUS.md` | Final | This document |
 | `API_1B_B0_INTEGRATION_REPORT.md` | Prior (preserved) | Intact |
 | `API_1B_B0_BOOKING_DIAGNOSTIC.md` | Prior (preserved) | Intact |

@@ -3,7 +3,6 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +10,11 @@ export function GET() {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("landlord.properties.read_own");
     const rl = await enforceRateLimit(`${profileId}:landlord:overview:get`, "read"); if (rl) return rl;
+    // API-1C Batch 2: all queries below are self-scoped — bookings/reviews via
+    // owns_property RLS, payout_requests via request_user_id = self_profile_id,
+    // property_agent_assignments via landlord_user_id RLS, and get_user_balance
+    // has a caller-identity check. service-role was unnecessary here.
     const supabase = await createTypedClient();
-    const svc = serviceClient();
 
     // Ownership
     const { data: ownerships } = await supabase
@@ -37,7 +39,7 @@ export function GET() {
       unitCount = uc ?? 0;
 
       // Bookings on owned properties
-      const { data: bookings } = await svc
+      const { data: bookings } = await supabase
         .from("bookings")
         .select("id, reference, status, check_in_date, student_id")
         .in("property_id", propIds)
@@ -62,14 +64,14 @@ export function GET() {
     // Reviews count (on owned properties)
     let reviewCount = 0;
     if (propIds.length > 0) {
-      const { count: rc } = await svc
+      const { count: rc } = await supabase
         .from("reviews").select("*", { count: "exact", head: true })
         .in("property_id", propIds).eq("status", "published");
       reviewCount = rc ?? 0;
     }
 
     // Payout requests
-    const { count: pendingPayouts } = await svc
+    const { count: pendingPayouts } = await supabase
       .from("payout_requests").select("*", { count: "exact", head: true })
       .eq("request_user_id", profileId).eq("status", "pending");
 
@@ -86,7 +88,7 @@ export function GET() {
     // Agent assignments on owned properties
     let agentCount = 0;
     if (propIds.length > 0) {
-      const { count: ac } = await svc
+      const { count: ac } = await supabase
         .from("property_agent_assignments").select("*", { count: "exact", head: true })
         .in("property_id", propIds).eq("status", "approved");
       agentCount = ac ?? 0;
@@ -97,7 +99,7 @@ export function GET() {
       .from("landlord_profiles").select("verification_status, verified_at, payouts_enabled").eq("user_id", profileId).maybeSingle();
 
     // Finance: available balance
-    const { data: balanceData } = await svc.rpc("get_user_balance", { p_user_id: profileId, p_party_type: "landlord" });
+    const { data: balanceData } = await supabase.rpc("get_user_balance", { p_user_id: profileId, p_party_type: "landlord" });
 
     return ok({
       properties: {

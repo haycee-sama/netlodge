@@ -13,7 +13,7 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
-import { serviceClient } from "@/lib/api/service-client";
+import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 
 export const dynamic = "force-dynamic";
@@ -26,10 +26,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const { profileId } = await requireAccountActive();
     const rl = await enforceRateLimit(`${profileId}:student:booking:receipt`, "read"); if (rl) return rl;
 
-    // Verify booking belongs to the requesting student (RLS also enforces
-    // this, but the explicit student_id filter is defence-in-depth).
-    const svc: any = serviceClient();
-    const { data: booking, error } = await svc
+    // API-1C Batch 2: use the RLS-respecting typed client. The
+    // bookings_select_own_or_manager policy scopes by student_id =
+    // self_profile_id(); the joined booking_items /
+    // booking_cost_breakdowns / payment_attempts tables inherit that
+    // visibility. The explicit .eq("student_id", profileId) is
+    // defense-in-depth. service-role was unnecessary here.
+    const supabase = await createTypedClient();
+    const { data: booking, error } = await supabase
       .from("bookings")
       .select(`
         id, reference, status, check_in_date, check_out_date, rental_period,
@@ -53,16 +57,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     // Pick the successful payment attempt — there should be exactly one for
     // a confirmed booking. Fall back to the most recent attempt if none are
     // marked success (defensive — shouldn't happen in practice).
-    const attempts: any[] = booking.payment_attempts ?? [];
+    const attempts: any[] = (booking as any).payment_attempts ?? [];
     const successPayment =
       attempts.find((a) => a.status === "success") ??
       attempts.find((a) => a.status === "successful") ??
       attempts[0] ??
       null;
 
-    const cost = booking.booking_cost_breakdowns?.[0] ?? null;
-    const unit = booking.booking_items?.[0] ?? null;
-    const property = booking.properties ?? null;
+    const cost = (booking as any).booking_cost_breakdowns?.[0] ?? null;
+    const unit = (booking as any).booking_items?.[0] ?? null;
+    const property = (booking as any).properties ?? null;
 
     // Build the PaymentWithBooking shape expected by receipt-pdf.ts.
     // Field names are mapped from the DB columns to the receipt generator's

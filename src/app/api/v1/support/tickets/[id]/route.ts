@@ -3,7 +3,6 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
 import { uuidSchema } from "@/lib/api/validation";
 
 export const dynamic = "force-dynamic";
@@ -50,9 +49,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       .eq("ticket_id", parsed.data)
       .order("created_at", { ascending: true });
 
-    // Audit history for this ticket (service client — audit_logs RLS may restrict)
-    const svc = serviceClient();
-    const { data: auditRows } = await svc
+    // Audit history for this ticket. API-1C Batch 2: use the RLS-respecting
+    // typed client. audit_logs has FORCE ROW LEVEL SECURITY (migration 0105)
+    // and the audit_logs_select_admin policy (admin.audit.read OR
+    // actor_user_id = self_profile_id()) applies equally to service_role and
+    // authenticated — so serviceClient provided no bypass here.
+    const { data: auditRows } = await supabase
       .from("audit_logs")
       .select(`actor_user_id, new_value, created_at, severity`)
       .eq("resource_type", "support_ticket")

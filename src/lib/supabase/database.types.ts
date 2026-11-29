@@ -657,6 +657,12 @@ isOneToOne: false
                   Insert: {"body": string,"conversation_id": string,"created_at"?: string,"id"?: string,"sender_id": string,"status"?: Database["public"]['Enums']["message_status"]}
                   Update: {"body"?: string,"conversation_id"?: string,"created_at"?: string,"id"?: string,"sender_id"?: string,"status"?: Database["public"]['Enums']["message_status"]}
                   Relationships: []
+                },"message_attachments": {
+                  Row: {"content_type": string,"created_at": string,"file_name": string,"file_size": number,"id": string,"message_id": string,"storage_path": string,"uploaded_by": string}
+                  ComputedFields: never
+                  Insert: {"content_type": string,"created_at"?: string,"file_name": string,"file_size": number,"id"?: string,"message_id": string,"storage_path": string,"uploaded_by": string}
+                  Update: {"content_type"?: string,"created_at"?: string,"file_name"?: string,"file_size"?: number,"id"?: string,"message_id"?: string,"storage_path"?: string,"uploaded_by"?: string}
+                  Relationships: []
                 },"conversation_read_state": {
                   Row: {"conversation_id": string,"last_read_at": string,"user_id": string}
                   ComputedFields: never
@@ -668,6 +674,12 @@ isOneToOne: false
                   ComputedFields: never
                   Insert: {"body"?: string | null,"booking_id": string,"created_at"?: string,"id"?: string,"property_id": string,"rating": number,"status"?: Database["public"]['Enums']["review_status"],"student_id": string,"title"?: string | null,"updated_at"?: string}
                   Update: {"body"?: string | null,"booking_id"?: string,"created_at"?: string,"id"?: string,"property_id"?: string,"rating"?: number,"status"?: Database["public"]['Enums']["review_status"],"student_id"?: string,"title"?: string | null,"updated_at"?: string}
+                  Relationships: []
+                },"review_images": {
+                  Row: {"cloudinary_public_id": string | null,"created_at": string,"display_order": number,"id": string,"review_id": string,"storage_path": string,"uploaded_by": string}
+                  ComputedFields: never
+                  Insert: {"cloudinary_public_id"?: string | null,"created_at"?: string,"display_order"?: number,"id"?: string,"review_id": string,"storage_path": string,"uploaded_by": string}
+                  Update: {"cloudinary_public_id"?: string | null,"created_at"?: string,"display_order"?: number,"id"?: string,"review_id"?: string,"storage_path"?: string,"uploaded_by"?: string}
                   Relationships: []
                 },"review_responses": {
                   Row: {"body": string,"created_at": string,"id": string,"responder_id": string,"review_id": string}
@@ -829,14 +841,14 @@ isOneToOne: false
                   ]
                 },"universities": {
                   Row: {
-                    "city_id": string | null,"created_at": string,"id": string,"name": string,"short_name": string | null,"state_id": string,"type": Database["public"]['Enums']["university_type"]
+                    "city_id": string | null,"created_at": string,"id": string,"name": string,"short_name": string | null,"slug": string,"state_id": string,"type": Database["public"]['Enums']["university_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "city_id"?: string | null,"created_at"?: string,"id"?: string,"name": string,"short_name"?: string | null,"state_id": string,"type"?: Database["public"]['Enums']["university_type"]
+                    "city_id"?: string | null,"created_at"?: string,"id"?: string,"name": string,"short_name"?: string | null,"slug"?: string,"state_id": string,"type"?: Database["public"]['Enums']["university_type"]
                   }
                   Update: {
-                    "city_id"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"short_name"?: string | null,"state_id"?: string,"type"?: Database["public"]['Enums']["university_type"]
+                    "city_id"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"short_name"?: string | null,"slug"?: string,"state_id"?: string,"type"?: Database["public"]['Enums']["university_type"]
                   }
                   Relationships: [
                     {

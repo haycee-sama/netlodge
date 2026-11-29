@@ -2,7 +2,6 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, created, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -25,11 +24,12 @@ export function GET(request: Request) {
     const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
     const perPage = Math.min(50, Math.max(1, Number(url.searchParams.get("per_page") ?? 20)));
     const from = (page - 1) * perPage;
-    // Phase 3: use serviceClient for the favourites query. The select includes
-    // the `slug` column which exists in the live DB but is missing from the
-    // stale database.types.ts — we cast to any to bypass the type error.
-    const svc = serviceClient();
-    const result = await svc
+    // API-1C Batch 2: use the RLS-respecting typed client. The favourites_self
+    // policy (FOR ALL user_id = self_profile_id()) plus .eq("user_id", profileId)
+    // scopes the result to the caller's own favourites. The earlier
+    // service-role use was a workaround for the `universities.slug` type-drift
+    // now fixed in database.types.ts.
+    const result = await supabase
       .from("favourites")
       .select(
         "id, property_id, unit_id, created_at, properties(id, name, slug, property_type, status, address, university_id, city_id, state_id, neighbourhood_id, created_at, updated_at, universities(id, name, short_name, slug), states(id, name), cities(id, name), neighbourhoods(id, name), property_images(id, cloudinary_public_id, storage_path, display_order, is_cover, format), property_facilities(facility))",

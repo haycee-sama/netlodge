@@ -17,7 +17,6 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +35,11 @@ export function GET() {
       .maybeSingle();
 
     if (!codeRow) {
-      // Auto-create: NL- + first 8 chars of profileId uppercased
+      // Auto-create: NL- + first 8 chars of profileId uppercased.
+      // API-1C Batch 2: the referral_codes_insert_self RLS policy
+      // (WITH CHECK user_id = self_profile_id()) allows this self-insert on
+      // the typed client; the earlier service-role fallback was unnecessary
+      // and silently bypassed RLS on insert failure. Surface the error now.
       const code = "NL-" + profileId.replace(/-/g, "").substring(0, 8).toUpperCase();
       const { data: newCode, error: codeErr } = await supabase
         .from("referral_codes")
@@ -44,15 +47,18 @@ export function GET() {
         .select("id, code, created_at")
         .single();
       if (codeErr) {
-        // Fallback: use service client (in case RLS blocks insert)
-        const svc = serviceClient();
-        const { data: svcCode, error: svcErr } = await svc
-          .from("referral_codes")
-          .upsert({ user_id: profileId, code }, { onConflict: "user_id" })
-          .select("id, code, created_at")
-          .single();
-        if (svcErr) return fail("internal_error", "Could not create referral code");
-        codeRow = svcCode;
+        // 23505 = unique violation → another request raced to create it; re-read.
+        if (codeErr.code === "23505") {
+          const { data: raceRow } = await supabase
+            .from("referral_codes")
+            .select("id, code, created_at")
+            .eq("user_id", profileId)
+            .maybeSingle();
+          if (raceRow) { codeRow = raceRow; }
+          else return fail("internal_error", "Could not create referral code");
+        } else {
+          return fail("internal_error", "Could not create referral code");
+        }
       } else {
         codeRow = newCode;
       }

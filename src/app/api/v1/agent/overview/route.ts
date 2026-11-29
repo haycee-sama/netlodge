@@ -3,7 +3,6 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +10,11 @@ export function GET() {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("agent.assignments.read_own");
     const rl = await enforceRateLimit(`${profileId}:agent:overview:get`, "read"); if (rl) return rl;
+    // API-1C Batch 2: bookings/reviews counts are scoped by RLS —
+    // bookings_select_own_or_manager includes has_active_assignment, and
+    // reviews_select_published_or_own includes owns_property. service-role
+    // was unnecessary here.
     const supabase = await createTypedClient();
-    const svc = serviceClient();
 
     const { data: assignments } = await supabase
       .from("property_agent_assignments")
@@ -39,9 +41,9 @@ export function GET() {
       const propArr = Array.from(activePropertyIds);
       const { count: uc } = await supabase.from("units").select("*", { count: "exact", head: true }).in("property_id", propArr);
       unitCount = uc ?? 0;
-      const { count: bc } = await svc.from("bookings").select("*", { count: "exact", head: true }).in("property_id", propArr);
+      const { count: bc } = await supabase.from("bookings").select("*", { count: "exact", head: true }).in("property_id", propArr);
       bookingCount = bc ?? 0;
-      const { count: rc } = await svc.from("reviews").select("*", { count: "exact", head: true }).in("property_id", propArr).eq("status", "published");
+      const { count: rc } = await supabase.from("reviews").select("*", { count: "exact", head: true }).in("property_id", propArr).eq("status", "published");
       reviewCount = rc ?? 0;
     }
 
