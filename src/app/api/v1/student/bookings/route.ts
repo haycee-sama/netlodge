@@ -220,6 +220,24 @@ export async function POST(request: Request) {
       if (/cannot be in the past/i.test(msg)) return fail("validation_failed", "check_in cannot be in the past");
       if (/idempotency key conflict/i.test(msg)) return fail("conflict", "Idempotency key conflict — different payload with same key");
       if (error.code === "23505") return fail("conflict", "Duplicate booking");
+      // GAP-F3: the defense-in-depth KYC trigger (migration 0074,
+      // bookings_verify_student_before_insert) rejects bookings from students
+      // who are not KYC-approved by raising a P0001 with the message
+      // 'Student verification required before booking...'. That is an
+      // EXPECTED database rejection, not an internal error — map it to a
+      // stable 403 verification_required instead of the generic 500 fallback.
+      // Match P0001 AND the known KYC message together; do NOT map every
+      // P0001 indiscriminately (other P0001 RAISEs, e.g. 'Unit is not
+      // available for the requested dates', must keep their own mappings).
+      if (
+        error.code === "P0001" &&
+        /Student verification required before booking/i.test(msg)
+      ) {
+        return fail(
+          "verification_required",
+          "Student verification required before booking. Please complete your KYC verification.",
+        );
+      }
       // GAP-F3 Part 1: capture the raw RPC error for server-side diagnosis
       // without leaking internal details to the client. The Postgres SQLSTATE
       // code (e.g. P0001, 42703, 23503) is opaque and safe to surface — it

@@ -338,6 +338,157 @@ describe("GAP-F3 Part 1 — POST /api/v1/student/bookings RPC error diagnostics"
   });
 });
 
+describe("GAP-F3 — KYC rejection mapping (P0001 + 'Student verification required')", () => {
+  const KYC_MESSAGE =
+    "Student verification required before booking. Please complete your KYC verification.";
+
+  it("maps the known KYC rejection to 403 verification_required (no leak, no correlationId)", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    setRpcReturns({
+      get_active_config_value: { data: 45, error: null },
+      create_booking: {
+        data: null,
+        // Realistic Postgres error: SQLSTATE P0001 (RAISE) from the trigger.
+        error: {
+          code: "P0001",
+          message: KYC_MESSAGE,
+          details: "internal trigger detail that must not leak",
+          hint: "internal trigger hint that must not leak",
+        },
+      },
+    });
+
+    const res = await POST(makeRequest(VALID_BODY));
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.error.code).toBe("verification_required");
+    expect(body.error.message).toBe(KYC_MESSAGE);
+    // Mapped errors take the mapped branch: no diagnostic log and no
+    // rpc_error_code surfaced in `details` — consistent with the existing
+    // 23505 mapping. (fail() always assigns a random correlationId; that is
+    // unrelated to the diagnostic log linkage.)
+    expect(spy).not.toHaveBeenCalled();
+    expect(body.error.details).toBeUndefined();
+    // No raw SQL / DB internals leak into the client body.
+    const bodyStr = JSON.stringify(body);
+    expect(bodyStr).not.toContain("internal trigger detail");
+    expect(bodyStr).not.toContain("internal trigger hint");
+    expect(bodyStr).not.toContain("P0001");
+    spy.mockRestore();
+  });
+
+  it("does NOT map an unrelated P0001 (e.g. 'Unit is not available') to verification_required", async () => {
+    // Regression guard: the KYC branch matches P0001 + the KYC message together,
+    // so a different P0001 RAISE must fall through to its existing mapping (409),
+    // not be swept into 403 verification_required.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    setRpcReturns({
+      get_active_config_value: { data: 45, error: null },
+      create_booking: {
+        data: null,
+        error: { code: "P0001", message: "Unit is not available for the requested dates" },
+      },
+    });
+
+    const res = await POST(makeRequest(VALID_BODY));
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body.error.code).toBe("conflict");
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("an unrelated RPC error still follows the generic 500 diagnostic path", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    setRpcReturns({
+      get_active_config_value: { data: 45, error: null },
+      create_booking: {
+        data: null,
+        error: {
+          code: "23503",
+          message: "insert or update on table violates foreign key constraint bookings_x_fkey",
+          details: "internal fk detail",
+          hint: "internal fk hint",
+        },
+      },
+    });
+
+    const res = await POST(makeRequest(VALID_BODY));
+    const body = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(body.error.code).toBe("internal_error");
+    expect(body.error.message).toBe("Booking creation failed");
+    expect(body.error.details).toEqual({ rpc_error_code: "23503" });
+    expect(body.error.correlationId).toEqual(expect.any(String));
+    // Diagnostic log fired once, with the same correlationId returned to client.
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][1].correlationId).toBe(body.error.correlationId);
+    expect(spy.mock.calls[0][1].rpc_error_code).toBe("23503");
+    // No raw DB internals leak to the client.
+    const bodyStr = JSON.stringify(body);
+    expect(bodyStr).not.toContain("foreign key constraint");
+    expect(bodyStr).not.toContain("internal fk detail");
+    expect(bodyStr).not.toContain("internal fk hint");
+    spy.mockRestore();
+  });
+
+  it("existing 23505 handling remains 409 conflict (unchanged)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    setRpcReturns({
+      get_active_config_value: { data: 45, error: null },
+      create_booking: {
+        data: null,
+        error: { code: "23505", message: "duplicate key value violates unique constraint" },
+      },
+    });
+
+    const res = await POST(makeRequest(VALID_BODY));
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body.error.code).toBe("conflict");
+    expect(body.error.message).toBe("Duplicate booking");
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("correlation-ID behaviour is consistent with the existing response contract", async () => {
+    // Contract: MAPPED errors (incl. the new verification_required branch) do
+    // NOT allocate a correlationId and do NOT log — they return before the
+    // diagnostic block, exactly like the existing 23505 mapping. Only UNMAPPED
+    // errors allocate + log a correlationId and surface rpc_error_code.
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    // Mapped KYC → no diagnostic log, no rpc_error_code in details.
+    setRpcReturns({
+      get_active_config_value: { data: 45, error: null },
+      create_booking: { data: null, error: { code: "P0001", message: KYC_MESSAGE } },
+    });
+    const mappedRes = await POST(makeRequest(VALID_BODY));
+    const mappedBody = await mappedRes.json();
+    expect(mappedBody.error.details).toBeUndefined();
+    expect(spy).not.toHaveBeenCalled();
+
+    // Unmapped → correlationId present + log, and the client correlationId
+    // equals the logged one (linkage preserved).
+    setRpcReturns({
+      get_active_config_value: { data: 45, error: null },
+      create_booking: {
+        data: null,
+        error: { code: "XX000", message: "some unmapped internal error" },
+      },
+    });
+    const unmappedRes = await POST(makeRequest(VALID_BODY));
+    const unmappedBody = await unmappedRes.json();
+    expect(unmappedBody.error.correlationId).toEqual(expect.any(String));
+    expect(unmappedBody.error.details).toEqual({ rpc_error_code: "XX000" });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][1].correlationId).toBe(unmappedBody.error.correlationId);
+    spy.mockRestore();
+  });
+});
+
 // Internal-detail constants (would be DB-leaking if surfaced — used to prove
 // they are NOT leaked to the client).
 const undefined_column_internal_detail =

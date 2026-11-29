@@ -20,6 +20,7 @@ describe("statusFor — HTTP status mapping", () => {
     ["ACCOUNT_BANNED", 403],
     ["EMAIL_NOT_VERIFIED", 403],
     ["MISSING_PERMISSION", 403],
+    ["VERIFICATION_REQUIRED", 403],
     ["NO_ACTIVE_ASSIGNMENT", 403],
     ["NOT_FOUND", 404],
     ["CONFLICT", 409],
@@ -40,9 +41,9 @@ describe("statusFor — HTTP status mapping", () => {
 });
 
 describe("API_ERROR_CODES — contract stability", () => {
-  it("exports the full set of 18 stable codes", () => {
+  it("exports the full set of 19 stable codes", () => {
     const codes = Object.values(API_ERROR_CODES);
-    expect(codes).toHaveLength(18);
+    expect(codes).toHaveLength(19);
   });
 
   it("exports exactly the expected set of codes (order-independent)", () => {
@@ -58,6 +59,7 @@ describe("API_ERROR_CODES — contract stability", () => {
       "account_banned",
       "email_not_verified",
       "missing_permission",
+      "verification_required",
       "no_active_assignment",
       "not_found",
       "conflict",

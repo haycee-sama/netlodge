@@ -17,6 +17,7 @@ export const API_ERROR_CODES = {
   ACCOUNT_BANNED: "account_banned",
   EMAIL_NOT_VERIFIED: "email_not_verified",
   MISSING_PERMISSION: "missing_permission",
+  VERIFICATION_REQUIRED: "verification_required",
   NO_ACTIVE_ASSIGNMENT: "no_active_assignment",
   NOT_FOUND: "not_found",
   CONFLICT: "conflict",
@@ -60,6 +61,7 @@ export function statusFor(code: ApiErrorCode): number {
     case "account_banned":
     case "email_not_verified":
     case "missing_permission":
+    case "verification_required":
     case "no_active_assignment":
       return 403;
     case "not_found":
