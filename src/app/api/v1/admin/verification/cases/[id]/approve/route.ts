@@ -24,7 +24,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { data: caseData } = await supabase.from("verification_cases").select("id, entity_user_id, status, entity_type").eq("id", parsed.data).maybeSingle();
     if (!caseData) return fail("not_found", "Case not found");
     if (caseData.entity_user_id === profileId) return fail("unauthorized", "Cannot review your own case");
-    if (!["pending", "under_review"].includes(caseData.status)) return fail("conflict", `Case status is '${caseData.status}'`);
+    // GAP-F3: approval requires `under_review`. A freshly-submitted case is
+    // `pending` and must first be moved to `under_review` via the dedicated
+    // start-review action (POST .../start-review). The DB state-machine trigger
+    // (migration 0103) only permits `under_review -> approved`, so approving a
+    // `pending` case would be rejected at the DB layer; we fail fast here with a
+    // stable conflict instead. Approved/rejected/expired cases cannot be
+    // re-approved.
+    if (caseData.status !== "under_review") return fail("conflict", `Case status is '${caseData.status}'`);
     const svc = serviceClient();
     const { error: decErr } = await svc.from("verification_decisions").insert({ verification_case_id: parsed.data, decision: "approved", decided_by: profileId, reason: parsedBody.data.reason, decided_at: new Date().toISOString() });
     if (decErr) { if (decErr.code === "23505") return fail("conflict", "Decision already exists"); return fail("internal_error", "Decision failed"); }
