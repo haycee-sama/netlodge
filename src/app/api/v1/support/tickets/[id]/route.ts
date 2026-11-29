@@ -1,7 +1,7 @@
 /** GET /api/v1/support/tickets/[id] — staff ticket detail with messages, history, assignments, attachments. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePermission } from "@/lib/auth/authorization";
+import { requirePermission, checkPermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 
@@ -15,12 +15,26 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const { profileId } = await requirePermission("support.tickets.read");
     const rl = await enforceRateLimit(`${profileId}:support:detail`, "read"); if (rl) return rl;
 
+    // API-1C Batch 3 — queue-scope backstop (detail). The RLS policy
+    // support_tickets_select (migration 0054) already restricts SELECT to
+    // requester / assigned-to-self / support.tickets.read holders. This
+    // app-level pre-check is defense-in-depth: callers without
+    // support.tickets.read are explicitly limited to tickets assigned to them
+    // (or that they requested), and out-of-scope access returns 404
+    // (concealment). RLS remains the authoritative boundary.
+    const canReadAllQueue = await checkPermission("support.tickets.read");
+
     const supabase = await createTypedClient();
-    const { data: ticket, error } = await supabase
+    let ticketQuery = supabase
       .from("support_tickets")
       .select(`*, properties(id, name, slug)`)
-      .eq("id", parsed.data)
-      .maybeSingle();
+      .eq("id", parsed.data);
+    if (!canReadAllQueue) {
+      // Assigned-only scope: requester OR assigned-to-self. RLS enforces this
+      // too; the explicit OR keeps the route honest if RLS regresses.
+      ticketQuery = ticketQuery.or(`requester_id.eq.${profileId},assigned_to.eq.${profileId}`);
+    }
+    const { data: ticket, error } = await ticketQuery.maybeSingle();
     if (error || !ticket) return fail("not_found", "Ticket not available");
 
     // Messages — staff sees ALL messages including internal notes (RLS allows

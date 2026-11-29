@@ -9,7 +9,12 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("support.tickets.manage_all");
-    const rl = await enforceRateLimit(`${profileId}:support:ops:workload`, "read"); if (rl) return rl;
+    // API-1C Batch 3: expensive_read tier (10/min, fail-open). This route scans
+    // all non-resolved support_tickets and aggregates per-assignee workload
+    // client-side. Tighter than the standard 60/min read bucket to protect
+    // against compute/DB-cost abuse; fail-open so a Redis outage does not take
+    // the workload dashboard offline.
+    const rl = await enforceRateLimit(`${profileId}:support:ops:workload`, "expensive_read"); if (rl) return rl;
 
     // Use service client to aggregate — RLS would restrict to assigned-to-self.
     // The requirePermission gate ensures only supervisors reach this point.

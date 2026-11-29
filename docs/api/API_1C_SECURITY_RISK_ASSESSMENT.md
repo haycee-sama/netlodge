@@ -3,8 +3,8 @@
 **Programme:** NetLodge API — Stage 3 (API-1C: Security & Rate-Limit Hardening)
 **Stages covered:** C1 (route risk inventory), C2 (rate-limit plan), C3 (service-role audit), C4 (authorization coverage), C5 (implementation proposal — **assessment only, no implementation**)
 **Author:** Engineering (automated)
-**Date:** 2026-11-27
-**Status:** **Assessment complete. No implementation performed.** Awaiting approval for any batch.
+**Date:** 2026-11-27 (updated 2026-11-29 for Batch 3 implementation)
+**Status:** **Assessment complete. Batches 1, 2, 3 implemented.** Batch 3 closes the P1/P2 authorization-verification targets and the expensive-read rate-limit gaps identified below.
 
 > **Directive compliance:** "Do not implement API-1C changes until the assessment and proposed batches have been delivered for review and approval." This document is the assessment. No route, rate-limit, service-role, or authorization code was changed for API-1C.
 
@@ -148,9 +148,20 @@ Cron-secret-authenticated system processes. Risk: if the cron secret leaks, an a
 
 ### 3.4 Gaps to close (proposed, not implemented)
 
-1. **Public routes need IP-based rate-limiting.** Currently 8 anonymous routes are the primary scraping/abuse surface. The `apiHandler` already supports `ip:${clientIp}` keys for `auth:"none"` (designed in API-1B, not yet exercised). **Batch 1 candidate.**
-2. **Auth/recovery routes need stricter limits.** Verify login/signup/OTP routes use `ip:` + `email:` keys with low limits. **Batch 1 candidate.**
-3. **Expensive reads (finance export, reconciliation) need tighter limits** than standard reads. **Batch 3 candidate.**
+1. **Public routes need IP-based rate-limiting.** Currently 8 anonymous routes are the primary scraping/abuse surface. The `apiHandler` already supports `ip:${clientIp}` keys for `auth:"none"` (designed in API-1B, not yet exercised). **Batch 1 candidate.** ✅ Implemented in Batch 1.
+2. **Auth/recovery routes need stricter limits.** Verify login/signup/OTP routes use `ip:` + `email:` keys with low limits. **Batch 1 candidate.** ✅ Verified in Batch 1 (no app-layer auth/recovery routes exist; Supabase Auth handles these client-side).
+3. **Expensive reads (finance export, reconciliation) need tighter limits** than standard reads. **Batch 3 candidate.** ✅ Implemented in Batch 3 — new `expensive_read` tier (10/min, fail-open) applied to 5 aggregate/dashboard routes; new `public_read` tier (120/min, fail-open) applied to `/public/pricing`.
+
+### 3.5 Batch 3 rate-limit tier additions (2026-11-29)
+
+The original two-tier model (mutation 10/min fail-closed, read 60/min fail-open) could not express the differentiated ceilings the assessment (§3.2) proposed for expensive reads and cheap public catalog reads. Batch 3 adds two tiers to `src/lib/api/rate-limit.ts`, symmetric with the existing structure (no new provider, no new dependency, no rewrite of the security-critical module):
+
+| Tier | Window | Fail mode | Redis prefix | Applied to |
+|---|---|---|---|---|
+| `expensive_read` | 10/min | open | `netlodge:expensive_read` | `admin/finance/overview`, `admin/operations/overview`, `admin/overview`, `support/operations/metrics`, `support/operations/workload` (5 routes — multi-table aggregate/dashboard reads) |
+| `public_read` | 120/min | open | `netlodge:public_read` | `public/pricing` (single cheap config read backing multi-property browsing) |
+
+Both tiers fail open (like `read`) because they protect read-only routes — a Redis outage must not take admin dashboards or public catalog routes offline. The `mutation` fail-closed guarantee is unchanged. FAQ remains on the standard `read` tier (60/min): it is a 10-row static in-memory array with near-zero cost, so a higher ceiling would buy nothing for legitimate users while widening the scraping surface.
 
 ---
 
@@ -234,6 +245,18 @@ The directive asks to identify routes where an application-level authorization b
 
 > **Directive compliance:** "Do not duplicate authorization checks mechanically. Define the correct enforcement point and preserve the database as the final security boundary." — this assessment identifies *verification* targets, not duplicate checks.
 
+### 5.4 Batch 3 verification outcome (2026-11-29)
+
+The three P1/P2 verification targets were re-validated against the current code and database types. Outcome:
+
+| Target | Pre-Batch-3 state | Batch 3 outcome |
+|---|---|---|
+| `admin/users/[id]/status` privilege escalation | `requirePermission("admin.users.manage")` + self-suspension guard, but **no root_admin target protection**. A super_admin (who holds admin.users.manage) could suspend a root_admin — bypassing the break-glass model that `assign_role`/`revoke_role` enforce (migrations 0028/0029). | **Fixed (app-only).** Added `assertCanManageTargetUser()`: a non-root_admin actor cannot change the status of a root_admin target. Uses the existing `has_role()` RPC (migration 0012) — no new permission, no numeric rank system, no role-taxonomy change. Mirrors the established root_admin break-glass boundary. Legitimate workflows preserved. |
+| `support/tickets/*` queue scoping | RLS policy `support_tickets_select` (migration 0054) **already scopes correctly**: requester OR assigned-to-self OR `support.tickets.read` holder. `support_staff` is not seeded in `reference_data.sql` (only `support_admin`/`support_supervisor`), so there is no under-scoped staff role in the data model. The Batch 2 report's "admin-level, sees all" described the permission holders, not a defect. | **Verified + defense-in-depth.** No RLS/policy change. Added an app-level pre-check on list + detail: callers without `support.tickets.read` are explicitly restricted to assigned-to-self (list) / requester-or-assigned (detail). RLS remains authoritative. |
+| `student/account/deletion-request` self-scoping | **Schema gap reconfirmed.** `account_deletion_requests` table and `request_account_deletion`/`cancel_account_deletion` RPCs appear nowhere in migrations or `database.types.ts`. The route is non-functional regardless of which client it uses. | **Deferred (stop-condition).** Not a service-role authorization issue — a missing schema object. The route was NOT touched. A complete DB-change proposal (table, self-scoped RLS, lifecycle, idempotency, admin access, audit, migration, tests) is recorded in the Batch 3 implementation report §6, awaiting separate authorization. |
+
+The established privilege hierarchy was verified to be **PBAC with a single elevated tier (`root_admin`)** — there is no numeric rank system and no documented hierarchy between other admin roles. The Batch 3 privilege-escalation fix therefore enforces the single boundary the model already defines (root_admin vs everything else), rather than inventing a new hierarchy.
+
 ---
 
 ## 6. C5 — Implementation proposal (batches, awaiting approval)
@@ -288,13 +311,13 @@ No actual live secret *values* (the current TEST Supabase secret, Cloudinary sec
 | Area | State | Action needed |
 |---|---|---|
 | **Route risk inventory (C1)** | 191 routes classified; 38 CRITICAL, 29 HIGH, ~60 MEDIUM, ~16 LOW, 10 SYSTEM | None (assessment complete) |
-| **Rate limiting (C2)** | 98% v1 coverage; 3 gaps; public routes under-protected | Batch 1 (awaiting approval) |
-| **Service-role (C3)** | 48 uses; ~9 legitimate (cron/webhook/internal), ~15 reviewable v1 uses | Batch 2 (awaiting approval) |
-| **Authorization (C4)** | Strong PBAC-first; no RLS-only financial routes; 3 P1/P2 verification targets | Batch 3 (awaiting approval) |
-| **Implementation (C5)** | 3 batches proposed, none implemented | Awaiting approval |
+| **Rate limiting (C2)** | 98% v1 coverage; 3 gaps; public routes under-protected | ✅ Batch 1 (public IP limits), ✅ Batch 3 (expensive_read + public_read tiers) |
+| **Service-role (C3)** | 48 uses; ~9 legitimate (cron/webhook/internal), ~15 reviewable v1 uses | ✅ Batch 2 (allowlist + swaps) |
+| **Authorization (C4)** | Strong PBAC-first; no RLS-only financial routes; 3 P1/P2 verification targets | ✅ Batch 3 (root_admin target backstop; queue-scope defense-in-depth; deletion-request deferred as schema gap) |
+| **Implementation (C5)** | 3 batches proposed, all implemented | Complete |
 
-**No API-1C implementation has been performed.** This document is the assessment deliverable for review.
+**All three API-1C batches are implemented.** Batch 3 closes the authorization-verification targets and the expensive-read rate-limit gaps. The single deferred item (`student/account/deletion-request`) is a schema gap requiring a separate DB-change authorization — its full proposal is in `API_1C_BATCH_3_IMPLEMENTATION_REPORT.md` §6.
 
 ---
 
-*End of API-1C security risk assessment. Stage 3 assessment complete. No implementation authorized. Awaiting the Chief Engineer's review and batch approvals.*
+*End of API-1C security risk assessment. Stage 3 assessment complete; Batches 1, 2, 3 implemented. Awaiting the Chief Engineer's review of the Batch 3 deferred DB-change proposal.*

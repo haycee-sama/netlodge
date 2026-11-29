@@ -9,7 +9,12 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("admin.users.read_all");
-    const rl = await enforceRateLimit(`${profileId}:admin:overview:get`, "read"); if (rl) return rl;
+    // API-1C Batch 3: expensive_read tier (10/min, fail-open). This route runs
+    // 5 aggregate count queries (2x profiles + 3x verification_cases). Tighter
+    // than the standard 60/min read bucket to protect against compute/DB-cost
+    // abuse; fail-open so a Redis outage does not take the admin dashboard
+    // offline.
+    const rl = await enforceRateLimit(`${profileId}:admin:overview:get`, "expensive_read"); if (rl) return rl;
     const supabase = await createTypedClient();
     // User counts (RLS: admin.users.read_all allows reading all profiles)
     const [{ count: totalUsers }, { count: activeUsers }] = await Promise.all([

@@ -147,27 +147,30 @@ describe("Batch 1: getClientIp — IP extraction for anonymous rate-limit keys",
 // through to the business logic).
 // ===========================================================================
 describe("Batch 1: each public route applies an IP-keyed read rate-limit before business logic", () => {
-  const cases: Array<{ name: string; expectedKeySuffix: string; run: (req: Request) => Promise<Response> }> = [
-    { name: "GET /api/public/properties", expectedKeySuffix: "public:properties:list", run: (req) => propertiesGet(req) },
-    { name: "GET /api/public/properties/[slug]", expectedKeySuffix: "public:properties:detail", run: (req) => propertyDetailGet(req, { params: Promise.resolve({ slug: "some-slug" }) }) },
-    { name: "GET /api/public/properties/[slug]/units", expectedKeySuffix: "public:properties:units", run: (req) => propertyUnitsGet(req, { params: Promise.resolve({ slug: "some-slug" }) }) },
-    { name: "GET /api/public/locations", expectedKeySuffix: "public:locations", run: (req) => locationsGet(req) },
-    { name: "GET /api/public/universities", expectedKeySuffix: "public:universities", run: (req) => universitiesGet(req) },
-    { name: "GET /api/public/reviews", expectedKeySuffix: "public:reviews", run: (req) => reviewsGet(req) },
-    { name: "GET /api/public/pricing", expectedKeySuffix: "public:pricing", run: (req) => pricingGet(req) },
-    { name: "GET /api/public/faqs", expectedKeySuffix: "public:faqs", run: (req) => faqsGet(req) },
+  // API-1C Batch 3: /public/pricing moved to the public_read tier (120/min).
+  // All other public routes remain on the standard read tier (60/min). The
+  // expected tier is asserted per-route below.
+  const cases: Array<{ name: string; expectedKeySuffix: string; expectedTier: string; run: (req: Request) => Promise<Response> }> = [
+    { name: "GET /api/public/properties", expectedKeySuffix: "public:properties:list", expectedTier: "read", run: (req) => propertiesGet(req) },
+    { name: "GET /api/public/properties/[slug]", expectedKeySuffix: "public:properties:detail", expectedTier: "read", run: (req) => propertyDetailGet(req, { params: Promise.resolve({ slug: "some-slug" }) }) },
+    { name: "GET /api/public/properties/[slug]/units", expectedKeySuffix: "public:properties:units", expectedTier: "read", run: (req) => propertyUnitsGet(req, { params: Promise.resolve({ slug: "some-slug" }) }) },
+    { name: "GET /api/public/locations", expectedKeySuffix: "public:locations", expectedTier: "read", run: (req) => locationsGet(req) },
+    { name: "GET /api/public/universities", expectedKeySuffix: "public:universities", expectedTier: "read", run: (req) => universitiesGet(req) },
+    { name: "GET /api/public/reviews", expectedKeySuffix: "public:reviews", expectedTier: "read", run: (req) => reviewsGet(req) },
+    { name: "GET /api/public/pricing", expectedKeySuffix: "public:pricing", expectedTier: "public_read", run: (req) => pricingGet(req) },
+    { name: "GET /api/public/faqs", expectedKeySuffix: "public:faqs", expectedTier: "read", run: (req) => faqsGet(req) },
   ];
 
   for (const c of cases) {
-    it(`${c.name}: enforces rate-limit with key ip:<ip>:${c.expectedKeySuffix} at read tier`, async () => {
+    it(`${c.name}: enforces rate-limit with key ip:<ip>:${c.expectedKeySuffix} at ${c.expectedTier} tier`, async () => {
       const req = makeReq("/", { "x-forwarded-for": "203.0.113.99" });
       const res = await c.run(req);
       // 1. The limiter was called exactly once.
       expect((enforceRateLimit as ReturnType<typeof vi.fn>)).toHaveBeenCalledTimes(1);
-      // 2. With the IP-keyed key at the read tier.
+      // 2. With the IP-keyed key at the expected tier.
       const [key, tier] = (enforceRateLimit as ReturnType<typeof vi.fn>).mock.calls[0];
       expect(key).toBe(`ip:203.0.113.99:${c.expectedKeySuffix}`);
-      expect(tier).toBe("read");
+      expect(tier).toBe(c.expectedTier);
       // 3. The limiter ALLOWED the request (default mock returns null), so the
       //    route proceeded to business logic. A 429 here would mean the wiring
       //    short-circuited incorrectly. Any other status (200/404/500) is fine

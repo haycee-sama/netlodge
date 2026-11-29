@@ -9,7 +9,13 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("support.tickets.manage_all");
-    const rl = await enforceRateLimit(`${profileId}:support:ops:metrics`, "read"); if (rl) return rl;
+    // API-1C Batch 3: expensive_read tier (10/min, fail-open). This route runs
+    // 3 full-table scans of support_tickets (status, priority, category) plus a
+    // 1000-row sample for average response/resolution times. Tighter than the
+    // standard 60/min read bucket to protect against compute/DB-cost abuse;
+    // fail-open so a Redis outage does not take the operations metrics
+    // dashboard offline.
+    const rl = await enforceRateLimit(`${profileId}:support:ops:metrics`, "expensive_read"); if (rl) return rl;
 
     const svc = serviceClient();
 

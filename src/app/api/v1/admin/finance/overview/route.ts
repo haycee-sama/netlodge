@@ -21,7 +21,12 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("admin.finance.read_all");
-    const rl = await enforceRateLimit(`${profileId}:admin:finance:overview`, "read"); if (rl) return rl;
+    // API-1C Batch 3: expensive_read tier (10/min, fail-open). This route runs
+    // 5+ aggregate queries (full ledger scan + bookings + payments + 2 counts);
+    // a tighter ceiling than the standard 60/min read bucket protects against
+    // compute/DB-cost abuse. Fail-open so a Redis outage does not take the
+    // finance dashboard offline.
+    const rl = await enforceRateLimit(`${profileId}:admin:finance:overview`, "expensive_read"); if (rl) return rl;
 
     const svc = serviceClient();
 

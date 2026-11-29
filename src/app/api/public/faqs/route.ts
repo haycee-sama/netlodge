@@ -21,6 +21,13 @@ const FAQS = [
 export function GET(request: Request) {
   return withErrorHandling(async () => {
     // API-1C Batch 1: IP-keyed read rate-limit (anonymous abuse protection).
+    // API-1C Batch 3: reviewed separately from /public/pricing. FAQ stays on
+    // the standard read tier (60/min, fail-open). Rationale: the FAQ payload is
+    // a static 10-row in-memory array (near-zero compute/DB cost), so a higher
+    // ceiling would buy nothing for legitimate users while widening the
+    // scraping surface. Pricing was raised to 120/min because it backs
+    // multi-property browsing; FAQ has no such access pattern. See the Batch 3
+    // implementation report for the per-route rationale table.
     const rl = await enforceRateLimit(`ip:${getClientIp(request)}:public:faqs`, "read");
     if (rl) return rl;
 

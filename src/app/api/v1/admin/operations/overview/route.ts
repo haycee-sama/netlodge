@@ -10,7 +10,12 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("operations.properties.read_all");
-    const rl = await enforceRateLimit(`${profileId}:ops:overview`, "read"); if (rl) return rl;
+    // API-1C Batch 3: expensive_read tier (10/min, fail-open). This route runs
+    // 8 aggregate count queries across properties/users/bookings/units/reviews/
+    // support_tickets. Tighter than the standard 60/min read bucket to protect
+    // against compute/DB-cost abuse; fail-open so a Redis outage does not take
+    // the operations dashboard offline.
+    const rl = await enforceRateLimit(`${profileId}:ops:overview`, "expensive_read"); if (rl) return rl;
     const svc = serviceClient();
 
     // Property counts by status

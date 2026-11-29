@@ -9,7 +9,15 @@ export const dynamic = "force-dynamic";
 export function GET(request: Request) {
   return withErrorHandling(async () => {
     // API-1C Batch 1: IP-keyed read rate-limit (anonymous abuse protection).
-    const rl = await enforceRateLimit(`ip:${getClientIp(request)}:public:pricing`, "read");
+    // API-1C Batch 3: switched to the public_read tier (120/min, fail-open).
+    // Rationale: pricing is a single cheap config read (two cached RPC calls
+    // with hardcoded fallback defaults) that prospective students may poll
+    // while browsing multiple properties. The Batch 1 uniform 60/min ceiling
+    // was an over-restrictive simplification flagged as a Batch 3 tuning
+    // candidate. 120/min matches the assessment (§3.2). FAQ and other public
+    // routes remain at the standard 60/min read tier (reviewed separately — no
+    // business reason to raise limits indiscriminately).
+    const rl = await enforceRateLimit(`ip:${getClientIp(request)}:public:pricing`, "public_read");
     if (rl) return rl;
 
     const svc = serviceClient();
