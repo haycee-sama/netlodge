@@ -22,23 +22,38 @@ export function GET(request: Request) {
       }
     }
     const { data: definitions, error } = await query;
-    if (error) return ok([]);
-    // Get active version for each definition
-    const { data: activeVersions } = await supabase
+    // M-S6: a DB error on the definitions catalogue must NOT be reported as an
+    // empty list (admin would see a falsely empty config table).
+    if (error) {
+      console.error("[admin/config] definitions query failed", { code: error.code, message: error.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
+    // Get active version for each definition. These enrichments are part of the
+    // contract (each definition carries active_value + pending_version); a
+    // failure would silently report null enrichments, so surface it.
+    const { data: activeVersions, error: avErr } = await supabase
       .from("platform_config_versions")
       .select("config_key, value, version_number, effective_from, created_by, approved_by, approved_at, change_reason")
       .eq("status", "active")
       .order("effective_from", { ascending: false });
+    if (avErr) {
+      console.error("[admin/config] active-versions query failed", { code: avErr.code, message: avErr.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
     const activeMap = new Map<string, { value: unknown; version_number: number; effective_from: string; created_by: string; approved_by: string | null; approved_at: string | null; change_reason: string }>();
     for (const v of activeVersions ?? []) {
       if (!activeMap.has(v.config_key)) activeMap.set(v.config_key, v as never);
     }
     // Also get pending versions (drafts + pending_approval)
-    const { data: pendingVersions } = await supabase
+    const { data: pendingVersions, error: pvErr } = await supabase
       .from("platform_config_versions")
       .select("config_key, id, version_number, value, status, effective_from, change_reason, created_by, submitted_at, approved_by, rejected_by")
       .in("status", ["draft", "pending_approval", "approved"])
       .order("created_at", { ascending: false });
+    if (pvErr) {
+      console.error("[admin/config] pending-versions query failed", { code: pvErr.code, message: pvErr.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
     const pendingMap = new Map<string, { config_key: string; id: string; version_number: number; value: unknown; status: string; effective_from: string; change_reason: string; created_by: string; submitted_at: string | null; approved_by: string | null; rejected_by: string | null }>();
     for (const v of pendingVersions ?? []) {
       if (!pendingMap.has(v.config_key)) pendingMap.set(v.config_key, v as never);

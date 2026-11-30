@@ -77,26 +77,45 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!parsedBody.success) return fail("validation_failed", "Validation failed", { details: parsedBody.error.issues });
     // Use service-role for the update (RLS profiles_update_admin requires admin.users.manage)
     const svc = serviceClient();
-    // Record status history
+    // Record status history.
+    // M-A2: the history insert is part of the status-change operation's
+    // consistency unit (status + traceable history). If it fails, we must NOT
+    // proceed to mutate profiles.account_status — otherwise the status would
+    // change with no history record. Fail here, before any mutation; the case
+    // is unchanged so there is no partial state to reconcile.
     const { data: current } = await svc.from("profiles").select("account_status").eq("id", parsed.data).single();
     if (!current) return fail("not_found", "User not found");
-    await svc.from("user_status_history").insert({
+    const { error: histErr } = await svc.from("user_status_history").insert({
       user_id: parsed.data,
       previous_status: current.account_status,
       new_status: parsedBody.data.account_status,
       changed_by: profileId,
       reason: parsedBody.data.reason,
     });
+    if (histErr) {
+      console.error("[admin/users/[id]/status] history insert failed", { code: histErr.code, message: histErr.message, target: parsed.data, profileId });
+      return fail("internal_error", "Could not record status history; the status was not changed");
+    }
     const { error } = await svc.from("profiles").update({ account_status: parsedBody.data.account_status }).eq("id", parsed.data);
     if (error) return fail("internal_error", "Status update failed");
-    // Audit
+    // Audit.
+    // M-A2: the audit event is a REQUIRED outcome of an account-status change
+    // (same defect class GAP-F3 fixed in verification approve/reject). The
+    // status IS now durable; we do NOT repeat the (history-duplicating)
+    // mutation. Surface the audit failure loudly with a stable code so the
+    // missing trail is observable and can be reconciled. No raw RPC message
+    // is leaked.
     const action = parsedBody.data.account_status === "active" ? "account.reinstated" :
                    parsedBody.data.account_status === "suspended" ? "account.suspended" :
                    parsedBody.data.account_status === "banned" ? "account.banned" : "account.deactivated";
-    await svc.rpc("log_audit_event", {
+    const { error: auditErr } = await svc.rpc("log_audit_event", {
       p_action: action, p_resource_type: "user", p_resource_id: parsed.data,
       p_severity: "warning", p_actor_user_id: profileId,
     });
+    if (auditErr) {
+      console.error("[admin/users/[id]/status] audit write failed", { code: auditErr.code, message: auditErr.message, target: parsed.data, profileId, action });
+      return fail("internal_error", "Status updated but the audit event could not be recorded; the change has not been reported as audited");
+    }
     return ok({ updated: true, account_status: parsedBody.data.account_status });
   });
 }

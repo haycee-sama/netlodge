@@ -257,7 +257,7 @@ describe("H-V2: GET /api/v1/admin/finance/refunds — status + pagination", () =
     let eqCalls = 0;
     mockSvc.from = vi.fn(() => {
       const c = chain(async () => ({ data: [], count: 0, error: null }));
-      const origEq = c.eq as (o: (...a: unknown[]) => unknown) => unknown;
+      const origEq = c.eq as (...a: unknown[]) => unknown;
       c.eq = vi.fn((...a: unknown[]) => { eqCalls++; return origEq(...a); }) as unknown as typeof c.eq;
       return c;
     });
@@ -335,7 +335,7 @@ describe("H-V5: GET /api/v1/admin/finance/payment-exceptions — duplicate refs 
       }));
       return c;
     });
-    const r = await GET(new Request("http://localhost/api/v1/admin/finance/payment-exceptions") as unknown as Request);
+    const r = await GET();
     expect(r.status).toBe(200);
     const body = await jsonBody(r);
     expect(body.data.duplicate_references).toEqual([
@@ -351,7 +351,7 @@ describe("H-V5: GET /api/v1/admin/finance/payment-exceptions — duplicate refs 
 describe("H-V6: GET /api/v1/admin/system-health — env leak + storage API", () => {
   it("does not expose raw NODE_ENV in configuration; returns is_production boolean", async () => {
     const { GET } = await import("@/app/api/v1/admin/system-health/route");
-    const r = await GET(new Request("http://localhost/api/v1/admin/system-health") as unknown as Request);
+    const r = await GET();
     expect(r.status).toBe(200);
     const body = await jsonBody(r);
     expect(body.data.configuration).toBeDefined();
@@ -364,14 +364,14 @@ describe("H-V6: GET /api/v1/admin/system-health — env leak + storage API", () 
     let fromTables: string[] = [];
     mockSvc.from = vi.fn((t: string) => { fromTables.push(t); return chain(async () => ({ data: [], count: 0, error: null })); });
     mockSvc.storage.listBuckets = vi.fn(async () => ({ data: [{ id: "avatars", name: "avatars", public: true }], error: null }));
-    await GET(new Request("http://localhost/api/v1/admin/system-health") as unknown as Request);
+    await GET();
     expect(fromTables).not.toContain("storage.buckets");
     expect(mockSvc.storage.listBuckets).toHaveBeenCalled();
   });
   it("a storage failure does not break the whole endpoint (try/catch)", async () => {
     const { GET } = await import("@/app/api/v1/admin/system-health/route");
     mockSvc.storage.listBuckets = vi.fn(async () => { throw new Error("storage down"); });
-    const r = await GET(new Request("http://localhost/api/v1/admin/system-health") as unknown as Request);
+    const r = await GET();
     expect(r.status).toBe(200);
     const body = await jsonBody(r);
     expect(body.data.storage_buckets).toEqual([]);

@@ -68,26 +68,26 @@ No mutation route missing auth; no student route derives `student_id`/`owner_id`
 
 **M-swallow cluster: DB/RPC errors mapped to `ok([])`/`ok({zeros})` (swallow-into-success).**
 
-| ID | File:line | Issue |
-|---|---|---|
-| M-S1 | `student/notifications/route.ts:46` | `if (error) return ok([], {...total:0})` |
-| M-S2 | `support/tickets/route.ts:82` | same pattern |
-| M-S3 | `referrer/finance/overview/route.ts:17` | `if (error) return ok({gross_allocated_kobo:0,...})` — user sees false zero balance |
-| M-S4 | `referrer/finance/ledger/route.ts:14` + `payouts/route.ts:18` | discard `error`, `ok(data ?? [])`; payouts unbounded (no pagination) |
-| M-S5 | `support/operations/workload/route.ts:27` | `if (error) return ok([])` |
-| M-S6 | `admin/roles/route.ts:37`, `admin/permissions/route.ts:30`, `admin/config/route.ts:25` | `if (error) return ok([])` on catalogue reads |
-| M-S7 | `admin/verification/cases/route.ts:21`, `admin/users/route.ts:22`, `admin/audit-logs/route.ts:21`, `admin/finance/payouts/route.ts:23`, `admin/finance/ledger/route.ts:16`, `verification/cases/route.ts:27` | validation-failure returns `ok([], ...)` instead of `fail("validation_failed",...)` |
-| M-S8 | `agent/properties/route.ts:24`, `agent/assignments/route.ts:21`, `agent/properties/[id]/units/route.ts:21` | same `ok([], ...)`-on-invalid-query |
+| ID | File:line | Issue | Status |
+|---|---|---|---|
+| M-S1 | `student/notifications/route.ts:46` | `if (error) return ok([], {...total:0})` | ✅ **Batch 3** — `fail("internal_error","Lookup failed")` + server-side log; zero-row success preserved |
+| M-S2 | `support/tickets/route.ts:82` | same pattern | ✅ **Batch 3** — `fail("internal_error","Lookup failed")`. (M-X3 silently-dropped invalid filters left for Batch 4.) |
+| M-S3 | `referrer/finance/overview/route.ts:17` | `if (error) return ok({gross_allocated_kobo:0,...})` — user sees false zero balance | ✅ **Batch 3** — `fail("internal_error","Balance unavailable")` (no false-zero) |
+| M-S4 | `referrer/finance/ledger/route.ts:14` + `payouts/route.ts:18` | discard `error`, `ok(data ?? [])`; payouts unbounded (no pagination) | ✅ **Batch 3** — `error` destructured + `fail("internal_error","Lookup failed")` on both. (Payouts pagination — L-class, Batch 6.) |
+| M-S5 | `support/operations/workload/route.ts:27` | `if (error) return ok([])` | ✅ **Batch 3** — `fail("internal_error","Workload unavailable")`; `serviceClient()`→`serviceClientUntyped()` |
+| M-S6 | `admin/roles/route.ts:37`, `admin/permissions/route.ts:30`, `admin/config/route.ts:25` | `if (error) return ok([])` on catalogue reads | ✅ **Batch 3** — catalogue + enrichment query errors all surfaced |
+| M-S7 | `admin/verification/cases/route.ts:21`, `admin/users/route.ts:22`, `admin/audit-logs/route.ts:21`, `admin/finance/payouts/route.ts:23`, `admin/finance/ledger/route.ts:16`, `verification/cases/route.ts:27` | validation-failure returns `ok([], ...)` instead of `fail("validation_failed",...)` | ✅ **Batch 3** — all now `fail("validation_failed",...,{details})` (400). (`admin/users` already fixed in Batch 2.) |
+| M-S8 | `agent/properties/route.ts:24`, `agent/assignments/route.ts:21`, `agent/properties/[id]/units/route.ts:21` | same `ok([], ...)`-on-invalid-query | ✅ **Batch 3** — validation `fail` + sub-query errors checked |
 
 **M-audit cluster: required audit/persistence writes whose errors are swallowed.**
 
-| ID | File:line | Issue |
-|---|---|---|
-| M-A1 | `verification/cases/route.ts:82` (student POST) | `log_audit_event` RPC error not checked (same defect class GAP-F3 fixed in approve/reject) |
-| M-A2 | `admin/users/[id]/status/route.ts:83-89,96` | `user_status_history` insert + `log_audit_event` RPC errors not checked |
-| M-A3 | `admin/finance/reconciliation/[id]/resolve/route.ts:85-96` | `log_audit_event` RPC error not checked |
-| M-A4 | `admin/verification/cases/[id]/{approve,reject,request-correction}/route.ts` | `verification_cases.update` + profile-table `update` errors not checked after the decision insert (business-state inconsistency: decision recorded but case status stale) |
-| M-A5 | `student/bookings/[id]/payment/route.ts:111-138` | post-Paystack-init `payment_attempts.update` + `audit_logs.insert` + `record_payment_failure` errors not checked (potential risk — see P1) |
+| ID | File:line | Issue | Status |
+|---|---|---|---|
+| M-A1 | `verification/cases/route.ts:82` (student POST) | `log_audit_event` RPC error not checked (same defect class GAP-F3 fixed in approve/reject) | ✅ **Batch 3** — `auditErr` checked; fail-loudly (GAP-F3 policy); non-idempotent insert not repeated |
+| M-A2 | `admin/users/[id]/status/route.ts:83-89,96` | `user_status_history` insert + `log_audit_event` RPC errors not checked | ✅ **Batch 3** — history insert checked BEFORE `profiles.update` (no partial state); audit RPC fail-loudly |
+| M-A3 | `admin/finance/reconciliation/[id]/resolve/route.ts:85-96` | `log_audit_event` RPC error not checked | ✅ **Batch 3** — `auditErr` checked + fixed latent `p_new_value`→`p_metadata` arg-name bug; `serviceClientUntyped()` |
+| M-A4 | `admin/verification/cases/[id]/{approve,reject,request-correction}/route.ts` | `verification_cases.update` + profile-table `update` errors not checked after the decision insert (business-state inconsistency: decision recorded but case status stale) | ✅ **Batch 3** — both updates checked; fail-loudly on stale state. **Exposed a latent state-machine bug** (reject/correction accept `pending` cases but DB trigger only permits `under_review→rejected`) — deferred per §4 (route-logic fix beyond error-checking scope). |
+| M-A5 | `student/bookings/[id]/payment/route.ts:111-138` | post-Paystack-init `payment_attempts.update` + `audit_logs.insert` + `record_payment_failure` errors not checked (potential risk — see P1) | ✅ **Batch 3** — stamp + audit checked; fail-loudly; `record_payment_failure` logged server-side; `serviceClientUntyped()` |
 
 **M-misc:**
 
@@ -139,7 +139,7 @@ Webhooks (Paystack), cron workers, notification dispatch, public discovery route
 |---|---|---|---|---|
 | 1 | 3 (error handling) | H-leak cluster — eliminate raw `error.message` leaks across landlord/agent/student (10 sites, 9 files) | Error handling | No (only `message` text changes; `code`/status stable) |
 | **2 (this task)** | 2 (validation gaps) | H-inj + H-val — admin `search` injection + unvalidated admin query strings + broken `payment-exceptions` query | Input validation | Minor (admin/properties `limit`→`per_page`; system-health `environment`→`is_production`; validation failures now 400 not 200) |
-| 3 | 3 (error handling) | M-swallow + M-audit — swallow-into-success on reads + unchecked audit/persistence RPCs | Error handling | No |
+| **3 (this task)** | 3 (error handling) | M-swallow + M-audit — swallow-into-success on reads + unchecked audit/persistence RPCs | Error handling | Minor (validation failures now 400 not 200; swallowed DB errors now 500 not 200-empty) |
 | 4 | 3 (error handling) | M-X1–M-X6 + L-7 admin message leaks | Error handling / consistency | No |
 | 5 | 4 (response shape) | L-6 wildcard selects, response-shape review | Response consistency | Possibly (column enumeration) — needs compat check |
 | 6 | 5 (medium/low) | L-1–L-5, L-8, L-9 — pagination helper adoption, uuid path validation, koboAmount reuse, auth-gate alignment | Consistency | Minor (param naming — needs compat check) |
@@ -148,4 +148,4 @@ Webhooks (Paystack), cron workers, notification dispatch, public discovery route
 
 ---
 
-*End of API-2 audit. Batches 1–2 implemented; Batches 3–6 remain. See `docs/api/API_2_BATCH_1_REPORT.md` and `docs/api/API_2_BATCH_2_REPORT.md` for the implementation reports.*
+*End of API-2 audit. Batches 1–3 implemented; Batches 4–6 remain. See `docs/api/API_2_BATCH_1_REPORT.md`, `docs/api/API_2_BATCH_2_REPORT.md`, and `docs/api/API_2_BATCH_3_REPORT.md` for the implementation reports.*

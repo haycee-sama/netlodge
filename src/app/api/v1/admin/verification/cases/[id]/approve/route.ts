@@ -35,10 +35,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const svc = serviceClient();
     const { error: decErr } = await svc.from("verification_decisions").insert({ verification_case_id: parsed.data, decision: "approved", decided_by: profileId, reason: parsedBody.data.reason, decided_at: new Date().toISOString() });
     if (decErr) { if (decErr.code === "23505") return fail("conflict", "Decision already exists"); return fail("internal_error", "Decision failed"); }
-    await svc.from("verification_cases").update({ status: "approved", reviewed_by: profileId, reviewed_at: new Date().toISOString(), decision_notes: parsedBody.data.reason }).eq("id", parsed.data);
+    // M-A4: the case-status + profile-status updates are the business-state
+    // writes that bring the derived state into line with the recorded decision.
+    // If the decision insert succeeds but these updates fail, the case is left
+    // in an inconsistent state (decision recorded, status stale). Previously
+    // these calls discarded their errors. The decision insert is
+    // non-idempotent (23505 on retry), so we do NOT repeat it; we surface the
+    // sync failure loudly with a stable code so it can be reconciled. No raw
+    // message is leaked.
+    const { error: caseErr } = await svc.from("verification_cases").update({ status: "approved", reviewed_by: profileId, reviewed_at: new Date().toISOString(), decision_notes: parsedBody.data.reason }).eq("id", parsed.data);
+    if (caseErr) {
+      console.error("[verif/approve] case-status update failed", { code: caseErr.code, message: caseErr.message, caseId: parsed.data, profileId });
+      return fail("internal_error", "Decision recorded but the case status could not be updated; the case is in an inconsistent state and must be reconciled");
+    }
     if (caseData.entity_user_id && caseData.entity_type !== "property") {
       const tbl = caseData.entity_type === "student" ? "student_profiles" : caseData.entity_type === "landlord" ? "landlord_profiles" : "agent_profiles";
-      await svc.from(tbl).update({ verification_status: "approved", verified_at: new Date().toISOString() }).eq("user_id", caseData.entity_user_id);
+      const { error: profErr } = await svc.from(tbl).update({ verification_status: "approved", verified_at: new Date().toISOString() }).eq("user_id", caseData.entity_user_id);
+      if (profErr) {
+        console.error("[verif/approve] profile-status update failed", { code: profErr.code, message: profErr.message, caseId: parsed.data, entityType: caseData.entity_type, profileId });
+        return fail("internal_error", "Decision recorded and case updated but the profile verification status could not be synced; the case is in an inconsistent state and must be reconciled");
+      }
     }
     // GAP-F3 FINAL §3: the audit event is a REQUIRED outcome of approval, not
     // a best-effort side effect. Previously this call did

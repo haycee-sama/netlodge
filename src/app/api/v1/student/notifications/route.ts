@@ -16,7 +16,7 @@
  * RLS: notifications_select_self (user_id = self_profile_id()).
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -43,7 +43,12 @@ export async function GET(request: Request) {
     }
 
     const { data, count, error } = await query;
-    if (error) return ok([], { pagination: { page: 1, perPage: limit, total: 0 } });
+    // M-S3: distinguish a genuinely empty result from a failed query. A DB
+    // error must NOT be reported as an empty success (false "no notifications").
+    if (error) {
+      console.error("[student/notifications] list query failed", { code: error.code, message: error.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
 
     const unreadCount = (data ?? []).filter((n: any) => n.read_at === null).length;
 

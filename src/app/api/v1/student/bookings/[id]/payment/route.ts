@@ -27,7 +27,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
+import { serviceClientUntyped } from "@/lib/api/service-client";
 import { initializeTransaction } from "@/lib/paystack/server";
 import { uuidSchema } from "@/lib/api/validation";
 
@@ -108,17 +108,31 @@ export async function POST(
 
     if (!initResult.success) {
       // Record the failure via service-role.
-      const svc = serviceClient();
-      await svc.rpc("record_payment_failure", {
+      // M-A5: check the record_payment_failure RPC result so a failed
+      // failure-recording write is observable. The Paystack init already
+      // failed, so there is no live transaction to reconcile; we log
+      // server-side and still return the failure to the caller (the student
+      // cannot proceed regardless). No raw RPC message is leaked.
+      const svc = serviceClientUntyped();
+      const { error: rfErr } = await svc.rpc("record_payment_failure", {
         p_attempt_id: attemptId,
         p_failure_reason: initResult.error || "Paystack initialization failed",
       });
+      if (rfErr) {
+        console.error("[student/bookings/[id]/payment] record_payment_failure RPC failed", { code: rfErr.code, message: rfErr.message, attemptId, profileId });
+      }
       return fail("internal_error", initResult.error || "Paystack initialization failed");
     }
 
     // 3. Update the attempt with the authorization URL + status='pending'.
-    const svc = serviceClient();
-    await svc.from("payment_attempts")
+    // M-A5: this stamp is required bookkeeping — without it the GET status
+    // endpoint returns stale data and the authorization_url is not persisted.
+    // The Paystack transaction is already live (the URL was issued), so we do
+    // NOT repeat the (non-idempotent) Paystack init. If the stamp fails we
+    // surface it loudly with a stable code; the student should retry payment
+    // init, which re-uses the existing pending attempt + reference.
+    const svc = serviceClientUntyped();
+    const { error: stampErr } = await svc.from("payment_attempts")
       .update({
         status: "pending",
         paystack_authorization_url: initResult.authorizationUrl,
@@ -126,9 +140,16 @@ export async function POST(
         updated_at: new Date().toISOString(),
       })
       .eq("id", attemptId);
+    if (stampErr) {
+      console.error("[student/bookings/[id]/payment] attempt stamp failed", { code: stampErr.code, message: stampErr.message, attemptId, profileId });
+      return fail("internal_error", "Payment initialized but the attempt could not be updated; please retry payment");
+    }
 
     // 4. Audit the initialization.
-    await svc.from("audit_logs").insert({
+    // M-A5: the audit trail is a required outcome (GAP-F3 principle). The
+    // attempt IS now stamped; we do NOT repeat the stamp. Surface an audit
+    // failure loudly so the missing trail is observable. No raw message leaked.
+    const { error: auditErr } = await svc.from("audit_logs").insert({
       action: "payment.initialized",
       actor_user_id: profileId,
       resource_type: "payment_attempt",
@@ -136,6 +157,10 @@ export async function POST(
       severity: "info",
       new_value: { reference, amount_kobo: amountKobo, booking_id: parsed.data },
     });
+    if (auditErr) {
+      console.error("[student/bookings/[id]/payment] audit insert failed", { code: auditErr.code, message: auditErr.message, attemptId, profileId });
+      return fail("internal_error", "Payment initialized and attempt updated but the audit event could not be recorded; the initialization has not been reported as audited");
+    }
 
     // 5. Return only what the frontend needs.
     return ok({

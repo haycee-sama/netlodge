@@ -15,9 +15,15 @@ export function GET() {
     const { profileId } = await requirePermission("referrer.finance.read_own");
     const rl = await enforceRateLimit(`${profileId}:referrer:payouts:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const { data } = await supabase.from("payout_requests").select("*")
+    const { data, error } = await supabase.from("payout_requests").select("*")
       .eq("request_user_id", profileId).eq("party_type", "referrer")
       .order("created_at", { ascending: false });
+    // M-S4: previously `error` was discarded and `ok(data ?? [])` returned an
+    // empty array on failure. A failed payouts read must surface as an error.
+    if (error) {
+      console.error("[referrer/finance/payouts] list query failed", { code: error.code, message: error.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok(data ?? []);
   });
 }

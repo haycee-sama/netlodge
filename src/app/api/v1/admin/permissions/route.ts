@@ -8,7 +8,7 @@
  * Does NOT expose internal implementation details (e.g. permission id, created_at).
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -27,7 +27,11 @@ export function GET() {
       .order("category")
       .order("code");
 
-    if (error) return ok([]);
+    // M-S6: a DB error must NOT be reported as an empty permission catalogue.
+    if (error) {
+      console.error("[admin/permissions] catalogue query failed", { code: error.code, message: error.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
 
     return ok(data ?? []);
   });

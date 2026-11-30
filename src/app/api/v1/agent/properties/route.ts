@@ -21,23 +21,34 @@ export function GET(request: Request) {
     const { profileId } = await requirePermission("agent.properties.read_assigned");
     const rl = await enforceRateLimit(`${profileId}:agent:properties:get`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-    if (!parsed.success) return ok([], { pagination: { page: 1, perPage: 20, total: 0 } });
+    // M-S8: an invalid query must be rejected (400), not silently reported as
+    // an empty success.
+    if (!parsed.success) return fail("validation_failed", "Invalid query parameters", { details: parsed.error.flatten().fieldErrors });
     const supabase = await createTypedClient();
-    const { data: assignments } = await supabase
+    const { data: assignments, error: asgErr } = await supabase
       .from("property_agent_assignments")
       .select("property_id, scope")
       .eq("agent_user_id", profileId)
       .eq("status", "approved")
       .gte("starts_at", new Date().toISOString().split("T")[0]);
+    // M-S8: a DB error on the assignments read must NOT be reported as empty.
+    if (asgErr) {
+      console.error("[agent/properties] assignments query failed", { code: asgErr.code, message: asgErr.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
     const propIds = (assignments ?? []).map(a => a.property_id);
     if (propIds.length === 0) return ok([], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: 0 } });
     const from = (parsed.data.page - 1) * parsed.data.per_page;
-    const { data, count } = await supabase
+    const { data, count, error } = await supabase
       .from("properties")
       .select("id, name, description, property_type, status, address, published_at, universities(name), cities(name)", { count: "exact" })
       .in("id", propIds)
       .order("published_at", { ascending: false })
       .range(from, from + parsed.data.per_page - 1);
+    if (error) {
+      console.error("[agent/properties] properties query failed", { code: error.code, message: error.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok(
       (data ?? []).map(p => ({
         id: p.id, name: p.name, description: p.description,

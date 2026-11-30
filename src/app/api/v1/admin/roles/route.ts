@@ -11,7 +11,7 @@
  * Internal secrets / system metadata are NOT exposed.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -34,12 +34,23 @@ export function GET() {
       )
       .order("name");
 
-    if (error) return ok([]);
+    // M-S6: a DB error on the role catalogue must NOT be reported as an empty
+    // list (admin would see a falsely empty role table).
+    if (error) {
+      console.error("[admin/roles] catalogue query failed", { code: error.code, message: error.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
 
-    // Fetch permission counts per role.
-    const { data: rpCounts } = await supabase
+    // Fetch permission counts per role. These counts are part of the contract
+    // (each role row carries permission_count); a failure would silently
+    // report 0 permissions per role, so surface it.
+    const { data: rpCounts, error: rpErr } = await supabase
       .from("role_permissions")
       .select("role_id");
+    if (rpErr) {
+      console.error("[admin/roles] permission-count query failed", { code: rpErr.code, message: rpErr.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
 
     const permCountMap = new Map<string, number>();
     for (const row of rpCounts ?? []) {
@@ -50,10 +61,14 @@ export function GET() {
     // Active assignment counts per role. RLS:
     //   user_roles_select_own_or_admin — visible when reader has
     //   admin.users.read_all (which we just required).
-    const { data: urCounts } = await supabase
+    const { data: urCounts, error: urErr } = await supabase
       .from("user_roles")
       .select("role_id")
       .eq("status", "active");
+    if (urErr) {
+      console.error("[admin/roles] active-user-count query failed", { code: urErr.code, message: urErr.message, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
 
     const activeCountMap = new Map<string, number>();
     for (const row of urCounts ?? []) {

@@ -1,8 +1,8 @@
 /** GET /api/v1/support/operations/workload — staff workload distribution. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
-import { serviceClient } from "@/lib/api/service-client";
+import { serviceClientUntyped } from "@/lib/api/service-client";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +18,18 @@ export function GET() {
 
     // Use service client to aggregate — RLS would restrict to assigned-to-self.
     // The requirePermission gate ensures only supervisors reach this point.
-    const svc = serviceClient();
+    const svc = serviceClientUntyped();
     const { data, error } = await svc
       .from("support_tickets")
       .select(`assigned_to, status, priority`)
       .not("status", "in", '("resolved","closed")');
 
-    if (error) return ok([]);
+    // M-S5: a DB error must NOT be reported as an empty workload (supervisors
+    // would see a falsely idle queue). Fail with a stable code.
+    if (error) {
+      console.error("[support/operations/workload] aggregation query failed", { code: error.code, message: error.message, profileId });
+      return fail("internal_error", "Workload unavailable");
+    }
 
     // Aggregate client-side
     const workload = new Map<string, { assigned_to: string; active_tickets: number; by_priority: Record<string, number> }>();

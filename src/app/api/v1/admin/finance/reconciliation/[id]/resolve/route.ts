@@ -25,7 +25,7 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
-import { serviceClient } from "@/lib/api/service-client";
+import { serviceClientUntyped } from "@/lib/api/service-client";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
@@ -52,7 +52,7 @@ export async function POST(
     const p = resolveSchema.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
 
-    const svc = serviceClient() as any;
+    const svc = serviceClientUntyped();
 
     // Verify the payment attempt exists and has a reconciliation issue
     const { data: attempt } = await svc
@@ -81,19 +81,36 @@ export async function POST(
 
     if (updateErr) return fail("internal_error", "Could not update reconciliation record");
 
-    // Audit log
-    await svc.rpc("log_audit_event", {
+    // Audit log.
+    // M-A3: the audit event is a REQUIRED outcome of marking a reconciliation
+    // exception resolved (same defect class GAP-F3 fixed in verification
+    // approve/reject). Previously this call discarded the RPC result, so a
+    // failed audit write was silently lost while the endpoint returned 200.
+    // The reconciliation update IS durable; we do NOT repeat it. Surface the
+    // audit failure loudly with a stable code so the missing trail is
+    // observable. No raw RPC message is leaked.
+    //
+    // Also fixes a latent arg-name bug: the previous call passed `p_new_value`,
+    // which is NOT a parameter of log_audit_event (the RPC signature uses
+    // `p_metadata`). PostgREST would ignore the unknown arg, so the audit row
+    // would have been written with an empty metadata payload even when the
+    // call succeeded. Use the correct `p_metadata` parameter.
+    const { error: auditErr } = await svc.rpc("log_audit_event", {
       p_action: "finance.reconciliation_resolved",
       p_resource_type: "payment_attempt",
       p_resource_id: parsed.data,
       p_severity: "info",
       p_actor_user_id: profileId,
-      p_new_value: {
+      p_metadata: {
         note: p.data.note,
         mark_resolved: p.data.mark_resolved,
         previous_status: attempt.reconciliation_status,
       } as any,
     });
+    if (auditErr) {
+      console.error("[admin/finance/reconciliation/[id]/resolve] audit write failed", { code: auditErr.code, message: auditErr.message, attemptId: parsed.data, profileId });
+      return fail("internal_error", "Reconciliation updated but the audit event could not be recorded; the change has not been reported as audited");
+    }
 
     return ok({
       payment_attempt_id: parsed.data,
