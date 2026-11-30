@@ -51,7 +51,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pr
       .eq("id", propertyId)
       .eq("status", "draft"); // belt-and-braces: only update if still draft
 
-    if (updateErr) return fail("internal_error", `Submission failed: ${updateErr.message}`);
+    if (updateErr) { console.error("[landlord/properties/submit] update failed", { propertyId, code: updateErr.code, message: updateErr.message }); return fail("internal_error", "Submission failed"); }
 
     // Create a verification_cases row so verification officers can review
     // the property submission in their queue. entity_type='property' links

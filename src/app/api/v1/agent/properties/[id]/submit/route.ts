@@ -33,7 +33,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const { error: updateErr } = await supabase
       .from("properties").update({ status: "pending_verification", updated_at: new Date().toISOString() })
       .eq("id", propertyId).in("status", ["draft", "unpublished"]);
-    if (updateErr) return fail("internal_error", `Submission failed: ${updateErr.message}`);
+    if (updateErr) { console.error("[agent/properties/submit] update failed", { propertyId, code: updateErr.code, message: updateErr.message }); return fail("internal_error", "Submission failed"); }
 
     // Create a verification case
     const now = new Date().toISOString();

@@ -100,7 +100,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (/not in a submittable state/i.test(msg)) return fail("conflict", "Case is not in a submittable state");
         if (/no uploaded documents/i.test(msg)) return fail("conflict", "Upload at least one document before submitting");
         if (/not authenticated|account not active/i.test(msg)) return fail("unauthorized", "Not authorized");
-        return fail("internal_error", `Submission failed: ${msg}`);
+        console.error("[verification/cases/[id]] submit_for_review failed", { caseId: parsed.data, code: error.code, message: msg });
+        return fail("internal_error", "Submission failed");
       }
       return ok({ updated: true, case_id: data, status: "pending" });
     }

@@ -78,7 +78,8 @@ export function POST(request: Request) {
         upsert: false,
       });
     if (upErr) {
-      return fail("internal_error", `Upload failed: ${upErr.message}`);
+      console.error("[student/avatar] storage upload failed", { statusCode: (upErr as { statusCode?: string }).statusCode, message: upErr.message });
+      return fail("internal_error", "Upload failed");
     }
 
     // Build the public URL.

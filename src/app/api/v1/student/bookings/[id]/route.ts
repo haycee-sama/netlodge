@@ -65,7 +65,7 @@ export async function GET(
         `)
         .eq("id", parsed.data)
         .maybeSingle();
-      if (fbErr) return fail("internal_error", `Lookup failed: ${fbErr.message}`);
+      if (fbErr) { console.error("[student/bookings/[id]] detail fallback lookup failed", { code: fbErr.code, message: fbErr.message }); return fail("internal_error", "Lookup failed"); }
       if (!fb) return fail("not_found", "Resource not available");
       return ok(fb);
     }

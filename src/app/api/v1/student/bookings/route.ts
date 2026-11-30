@@ -105,7 +105,8 @@ export function GET(request: Request) {
       if (parsed.data.status) fallbackQuery.eq("status", parsed.data.status);
       const fb = await fallbackQuery;
       if (fb.error) {
-        return fail("internal_error", `Lookup failed: ${fb.error.message}`);
+        console.error("[student/bookings] list fallback lookup failed", { code: fb.error.code, message: fb.error.message });
+        return fail("internal_error", "Lookup failed");
       }
       const fallbackItems = (fb.data ?? []).map((b: any) => ({
         id: b.id,

@@ -80,7 +80,7 @@ export function PATCH(request: Request) {
         .from("student_profiles")
         .upsert({ user_id: profileId, ...studentFields }, { onConflict: "user_id" });
       if (error) {
-        if (error.code === "23503") return fail("validation_failed", "Invalid foreign key reference", { details: error.message });
+        if (error.code === "23503") { console.error("[student/profile] FK violation", { code: error.code, message: error.message }); return fail("validation_failed", "Invalid foreign key reference"); }
         return fail("internal_error", "Update failed");
       }
     }

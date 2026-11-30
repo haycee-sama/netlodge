@@ -71,11 +71,11 @@ export function PATCH(request: Request) {
 
     if (Object.keys(profilePatch).length > 0) {
       const { error: profErr } = await supabase.from("profiles").update(profilePatch).eq("id", profileId);
-      if (profErr) return fail("internal_error", `Profile update failed: ${profErr.message}`);
+      if (profErr) { console.error("[agent/profile] update profiles failed", { code: profErr.code, message: profErr.message }); return fail("internal_error", "Profile update failed"); }
     }
     if (Object.keys(agentPatch).length > 0) {
       const { error: apErr } = await supabase.from("agent_profiles").update(agentPatch).eq("user_id", profileId);
-      if (apErr) return fail("internal_error", `Agent profile update failed: ${apErr.message}`);
+      if (apErr) { console.error("[agent/profile] update agent_profiles failed", { code: apErr.code, message: apErr.message }); return fail("internal_error", "Agent profile update failed"); }
     }
 
     await supabase.rpc("log_audit_event", { p_action: "user.profile_update", p_resource_type: "agent_profile", p_resource_id: profileId, p_severity: "info" });

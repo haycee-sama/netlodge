@@ -255,4 +255,28 @@ The GAP-F3 FINAL EXECUTION closed the KYC-to-booking workflow and resolved direc
 
 ---
 
-*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 implemented, committed and pushed (Batch 3 = `ba5c331`). A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two in-scope conditions (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit (`fix(api): resolve final acceptance findings`). GAP-F3 FINAL (`docs/api/GAP_F3_FINAL_ACCEPTANCE.md`) closed the KYC-to-booking workflow, remediated the approval-audit + booking-audit defects (migrations 0114 + 0115), fixed the booking POST response, updated stale integration tests, and declared API-1 READY FOR API-2. The deletion-request schema gap, `verification.review_started` enum, API-1B handler expansion, and operator go-live remain separate authorizations. Production readiness is NOT declared.*
+## 13. API-2 — Validation, Consistency & Error Handling (in progress)
+
+API-2 is a controlled improvement programme (no architecture rebuild, no business-logic changes, no DB migrations unless separately authorized). Audit: `docs/api/API_2_VALIDATION_CONSISTENCY_AUDIT.md` (192 routes surveyed; 0 Critical; High clusters: error-message leaks, PostgREST filter-injection, unvalidated admin query strings; Medium: swallow-into-success, unchecked audit RPCs; Low: pagination/uuid/koboAmount consistency). Six prioritized batches planned.
+
+### Batch 1 — Error-message leak elimination (DONE, this task)
+
+`docs/api/API_2_BATCH_1_REPORT.md`. Eliminated raw `error.message` interpolation from 10 client-facing `fail()` responses across 9 route files (landlord/agent profile + property submit/create, student bookings list/detail, student avatar, student profile FK, verification case submit). Pattern: static message to client + `console.error` server-side. No contract change (only `message` text; `code`/status stable). Tests: 12 new unit tests (all pass) + full unit suite 280/0 + live HTTP (student 17/0, verification 21/0, agent 21/0; landlord 10/10 pre-existing — KYC gate on landlord property creation, verified identical at pristine `15239b9`, not a Batch-1 regression). Typecheck/lint/diff/secret-scan clean. No migrations. PROD + main untouched.
+
+### Remaining API-2 batches
+
+| Batch | Scope | Status |
+|---|---|---|
+| 2 | H-inj (admin `search` PostgREST filter-injection) + H-val (unvalidated admin query strings, broken `payment-exceptions` query, `system-health` env leak) | Pending |
+| 3 | M-swallow (swallow-into-success on reads) + M-audit (unchecked audit/persistence RPCs) | Pending |
+| 4 | M-X1–M-X6 + L-7 admin message leaks | Pending |
+| 5 | L-6 wildcard selects (response-shape, needs compat check) | Pending |
+| 6 | L-1–L-5, L-8, L-9 consistency (pagination helper, uuid path validation, koboAmount reuse, auth-gate alignment) | Pending |
+
+Also deferred from this batch: the landlord-test KYC-gate fixture staleness (pre-existing; future batch will mirror the API-1 booking-test fix).
+
+**API-2 is NOT complete.** Batch 1 of 6 is published. Batches 2–6 remain. API-3 is not started.
+
+---
+
+*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 implemented, committed and pushed (Batch 3 = `ba5c331`). A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two in-scope conditions (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit (`fix(api): resolve final acceptance findings`). GAP-F3 FINAL (`docs/api/GAP_F3_FINAL_ACCEPTANCE.md`) closed the KYC-to-booking workflow, remediated the approval-audit + booking-audit defects (migrations 0114 + 0115), fixed the booking POST response, updated stale integration tests, and declared API-1 READY FOR API-2. API-2 Batch 1 (`docs/api/API_2_BATCH_1_REPORT.md`) eliminated 10 error-message leaks across 9 routes with 12 new unit tests; Batches 2–6 remain. The deletion-request schema gap, `verification.review_started` enum, API-1B handler expansion, and operator go-live remain separate authorizations. Production readiness is NOT declared.*

@@ -82,13 +82,13 @@ export function PATCH(request: Request) {
     // Update profiles table if there are personal fields
     if (Object.keys(profilePatch).length > 0) {
       const { error: profErr } = await supabase.from("profiles").update(profilePatch).eq("id", profileId);
-      if (profErr) return fail("internal_error", `Profile update failed: ${profErr.message}`);
+      if (profErr) { console.error("[landlord/profile] update profiles failed", { code: profErr.code, message: profErr.message }); return fail("internal_error", "Profile update failed"); }
     }
 
     // Update landlord_profiles table if there are business fields
     if (Object.keys(landlordPatch).length > 0) {
       const { error: lpErr } = await supabase.from("landlord_profiles").update(landlordPatch).eq("user_id", profileId);
-      if (lpErr) return fail("internal_error", `Landlord profile update failed: ${lpErr.message}`);
+      if (lpErr) { console.error("[landlord/profile] update landlord_profiles failed", { code: lpErr.code, message: lpErr.message }); return fail("internal_error", "Landlord profile update failed"); }
     }
 
     await supabase.rpc("log_audit_event", {

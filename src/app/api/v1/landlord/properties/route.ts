@@ -74,7 +74,7 @@ export function POST(request: Request) {
       p_house_rules: parsed.data.house_rules ?? undefined,
       p_contact_phone: parsed.data.contact_phone ?? undefined,
     });
-    if (error || !propertyId) return fail("internal_error", `Property creation failed: ${error?.message ?? "no data returned"}`);
+    if (error || !propertyId) { console.error("[landlord/properties] create_property_with_ownership failed", { code: error?.code, message: error?.message }); return fail("internal_error", "Property creation failed"); }
     // Fetch the created property (RLS: owner can read own draft properties).
     const { data: prop } = await supabase
       .from("properties")

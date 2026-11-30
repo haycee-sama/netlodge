@@ -1,0 +1,151 @@
+# API-2 — Validation, Consistency & Error-Handling Audit
+
+**Programme:** NetLodge API — API-2 (validation, response consistency, error handling)
+**Date:** 2026-11-30
+**Branch:** `feature/api-programme-1a-1b-1c`
+**Baseline commit:** `15239b923b71d5c60956bd745477be9c7faf8062` (API-1 / GAP-F3 FINAL — READY FOR API-2)
+**Methodology:** Read-only audit of all 192 route files across 9 domain directories (`admin`, `agent`, `landlord`, `student`, `me`, `support`, `referrer`, `verification`, `v1` root). Three parallel sweeps covered (1) admin + verification, (2) landlord + agent, (3) student + me + support + referrer + verification. Established shared helpers (`src/lib/api/{validation,response,errors,handler}.ts`) reviewed first; `apiHandler` non-use was NOT flagged (pilot-only by design).
+
+## Established contract (must preserve)
+
+- **Success:** `{ data }` or `{ data, meta }` via `ok` / `created` / `noContent`
+- **Error:** `{ error: { code, message, correlationId, details } }` via `fail` with stable `ApiErrorCode`; **never leak internal details** (stack traces, SQL, raw provider/PostgREST errors, schema names, constraint names)
+- **Shared schemas:** `uuidSchema`, `uuidParam`, `paginationSchema` (`page`/`perPage`, max 100), `sortSchema`, `koboAmount`, `nairaAmount`, `propertyTypeSchema`, `unitTypeSchema`
+- **Authz:** `requireAuth` / `requirePermission` / `requireAccountActive`; RLS is the authoritative boundary
+
+## Severity scale
+
+- **Critical** — security bypass, data corruption, authz failure
+- **High** — internal-detail leak; injection vector; validation gap enabling unsafe queries/writes; silent loss of required audit/persistence
+- **Medium** — swallow-into-success on reads; unchecked non-critical writes; dead code; contract drift
+- **Low** — consistency (param naming, wildcard selects, duplicated enums)
+- **No change required** — routes following the established pattern correctly
+
+---
+
+## Confirmed defects by severity
+
+### CRITICAL — 0
+
+No mutation route missing auth; no student route derives `student_id`/`owner_id` from the body; no authz bypass found. Every mutation is gated by `requirePermission` / `requirePropertyManagement` / `requireActiveAssignment` or an `eq(owner, profileId)` filter, with cross-tenant reads concealed behind RLS + 404.
+
+### HIGH — error-message leaks (dominant cluster) + injection + validation gaps
+
+**H-leak cluster: raw PostgREST/RPC/storage `error.message` interpolated into client-facing `fail()` messages.** Violates the response-helper contract. Each is a single-line fix (static message + server-side log).
+
+| ID | File:line | Leaked content | Fix |
+|---|---|---|---|
+| H-L1 | `landlord/profile/route.ts:85,91` | `profErr.message`, `lpErr.message` | static `"Profile update failed"` / `"Landlord profile update failed"` |
+| H-L2 | `agent/profile/route.ts:74,78` | `profErr.message`, `apErr.message` | static messages (mirror landlord) |
+| H-L3 | `landlord/properties/[propertyId]/submit/route.ts:54` | `updateErr.message` | static `"Submission failed"` |
+| H-L4 | `agent/properties/[id]/submit/route.ts:36` | `updateErr.message` | static `"Submission failed"` |
+| H-L5 | `landlord/properties/route.ts:77` | `error?.message` (create_property RPC) | static `"Property creation failed"` |
+| H-L6 | `student/bookings/route.ts:108` | `fb.error.message` (list fallback) | static `"Lookup failed"` + correlationId |
+| H-L7 | `student/bookings/[id]/route.ts:68` | `fbErr.message` (detail fallback) | static `"Lookup failed"` + correlationId |
+| H-L8 | `student/avatar/route.ts:81` | `upErr.message` (storage) | static `"Upload failed"` |
+| H-L9 | `verification/cases/[id]/route.ts:103` | `msg` (submit_for_review RPC) | static `"Submission failed"` (align with sibling resubmit branch :121) |
+| H-L10 | `student/profile/route.ts:83` | `error.message` in `details` (FK 23503) | drop `details`; static `"Invalid foreign key reference"` |
+
+**H-inj cluster: PostgREST filter-injection in admin `search` (authorization-adjacent).**
+
+| ID | File:line | Issue | Fix |
+|---|---|---|---|
+| H-I1 | `admin/users/route.ts:31` | `query.or(`email.ilike.%${search}%,...`)` — `search` zod-validated `max(100)` but not escaped for PostgREST operator chars (`,().\`); a crafted `search` injects an arbitrary `.or()` clause | escape special chars OR use three separate `.ilike()` calls |
+| H-I2 | `admin/properties/route.ts:54` | same `.or()` interpolation; `search` has NO validation at all; `status`/`verification_status` cast `as any` | add `.strict()` zod query schema + escape `search` |
+
+**H-val cluster: unvalidated admin query strings / broken pagination.**
+
+| ID | File | Issue |
+|---|---|---|
+| H-V1 | `admin/bookings/route.ts:32-47` | `status` raw from query, no enum; `limit` ad hoc, no `page` |
+| H-V2 | `admin/finance/refunds/route.ts:13-23` | `status` raw; invalid → returns ALL; hardcoded `.limit(50)`; `svc: any` |
+| H-V3 | `admin/finance/commissions/route.ts:13-20` | no pagination; hardcoded `.limit(50)`; misleading `total`; `svc: any` |
+| H-V4 | `admin/finance/transactions/route.ts:13-30` | ad-hoc pagination; `search` unvalidated; response shape changes when `search` present (no pagination meta) |
+| H-V5 | `admin/finance/reconciliation/route.ts` + `payment-exceptions/route.ts` | raw `"(select ...)"` subquery strings (constant, not injectable today, but fragile); no pagination; `payment-exceptions:43` `select(... count)` is structurally broken (no GROUP BY, `count` not a column) |
+| H-V6 | `admin/system-health/route.ts:73-76` | queries `storage.buckets` as a table (fragile, may silently return `[]`); leaks `NODE_ENV` + `PAYOUTS_ENABLED` in `configuration.environment` |
+
+### MEDIUM
+
+**M-swallow cluster: DB/RPC errors mapped to `ok([])`/`ok({zeros})` (swallow-into-success).**
+
+| ID | File:line | Issue |
+|---|---|---|
+| M-S1 | `student/notifications/route.ts:46` | `if (error) return ok([], {...total:0})` |
+| M-S2 | `support/tickets/route.ts:82` | same pattern |
+| M-S3 | `referrer/finance/overview/route.ts:17` | `if (error) return ok({gross_allocated_kobo:0,...})` — user sees false zero balance |
+| M-S4 | `referrer/finance/ledger/route.ts:14` + `payouts/route.ts:18` | discard `error`, `ok(data ?? [])`; payouts unbounded (no pagination) |
+| M-S5 | `support/operations/workload/route.ts:27` | `if (error) return ok([])` |
+| M-S6 | `admin/roles/route.ts:37`, `admin/permissions/route.ts:30`, `admin/config/route.ts:25` | `if (error) return ok([])` on catalogue reads |
+| M-S7 | `admin/verification/cases/route.ts:21`, `admin/users/route.ts:22`, `admin/audit-logs/route.ts:21`, `admin/finance/payouts/route.ts:23`, `admin/finance/ledger/route.ts:16`, `verification/cases/route.ts:27` | validation-failure returns `ok([], ...)` instead of `fail("validation_failed",...)` |
+| M-S8 | `agent/properties/route.ts:24`, `agent/assignments/route.ts:21`, `agent/properties/[id]/units/route.ts:21` | same `ok([], ...)`-on-invalid-query |
+
+**M-audit cluster: required audit/persistence writes whose errors are swallowed.**
+
+| ID | File:line | Issue |
+|---|---|---|
+| M-A1 | `verification/cases/route.ts:82` (student POST) | `log_audit_event` RPC error not checked (same defect class GAP-F3 fixed in approve/reject) |
+| M-A2 | `admin/users/[id]/status/route.ts:83-89,96` | `user_status_history` insert + `log_audit_event` RPC errors not checked |
+| M-A3 | `admin/finance/reconciliation/[id]/resolve/route.ts:85-96` | `log_audit_event` RPC error not checked |
+| M-A4 | `admin/verification/cases/[id]/{approve,reject,request-correction}/route.ts` | `verification_cases.update` + profile-table `update` errors not checked after the decision insert (business-state inconsistency: decision recorded but case status stale) |
+| M-A5 | `student/bookings/[id]/payment/route.ts:111-138` | post-Paystack-init `payment_attempts.update` + `audit_logs.insert` + `record_payment_failure` errors not checked (potential risk — see P1) |
+
+**M-misc:**
+
+| ID | File | Issue |
+|---|---|---|
+| M-X1 | `student/favourites/route.ts:135` | `if (existing && (!parsed.data.unit_id || true))` — `|| true` makes condition dead/buggy |
+| M-X2 | `student/discover/route.ts:31-32` | `requireAccountActive()` called twice (double auth cost) |
+| M-X3 | `support/tickets/route.ts:53-69` | invalid `status`/`priority`/`category` silently dropped (200 unfiltered) instead of 400 |
+| M-X4 | `admin/verification/cases/[id]/route.ts:18-34` | 3 sub-queries' `error` not checked |
+| M-X5 | `admin/users/[id]/route.ts:24-27` | secondary `user_roles` query `error` not checked |
+| M-X6 | `admin/users/[id]/status/route.ts:81` | `.single()` on missing row (should be `.maybeSingle()`) |
+| M-X7 | `admin/finance/overview/route.ts:34-78` + `admin/operations/overview/route.ts:22-44` + `admin/system-health/route.ts:35-62` | full-table scans into JS; no `error` checks; service-role bypass (intentional for dashboards but fragile) |
+
+### LOW
+
+| ID | Files | Issue |
+|---|---|---|
+| L-1 | `student/bookings/route.ts:36`, `student/payments/route.ts:20`, `student/discover/route.ts:11`, `student/favourites/route.ts:25`, `verification/cases/route.ts:12`, `support/tickets/route.ts:41`, `landlord/properties/route.ts:34`, `landlord/bookings/route.ts:18`, `agent/bookings/route.ts:20`, `agent/properties/route.ts:15`, `agent/assignments/route.ts:11` | `per_page` (snake_case) vs `paginationSchema.perPage`; each re-implements pagination inline (max 50) instead of reusing the helper (max 100) |
+| L-2 | `student/notifications/route.ts:31` | non-standard pagination (`limit` only, no `page`) |
+| L-3 | `student/discover/route.ts:17-20` | duplicates `propertyTypeSchema` enum locally |
+| L-4 | `student/bookings/[id]/receipt/route.ts:26`, `student/payments/[id]/retry/route.ts:15` | `requireAccountActive` instead of `requirePermission("student.bookings.read_own")` (RLS still scopes) |
+| L-5 | `referrer/profile/route.ts:25` | `requireAuth` instead of `requireAccountActive`/`requirePermission` |
+| L-6 | `admin/finance/transactions/[id]/route.ts`, `admin/finance/payouts/route.ts:26`, `admin/finance/ledger/route.ts:20` | wildcard `select("*")` leaks internal columns (admin-only) |
+| L-7 | `admin/users/[id]/roles/route.ts:176,183`, `admin/finance/payouts/[id]/{approve,reject}/route.ts`, `admin/finance/refunds/[id]/{approve,reject}/route.ts`, `admin/risk/flags/route.ts:80`, `admin/risk/flags/[id]/notes/route.ts:39` | raw RPC `msg` forwarded in `fail()` (Low-tier message leaks — same class as H-leak) |
+| L-8 | `landlord/properties/[propertyId]/units/route.ts:12-14`, `landlord/properties/[propertyId]/units/[unitId]/route.ts:12-14` | inlines `z.number().int().min(0)` instead of reusing `koboAmount` |
+| L-9 | many `[propertyId]`/`[unitId]` landlord/agent routes | no `uuidSchema` path-param validation before DB use (RLS still prevents cross-tenant; yields 500 where 400 is correct) |
+
+### POTENTIAL RISKS (need more evidence — not actioned)
+
+- **P1** `student/bookings/[id]/payment/route.ts:111-138` — post-Paystack-init writes unchecked. Paystack init already succeeded + attempt row exists, so blast radius is stale attempt status + missing audit, not payment loss. Recommend confirming + checking both errors (GAP-F3 principle).
+- **P2** `landlord/verification-cases` POST — `landlord_profiles.verification_status` update error not checked; depends on whether a trigger keeps it in sync with the case row.
+- **P3** `landlord/properties/[propertyId]/submit:80-84` — `verification_cases` insert failure downgraded to `console.warn`, response still `submitted:true` with `verification_case_id:null`. Confirm reconciliation path.
+- **P4** `admin/finance/reconciliation` + `payment-exceptions` raw `"(select ...)"` subquery strings — constant today, fragile if ever refactored to interpolate user input. Recommend a Postgres view/RPC.
+- **P5** `request-correction/route.ts:40` logs `verification.rejected` for a correction request — semantically misleading audit action; enum lacks `verification.correction_requested` (carried from API-1 F8).
+
+### ACCEPTABLE (no change required) — representative
+
+`admin/verification/cases/[id]/start-review`, `admin/users/[id]/roles` (GET+POST), `admin/finance/payouts/[id]/{approve,reject}`, `admin/config/versions/[id]/*`, `admin/reviews/*`, `admin/risk/flags/[id]/{status,notes}`, `landlord/bookings/*`, `landlord/verification-cases` GET, `agent/assignments/[id]/{accept,reject}`, `student/bookings` POST, `student/bookings/[id]/{cancel,payment,pricing}`, `student/favourites/[id]` DELETE, `student/payments` GET, `support/tickets/[id]/*`, `verification/cases/[id]/documents/*`, `me/*`.
+
+### DELIBERATELY EXCLUDED
+
+Webhooks (Paystack), cron workers, notification dispatch, public discovery routes with different auth semantics, and the `apiHandler` pilot (3 routes) — out of API-2 scope.
+
+---
+
+## Prioritized batch plan
+
+| Batch | Priority | Scope | Defect class | Contract change? |
+|---|---|---|---|---|
+| **1 (this task)** | 3 (error handling) | H-leak cluster — eliminate raw `error.message` leaks across landlord/agent/student (10 sites, 9 files) | Error handling | No (only `message` text changes; `code`/status stable) |
+| 2 | 2 (validation gaps) | H-inj + H-val — admin `search` injection + unvalidated admin query strings + broken `payment-exceptions` query | Input validation | No |
+| 3 | 3 (error handling) | M-swallow + M-audit — swallow-into-success on reads + unchecked audit/persistence RPCs | Error handling | No |
+| 4 | 3 (error handling) | M-X1–M-X6 + L-7 admin message leaks | Error handling / consistency | No |
+| 5 | 4 (response shape) | L-6 wildcard selects, response-shape review | Response consistency | Possibly (column enumeration) — needs compat check |
+| 6 | 5 (medium/low) | L-1–L-5, L-8, L-9 — pagination helper adoption, uuid path validation, koboAmount reuse, auth-gate alignment | Consistency | Minor (param naming — needs compat check) |
+
+**Batch 1 selection rationale:** The H-leak cluster is the single largest group of HIGH findings, directly enforces the documented "never leak internal details" contract, is cohesive (one defect class, one fix pattern), is the safest possible change (only error `message` text changes — clients branch on `code`, not `message`), and is independently testable (mock the client to return an error with a known internal string; assert the response does not contain it). It is the natural foundation before adding validation (Batch 2) whose new error paths must themselves be leak-free.
+
+---
+
+*End of API-2 audit. Batch 1 implemented in this task; Batches 2–6 remain. See `docs/api/API_2_BATCH_1_REPORT.md` for the implementation report.*
