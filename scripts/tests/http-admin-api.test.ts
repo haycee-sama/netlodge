@@ -91,8 +91,21 @@ async function main() {
   check("officer CANNOT approve own case → 403", rSelf.status === 403, `got ${rSelf.status}`);
 
   console.log("\n=== Decision: approve ===");
+  // GAP-F3: approval requires `under_review`. The case was inserted as
+  // `pending`, so the officer must first start review (POST .../start-review)
+  // to move it pending -> under_review. Approving a pending case directly is
+  // rejected by the route (and by the DB state-machine trigger, migration
+  // 0103). This mirrors the real published workflow.
+  const rStartReview = await req("POST", `/api/v1/admin/verification/cases/${vc?.id}/start-review`, cOff);
+  check("officer start-review → 200 (pending -> under_review)", rStartReview.status === 200, `got ${rStartReview.status}`);
   const rApprove = await req("POST", `/api/v1/admin/verification/cases/${vc?.id}/approve`, cOff, { reason: "Documents verified" });
   check("officer approves case → 200", rApprove.status === 200, `got ${rApprove.status}`);
+  // GAP-F3 FINAL §3: the approve route must write a verification.approved
+  // audit row. Previously this was silently lost (PGRST203 overload
+  // ambiguity); migration 0114 + the route error-check fix restored it.
+  const { data: approvedAudit } = await admin.from("audit_logs")
+    .select("id").eq("resource_id", vc?.id).eq("action", "verification.approved");
+  check("approve wrote verification.approved audit row", (approvedAudit ?? []).length === 1, `got ${approvedAudit?.length ?? 0}`);
   // Duplicate decision
   const rDupApprove = await req("POST", `/api/v1/admin/verification/cases/${vc?.id}/approve`, cOff, { reason: "dup" });
   check("duplicate approve → conflict", rDupApprove.status === 409 || rDupApprove.status === 400, `got ${rDupApprove.status}`);

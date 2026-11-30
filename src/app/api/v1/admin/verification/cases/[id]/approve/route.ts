@@ -40,7 +40,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const tbl = caseData.entity_type === "student" ? "student_profiles" : caseData.entity_type === "landlord" ? "landlord_profiles" : "agent_profiles";
       await svc.from(tbl).update({ verification_status: "approved", verified_at: new Date().toISOString() }).eq("user_id", caseData.entity_user_id);
     }
-    await svc.rpc("log_audit_event", { p_action: "verification.approved", p_resource_type: "verification_case", p_resource_id: parsed.data, p_severity: "info", p_actor_user_id: profileId });
+    // GAP-F3 FINAL §3: the audit event is a REQUIRED outcome of approval, not
+    // a best-effort side effect. Previously this call did
+    // `await svc.rpc("log_audit_event", {...})` with no error check, which
+    // silently swallowed a PGRST203 overload-ambiguity error (two overloads of
+    // log_audit_event were deployed) and returned HTTP 200 with NO audit row
+    // written. That let the endpoint report success while losing the required
+    // audit trail. Migration 0114 removes the ambiguity at the DB layer; this
+    // route additionally checks the RPC result and fails loudly (stable
+    // internal_error, no raw message leaked) if the audit row cannot be
+    // written, so the defect cannot recur silently.
+    const { error: auditErr } = await svc.rpc("log_audit_event", {
+      p_action: "verification.approved",
+      p_resource_type: "verification_case",
+      p_resource_id: parsed.data,
+      p_severity: "info",
+      p_actor_user_id: profileId,
+    });
+    if (auditErr) return fail("internal_error", "Approval succeeded but the audit event could not be recorded; the case has not been reported as approved");
     return ok({ decided: true, decision: "approved", status: "approved" });
   });
 }

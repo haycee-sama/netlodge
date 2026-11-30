@@ -238,4 +238,21 @@ All programme deliverables (in `/home/z/my-project/netlodge/docs/api/`):
 
 ---
 
-*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 implemented, committed and pushed (Batch 3 = `ba5c331`). A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two in-scope conditions (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit (`fix(api): resolve final acceptance findings`). The deletion-request schema gap awaits separate DB-change authorization; GAP-F3 root-cause reproduction, API-1B handler expansion, and live integration execution remain separate authorizations. Production readiness is NOT declared.*
+## 12. GAP-F3 FINAL closure (2026-11-30)
+
+The GAP-F3 FINAL EXECUTION closed the KYC-to-booking workflow and resolved directly related API-1 blockers. Full detail in `docs/api/GAP_F3_FINAL_ACCEPTANCE.md`.
+
+- **KYC fixture** (prior task `641e2e4`): one synthetic verified student (`api.booking.student@test.netlodge`, Auth `455d32ef-…3ba374fac4ff`, profile `8355cb78…`), `is_verified=true`. Identity discrepancy in the prior directive was reconciled: the committed doc was already correct; the wrong ID existed only in the directive.
+- **Approval-audit defect (F1/F2):** root-caused to a `log_audit_event` overload ambiguity (PGRST203) silently swallowed by the approve/reject/request-correction routes. Fixed by migration `0114` (drop stale 6-arg overload) + route error-check. Independently verified: disposable approve now writes the `verification.approved` audit row; admin suite asserts it.
+- **Booking audit regression (F3):** migrations 0094/0096/0098 accidentally dropped the `hold.created` audit INSERT from `create_booking`. Restored by migration `0115`. Booking suite `hold.created` assertion passes.
+- **Booking POST response defect (F4):** `unit`/`cost` returned null due to PostgREST object-vs-array collapse. Fixed with shape normalization. Verified.
+- **Stale integration tests (F5/F6/F7):** admin test updated to call `start-review` before `approve` + assert the audit row; booking test updated for seed-property selection + student KYC verification. Both suites now pass.
+- **Real booking workflow (§5):** verified student created booking `4aec0af4` via the real HTTP API; `pending_payment`; cost breakdown 717750 NGN kobo (independently recomputed); no premature ledger/payment/payout; idempotency replay + conflict verified.
+- **Live integration results:** verification 21/0, admin 20/0, booking 44/0, student 17/0; phase14 16/3 (notification-domain, non-blocking). 118 live HTTP assertions.
+- **Non-blocking deferred (F8–F11):** `verification.review_started` enum; Phase14 notification counts; financial-integrity/finding-fee suites (property-selection fragility + §8 boundary); `database.types.ts` regen, account-deletion schema, API-1B expansion, fixture roles.
+
+**API-1 decision: READY FOR API-2.** No unresolved critical/high API-1 blocker in the KYC-to-booking path. Production readiness is NOT declared.
+
+---
+
+*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 implemented, committed and pushed (Batch 3 = `ba5c331`). A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two in-scope conditions (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit (`fix(api): resolve final acceptance findings`). GAP-F3 FINAL (`docs/api/GAP_F3_FINAL_ACCEPTANCE.md`) closed the KYC-to-booking workflow, remediated the approval-audit + booking-audit defects (migrations 0114 + 0115), fixed the booking POST response, updated stale integration tests, and declared API-1 READY FOR API-2. The deletion-request schema gap, `verification.review_started` enum, API-1B handler expansion, and operator go-live remain separate authorizations. Production readiness is NOT declared.*

@@ -474,4 +474,20 @@ In priority order:
 
 ---
 
-*End of final acceptance report. The original audit was read-only; the subsequent remediation (P2-1 + D-1) was authorized by the operator and applied in commit `fix(api): resolve final acceptance findings`, pushed to `feature/api-programme-1a-1b-1c`. No migration, RLS policy, role, grant, environment variable, or credential was modified. No merge into `main` and no deployment was performed. Production readiness is not declared.*
+## 13. GAP-F3 FINAL closure addendum (2026-11-30)
+
+The GAP-F3 items listed above as "separate authorizations" — root-cause reproduction + booking-logic fix, and live integration execution — were subsequently authorized and completed. Full detail in `docs/api/GAP_F3_FINAL_ACCEPTANCE.md`. Summary:
+
+- **KYC-to-booking workflow:** the verified synthetic student (`api.booking.student@test.netlodge`) successfully created a real booking (`4aec0af4-…`, `pending_payment`, cost 717750 NGN kobo) via the genuine authenticated HTTP route. Persisted booking + cost breakdown independently verified; no premature ledger/payment/payout; idempotency replay + conflict verified.
+- **Approval-audit defect (was a silent audit-loss):** root-caused to a `log_audit_event` overload ambiguity (PGRST203) swallowed by the approve/reject/request-correction routes. Remediated by migration `0114` (drop stale 6-arg overload) + route error-check (defense in depth). Independently verified: the approve route now writes the `verification.approved` audit row; the admin suite asserts it.
+- **Booking-audit regression:** migrations 0094/0096/0098 had accidentally dropped the `hold.created` audit INSERT from `create_booking`. Restored by migration `0115`.
+- **Booking POST response defect:** `unit`/`cost` returned null (PostgREST object-vs-array collapse). Fixed.
+- **Stale integration tests updated:** admin test now exercises the `pending → under_review → approved` workflow + audit assertion; booking test now selects a valid seed property + verifies its students (KYC gate).
+- **Live integration results:** verification 21/0, admin 20/0, booking 44/0, student 17/0; phase14 16/3 (notification-domain, non-blocking). 118 live HTTP assertions.
+- **Migrations applied to TEST only:** `0114`, `0115` (both new, version-controlled, no historical rewrite; recorded in `supabase_migrations.schema_migrations`).
+
+**API-1 decision: READY FOR API-2.** No unresolved critical/high API-1 security or functional blocker remains in the KYC-to-booking path. Remaining deferred items (non-blocking, separate authorizations): `verification.review_started` enum, Phase14 notification-count failures, financial-integrity/finding-fee suites, `database.types.ts` regeneration, account-deletion schema, API-1B handler expansion, fixture-role factories, operator go-live. **Production readiness is NOT declared.**
+
+---
+
+*End of final acceptance report. The original audit was read-only; the subsequent remediation (P2-1 + D-1) was authorized by the operator and applied in commit `fix(api): resolve final acceptance findings`, pushed to `feature/api-programme-1a-1b-1c`. GAP-F3 FINAL (2026-11-30) closed the KYC-to-booking workflow, remediated the approval-audit + booking-audit defects (migrations 0114 + 0115, applied to TEST only), fixed the booking POST response, updated stale integration tests, and declared API-1 READY FOR API-2. No RLS policy, role, grant, environment variable, or credential was weakened. No merge into `main` and no deployment was performed. Production readiness is not declared.*

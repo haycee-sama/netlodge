@@ -33,7 +33,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const tbl = caseData.entity_type === "student" ? "student_profiles" : caseData.entity_type === "landlord" ? "landlord_profiles" : "agent_profiles";
       await svc.from(tbl).update({ verification_status: "resubmission_required" }).eq("user_id", caseData.entity_user_id);
     }
-    await svc.rpc("log_audit_event", { p_action: "verification.rejected", p_resource_type: "verification_case", p_resource_id: parsed.data, p_severity: "info", p_actor_user_id: profileId });
+    // GAP-F3 FINAL §3: check the audit RPC result so the endpoint can never
+    // report success while silently losing the required audit event (the same
+    // PGRST203 overload-ambiguity defect that affected approve; fixed at the DB
+    // layer by migration 0114, and here by surfacing the error).
+    const { error: auditErr } = await svc.rpc("log_audit_event", { p_action: "verification.rejected", p_resource_type: "verification_case", p_resource_id: parsed.data, p_severity: "info", p_actor_user_id: profileId });
+    if (auditErr) return fail("internal_error", "Correction request succeeded but the audit event could not be recorded; the case has not been reported as resubmission_required");
     return ok({ decided: true, decision: "resubmission_required", status: "resubmission_required" });
   });
 }

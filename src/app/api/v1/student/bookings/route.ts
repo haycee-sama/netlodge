@@ -279,6 +279,17 @@ export async function POST(request: Request) {
       .eq("id", data)
       .maybeSingle();
 
+    // PostgREST collapses a 1-to-many relation to a single object (not an
+    // array) when exactly one row matches, and to an array otherwise. The
+    // previous code assumed `booking_items`/`booking_cost_breakdowns` were
+    // always arrays and read `?.[0]`, which returned undefined for the
+    // single-row case — so a freshly-created booking's response reported
+    // `unit: null, cost: null` even though both rows persisted correctly.
+    // Normalize both shapes so the create response always includes the
+    // just-created unit snapshot and cost breakdown.
+    const firstItem = <T>(v: T[] | T | null | undefined): T | null =>
+      Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
+
     return ok({
       booking_id: data,
       reference: booking?.reference,
@@ -287,8 +298,8 @@ export async function POST(request: Request) {
       check_out_date: booking?.check_out_date,
       hold_expires_at: booking?.hold_expires_at,
       property: booking?.properties,
-      unit: booking?.booking_items?.[0] ?? null,
-      cost: booking?.booking_cost_breakdowns?.[0] ?? null,
+      unit: firstItem((booking as any)?.booking_items) ?? null,
+      cost: firstItem((booking as any)?.booking_cost_breakdowns) ?? null,
     });
   });
 }

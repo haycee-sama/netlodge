@@ -47,6 +47,8 @@ The fixture is now established and ready for the separately-authorized booking i
 | Synthetic email | `api.booking.student@test.netlodge` |
 | Auth user id | `455d32ef-67d4-4ad5-8315-3ba374fac4ff` |
 | Profile id | `8355cb78-39e5-4e25-8f25-21fd5f5f4e9b` |
+
+> **Identity reconciliation note (GAP-F3 FINAL, 2026-11-30):** A subsequent review flagged a possible discrepancy between two Student Auth user IDs in circulation. Read-only reconciliation against the live Auth + public tables confirmed the IDs recorded above are correct: Auth user id `455d32ef-67d4-4ad5-8315-3ba374fac4ff` ↔ profile id `8355cb78-39e5-4e25-8f25-21fd5f5f4e9b` (linked), `student_profiles.verification_status=approved`, KYC case `entity_user_id = 8355cb78…` (profile id), `is_verified(profile,'student')=true`. A second ID `455d32ef-67d4-4ad5-8f25-21fd5f5f4e9b` (Auth head + profile tail) appeared only in the directive text and does not exist in `auth.users` or `profiles`. No documentation correction was needed (this doc was already consistent); the underlying account was not altered. See `docs/api/GAP_F3_FINAL_ACCEPTANCE.md` §2.
 | Profile `account_status` | `active` (set by `on_auth_user_created` trigger, `email_confirm:true`) |
 | Role assigned | `student` (auto-assigned by `assign_default_role_on_user_created` trigger, migration 0061 — the marketplace default for every new Auth user) |
 | Privileged roles | none (`verification_officer`/`super_admin`/`root_admin`/`finance_admin`/`operations_admin`/`risk_admin` all absent) ✓ |

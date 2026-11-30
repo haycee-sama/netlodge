@@ -82,7 +82,18 @@ async function provisionUser(suffix: string, roleName: string) {
     });
   }
   if (roleName === "student") {
-    await admin.from("student_profiles").upsert({ user_id: profileId });
+    // GAP-F3: the bookings_verify_student_before_insert trigger (migration
+    // 0074) rejects bookings from students whose student_profiles.
+    // verification_status is not 'approved'. The landlord/agent branches
+    // above already set verification_status='approved'; the student branch
+    // previously upserted a bare row (defaulting to 'not_submitted'), so
+    // every student booking in this suite hit the 403 verification_required
+    // gate. Set verification_status='approved' here so the booking workflow
+    // under test is exercisable. (This is test-fixture setup via the
+    // service-role admin client, the same pattern used for landlord/agent.)
+    await admin.from("student_profiles").upsert({
+      user_id: profileId, verification_status: "approved", verified_at: "2026-01-01T00:00:00Z",
+    });
   }
   if (roleName === "agent") {
     await admin.from("agent_profiles").upsert({ user_id: profileId, verification_status: "approved", verified_at: "2026-01-01T00:00:00Z" });
@@ -106,14 +117,33 @@ async function main() {
   // Sign in as the seed landlord (we know the password).
   const cLandlord = await signIn("seed_landlord_phase57@test.netlodge", "Test1234!");
 
-  const { data: seedProps } = await admin.from("properties")
-    .select("id, slug, name").eq("status", "published").order("created_at").limit(2);
-  if (!seedProps || seedProps.length < 1) throw new Error("no published seed properties");
-  const property = seedProps[0];
+  // Select a published seed property that actually has >= 2 units. Previously
+  // this took ORDER BY created_at LIMIT 1, which grabbed the oldest published
+  // property regardless of unit count — brittle when other test data leaves a
+  // zero-unit published property around (e.g. the Phase 5 agent fixtures
+  // "PropB"/"AgentPropA" with slug=NULL predate the seed and have no units).
+  // Prefer the known seed slug 'akoka-hostel-a' (seed_public_discovery.py
+  // always creates it with 2 units), then fall back to the first published
+  // property with >= 2 units.
+  const SEED_SLUG = "akoka-hostel-a";
+  const { data: slugProp } = await admin.from("properties")
+    .select("id, slug, name").eq("status", "published").eq("slug", SEED_SLUG).maybeSingle();
+  let property = slugProp;
+  if (!property) {
+    const { data: allProps } = await admin.from("properties")
+      .select("id, slug, name").eq("status", "published").order("created_at");
+    for (const p of allProps ?? []) {
+      const { count } = await admin.from("units")
+        .select("id", { count: "exact", head: true })
+        .eq("property_id", p.id).is("deleted_at", null);
+      if ((count ?? 0) >= 2) { property = p; break; }
+    }
+  }
+  if (!property) throw new Error("no published seed property with >= 2 units — run seed_public_discovery.py first");
 
   const { data: seedUnits } = await admin.from("units")
     .select("id, name, unit_type, status, rent_kobo, property_id")
-    .eq("property_id", property.id).order("name");
+    .eq("property_id", property.id).is("deleted_at", null).order("name");
   if (!seedUnits || seedUnits.length < 2) throw new Error("need at least 2 units on the seed property");
   // Find two 'available' units (or just take the first two regardless of status for the test).
   const unit1 = seedUnits[0];
