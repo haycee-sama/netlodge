@@ -173,7 +173,8 @@ export async function POST(
       if (/duplicate active assignment/i.test(msg)) return fail("conflict", "Active assignment already exists");
       if (/target user not found/i.test(msg)) return fail("not_found", "Target user not found");
       if (/target account not active/i.test(msg)) return fail("conflict", "Target account not active");
-      if (/missing permission/i.test(msg)) return fail("missing_permission", msg);
+      // L-7 (Batch 4): forward a stable message, not the raw RPC `msg`.
+      if (/missing permission/i.test(msg)) return fail("missing_permission", "Missing permission for this role assignment");
       if (/not assignable via the api/i.test(msg)) return fail("unauthorized", "Role is not API-assignable");
       if (/role not found/i.test(msg)) return fail("not_found", "Role not found");
       if (/reason is required/i.test(msg)) return fail("validation_failed", "Reason is required");

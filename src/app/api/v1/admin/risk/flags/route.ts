@@ -77,8 +77,9 @@ export async function POST(request: Request) {
     if (error) {
       const m = error.message || "";
       if (/not authorized/i.test(m)) return fail("unauthorized", "Not authorized to create risk flags");
-      if (/required/i.test(m)) return fail("validation_failed", m);
-      if (/too long/i.test(m)) return fail("validation_failed", m);
+      // L-7 (Batch 4): forward stable messages, not the raw RPC `m`.
+      if (/required/i.test(m)) return fail("validation_failed", "A required field is missing");
+      if (/too long/i.test(m)) return fail("validation_failed", "One or more fields exceed the maximum length");
       if (/invalid subject/i.test(m)) return fail("validation_failed", "Invalid subject type");
       return fail("internal_error", "Could not create risk flag");
     }

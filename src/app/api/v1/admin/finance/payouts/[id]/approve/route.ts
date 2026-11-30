@@ -26,7 +26,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const m = error.message || "";
       if (/Cannot approve your own/i.test(m)) return fail("unauthorized", "Cannot approve your own payout request");
       if (/not pending/i.test(m)) return fail("conflict", "Payout is not pending");
-      if (/missing permission/i.test(m)) return fail("missing_permission", m);
+      // L-7 (Batch 4): forward a stable message, not the raw RPC `m`.
+      if (/missing permission/i.test(m)) return fail("missing_permission", "Missing permission to approve payouts");
       return fail("internal_error", "Approval failed");
     }
     return ok({ payout_id: data, status: "approved" });

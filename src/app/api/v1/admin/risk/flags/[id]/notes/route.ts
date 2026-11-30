@@ -36,7 +36,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (/not authorized to add internal/i.test(m)) return fail("unauthorized", "Not authorized to add internal notes");
       if (/not authorized/i.test(m)) return fail("unauthorized", "Not authorized to add notes to this flag");
       if (/flag not found/i.test(m)) return fail("not_found", "Risk flag not available");
-      if (/note body required|too long/i.test(m)) return fail("validation_failed", m);
+      // L-7 (Batch 4): forward a stable message, not the raw RPC `m`.
+      if (/note body required|too long/i.test(m)) return fail("validation_failed", "Note body is missing or too long");
       return fail("internal_error", "Could not add note");
     }
     return ok({ note_id: data });

@@ -91,28 +91,28 @@ No mutation route missing auth; no student route derives `student_id`/`owner_id`
 
 **M-misc:**
 
-| ID | File | Issue |
-|---|---|---|
-| M-X1 | `student/favourites/route.ts:135` | `if (existing && (!parsed.data.unit_id || true))` — `|| true` makes condition dead/buggy |
-| M-X2 | `student/discover/route.ts:31-32` | `requireAccountActive()` called twice (double auth cost) |
-| M-X3 | `support/tickets/route.ts:53-69` | invalid `status`/`priority`/`category` silently dropped (200 unfiltered) instead of 400 |
-| M-X4 | `admin/verification/cases/[id]/route.ts:18-34` | 3 sub-queries' `error` not checked |
-| M-X5 | `admin/users/[id]/route.ts:24-27` | secondary `user_roles` query `error` not checked |
-| M-X6 | `admin/users/[id]/status/route.ts:81` | `.single()` on missing row (should be `.maybeSingle()`) |
-| M-X7 | `admin/finance/overview/route.ts:34-78` + `admin/operations/overview/route.ts:22-44` + `admin/system-health/route.ts:35-62` | full-table scans into JS; no `error` checks; service-role bypass (intentional for dashboards but fragile) |
+| ID | File | Issue | Status |
+|---|---|---|---|
+| M-X1 | `student/favourites/route.ts:135` | `if (existing && (!parsed.data.unit_id || true))` — `|| true` makes condition dead/buggy | ✅ **Batch 4** — dead `|| true` operand removed; guard is now `if (existing)` (inner branches already handle unit/null duplicates correctly). No behavior change. |
+| M-X2 | `student/discover/route.ts:31-32` | `requireAccountActive()` called twice (double auth cost) | ✅ **Batch 4** — single `requireAccountActive()` call; `profileId` destructured. |
+| M-X3 | `support/tickets/route.ts:53-69` | invalid `status`/`priority`/`category` silently dropped (200 unfiltered) instead of 400 | ✅ **Batch 4** — `.strict()` `ticketQueueSchema` with enum validators mirroring DB CHECK constraints (migration 0054); invalid → `400 validation_failed` with details. Intended contract correction (silent-drop → 400). |
+| M-X4 | `admin/verification/cases/[id]/route.ts:18-34` | 3 sub-queries' `error` not checked | ✅ **Batch 4** — `error` destructured + checked on all 3 sub-queries (case/documents/decisions); `fail("internal_error","Lookup failed")` + server-side log on failure. |
+| M-X5 | `admin/users/[id]/route.ts:24-27` | secondary `user_roles` query `error` not checked | ✅ **Batch 4** — `error` checked; `fail("internal_error","Lookup failed")` on failure. |
+| M-X6 | `admin/users/[id]/status/route.ts:81` | `.single()` on missing row (should be `.maybeSingle()`) | ✅ **Batch 4** — `.single()` → `.maybeSingle()` + explicit `error` check (DB error → 500, missing → 404; no leak). |
+| M-X7 | `admin/finance/overview/route.ts:34-78` + `admin/operations/overview/route.ts:22-44` + `admin/system-health/route.ts:35-62` | full-table scans into JS; no `error` checks; service-role bypass (intentional for dashboards but fragile) | Pending (Batch 6 / dashboard consistency). |
 
 ### LOW
 
-| ID | Files | Issue |
-|---|---|---|
-| L-1 | `student/bookings/route.ts:36`, `student/payments/route.ts:20`, `student/discover/route.ts:11`, `student/favourites/route.ts:25`, `verification/cases/route.ts:12`, `support/tickets/route.ts:41`, `landlord/properties/route.ts:34`, `landlord/bookings/route.ts:18`, `agent/bookings/route.ts:20`, `agent/properties/route.ts:15`, `agent/assignments/route.ts:11` | `per_page` (snake_case) vs `paginationSchema.perPage`; each re-implements pagination inline (max 50) instead of reusing the helper (max 100) |
-| L-2 | `student/notifications/route.ts:31` | non-standard pagination (`limit` only, no `page`) |
-| L-3 | `student/discover/route.ts:17-20` | duplicates `propertyTypeSchema` enum locally |
-| L-4 | `student/bookings/[id]/receipt/route.ts:26`, `student/payments/[id]/retry/route.ts:15` | `requireAccountActive` instead of `requirePermission("student.bookings.read_own")` (RLS still scopes) |
-| L-5 | `referrer/profile/route.ts:25` | `requireAuth` instead of `requireAccountActive`/`requirePermission` |
-| L-6 | `admin/finance/transactions/[id]/route.ts`, `admin/finance/payouts/route.ts:26`, `admin/finance/ledger/route.ts:20` | wildcard `select("*")` leaks internal columns (admin-only) |
-| L-7 | `admin/users/[id]/roles/route.ts:176,183`, `admin/finance/payouts/[id]/{approve,reject}/route.ts`, `admin/finance/refunds/[id]/{approve,reject}/route.ts`, `admin/risk/flags/route.ts:80`, `admin/risk/flags/[id]/notes/route.ts:39` | raw RPC `msg` forwarded in `fail()` (Low-tier message leaks — same class as H-leak) |
-| L-8 | `landlord/properties/[propertyId]/units/route.ts:12-14`, `landlord/properties/[propertyId]/units/[unitId]/route.ts:12-14` | inlines `z.number().int().min(0)` instead of reusing `koboAmount` |
+| ID | Files | Issue | Status |
+|---|---|---|---|
+| L-1 | `student/bookings/route.ts:36`, `student/payments/route.ts:20`, `student/discover/route.ts:11`, `student/favourites/route.ts:25`, `verification/cases/route.ts:12`, `support/tickets/route.ts:41`, `landlord/properties/route.ts:34`, `landlord/bookings/route.ts:18`, `agent/bookings/route.ts:20`, `agent/properties/route.ts:15`, `agent/assignments/route.ts:11` | `per_page` (snake_case) vs `paginationSchema.perPage`; each re-implements pagination inline (max 50) instead of reusing the helper (max 100) | Pending (Batch 6). |
+| L-2 | `student/notifications/route.ts:31` | non-standard pagination (`limit` only, no `page`) | Pending (Batch 6). |
+| L-3 | `student/discover/route.ts:17-20` | duplicates `propertyTypeSchema` enum locally | Pending (Batch 6). |
+| L-4 | `student/bookings/[id]/receipt/route.ts:26`, `student/payments/[id]/retry/route.ts:15` | `requireAccountActive` instead of `requirePermission("student.bookings.read_own")` (RLS still scopes) | Pending (Batch 6). |
+| L-5 | `referrer/profile/route.ts:25` | `requireAuth` instead of `requireAccountActive`/`requirePermission` | Pending (Batch 6). |
+| L-6 | `admin/finance/transactions/[id]/route.ts`, `admin/finance/payouts/route.ts:26`, `admin/finance/ledger/route.ts:20` | wildcard `select("*")` leaks internal columns (admin-only) | Pending (Batch 5 — compat review). |
+| L-7 | `admin/users/[id]/roles/route.ts:176,183`, `admin/finance/payouts/[id]/{approve,reject}/route.ts`, `admin/finance/refunds/[id]/{approve,reject}/route.ts`, `admin/risk/flags/route.ts:80`, `admin/risk/flags/[id]/notes/route.ts:39` | raw RPC `msg` forwarded in `fail()` (Low-tier message leaks — same class as H-leak) | ✅ **Batch 4** — all 7 leak sites across 6 files now forward stable client-safe strings; `code` preserved (`missing_permission`/`validation_failed`). No raw RPC text reaches the client. |
+| L-8 | `landlord/properties/[propertyId]/units/route.ts:12-14`, `landlord/properties/[propertyId]/units/[unitId]/route.ts:12-14` | inlines `z.number().int().min(0)` instead of reusing `koboAmount` | Pending (Batch 6). |
 | L-9 | many `[propertyId]`/`[unitId]` landlord/agent routes | no `uuidSchema` path-param validation before DB use (RLS still prevents cross-tenant; yields 500 where 400 is correct) |
 
 ### POTENTIAL RISKS (need more evidence — not actioned)

@@ -131,8 +131,13 @@ export function POST(request: Request) {
       .eq("user_id", profileId)
       .eq("property_id", parsed.data.property_id)
       .maybeSingle() as { data: { id: string } | null };
-    // For unit-specific favourites, check unit_id match too
-    if (existing && (!parsed.data.unit_id || true)) {
+    // M-X1 (Batch 4): the previous guard `if (existing && (!parsed.data.unit_id || true))`
+    // had a dead `|| true` operand that made the whole expression collapse to
+    // `if (existing)`. The `!parsed.data.unit_id` check was never evaluated.
+    // The inner branches already distinguish unit-level vs property-level
+    // duplicates correctly, so the only fix is to drop the misleading dead
+    // expression — no behavior change, just an honest guard.
+    if (existing) {
       // Re-check: if unit_id was provided, ensure the existing favourite has the same unit_id
       if (parsed.data.unit_id) {
         const { data: existingUnit } = await supabase

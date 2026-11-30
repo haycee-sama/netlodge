@@ -367,12 +367,16 @@ describe("Batch 3: support/tickets — authorization contract (RLS is the bounda
     expect(res.status).toBe(400);
   });
 
-  it("list: invalid uuid-style query is ignored (existing contract preserved)", async () => {
+  it("list: invalid status filter is rejected (M-X3 Batch 4 — was silently ignored → 200)", async () => {
     await setAuthorizedReader(staffProfileId);
     setQueryResult([], null, 0);
     const req = new Request("http://localhost/api/v1/support/tickets?page=1&per_page=20&status=bogus");
     const res = await ticketsList(req);
-    expect(res.status).toBe(200);
+    // M-X3 (Batch 4): invalid status/priority/category now return 400
+    // validation_failed instead of being silently dropped → 200 unfiltered.
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_failed");
   });
 });
 

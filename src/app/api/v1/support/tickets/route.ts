@@ -3,8 +3,30 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+// M-X3 (Batch 4): validate the status/priority/category filters instead of
+// silently dropping invalid values (which returned 200 unfiltered). The enum
+// values mirror the DB CHECK constraints on support_tickets (migration 0054).
+const ticketStatusSchema = z.enum([
+  "open", "assigned", "in_progress", "waiting_for_user", "escalated", "resolved", "closed", "reopened",
+]);
+const ticketPrioritySchema = z.enum(["low", "normal", "high", "urgent"]);
+const ticketCategorySchema = z.enum([
+  "account_access", "property_listing", "booking_reservation", "payment_enquiry",
+  "refund_enquiry", "verification", "safety_urgent", "technical_issue", "general_enquiry",
+]);
+const ticketQueueSchema = z.object({
+  status: ticketStatusSchema.optional(),
+  priority: ticketPrioritySchema.optional(),
+  category: ticketCategorySchema.optional(),
+  assigned_only: z.enum(["true", "false"]).optional(),
+  unassigned_only: z.enum(["true", "false"]).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(100).default(20),
+}).strict();
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
@@ -32,13 +54,20 @@ export function GET(request: Request) {
     const rl = await enforceRateLimit(`${profileId}:support:queue`, "read"); if (rl) return rl;
 
     const url = new URL(request.url);
-    const status = url.searchParams.get("status");
-    const priority = url.searchParams.get("priority");
-    const category = url.searchParams.get("category");
-    const assigned_only = url.searchParams.get("assigned_only") === "true";
-    const unassigned_only = url.searchParams.get("unassigned_only") === "true";
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
-    const perPage = Math.min(100, Math.max(1, Number(url.searchParams.get("per_page") ?? "20")));
+    // M-X3 (Batch 4): validate all filters with a single strict Zod schema.
+    // An invalid status/priority/category now returns 400 validation_failed
+    // (with details) instead of being silently dropped → 200 unfiltered.
+    const parsed = ticketQueueSchema.safeParse(Object.fromEntries(url.searchParams));
+    if (!parsed.success) {
+      return fail("validation_failed", "Invalid query parameters", { details: parsed.error.issues });
+    }
+    const status = parsed.data.status;
+    const priority = parsed.data.priority;
+    const category = parsed.data.category;
+    const assigned_only = parsed.data.assigned_only === "true";
+    const unassigned_only = parsed.data.unassigned_only === "true";
+    const page = parsed.data.page;
+    const perPage = parsed.data.per_page;
 
     const supabase = await createTypedClient();
     let query = supabase
@@ -51,22 +80,13 @@ export function GET(request: Request) {
       .range((page - 1) * perPage, page * perPage - 1);
 
     if (status) {
-      const validStatuses = ["open", "assigned", "in_progress", "waiting_for_user", "escalated", "resolved", "closed", "reopened"];
-      if (validStatuses.includes(status)) {
-        query = query.eq("status", status as "open" | "assigned" | "in_progress" | "waiting_for_user" | "escalated" | "resolved" | "closed" | "reopened");
-      }
+      query = query.eq("status", status);
     }
     if (priority) {
-      const validPriorities = ["low", "normal", "high", "urgent"];
-      if (validPriorities.includes(priority)) {
-        query = query.eq("priority", priority as "low" | "normal" | "high" | "urgent");
-      }
+      query = query.eq("priority", priority);
     }
     if (category) {
-      const validCategories = ["account_access", "property_listing", "booking_reservation", "payment_enquiry", "refund_enquiry", "verification", "safety_urgent", "technical_issue", "general_enquiry"];
-      if (validCategories.includes(category)) {
-        query = query.eq("category", category as "account_access" | "property_listing" | "booking_reservation" | "payment_enquiry" | "refund_enquiry" | "verification" | "safety_urgent" | "technical_issue" | "general_enquiry");
-      }
+      query = query.eq("category", category);
     }
     if (assigned_only) {
       query = query.eq("assigned_to", profileId);

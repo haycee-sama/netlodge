@@ -30,7 +30,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (error) {
       const m = error.message || "";
       if (/not pending/i.test(m)) return fail("conflict", "Payout is not pending");
-      if (/missing permission/i.test(m)) return fail("missing_permission", m);
+      // L-7 (Batch 4): forward a stable message, not the raw RPC `m`.
+      if (/missing permission/i.test(m)) return fail("missing_permission", "Missing permission to reject payouts");
       return fail("internal_error", "Rejection failed");
     }
     return ok({ payout_id: data, status: "rejected" });

@@ -83,7 +83,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // proceed to mutate profiles.account_status — otherwise the status would
     // change with no history record. Fail here, before any mutation; the case
     // is unchanged so there is no partial state to reconcile.
-    const { data: current } = await svc.from("profiles").select("account_status").eq("id", parsed.data).single();
+    // M-X6 (Batch 4): .single() on a missing row raises PGRST116 (error, not
+    // null), so a real DB error was indistinguishable from "user not found" and
+    // masked as a 404. Use .maybeSingle() and check error explicitly: null →
+    // 404, error → 500 internal_error (no leak).
+    const { data: current, error: curErr } = await svc.from("profiles").select("account_status").eq("id", parsed.data).maybeSingle();
+    if (curErr) {
+      console.error("[admin/users/[id]/status] current-status lookup failed", { code: curErr.code, message: curErr.message, target: parsed.data, profileId });
+      return fail("internal_error", "Could not look up the current account status");
+    }
     if (!current) return fail("not_found", "User not found");
     const { error: histErr } = await svc.from("user_status_history").insert({
       user_id: parsed.data,

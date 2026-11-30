@@ -21,10 +21,17 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .eq("id", parsed.data)
       .maybeSingle();
     if (!profile) return fail("not_found", "User not found");
-    const { data: roles } = await supabase
+    // M-X5 (Batch 4): the secondary user_roles query's error was not checked —
+    // a DB error silently returned roles: [], masking a real failure as an
+    // incomplete user detail. Surface it with a stable code.
+    const { data: roles, error: rolesErr } = await supabase
       .from("user_roles")
       .select("status, assigned_at, expires_at, revoked_at, roles(name, display_name)")
       .eq("user_id", parsed.data);
+    if (rolesErr) {
+      console.error("[admin/users/[id]] roles lookup failed", { code: rolesErr.code, message: rolesErr.message, userId: parsed.data, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok({
       ...profile,
       roles: (roles ?? []).map((r) => ({

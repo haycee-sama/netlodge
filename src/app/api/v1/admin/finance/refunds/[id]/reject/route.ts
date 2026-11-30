@@ -45,7 +45,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (/Cannot reject your own/i.test(m)) return fail("unauthorized", "Cannot reject your own refund request");
       if (/not pending/i.test(m)) return fail("conflict", "Refund is not pending");
       if (/not found/i.test(m)) return fail("not_found", "Refund request not found");
-      if (/missing permission/i.test(m)) return fail("missing_permission", m);
+      // L-7 (Batch 4): forward a stable message, not the raw RPC `m`.
+      if (/missing permission/i.test(m)) return fail("missing_permission", "Missing permission to reject refunds");
       if (/reason is required/i.test(m)) return fail("validation_failed", "Reason is required");
       return fail("internal_error", "Could not reject refund");
     }
