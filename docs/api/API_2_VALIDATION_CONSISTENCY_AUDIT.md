@@ -50,19 +50,19 @@ No mutation route missing auth; no student route derives `student_id`/`owner_id`
 
 | ID | File:line | Issue | Fix |
 |---|---|---|---|
-| H-I1 | `admin/users/route.ts:31` | `query.or(`email.ilike.%${search}%,...`)` — `search` zod-validated `max(100)` but not escaped for PostgREST operator chars (`,().\`); a crafted `search` injects an arbitrary `.or()` clause | escape special chars OR use three separate `.ilike()` calls |
-| H-I2 | `admin/properties/route.ts:54` | same `.or()` interpolation; `search` has NO validation at all; `status`/`verification_status` cast `as any` | add `.strict()` zod query schema + escape `search` |
+| H-I1 | `admin/users/route.ts:31` | `query.or(`email.ilike.%${search}%,...`)` — `search` zod-validated `max(100)` but not escaped for PostgREST operator chars (`,().\`); a crafted `search` injects an arbitrary `.or()` clause | ✅ **Batch 2** — `sanitizePostgrestIlike(search)` escapes PostgREST grammar + ILIKE wildcards; validation failure now `fail("validation_failed")` |
+| H-I2 | `admin/properties/route.ts:54` | same `.or()` interpolation; `search` has NO validation at all; `status`/`verification_status` cast `as any` | ✅ **Batch 2** — `.strict()` Zod with `propertyStatusSchema` + `verificationStatusSchema` enums; `search` escaped; `limit`→`page`/`per_page`; `as any` removed |
 
 **H-val cluster: unvalidated admin query strings / broken pagination.**
 
-| ID | File | Issue |
-|---|---|---|
-| H-V1 | `admin/bookings/route.ts:32-47` | `status` raw from query, no enum; `limit` ad hoc, no `page` |
-| H-V2 | `admin/finance/refunds/route.ts:13-23` | `status` raw; invalid → returns ALL; hardcoded `.limit(50)`; `svc: any` |
-| H-V3 | `admin/finance/commissions/route.ts:13-20` | no pagination; hardcoded `.limit(50)`; misleading `total`; `svc: any` |
-| H-V4 | `admin/finance/transactions/route.ts:13-30` | ad-hoc pagination; `search` unvalidated; response shape changes when `search` present (no pagination meta) |
-| H-V5 | `admin/finance/reconciliation/route.ts` + `payment-exceptions/route.ts` | raw `"(select ...)"` subquery strings (constant, not injectable today, but fragile); no pagination; `payment-exceptions:43` `select(... count)` is structurally broken (no GROUP BY, `count` not a column) |
-| H-V6 | `admin/system-health/route.ts:73-76` | queries `storage.buckets` as a table (fragile, may silently return `[]`); leaks `NODE_ENV` + `PAYOUTS_ENABLED` in `configuration.environment` |
+| ID | File | Issue | Status |
+|---|---|---|---|
+| H-V1 | `admin/bookings/route.ts:32-47` | `status` raw from query, no enum; `limit` ad hoc, no `page` | ✅ **Batch 2** — `bookingStatusSchema` enum; `page`/`per_page`; `as any` removed |
+| H-V2 | `admin/finance/refunds/route.ts:13-23` | `status` raw; invalid → returns ALL; hardcoded `.limit(50)`; `svc: any` | ✅ **Batch 2** — `status` enum (`all`+4); `page`/`per_page`; `serviceClientUntyped()` |
+| H-V3 | `admin/finance/commissions/route.ts:13-20` | no pagination; hardcoded `.limit(50)`; misleading `total`; `svc: any` | ✅ **Batch 2** — `page`/`per_page` + `.range()`; `serviceClientUntyped()` |
+| H-V4 | `admin/finance/transactions/route.ts:13-30` | ad-hoc pagination; `search` unvalidated; response shape changes when `search` present (no pagination meta) | ✅ **Batch 2** — `.strict()` Zod; `search` bounded + `sanitizePostgrestIlike`; `paymentStatusSchema` enum; `as any` removed. (Response-shape inconsistency deferred to Batch 5.) |
+| H-V5 | `admin/finance/reconciliation/route.ts` + `payment-exceptions/route.ts` | raw `"(select ...)"` subquery strings (constant, not injectable today, but fragile); no pagination; `payment-exceptions:43` `select(... count)` is structurally broken (no GROUP BY, `count` not a column) | ✅ **Batch 2 (payment-exceptions only)** — broken `count` aggregate replaced by correct JS-side duplicate computation. (`reconciliation` raw constant subqueries left as-is — not injectable; P4.) |
+| H-V6 | `admin/system-health/route.ts:73-76` | queries `storage.buckets` as a table (fragile, may silently return `[]`); leaks `NODE_ENV` + `PAYOUTS_ENABLED` in `configuration.environment` | ✅ **Batch 2** — uses Storage API `listBuckets()` in try/catch; `environment: NODE_ENV` → `is_production: boolean` |
 
 ### MEDIUM
 
@@ -137,8 +137,8 @@ Webhooks (Paystack), cron workers, notification dispatch, public discovery route
 
 | Batch | Priority | Scope | Defect class | Contract change? |
 |---|---|---|---|---|
-| **1 (this task)** | 3 (error handling) | H-leak cluster — eliminate raw `error.message` leaks across landlord/agent/student (10 sites, 9 files) | Error handling | No (only `message` text changes; `code`/status stable) |
-| 2 | 2 (validation gaps) | H-inj + H-val — admin `search` injection + unvalidated admin query strings + broken `payment-exceptions` query | Input validation | No |
+| 1 | 3 (error handling) | H-leak cluster — eliminate raw `error.message` leaks across landlord/agent/student (10 sites, 9 files) | Error handling | No (only `message` text changes; `code`/status stable) |
+| **2 (this task)** | 2 (validation gaps) | H-inj + H-val — admin `search` injection + unvalidated admin query strings + broken `payment-exceptions` query | Input validation | Minor (admin/properties `limit`→`per_page`; system-health `environment`→`is_production`; validation failures now 400 not 200) |
 | 3 | 3 (error handling) | M-swallow + M-audit — swallow-into-success on reads + unchecked audit/persistence RPCs | Error handling | No |
 | 4 | 3 (error handling) | M-X1–M-X6 + L-7 admin message leaks | Error handling / consistency | No |
 | 5 | 4 (response shape) | L-6 wildcard selects, response-shape review | Response consistency | Possibly (column enumeration) — needs compat check |
@@ -148,4 +148,4 @@ Webhooks (Paystack), cron workers, notification dispatch, public discovery route
 
 ---
 
-*End of API-2 audit. Batch 1 implemented in this task; Batches 2–6 remain. See `docs/api/API_2_BATCH_1_REPORT.md` for the implementation report.*
+*End of API-2 audit. Batches 1–2 implemented; Batches 3–6 remain. See `docs/api/API_2_BATCH_1_REPORT.md` and `docs/api/API_2_BATCH_2_REPORT.md` for the implementation reports.*

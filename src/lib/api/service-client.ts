@@ -33,3 +33,31 @@ export function serviceClient() {
   });
   return _client;
 }
+
+let _untyped: ReturnType<typeof createClient> | null = null;
+
+/**
+ * Service-role client WITHOUT the generated `Database` type parameter.
+ * ===========================================================================
+ * Use ONLY for tables/columns that exist in the live schema but are absent
+ * from the generated `database.types.ts` (e.g. `refunds`,
+ * `referral_attribution_snapshots` — added by migrations 0071/0066 after the
+ * last type regen). Regenerating `database.types.ts` and migrating all callers
+ * to the typed `serviceClient()` is a separate, tracked task (API-1 deferred);
+ * this helper lets new code avoid spreading `as any` at call sites in the
+ * meantime. Same service-role key and usage rules as `serviceClient()`.
+ */
+export function serviceClientUntyped() {
+  if (_untyped) return _untyped;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) {
+    throw new Error(
+      "Service-role client requires NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY",
+    );
+  }
+  _untyped = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  return _untyped;
+}

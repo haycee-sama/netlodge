@@ -16,11 +16,24 @@
  * RLS policy returns all bookings.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermissionAnyOf } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+// Allowlist derived from the DB enum type public.booking_status (migration 0031).
+const bookingStatusSchema = z.enum([
+  "draft", "pending_payment", "payment_processing", "confirmed", "checked_in",
+  "occupied", "checked_out", "completed", "cancelled", "expired",
+]);
+
+const querySchema = z.object({
+  status: bookingStatusSchema.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(100).default(20),
+}).strict();
 
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
@@ -29,11 +42,12 @@ export async function GET(request: Request) {
       "admin.properties.manage_all",
     );
     const rl = await enforceRateLimit(`${profileId}:admin:bookings:list`, "read"); if (rl) return rl;
-    const url = new URL(request.url);
-    const status = url.searchParams.get("status");
-    const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 100);
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid query parameters", { details: parsed.error.flatten().fieldErrors });
+    const { status, page, per_page } = parsed.data;
 
     const supabase = await createTypedClient();
+    const from = (page - 1) * per_page;
     let query = supabase
       .from("bookings")
       .select(`
@@ -42,12 +56,12 @@ export async function GET(request: Request) {
         booking_cost_breakdowns(total_kobo)
       `, { count: "exact" })
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .range(from, from + per_page - 1);
 
-    if (status) query = query.eq("status", status as any);
+    if (status) query = query.eq("status", status);
 
     const { data, count, error } = await query;
-    if (error) return ok([], { pagination: { page: 1, perPage: limit, total: 0 } });
-    return ok(data ?? [], { pagination: { page: 1, perPage: limit, total: count ?? 0 } });
+    if (error) { console.error("[admin/bookings] list query failed", { code: error.code, message: error.message }); return ok([], { pagination: { page, perPage: per_page, total: 0 } }); }
+    return ok(data ?? [], { pagination: { page, perPage: per_page, total: count ?? 0 } });
   });
 }

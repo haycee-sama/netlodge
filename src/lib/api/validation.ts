@@ -49,3 +49,41 @@ export const propertyTypeSchema = z.enum([
 export const unitTypeSchema = z.enum([
   "single_room", "self_contain", "shared_room", "bed_space", "apartment", "studio",
 ]);
+
+/**
+ * Sanitize a free-text search string for safe interpolation into a PostgREST
+ * `.or(`col.ilike.%${s}%,...`)` / `.ilike(col, `%${s}%`)` filter.
+ * ===========================================================================
+ * PostgREST filters are NOT SQL parameters — the whole filter string is parsed
+ * by PostgREST's own grammar, where `,` separates OR/AND terms, `.` separates
+ * `column.operator.value`, and `()` nest expressions. A raw user value can
+ * therefore break out of its intended `col.ilike.%value%` term and inject an
+ * arbitrary filter clause (e.g. `search=foo,id.eq.ROOT`).
+ *
+ * Additionally, SQL `ILIKE` treats `%` and `_` as wildcards, so an unsanitized
+ * value can match far more rows than intended.
+ *
+ * This helper escapes all five PostgREST filter metacharacters (`,`, `.`, `(`,
+ * `)`, `\`) with a leading backslash, and escapes the two ILIKE wildcards
+ * (`%`, `_`) using PostgREST's documented backslash escape. The result is safe
+ * to interpolate into a `.ilike()` / `.or()` filter value as a literal
+ * substring.
+ *
+ * Callers MUST still bound the length (e.g. via a Zod `.max(N)`) before
+ * calling this — escaping does not limit size.
+ */
+export function sanitizePostgrestIlike(value: string): string {
+  // Escape PostgREST filter-grammar metacharacters first (so the value cannot
+  // start a new filter term), then escape ILIKE wildcards.
+  return value
+    .replace(/[\\,().]/g, (c) => `\\${c}`)
+    .replace(/[%_]/g, (c) => `\\${c}`);
+}
+
+/** Common search-string schema: trimmed, non-empty-after-trim, bounded length. */
+export const searchSchema = z
+  .string()
+  .trim()
+  .min(1, "search must not be empty")
+  .max(100, "search too long")
+  .optional();

@@ -19,11 +19,31 @@
  * returns all properties the admin is authorized to see.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermissionAnyOf } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { sanitizePostgrestIlike } from "@/lib/api/validation";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+// Allowlists derived from the DB enum types / CHECK constraints
+// (public.property_status; properties_verification_status_check — migration 0112).
+const propertyStatusSchema = z.enum([
+  "draft", "pending_verification", "verified", "rejected", "published",
+  "unpublished", "archived", "suspended",
+]);
+const verificationStatusSchema = z.enum([
+  "not_submitted", "pending", "under_review", "approved", "rejected", "resubmission_required",
+]);
+
+const querySchema = z.object({
+  status: propertyStatusSchema.optional(),
+  verification_status: verificationStatusSchema.optional(),
+  search: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(100).default(20),
+}).strict();
 
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
@@ -32,13 +52,12 @@ export async function GET(request: Request) {
       "admin.properties.manage_all",
     );
     const rl = await enforceRateLimit(`${profileId}:admin:properties:list`, "read"); if (rl) return rl;
-    const url = new URL(request.url);
-    const status = url.searchParams.get("status");
-    const verificationStatus = url.searchParams.get("verification_status");
-    const search = url.searchParams.get("search");
-    const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 100);
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid query parameters", { details: parsed.error.flatten().fieldErrors });
+    const { status, verification_status, search, page, per_page } = parsed.data;
 
     const supabase = await createTypedClient();
+    const from = (page - 1) * per_page;
     let query = supabase
       .from("properties")
       .select(`
@@ -47,14 +66,19 @@ export async function GET(request: Request) {
         property_ownerships!inner(landlord_user_id, is_primary_owner)
       `, { count: "exact" })
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .range(from, from + per_page - 1);
 
-    if (status) query = query.eq("status", status as any);
-    if (verificationStatus) query = query.eq("verification_status", verificationStatus as any);
-    if (search) query = query.or(`name.ilike.%${search}%,slug.ilike.%${search}%`);
+    if (status) query = query.eq("status", status);
+    if (verification_status) query = query.eq("verification_status", verification_status);
+    if (search) {
+      // Escape PostgREST filter-grammar + ILIKE wildcard metacharacters so the
+      // search value cannot alter the .or() filter structure (audit H-I2).
+      const s = sanitizePostgrestIlike(search);
+      query = query.or(`name.ilike.%${s}%,slug.ilike.%${s}%`);
+    }
 
     const { data, count, error } = await query;
-    if (error) return ok([], { pagination: { page: 1, perPage: limit, total: 0 } });
-    return ok(data ?? [], { pagination: { page: 1, perPage: limit, total: count ?? 0 } });
+    if (error) { console.error("[admin/properties] list query failed", { code: error.code, message: error.message }); return ok([], { pagination: { page, perPage: per_page, total: 0 } }); }
+    return ok(data ?? [], { pagination: { page, perPage: per_page, total: count ?? 0 } });
   });
 }

@@ -20,7 +20,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
+import { serviceClientUntyped } from "@/lib/api/service-client";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,10 @@ export function GET() {
     const { profileId } = await requirePermission("admin.system.health.read");
     const rl = await enforceRateLimit(`${profileId}:admin:system-health`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const svc = serviceClient() as any;
+    // Use the untyped service client: `refunds` and the Storage API are not
+    // in database.types.ts (pre-existing stale types). serviceClientUntyped()
+    // avoids `as any` at the call site.
+    const svc = serviceClientUntyped();
 
     // 1. Table counts (key entities)
     const [
@@ -69,14 +72,28 @@ export function GET() {
       .order("created_at", { ascending: false })
       .limit(10);
 
-    // 4. Storage buckets
-    const { data: buckets } = await svc
-      .from("storage.buckets")
-      .select("id, name, public")
-      .order("id");
+    // 4. Storage buckets — use the Storage API (listBuckets) instead of the
+    //    fragile `.from("storage.buckets")` PostgREST query, which is not a
+    //    real table and can silently return [] or error (audit H-V6). Wrap in
+    //    try/catch so a storage failure can't break the whole health endpoint.
+    let buckets: { id: string; name: string; public: boolean }[] = [];
+    try {
+      const { data: bucketData, error: bucketError } = await svc.storage.listBuckets();
+      if (!bucketError && bucketData) {
+        buckets = bucketData.map((b: { id: string; name: string; public: boolean }) => ({
+          id: b.id, name: b.name, public: b.public,
+        }));
+      } else if (bucketError) {
+        console.error("[admin/system-health] storage listBuckets failed", { message: bucketError.message });
+      }
+    } catch (e) {
+      console.error("[admin/system-health] storage listBuckets threw", { message: (e as Error).message });
+    }
 
-    // 5. Platform config
+    // 5. Platform config — expose only the operational boolean flag, not the
+    //    raw NODE_ENV name (audit H-V6 — internal env-name leak).
     const payoutsEnabled = process.env.PAYOUTS_ENABLED === "true";
+    const isProduction = process.env.NODE_ENV === "production";
 
     return ok({
       database: {
@@ -99,10 +116,10 @@ export function GET() {
         failed_notifications: failedNotifications.count ?? 0,
       },
       recent_critical_events: recentAudit ?? [],
-      storage_buckets: buckets ?? [],
+      storage_buckets: buckets,
       configuration: {
         payouts_enabled: payoutsEnabled,
-        environment: process.env.NODE_ENV ?? "development",
+        is_production: isProduction,
       },
       checked_at: new Date().toISOString(),
     });
