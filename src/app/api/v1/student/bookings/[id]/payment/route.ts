@@ -80,6 +80,54 @@ export async function POST(
     const amountKobo: number = Number(row.amount_kobo);
     let studentEmail: string = row.student_email;
 
+    // M-A5 (Batch 3.1): application-owned idempotency safeguard.
+    // ---------------------------------------------------------------------------
+    // create_payment_attempt is idempotent: on retry it returns the SAME
+    // attempt_id + reference (it does not create a new attempt). But the RPC
+    // does NOT return the authorization_url, so without this check the route
+    // would re-call Paystack initializeTransaction on every retry — relying
+    // solely on Paystack's reference-idempotency to avoid a duplicate provider
+    // transaction.
+    //
+    // That is unsafe in two cases this guard closes:
+    //   (a) A prior call's post-init stamp SUCCEEDED but the client never
+    //       received the response (network drop). The attempt already has a
+    //       valid paystack_authorization_url; re-calling Paystack is wasteful
+    //       and could, if Paystack's idempotency ever lapsed, create a second
+    //       transaction for the same reference.
+    //   (b) A prior call's stamp FAILED (Batch 3 returns 500). The attempt is
+    //       still status='initialized' with NO authorization_url — so the
+    //       guard falls through and we re-initialize Paystack with the same
+    //       reference (safe: Paystack treats the reference as idempotent and
+    //       returns the original transaction). We then stamp + audit.
+    //
+    // This is a scoped RLS read (payment_attempts_select_own:
+    // student_id = self_profile_id()) via the typed client carrying the
+    // student's session — no service-role bypass, no broad read. If the
+    // attempt already has a valid authorization_url we return it directly
+    // without contacting Paystack, preserving the exact response contract.
+    // (The RPC does not return status, so we read it here alongside the URL.)
+    const { data: existingAttempt, error: readErr } = await supabase
+      .from("payment_attempts")
+      .select("paystack_authorization_url, status")
+      .eq("id", attemptId)
+      .maybeSingle();
+    if (readErr) {
+      console.error("[student/bookings/[id]/payment] existing-attempt read failed", { code: readErr.code, message: readErr.message, attemptId, profileId });
+      return fail("internal_error", "Lookup failed");
+    }
+    if (existingAttempt?.paystack_authorization_url) {
+      // The attempt was already initialized + stamped in a prior call.
+      // Return the existing authorization URL without re-calling Paystack.
+      return ok({
+        authorization_url: existingAttempt.paystack_authorization_url,
+        reference,
+        amount_kobo: amountKobo,
+        currency: "NGN",
+        payment_attempt_id: attemptId,
+      });
+    }
+
     // Fallback: if the RPC didn't return an email, fetch it directly.
     if (!studentEmail) {
       const { data: profile } = await supabase

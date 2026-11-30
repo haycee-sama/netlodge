@@ -24,7 +24,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { data: caseData } = await supabase.from("verification_cases").select("id, entity_user_id, status, entity_type").eq("id", parsed.data).maybeSingle();
     if (!caseData) return fail("not_found", "Case not found");
     if (caseData.entity_user_id === profileId) return fail("unauthorized", "Cannot review your own case");
-    if (!["pending", "under_review"].includes(caseData.status)) return fail("conflict", `Case status is '${caseData.status}'`);
+    // M-A4 (Batch 3.1): the DB state machine (migration 0103,
+    // verification_cases_guard_status_transition) only permits
+    // `under_review -> resubmission_required`. The previous guard accepted
+    // `pending` too, which let the decision insert succeed while the
+    // subsequent verification_cases.update failed the trigger — leaving the
+    // case with a recorded decision but a stale `pending` status (the exact
+    // M-A4 defect). Requesting correction on a `pending` case is now a stable
+    // conflict at the route boundary, BEFORE any decision row is written,
+    // matching the approve route's `under_review` requirement. No decision is
+    // inserted for an invalid transition.
+    if (caseData.status !== "under_review") {
+      if (caseData.status === "pending") {
+        return fail("conflict", "Case must be under review before correction can be requested. Start review first.");
+      }
+      return fail("conflict", `Case status is '${caseData.status}'`);
+    }
     const svc = serviceClient();
     const { error: decErr } = await svc.from("verification_decisions").insert({ verification_case_id: parsed.data, decision: "resubmission_required", decided_by: profileId, reason: parsedBody.data.reason, decided_at: new Date().toISOString() });
     if (decErr) { if (decErr.code === "23505") return fail("conflict", "Decision already exists"); return fail("internal_error", "Decision failed"); }

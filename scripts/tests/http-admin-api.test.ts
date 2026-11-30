@@ -111,12 +111,26 @@ async function main() {
   check("duplicate approve → conflict", rDupApprove.status === 409 || rDupApprove.status === 400, `got ${rDupApprove.status}`);
 
   console.log("\n=== Decision: reject (on a new case) ===");
+  // M-A4 (Batch 3.1): reject requires `under_review` (DB state machine,
+  // migration 0103, only permits under_review -> rejected). Rejecting a
+  // `pending` case directly must return 409 with a "start review first"
+  // instruction and must NOT insert a decision row. The valid workflow is
+  // pending -> start-review -> reject.
   const { data: vc2 } = await admin.from("verification_cases").insert({
     entity_type: "student", entity_user_id: profiles[student5.email],
     status: "pending", submitted_at: new Date().toISOString(),
   }).select().single();
+  const rRejectPending = await req("POST", `/api/v1/admin/verification/cases/${vc2?.id}/reject`, cOff, { reason: "Invalid ID document" });
+  check("officer rejects PENDING case → 409 (must start review first)", rRejectPending.status === 409, `got ${rRejectPending.status}`);
+  // No decision row must have been inserted for the invalid transition.
+  const { data: pendingDecision } = await admin.from("verification_decisions")
+    .select("id").eq("verification_case_id", vc2?.id);
+  check("reject on pending case inserted NO decision row", (pendingDecision ?? []).length === 0, `got ${pendingDecision?.length ?? 0}`);
+  // Now exercise the valid workflow: start-review, then reject.
+  const rRejectStartReview = await req("POST", `/api/v1/admin/verification/cases/${vc2?.id}/start-review`, cOff);
+  check("reject path: start-review → 200 (pending -> under_review)", rRejectStartReview.status === 200, `got ${rRejectStartReview.status}`);
   const rReject = await req("POST", `/api/v1/admin/verification/cases/${vc2?.id}/reject`, cOff, { reason: "Invalid ID document" });
-  check("officer rejects case → 200", rReject.status === 200, `got ${rReject.status}`);
+  check("officer rejects case (after start-review) → 200", rReject.status === 200, `got ${rReject.status}`);
   // Reject without reason
   const { data: vc3 } = await admin.from("verification_cases").insert({
     entity_type: "student", entity_user_id: profiles[student5.email],
@@ -126,12 +140,22 @@ async function main() {
   check("reject without reason → 400/422", rNoReason.status === 400 || rNoReason.status === 422, `got ${rNoReason.status}`);
 
   console.log("\n=== Request correction ===");
+  // M-A4 (Batch 3.1): request-correction also requires `under_review`. Same
+  // boundary behavior: direct correction on a `pending` case → 409, no
+  // decision row; valid workflow pending -> start-review -> request-correction.
   const { data: vc4 } = await admin.from("verification_cases").insert({
     entity_type: "student", entity_user_id: profiles[student5.email],
     status: "pending", submitted_at: new Date().toISOString(),
   }).select().single();
+  const rCorrectPending = await req("POST", `/api/v1/admin/verification/cases/${vc4?.id}/request-correction`, cOff, { reason: "Need clearer photo" });
+  check("request correction on PENDING case → 409 (must start review first)", rCorrectPending.status === 409, `got ${rCorrectPending.status}`);
+  const { data: pendingCorrectDecision } = await admin.from("verification_decisions")
+    .select("id").eq("verification_case_id", vc4?.id);
+  check("request-correction on pending case inserted NO decision row", (pendingCorrectDecision ?? []).length === 0, `got ${pendingCorrectDecision?.length ?? 0}`);
+  const rCorrectStartReview = await req("POST", `/api/v1/admin/verification/cases/${vc4?.id}/start-review`, cOff);
+  check("correction path: start-review → 200 (pending -> under_review)", rCorrectStartReview.status === 200, `got ${rCorrectStartReview.status}`);
   const rCorrect = await req("POST", `/api/v1/admin/verification/cases/${vc4?.id}/request-correction`, cOff, { reason: "Need clearer photo" });
-  check("request correction → 200", rCorrect.status === 200, `got ${rCorrect.status}`);
+  check("request correction (after start-review) → 200", rCorrect.status === 200, `got ${rCorrect.status}`);
 
   console.log("\n=== Audit logs ===");
   check("super_admin GET audit-logs → 200", (await req("GET", "/api/v1/admin/audit-logs", cSup)).status === 200);
