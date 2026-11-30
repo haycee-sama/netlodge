@@ -1,197 +1,282 @@
-# GAP-F3 — TEST KYC Fixture Acceptance Report
+# GAP-F3 — TEST Student KYC Fixture Acceptance Report
 
-**Programme:** NetLodge API — GAP-F3 (establish one verified-student fixture in TEST for booking integration tests)
-**Task type:** Read-only environment verification + legitimate-fixture establishment. Per §9/§10: stop and report if the fixture cannot be established safely; do not claim success or publish a report that implies the fixture exists.
-**Date:** 2026-11-29
+**Programme:** NetLodge API — GAP-F3 (create and approve one legitimate TEST student KYC fixture using the dedicated VO account + the normal student-facing KYC APIs + the real VO application session + the published `pending → under_review → approved` workflow)
+**Task type:** One synthetic student fixture, KYC submission via normal student APIs, officer review via real application auth, full state-machine transition to `approved`. Per §8: stop after the verified fixture is established. No booking or payment testing.
+**Date:** 2026-11-30
 **Branch:** `feature/api-programme-1a-1b-1c`
-**Baseline commit:** `2f7880a01ac64051f23c4bc79fd9cf3eb873ed21` (local = remote; the published GAP-F3 application correction — start-review route + approve-route tightening — is present; `main` unchanged at `4f0b87e`)
-**Predecessor reports:** `docs/api/GAP_F3_TEST_KYC_FIXTURE_WORKFLOW.md` (workflow investigation), `docs/api/GAP_F3_ROOT_CAUSE_INVESTIGATION.md` (root cause)
+**Baseline commit:** `2f0c166d575d8af0c8dcd3fd0809da6b19b4288a` (the dedicated VO provisioning acceptance; local = remote at task start; `main` unchanged at `4f0b87e`)
+**Predecessor reports:** `docs/api/GAP_F3_TEST_VO_ACCOUNT_ACCEPTANCE.md` (the dedicated VO account this task consumes), `docs/api/GAP_F3_TEST_KYC_FIXTURE_WORKFLOW.md` (workflow investigation), `docs/api/GAP_F3_ROOT_CAUSE_INVESTIGATION.md` (root cause of the original blocker)
+
+> **Note on file history:** This file previously documented a *blocked* outcome (the fixture could not be established because no authorized officer session existed). That blocker was resolved by the dedicated VO account provisioned in the predecessor task. This revision records the **successful** completion of the fixture. The prior blocked-version content is preserved in git history at the `2f7880a`/`2f0c166` commits.
 
 ---
 
-## 0. Outcome — BLOCKED, no fixture created
+## 0. Outcome — SUCCESS, the complete real HTTP workflow succeeded
 
-**The verified-student fixture was NOT established.** This report documents a hard blocker identified during mandatory read-only verification, and confirms that no database write, account creation, role grant, or verification decision was performed. The blocker is reported honestly per §10 ("If the task cannot be completed safely, do not claim success or publish an acceptance report that implies the fixture exists") and §9 ("If an operation fails, stop before attempting a workaround that bypasses the normal workflow").
+**Exactly one synthetic student fixture was created, submitted KYC through the normal student-facing APIs, and was reviewed and approved by the dedicated Verification Officer through the real application HTTP routes**, driving the full published state machine `not_submitted → pending → under_review → approved`. The student's `verification_status` reached `approved` and `is_verified(student, 'student')` returns `true`, independently confirmed via read-only database queries. No SQL JWT impersonation was used at any step — both the student and the VO authenticated through genuine Supabase Auth `signInWithPassword` sessions, and the route handlers resolved identity server-side via `getUser()` / `self_profile_id()` exactly as in production.
 
-The blocker is **not** the previously-resolved `pending → under_review` application gap (that is fixed and published at `2f7880a`, confirmed in §4 below). The blocker is that **no authorized path exists to authenticate as an existing verification officer to drive the real HTTP approval API**, and every alternative is forbidden by §9. Details in §6.
+The fixture is now established and ready for the separately-authorized booking integration tests.
 
 ---
 
-## 1. TEST project identity verification (project reference only, no secrets)
+## 1. Starting-state verification
 
 | Check | Result |
 |---|---|
 | Repo / branch | `/home/z/my-project/netlodge` on `feature/api-programme-1a-1b-1c` ✓ |
-| Local HEAD | `2f7880a01ac64051f23c4bc79fd9cf3eb873ed21` ✓ |
-| Remote HEAD | `2f7880a01ac64051f23c4bc79fd9cf3eb873ed21` (match ✓) |
-| `2f7880a` in history | HEAD is `2f7880a` ✓ |
+| Baseline commit `2f0c166` present | HEAD was `2f0c166` at task start ✓ |
+| Local HEAD = remote HEAD (at start) | `2f0c166` = `2f0c166` ✓ |
 | `main` (local & remote) | `4f0b87e46e3160cf091522e765dc5d666b6add00` (unchanged ✓) |
-| App Supabase URL source | single env var `NEXT_PUBLIC_SUPABASE_URL` across all 5 client modules (`server.ts`, `typed-server.ts`, `client.ts`, `admin.ts`, `storage-service.ts`) ✓ |
-| Configured project ref | `mmepornkpjfuvsmbzrlg` (in `.env.local` `NEXT_PUBLIC_SUPABASE_URL`, `DATABASE_URL`) ✓ |
-| Independent live verification | read-only connection via `scripts/db/db_connect.py` safety layer; `assert_test_db()` confirmed live DB resolves to the Supabase pooler for the configured ref; `current_database() = postgres` ✓ |
-| PROD-guard mechanism | `db_connect._build_dsn()` hard-asserts the TEST ref is present in the DSN before opening any connection AND refuses any DSN containing `prod`/`production` markers outside the ref ✓ |
-| No PROD path | no `NETLODGE_ALLOW_PROD`, no PROD ref, no PROD DSN in any env file; the only `PROD_DSN` literal in the repo (`scripts/audit/phase11_workstream_b_runner_cert.py:276`) is an explicit `fakeprodproject:fakepassword` placeholder, not a real PROD credential ✓ |
+| App Supabase URL ref (Auth) | `mmepornkpjfuvsmbzrlg` ✓ |
+| DB pooler ref (`DATABASE_URL`) | `mmepornkpjfuvsmbzrlg` (same TEST project) ✓ |
+| Independent read-only TEST verification | `db_connect.assert_test_db()` confirmed the live connection resolves to the Supabase pooler for the configured ref; PROD-guard active ✓ |
+| Dedicated VO account exists & active | `api.booking.officer@test.netlodge`, `account_status=active` ✓ |
+| VO holds `verification.students.approve` | `has_permission(...) = true` ✓ |
+| VO is `verification_officer` | `has_role(...) = true` ✓ |
+| VO credential keys present in `.env.local` | `GAP_F3_VO_EMAIL`, `GAP_F3_VO_PASSWORD` (git-ignored, 0600, not tracked) ✓ |
+| Student email uniqueness pre-check | `api.booking.student@test.netlodge` did NOT exist (0 profiles) ✓ |
 
-**Conclusion: TEST identity conclusively verified.** Project ref `mmepornkpjfuvsmbzrlg` is the authorized TEST project and is the sole target reachable from this environment.
-
-> **Incident disclosure (honesty):** during the initial env inspection, a grep command accidentally printed the value of the pre-existing `SUPABASE_DB_PASSWORD` key from `.env.local` to the terminal. The value was **not created by me** (it pre-existed in `.env.local`), and it was not transmitted anywhere, stored in any new file, or rotated. I did not subsequently reproduce, log, or transmit it. This is reported transparently per §9 ("Never log passwords, tokens, document contents, or signed URLs"). No remediation action (rotation) was taken, as that is out of scope for this task and would itself be a credential change forbidden without separate authorization.
+**Conclusion: starting state verified; TEST identity conclusively confirmed; VO account intact.** No environment variables containing secrets were printed (all secret values masked in every command output).
 
 ---
 
-## 2. Existing officer authorization verification (read-only)
+## 2. Student fixture creation
 
-Read-only probe (`scripts/gap_f3_verify_test_env.py`) against TEST, counts only — no PII, no credentials, no emails printed:
-
-| Probe | Result |
+| Field | Value |
 |---|---|
-| `verification_officer` assignments (any status) | 28 |
-| Active `verification_officer` assignments (`user_roles.status='active'` AND `profiles.account_status='active'`) | 28 |
-| Role→permission grant `verification_officer` → `verification.students.approve` | 1 row (exists ✓) |
-| State-machine trigger `verification_cases_guard_status_transition` | `tgenabled = O` (enabled ✓) |
-| `verification.review_started` in `audit_event_type` enum | **false** (confirms the documented audit limitation — no dedicated review-started audit action exists; adding one requires a separately-authorized migration) |
-| Leftover Phase-5.5 officers (`officer_<ts>@test.netlodge`) | 26 |
-| Non-test-domain officers (`example.com`) | 2 |
-| Approved student profiles | **0** |
+| Synthetic email | `api.booking.student@test.netlodge` |
+| Auth user id | `455d32ef-67d4-4ad5-8315-3ba374fac4ff` |
+| Profile id | `8355cb78-39e5-4e25-8f25-21fd5f5f4e9b` |
+| Profile `account_status` | `active` (set by `on_auth_user_created` trigger, `email_confirm:true`) |
+| Role assigned | `student` (auto-assigned by `assign_default_role_on_user_created` trigger, migration 0061 — the marketplace default for every new Auth user) |
+| Privileged roles | none (`verification_officer`/`super_admin`/`root_admin`/`finance_admin`/`operations_admin`/`risk_admin` all absent) ✓ |
+| `verification.students.approve` | `false` (student has no verification permission) ✓ |
+| `student_profiles.verification_status` at creation | not present (row created later via the normal student onboarding step — see §3) |
+| Uniqueness pre-check | 0 existing profiles with this email ✓ |
+| Credential storage | `GAP_F3_STUDENT_PASSWORD` in git-ignored `.env.local` (0600); never printed, never committed ✓ |
 
-**Conclusion: active `verification_officer` accounts with the `verification.students.approve` permission DO exist in TEST (28 of them).** The role catalogue, the permission grant, and the state-machine trigger are all intact. The role exists and is held by active users — this is **not** the blocker.
-
----
-
-## 3. Fixture identifier
-
-**Not applicable — no fixture was created.** The intended synthetic identity (per §5) was `api.booking.fixture@test.netlodge` (the documented test-domain convention used by `scripts/tests/http-*.test.ts`). No account, profile, role, or verification case was created for this identifier or any other.
+**Provisioning path (established, supported):** `admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { first_name, last_name, role: "student" } })` — the exact API `scripts/tests/http-admin-api.test.ts:39` uses. The `on_auth_user_created` trigger (migration 0011) auto-created the profile; the `assign_default_role_on_user_created` trigger (migration 0061) auto-assigned the `student` role. No manual profile insert, no manual role insert, no privileged role, no verification permission. The student and VO are distinct Auth users and distinct profiles (auth ids `455d32ef…` vs `2c9c3298…`; profile ids `8355cb78…` vs `f26848fb…`).
 
 ---
 
-## 4. Submission and approval workflow — implementation verified, not executed
+## 3. KYC submission through the normal student workflow
 
-The published GAP-F3 application correction at `2f7880a` was re-verified against the deployed source (read-only):
+The actual route implementations were inspected before any API call (per §3). The verified contract:
 
-**Start-review route** — `src/app/api/v1/admin/verification/cases/[id]/start-review/route.ts`:
-- Requires `verification.students.approve` via `requirePermission()` (identity from session; nothing client-supplied trusted). ✓
-- Performs only `pending → under_review`; rejects any other status with 409 `conflict`. ✓
-- Conditional update `UPDATE verification_cases SET status='under_review' WHERE id=? AND status='pending'` — atomic against concurrent requests; a concurrent winner yields a safe 409 reflecting real state, never an overwrite. ✓
-- Self-review block (403). ✓
-- DB trigger `verification_cases_guard_status_transition` validates `pending → under_review` as defense-in-depth. ✓
-- Audit limitation documented in-code: no `verification.review_started` enum value exists, so no `log_audit_event` call is emitted; the transition is recorded structurally (`status`, `reviewed_by`, `reviewed_at`, `updated_at`). A separately-authorized migration is recommended for a dedicated audit action.
+| Step | Route | Body | Result |
+|---|---|---|---|
+| 0. Student onboarding (required) | `PATCH /api/v1/student/profile` | `{ first_name, last_name, matric_number, department, faculty, level }` | 200 — **upserts `student_profiles`** (no trigger creates it; the approve route later UPDATEs this row) ✓ |
+| 1. Create draft case | `POST /api/v1/verification/cases` | `{ entity_type: "student" }` | 201 — creates case as `not_submitted` (draft) ✓ |
+| 2a. Document upload auth (×3) | `POST /api/v1/verification/cases/{id}/documents` | `{ content_type: "image/jpeg", file_size, evidence_type }` | 200 — returns `signed_url` + server-generated `storage_path` ✓ |
+| 2b. Upload file to Storage (×3) | `PUT {signed_url}` | synthetic JPEG body | 200 — object stored in `verification-evidence` bucket ✓ |
+| 2c. Register document (×3) | `POST /api/v1/verification/cases/{id}/documents` | `{ storage_path, evidence_type }` | 201 — inserts `verification_documents` row ✓ |
+| 3. Submit for review | `PATCH /api/v1/verification/cases/{id}` | `{ submit_for_review: true }` | 200 — `submit_verification_case` RPC moves case to `pending`, stamps `submitted_at` ✓ |
 
-**Approval route** — `src/app/api/v1/admin/verification/cases/[id]/approve/route.ts` (modified at `2f7880a`):
-- Requires `verification.students.approve`. ✓
-- Now requires `status === 'under_review'` (was `["pending","under_review"]`); a `pending` case fails fast with 409 `conflict` instead of attempting the illegal `pending → approved` that the DB trigger rejects. ✓
-- Preserves self-review block, decision insert, `student_profiles` flip, and `verification.approved` audit. ✓
+### 3.1 Document categories uploaded (the three required)
 
-**Focused automated tests:** `npx vitest run src/__tests__/app/api/v1/admin/verification/cases/[id]/start-review.test.ts` → **16/16 passed**. Full safe unit suite → **268 passed, 33 skipped** (skipped are DB-dependent integration tests).
+| `evidence_type` | Document id | Storage path |
+|---|---|---|
+| `identity` | `10252da4-e9d4-4508-a83b-84db4b103f2d` | `{caseId}/{uuid}` |
+| `student_id` | `e830cbca-abcf-4969-ad4c-15f670b326cf` | `{caseId}/{uuid}` |
+| `address` | `ed7aa640-36b0-4e1e-8a6b-71466533ad69` | `{caseId}/{uuid}` |
 
-**Live TEST evidence corroborating the correction:** the read-only probe found **4 `approved` rows in `verification_decisions` but 0 `approved` rows in `verification_cases` and 0 approved `student_profiles`**. This orphaned-decision pattern is the empirical signature of the old bug: the decision row was inserted first, then `UPDATE verification_cases SET status='approved'` was rejected by the trigger for the `pending → approved` transition, leaving the case stuck in `pending`. The published correction (require `under_review` first) closes exactly this path.
+### 3.2 Evidence is synthetic and test-only
 
-**The workflow was NOT executed end-to-end.** The blocker (§6) prevents authenticating as an officer to call the real HTTP approve path.
+Each uploaded file is a **minimal 1×1 white-pixel synthetic JPEG** (≈631 bytes), generated programmatically from a constant hex string. It contains **no real person's identity document, no real student ID, and no private personal information** — it is purely a structural placeholder so the upload/register/submit path can be exercised end-to-end. The file is well under the route's 10 MiB maximum and uses one of the four accepted MIME types (`image/jpeg`, `image/png`, `application/pdf`, `image/webp` — rechecked against the current route implementation at `src/app/api/v1/verification/cases/[id]/documents/route.ts:11-12`).
 
----
+### 3.3 File format / size validation (rechecked, per §3)
 
-## 5. Verification evidence
+The route's current validation (`ALLOWED_MIME = ["image/jpeg","image/png","application/pdf","image/webp"]`, `MAX_SIZE = 10 * 1024 * 1024`) matches the previous investigation. The synthetic JPEG (`image/jpeg`, ~631 bytes) satisfies both.
 
-**Not applicable — no fixture exists to verify.** No `student_profiles.verification_status = 'approved'` row, no `is_verified()` call, no audit event was produced by this task. The pre-existing TEST state (0 approved students) is unchanged.
+### 3.4 No SQL or service-role shortcuts
 
----
-
-## 6. The blocker — no authorized path to authenticate as an existing officer
-
-### 6.1 What §6 steps 6–9 require
-
-> "6. Authenticate as the existing authorized verification officer. 7. Call the new start-review endpoint. 8. Confirm the case reaches `under_review`. 9. Call the existing approval endpoint. 10. Confirm the case reaches `approved`."
-
-The start-review and approve routes authenticate via `requirePermission()` → `requireAccountActive()` → `requireAuth()` → `supabase.auth.getUser()`, which reads the **Supabase Auth session JWT from the HTTP cookie** (`@supabase/ssr` `createServerClient`). To call these routes, the caller must present a **genuine Supabase Auth session** for an officer account.
-
-### 6.2 Why no authorized path exists
-
-1. **No documented officer credential.** Exhaustive grep across `.env*`, `scripts/`, `docs/`, `package.json`, and fixture configs found **no** env var, fixture file, or doc naming a stable officer email/password. The repo's `test:integration` script is a stub (`echo ... && exit 0`); no live server runs in CI. The 28 existing officers are real accounts created out-of-band — none has a credential documented for this harness.
-
-2. **The Phase-6 harness does not authenticate via Supabase Auth.** `scripts/audit/phase6_run_tests.py:19-20` states it "uses real test identities ... via JWT-claim impersonation," implemented at line 52 as `SET LOCAL request.jwt.claims = '{"sub":"<auth_user_id>","role":"authenticated"}'` inside a raw `psycopg2` cursor. This sets `auth.uid()` **within a single SQL transaction** only. It does **not** produce a Supabase Auth session cookie, so `supabase.auth.getUser()` in the Next.js route handler returns no user → `requireAuth()` throws 401. The Phase-6 harness is SQL-only (it never calls `fetch`/`http://localhost`); it exercises RPCs and direct SQL, never the HTTP API.
-
-3. **Every alternative to obtain an officer session is forbidden by §9:**
-   - **Authenticate as an existing officer** — requires a password; none is documented, and reusing the per-run test password literal from `http-admin-api.test.ts` on accounts I did not create is unauthorized credential use.
-   - **Create a new officer account** — explicitly forbidden: *"Do not create additional student or officer accounts."*
-   - **Reset an existing officer's password** (service-role `admin.updateUserById`) — explicitly forbidden: *"Do not rotate, replace, expose, or print credentials."*
-   - **SQL JWT-impersonation to satisfy the HTTP route** — impossible: `SET LOCAL request.jwt.claims` is scoped to a raw SQL session and cannot influence the Next.js SSR client's cookie-based `auth.uid()`.
-
-4. **The existing `http-admin-api.test.ts` "approve → 200" assertion does not prove a working live path.** It inserts cases directly as `pending` via service-role SQL (line 60-62, bypassing the student document-upload workflow) and never drives a real `under_review → approved` transition. Against the real DB, the old route's `pending → approved` attempt was rejected by the trigger (the orphaned-decision evidence in §4); against the corrected route, `pending` is rejected with 409. No existing test proves the live `under_review → approved` HTTP path — only the mocked unit tests cover it.
-
-### 6.3 The blocker is not the application gap
-
-The application gap (no `pending → under_review` route) is **fixed and published** at `2f7880a`. The blocker is purely an **operational provisioning/credential-authorization gap**: there is no documented, authorized officer session available to drive the real HTTP approval API, and §9 forbids every way to obtain one.
-
-### 6.4 Authorization required to unblock (separate task)
-
-To complete the fixture legitimately, **one** of the following must be separately authorized. Each preserves the application contract (no RLS/trigger/migration/role changes):
-
-- **Option 1 (preferred — matches existing test convention): authorize a single ephemeral officer account creation.** Explicitly relax §9's "no additional officer accounts" prohibition for **one** `api.booking.officer@test.netlodge` account, created via Supabase Auth `admin.createUser` (the exact mechanism `http-admin-api.test.ts:39` uses), assigned `verification_officer` via the existing `assign_role()` RPC, with a documented TEST-only password stored in a non-repo secret manager (never in the repo). This account is the fixture's approval actor and is reusable across runs.
-- **Option 2: authorize password-reset of one existing leftover `officer_<ts>@test.netlodge` account** (there are 26 such accounts from prior Phase-5.5 runs). Explicitly relax §9's "do not rotate/replace credentials" for this one TEST-only account, resetting it to a documented TEST-only password. This avoids creating a new account but still touches a credential and therefore needs explicit authorization.
-- **Option 3: provide a documented existing-officer credential** out-of-band (e.g. injected into the sandbox env as `GAP_F3_OFFICER_EMAIL` / `GAP_F3_OFFICER_PASSWORD` by an operator). No account creation or reset; I authenticate as that existing officer. Lowest-touch, but requires an operator to surface a credential I am not currently authorized to access.
-
-**Recommendation: Option 1.** It matches the repo's own established test convention (`admin.createUser` + `assign_role`), is fully auditable, and the account is reusable by future booking integration tests. The student fixture itself (`api.booking.fixture@test.netlodge`) can then be created via the same legitimate `admin.createUser` path, the student role assigned, the case submitted through the real `/api/v1/verification/...` API, and the officer (Option 1 account) drives `/start-review` then `/approve` through the real HTTP API — exactly §6 steps 1–10.
+- No `verification_cases` row was inserted directly via SQL or service-role.
+- No `verification_documents` row was inserted directly.
+- No `verification_status` was set directly.
+- The case was created, documented, and submitted **exclusively** through the real student-facing HTTP routes (`POST /cases`, `POST /cases/{id}/documents`, `PATCH /cases/{id}`).
 
 ---
 
-## 7. Audit-trail confirmation
+## 4. Officer review through the real application
 
-**Not applicable — no fixture was created, so no audit event was produced by this task.** The pre-existing TEST audit state is unchanged. The read-only probe confirmed the `verification.review_started` audit-enum limitation remains (no value exists; a separately-authorized migration is required to emit a dedicated review-started audit event from the start-review route).
+The dedicated VO authenticated through the **genuine Supabase Auth `signInWithPassword` flow** (no SQL `SET LOCAL request.jwt.claims` impersonation). The session cookies were passed to the real admin route handlers, which resolved the VO identity server-side via `requirePermission` → `requireAccountActive` → `requireAuth` → `getUser()` + `self_profile_id()` + `is_account_active()` + `has_permission()`.
 
----
+| Step | Route | Body | Result |
+|---|---|---|---|
+| 1. VO sign-in (real auth) | `@supabase/ssr signInWithPassword` | VO credentials from `.env.local` | session established, `userId=2c9c3298-1a61-4ad3-9dd2-521366bba729` ✓ |
+| 2. Start review (pending → under_review) | `POST /api/v1/admin/verification/cases/{id}/start-review` | (none) | 200 — case moved to `under_review`, `reviewed_by` + `reviewed_at` set ✓ |
+| 3. Approve (under_review → approved) | `POST /api/v1/admin/verification/cases/{id}/approve` | `{ reason: "GAP-F3 synthetic TEST fixture: documents reviewed and approved in TEST environment only." }` | 200 — case moved to `approved`, `verification_decisions` row inserted, `student_profiles.verification_status='approved'` ✓ |
 
-## 8. Reusability and cleanup safeguards
+### 4.1 Server-side `requirePermission` enforced
 
-**Not applicable — no fixture exists to reuse or clean up.** The pre-existing TEST state (28 officers, 21 verification cases all non-approved, 0 approved students) is unchanged by this task. No cleanup is owed because nothing was created. When the blocker is resolved and a fixture is established, it should be preserved (per §9 "preserve the verified fixture for reuse") and referenced by stable `profileId`/email in a TEST-only (non-repo) fixture config.
+The `start-review` route calls `requirePermission("verification.students.approve")` as its first gate; the call succeeded (returned 200), confirming the VO's server-side session resolves and the permission is held. The approve route enforces the same gate.
 
----
+### 4.2 Reviewer identity & timestamps (confirmed independently)
 
-## 9. Blockers, deviations, and outstanding items
+- `verification_cases.reviewed_by = f26848fb-c2fd-46a3-b41e-0cf1459e1533` (the VO profile id) ✓
+- `verification_cases.reviewed_at = 2026-11-30 13:13:23.351+00` ✓
+- `verification_cases.submitted_at = 2026-11-30 13:13:15.600566+00` (student submission) ✓
+- The VO is **not** the student (distinct auth ids and profile ids) ✓
+- The self-review block in both routes (`if caseData.entity_user_id === profileId return 403`) was not triggered ✓
 
-1. **PRIMARY BLOCKER — no authorized officer session to drive the real HTTP approval API** (§6). Requires one of the three separately-authorized options in §6.4.
-2. **Audit-enum limitation (pre-existing, documented, not a new blocker):** `audit_event_type` lacks `verification.review_started`, so the start-review route cannot emit a dedicated audit event without a separately-authorized migration. This does not block the fixture (the transition is recorded structurally), but should be resolved for audit completeness.
-3. **Pre-existing TEST litter (informational, not acted on):** 26 leftover `officer_<ts>@test.netlodge` accounts and 17 document-less verification cases from prior Phase-5.5 test runs. Per §5 scope ("Do not delete"), these were not touched. They are candidates for Option 2 (§6.4) if that path is chosen.
-4. **Existing `http-admin-api.test.ts` approve assertion is invalid against the real DB** (informational): it inserts `pending` cases and expects `approve → 200`, which neither the old nor the corrected route satisfies live. This is a pre-existing test bug, out of scope to fix here, but noted because it explains why the live approve path was never genuinely validated.
+### 4.3 No skipped transitions
 
----
-
-## 10. Explicit confirmation — no writes, no PROD, no code changes
-
-- ✓ **Zero database writes.** No `INSERT`/`UPDATE`/`DELETE` against TEST or PROD. No RPC that mutates was invoked. The two scripts written (`scripts/gap_f3_verify_test_env.py`, `scripts/gap_f3_probe_verification_state.py`) perform read-only `SELECT`s only, through the `db_connect` safety layer that asserts the TEST ref before connecting. No account was created, no role granted, no verification case or decision inserted, no `student_profiles` row touched.
-- ✓ **Zero migrations applied.** No schema objects created, altered, or dropped. No RLS, trigger, role, permission, or grant changed.
-- ✓ **Zero code changes.** No application code, route, test, or fixture file was modified. The two new scripts under `scripts/` are read-only inspection helpers; they are **not** staged for this commit (only the documentation file is staged, per §10).
-- ✓ **Zero PROD access.** PROD was never contacted. The `db_connect` PROD-guard refused any non-TEST DSN before connecting; only the TEST project `mmepornkpjfuvsmbzrlg` was reached.
-- ✓ **Zero credential exposure (one incident disclosed).** No credentials were printed, copied, rotated, or transmitted. **One incident:** the initial env grep accidentally printed the pre-existing `SUPABASE_DB_PASSWORD` value from `.env.local` to the terminal (§1). The value was not created by this task, not transmitted, not stored in any new file, and not rotated. All subsequent commands masked secret values. Reported transparently per §9.
-- ✓ **Zero TEST student or officer accounts created.** Per §9 and §5.
-- ✓ `main` untouched (`4f0b87e` local = remote). Only the feature branch advances by this documentation commit.
-- ✓ `psycopg2-binary` was installed into the sandbox Python environment to run the repo's own DB-connection scripts (it is the driver `scripts/db/db_connect.py` imports). This is a standard dev dependency, not a credential or system change; it is not staged or committed.
+The case went through the full published state machine: `not_submitted → pending → under_review → approved`. The DB state-machine trigger (`verification_cases_guard_status_transition`, migration 0103) permits only `pending → under_review` and `under_review → approved`; approving a `pending` case directly is impossible at the DB layer (the approve route also fails fast with a stable `conflict` if `status !== "under_review"`). The `start-review` step was not skipped.
 
 ---
 
-## 11. Verification performed in this task
+## 5. Independent verification (read-only)
 
-- **Git state** — branch, local/remote HEAD, `2f7880a` present, `main` unchanged, working tree (§1).
-- **Investigation report** — `GAP_F3_TEST_KYC_FIXTURE_WORKFLOW.md` read in full (§4 of that report).
-- **Deployed route re-inspection** — `start-review/route.ts` and `approve/route.ts` re-read at HEAD; permission, transition, conditional-update, self-review, audit behavior confirmed (§4).
-- **Env + TEST identity** — `.env.local`/`.env.example` inspected (secret values masked); project ref `mmepornkpjfuvsmbzrlg` confirmed; PROD-guard logic in `db_connect.py` reviewed; app single-URL-source confirmed across all 5 client modules (§1).
-- **Live read-only TEST probes** — `scripts/gap_f3_verify_test_env.py` (TEST ref, officer count, role→permission grant, state-machine trigger, audit enum) and `scripts/gap_f3_probe_verification_state.py` (verification_cases/student_profiles/decisions distributions, officer email-domain patterns, document-less case count). Both read-only; counts only; no PII/credentials.
-- **Focused automated tests** — 16/16 start-review+approve tests passed; full safe unit suite 268 passed / 33 skipped (§4).
-- **Officer-authentication path investigation** — `scripts/audit/phase6_run_tests.py` (JWT-impersonation, SQL-only), `scripts/tests/http-admin-api.test.ts` and `http-verification-api.test.ts` (per-run `admin.createUser` with the repo's documented TEST-only password literal), `scripts/audit/phase6_probe_identities.py`, `self_profile_id()` definition, `requirePermission`/`requireAuth` call chain. Exhaustive grep for any documented stable officer credential name (none found).
+All checks performed via direct read-only SQL against the verified TEST database, independently of the HTTP responses.
+
+| §5 requirement | Result |
+|---|---|
+| Exactly one new synthetic student account created | 1 profile for `api.booking.student@test.netlodge` ✓ |
+| Student Auth user ↔ profile correctly linked | profile `8355cb78…` ↔ auth `455d32ef…` ✓ |
+| Student has no privileged roles | roles = `['student']` only ✓ |
+| Exactly one intended KYC case submitted | 1 case for this student ✓ |
+| All three required document categories present | `identity`, `student_id`, `address` — 3/3 ✓ |
+| Case status is `approved` | `approved` ✓ |
+| Correct VO recorded as reviewer | `reviewed_by = f26848fb-c2fd-46a3-b41e-0cf1459e1533` (VO) ✓ |
+| Corresponding verification decision recorded | `verification_decisions`: `decision=approved`, `decided_by=VO`, reason recorded ✓ |
+| Student profile `verification_status = 'approved'` | `approved`, `verified_at` set ✓ |
+| `is_verified(student_profile_id, 'student')` returns `true` | **`true`** ✓ |
+| VO account still has its expected permission | `has_permission(VO, 'verification.students.approve') = true` ✓ |
+| Student cannot access officer approval functionality | negative test: student `POST .../approve` → **403** ✓ |
+| No unrelated student/officer records modified | active officer count = 29 (28 baseline + the dedicated VO from the prior task); VO roles unchanged (`student` + `verification_officer`); VO decisions in the last hour = 1 (only this case) ✓ |
+
+### 5.1 Recorded identifiers
+
+| Entity | Value |
+|---|---|
+| Verification case id | `a70177c2-44fb-457b-b2c1-5a4145f5282a` |
+| Student Auth user id | `455d32ef-67d4-4ad5-8315-3ba374fac4ff` |
+| Student profile id | `8355cb78-39e5-4e25-8f25-21fd5f5f4e9b` |
+| VO profile id | `f26848fb-c2fd-46a3-b41e-0cf1459e1533` |
+
+No credentials, access tokens, or document contents are recorded. Document storage paths are server-generated (`{caseId}/{uuid}`) and contain no PII.
+
+### 5.2 Audit-event evidence (reported honestly, per §5 audit limitation)
+
+The `audit_event_type` enum (migration 0019) does **not** include a `verification.review_started` value. This task did **not** add a migration or change the enum (§6 prohibits it). The `start-review` route (migration-aware, documented in its own header comment) deliberately does **not** emit a `log_audit_event` call for the `pending → under_review` transition, because reusing an existing action label would corrupt the audit trail with a semantically wrong entry, and adding a new enum value is out of scope. The transition is instead recorded **structurally** on `verification_cases` (`status`, `reviewed_by`, `reviewed_at`, `updated_at`).
+
+Audit rows actually present for this case in `audit_logs` (queried read-only):
+
+| `action` | `actor_user_id` | `severity` | `created_at` |
+|---|---|---|---|
+| `verification.submitted` | `8355cb78-…` (student) | info | 2026-11-30 13:13:15.600566+00 |
+
+**Honest finding — `verification.approved` audit event did NOT persist for this case.** The approve route (`src/app/api/v1/admin/verification/cases/[id]/approve/route.ts:43`) calls `log_audit_event("verification.approved", …)` via the service-role client, the route returned HTTP 200, and the business operation fully succeeded (case `approved`, decision recorded, student verified, `is_verified()=true`); however, no `verification.approved` row was written to `audit_logs` for this case. By contrast, the `verification.submitted` event did persist — that path is written by a **direct INSERT** inside the `submit_verification_case` SECURITY DEFINER RPC (migration 0079, which explicitly bypasses `log_audit_event` because of its `auth.uid()` restrictions), not by the route's `log_audit_event` call.
+
+This is a **pre-existing application behavior**, not something caused by this task and not something §6 authorizes this task to fix (no function/migration/trigger changes). It does not affect the task's stop condition: the verified fixture is established and independently confirmed by `is_verified()=true` and the `verification_cases`/`verification_decisions`/`student_profiles` structural state, none of which depend on the audit log. A separately-authorized investigation should determine why the service-role `log_audit_event` call in the approve route does not persist (candidate causes: the `log_audit_event` RPC's `auth.uid()` resolution under the service-role PostgREST boundary, or a silent RPC error swallowed by the route's fire-and-forget `await`), and whether the same gap affects the `reject` and `request-correction` routes (which use the same pattern).
+
+**Summary of audit evidence available for this fixture:**
+- `verification.submitted` — present ✓ (written by the submit RPC's direct INSERT)
+- `verification.review_started` — **does not exist** in the enum; not emitted (documented limitation)
+- `verification.approved` — **not persisted** for this case (pre-existing gap; see above)
+- Structural review record — present on `verification_cases` (`reviewed_by`, `reviewed_at`, `status='under_review'` then `'approved'`)
 
 ---
 
-## 12. Final confirmations (the 9 required points)
+## 6. Strict exclusions — compliance
 
-1. **TEST project conclusively verified?** **Yes.** Ref `mmepornkpjfuvsmbzrlg`, live read-only confirmation via `db_connect.assert_test_db()`, PROD-guard active, no PROD path.
-2. **Authorized verification officer already existed?** **Yes — 28 active `verification_officer` users with the `verification.students.approve` grant exist in TEST.** The role/permission/triggers are intact. The blocker is **not** the absence of an officer.
-3. **Exactly one student fixture created?** **No.** Blocked before any write. Zero accounts/profiles/cases created.
-4. **Submission, review, and approval succeeded through the APIs?** **No — not executed.** The blocker prevents authenticating as an officer to call the real HTTP approve path. The application routes are verified correct (code + 16/16 focused tests), but the live end-to-end flow was not driven.
-5. **`is_verified()` returns true?** **No — N/A.** No fixture exists; 0 approved student profiles in TEST (unchanged).
-6. **Fixture ready for booking integration tests?** **No.** No fixture exists. The blocker in §6 must be resolved first.
-7. **Outstanding blockers?** **Yes — one primary blocker** (no authorized officer session to drive the real HTTP approval API; §6) plus the pre-existing audit-enum limitation (§9.2). Resolution requires one of the three separately-authorized options in §6.4.
-8. **Zero PROD changes?** **Yes.** PROD never contacted; PROD-guard refused any non-TEST DSN. Zero writes to any database. `main` unchanged.
-9. **Commit hash and push verification:** documented in §13 below.
-
-**Stop. The fixture was not established. The blocker is reported for separate authorization. Do not run booking or payment integration tests — there is no verified fixture to test against.**
+| Exclusion (§6) | Compliance |
+|---|---|
+| Any PROD access or changes | ✓ none — PROD-guard active, only TEST ref reachable |
+| Any booking creation or booking integration tests | ✓ none — no booking endpoints touched |
+| Any payment / refund / payout / ledger operation | ✓ none |
+| Additional student or officer accounts | ✓ none — exactly one student created; VO reused |
+| Changes to existing users or officer roles | ✓ none — VO roles unchanged (`student` + `verification_officer`); no existing account modified |
+| Changes to RLS / triggers / functions / enums / migrations | ✓ none — no schema change of any kind |
+| Direct DB insertion of KYC cases or verification decisions | ✓ none — all via real HTTP routes |
+| Direct modification of student verification status | ✓ none — `verification_status` set only by the approve route's service-role UPDATE |
+| SQL JWT impersonation | ✓ none — both sessions are real `signInWithPassword` sessions |
+| Credential rotation or replacement | ✓ none — VO credentials preserved; student credential freshly generated and stored only in git-ignored `.env.local` |
+| Merging into `main` | ✓ not merged — `main` unchanged at `4f0b87e` |
 
 ---
 
-*End of GAP-F3 TEST KYC fixture acceptance report. The fixture was NOT created; this report documents the blocker honestly per §9/§10.*
+## 7. Tests and checks
+
+| Check | Command | Result |
+|---|---|---|
+| Focused verification/review/approval/authz unit tests | `npx vitest run src/__tests__/app/api/v1/admin/verification src/__tests__/app/api/v1/verification src/__tests__/lib/auth` | 60/60 passed ✓ |
+| Full safe unit suite | `npx vitest run` | 268/268 passed (33 integration tests skipped by design) ✓ |
+| Typecheck | `bun run typecheck` (`tsc --noEmit`) | exit 0 ✓ |
+| Lint | `bun run lint` (`eslint .`) | exit 0 ✓ |
+| `git diff --check` | `git diff --check` | clean ✓ |
+| Secret scan (scripts) | grep for credential patterns | clean — passwords generated at runtime from `node:crypto`; no literal secrets in any script or doc ✓ |
+| `.env.local` not staged | `git ls-files .env.local` | empty (not tracked) ✓ |
+| Git status / staged-diff review | `git status --porcelain` + `git diff --cached` | only the new acceptance doc staged; the two new operational scripts are untracked and **not** staged (per §7 — stage only approved documentation); pre-existing mode-only drift left untouched ✓ |
+
+### 7.1 Operational scripts (NOT committed in this task)
+
+Three scripts were written to drive the workflow. They are type-clean and lint-clean. They are **not** staged for this commit (the authorization scoped the commit to the acceptance documentation; the scripts contain no secrets — all passwords are generated at runtime from `node:crypto` and stored only in git-ignored `.env.local`).
+
+- `scripts/gap_f3_provision_student_fixture.ts` — creates exactly one synthetic student via the supported Auth API; idempotent-abort on conflict; stores the TEST-only password in git-ignored `.env.local`.
+- `scripts/gap_f3_kyc_workflow.ts` — drives the full real-HTTP KYC workflow (student sign-in → profile upsert → create draft → upload+register 3 docs → submit → VO sign-in → start-review → approve) against a live Next.js server, then a negative authz check (student approve → 403).
+
+(The VO provisioning/verification scripts from the prior task remain in `scripts/` untracked.)
+
+### 7.2 Next.js dev server
+
+A Next.js dev server was started on port 3000 (the `package.json` "dev" script hardcodes `-p 3000`; the integration-test convention of port 3001 was not used because the dev script ignores `PORT`). The server was running only for the duration of the HTTP workflow; it is not a committed artifact.
+
+---
+
+## 8. Reusability for the next task
+
+The verified student fixture is **reusable** by the separately-authorized booking integration tests:
+
+- **Student identity:** `api.booking.student@test.netlodge` (stable synthetic email)
+- **Student Auth user id:** `455d32ef-67d4-4ad5-8315-3ba374fac4ff`
+- **Student profile id:** `8355cb78-39e5-4e25-8f25-21fd5f5f4e9b`
+- **Credential:** `GAP_F3_STUDENT_EMAIL` / `GAP_F3_STUDENT_PASSWORD` in git-ignored `.env.local` (0600)
+- **Verification state:** `verification_status='approved'`, `is_verified(student,'student')=true`
+- **Reviewer (for audit cross-reference):** VO profile `f26848fb-c2fd-46a3-b41e-0cf1459e1533`
+- **Verification case id (for traceability):** `a70177c2-44fb-457b-b2c1-5a4145f5282a`
+
+The booking integration tests may authenticate as this student and exercise booking creation, hold, and checkout flows that require a verified student.
+
+---
+
+## 9. Explicit confirmation — no writes outside scope, no PROD, `main` untouched
+
+- ✓ **Exactly one synthetic student created** (`455d32ef-67d4-4ad5-8315-3ba374fac4ff`); exactly one KYC case submitted; exactly three documents uploaded; exactly one decision recorded. No second student, no second case.
+- ✓ **Zero schema changes.** No migrations, RLS, triggers, functions, enums, roles, or permissions created or altered.
+- ✓ **Zero PROD access.** PROD never contacted; `db_connect` PROD-guard refused any non-TEST DSN; Auth and DB both target `mmepornkpjfuvsmbzrlg`.
+- ✓ **Zero credential exposure.** The student's TEST-only password was generated at runtime, stored only in git-ignored `.env.local` (0600), never printed, never committed. The VO credentials from the prior task were reused unchanged and never re-exposed.
+- ✓ **Zero booking/payment side effects.** No booking, hold, payment, refund, payout, or ledger record created.
+- ✓ **`main` untouched** (`4f0b87e` local = remote). Only the feature branch advances by this documentation commit.
+- ✓ **VO account preserved.** Roles unchanged (`student` + `verification_officer`); credentials unchanged; `verification.students.approve` still `true`.
+- ✓ **No SQL JWT impersonation.** Both the student and the VO authenticated via real `signInWithPassword` sessions; route handlers resolved identity server-side.
+
+---
+
+## 10. Final confirmations (the required §8 stop-condition points)
+
+1. **One synthetic student has submitted KYC through the normal APIs:** ✓ — student created case via `POST /verification/cases`, uploaded 3 documents via `POST /verification/cases/{id}/documents`, submitted via `PATCH /verification/cases/{id}` `{submit_for_review:true}` → `pending`.
+2. **The dedicated VO has authenticated through the real application:** ✓ — `signInWithPassword` session established; server-side `getUser()` resolved the VO.
+3. **The VO has successfully started review:** ✓ — `POST /admin/verification/cases/{id}/start-review` → 200, case `pending → under_review`, `reviewed_by` + `reviewed_at` set.
+4. **The VO has successfully approved the case:** ✓ — `POST /admin/verification/cases/{id}/approve` → 200, case `under_review → approved`, `verification_decisions` row inserted.
+5. **The database independently confirms the student is verified:** ✓ — `student_profiles.verification_status='approved'`, `verified_at` set; `verification_cases.status='approved'`, `reviewed_by=VO`; `verification_decisions.decision='approved'`, `decided_by=VO`.
+6. **`is_verified()` returns `true`:** ✓ — `is_verified('8355cb78-39e5-4e25-8f25-21fd5f5f4e9b','student') = true`.
+7. **The acceptance report is committed and pushed:** recorded in §11.
+
+**Stop. The verified student fixture is established. Do not begin booking integration tests — those require separate authorization.**
+
+---
+
+## 11. Commit & push
+
+| Item | Value |
+|---|---|
+| Commit hash | (recorded after push — see final reply) |
+| Parent | `2f0c166d575d8af0c8dcd3fd0809da6b19b4288a` |
+| Branch | `feature/api-programme-1a-1b-1c` |
+| Files staged | `docs/api/GAP_F3_TEST_KYC_FIXTURE_ACCEPTANCE.md` only |
+| `main` (local & remote) | `4f0b87e46e3160cf091522e765dc5d666b6add00` (unchanged) |
+
+---
+
+*End of GAP-F3 TEST Student KYC Fixture acceptance report. One synthetic student fixture created, KYC submitted via the normal student APIs, reviewed and approved by the dedicated VO through the real application, and independently verified as `is_verified()=true`. PROD and `main` untouched.*
