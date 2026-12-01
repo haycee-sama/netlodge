@@ -1,0 +1,159 @@
+# API-3 Scope and Implementation Plan
+
+**Status:** PLANNING ONLY — not approved for implementation. This plan documents the authoritative scope found in the repository and the approvals required before any API-3 implementation may begin. **No API-3 implementation is started in this batch.**
+**Author:** API programme agent (FC-3/FC-4 remediation turn, post-`dfebaba`)
+**Feature branch:** `feature/api-programme-1a-1b-1c`
+
+---
+
+## 1. API-3 objective and source of authority
+
+### 1.1 The only formal definition in the repository
+
+API-3 has exactly **one** formal definition in the repository: `docs/api/API_IMPLEMENTATION_ROADMAP.md` §"Phase API-3: Observability + middleware (1-2 weeks)". Its stated objective is:
+
+> **Improve observability and add edge-level defense-in-depth.**
+
+This is corroborated by:
+- `docs/api/API_ARCHITECTURE_PROPOSAL.md` §15 item 3: *"API-3: Add Next.js middleware for edge-level session refresh + auth redirect. Clean up `security-drift` dead code. Standardize pagination params."*
+- `docs/api/API_PHASE_0_TEST_BASELINE.md` §6 coverage target: *"API-3 (end) | 70% (134 routes) | 100% | 10 flows |"*.
+
+### 1.2 Source documents
+
+| Document | Role for API-3 |
+|---|---|
+| `docs/api/API_IMPLEMENTATION_ROADMAP.md` | Sole formal API-3 definition (goals, tasks, exit criteria, timeline, gates). Header: *"Status: Proposed sequence — pending Chief Engineer approval."* |
+| `docs/api/API_ARCHITECTURE_PROPOSAL.md` §15/§16 | Migration-strategy restatement + Chief-Engineer decision asks (decision #4 is API-3-specific). |
+| `docs/api/API_PHASE_0_TEST_BASELINE.md` §6 | Coverage target for API-3 end (70% routes). |
+| `docs/api/API_FINAL_ACCEPTANCE_REPORT.md` §11 | "Recommended next programme phase" — a prioritized list that is **NOT labeled API-3** but is the de-facto next-work queue the executed programme points to. |
+| `docs/api/API_PROGRAMME_STATUS.md` | Programme status; states "API-3 is not started" with no re-definition. |
+
+### 1.3 Critical caveat — the proposal is unapproved and the programme has diverged
+
+Two facts make API-3's scope **not unambiguously authorized**:
+
+1. **The roadmap is an unapproved proposal.** `API_IMPLEMENTATION_ROADMAP.md` is dated 2026-11-26 (API-0) and explicitly states *"Status: Proposed sequence — pending Chief Engineer approval"* and *"No phase proceeds without Chief Engineer approval at the preceding gate."*
+
+2. **The executed programme has diverged from the roadmap.** The roadmap's proposed API-2 was "validation + standardization + idempotency + audit logging extension + domain service functions + full pagination standardization". The actually-executed API-2 was narrower: validation/consistency/error-handling (Batches 1–6 + FC-1…FC-4). The 10 most recent docs (all API-2 batch + FC reports and `API_PROGRAMME_STATUS.md`) say only *"API-3 is not started"* with **no re-definition** of API-3's scope. The roadmap's API-3 definition is therefore a **historical proposal**, not a confirmed active plan.
+
+---
+
+## 2. Scope (per the roadmap proposal) and non-goals
+
+### 2.1 In-scope deliverables (from the roadmap, pending approval)
+
+| # | Deliverable | GAP | Description |
+|---|---|---|---|
+| 1 | Structured logging | GAP-4 | Add pino logger. Log request start/end with `correlationId`, `profileId`, `route`, `method`, `status`, `duration`. Log authz denials (401/403/404) with `permissionCode`. |
+| 2 | Next.js middleware | GAP-5 | Add `src/middleware.ts` for session refresh (Supabase SSR pattern). Edge-level auth redirect for `/(app)/` pages. Return 401 for unauthenticated `/api/v1/` requests (except public routes) — defense-in-depth, not a replacement for per-route checks. |
+| 3 | Defense-in-depth for RLS-only routes | GAP-1 | Add explicit `requirePermission` or `requireAccountActive` to the 38 RLS-only routes. |
+| 4 | Account-active check for `requireAuth`-only routes | GAP-2 | Audit the 6 routes; add `requireAccountActive()` unless intentionally accessible to suspended users. |
+| 5 | `security-drift` dead-code cleanup | GAP-7 | Remove the commented-out `information_schema` PostgREST query. Replace with a SECURITY DEFINER RPC that returns drift data, or simplify the route to the working checks. |
+
+### 2.2 Exit criteria (from the roadmap)
+
+- Structured logging on all routes.
+- Next.js middleware active.
+- 0 RLS-only routes without app-layer check.
+- `security-drift` cron cleaned up.
+- 70% route test coverage.
+
+### 2.3 Non-goals (what API-3 is NOT)
+
+- API-3 is **not** production go-live / production-readiness certification (separate authorization, repeatedly stated as NOT declared).
+- API-3 is **not** the API-1 deferred items: `account_deletion_requests` schema migration, `verification.review_started` enum migration, `database.types.ts` regeneration, API-1B `apiHandler` expansion to ~177 routes, operator go-live. These remain separate authorizations.
+- API-3 is **not** the out-of-scope route-confirmations (domains 4/8/10/12/15: availability, refund-request creation, payout-request creation, landlord/agent notifications) — these require product-owner confirmation per roadmap §"Out-of-scope".
+- API-3 is **not** OpenAPI/docs (that is API-4 per the roadmap).
+- No migrations, schema/RLS/role/grant changes, PROD access, or financial side effects — consistent with the programme's standing boundaries.
+
+---
+
+## 3. Existing code and routes to be reused
+
+Per Part B §8 preflight (reuse existing helpers, preserve RLS as the authoritative security boundary, narrow service-role, preserve response contracts):
+
+- **Auth/permission:** `@/lib/auth/authorization` (`requirePermission`, `requireAccountActive`, `requireAuth`, `requirePermissionAnyOf`, `requirePropertyManagement`, `AuthError`) — reused for GAP-1/GAP-2 defense-in-depth additions.
+- **Response/rate-limit/logging:** `@/lib/api/response` (`withErrorHandling`, `ok`, `fail`, correlation-id), `@/lib/api/rate-limit` (`enforceRateLimit`). Structured logging (GAP-4) would extend the existing `withErrorHandling`/correlation-id infrastructure, not replace it.
+- **Supabase:** `@/lib/supabase/typed-server` (`createTypedClient`), `@/lib/api/service-client` (`serviceClient`, `serviceClientUntyped`). RLS remains authoritative; middleware (GAP-5) is defense-in-depth only.
+- **Validation:** `@/lib/api/validation` (`uuidSchema`, `paginationQuerySchema`, `koboAmount`, etc.) — already standardized in API-2 Batch 6.
+- **Middleware:** No `src/middleware.ts` exists today (to be confirmed at implementation time); the Supabase SSR session-refresh pattern is the intended basis.
+- **Test conventions:** Vitest + the existing `vi.mock` Supabase-mocking pattern (`wireFrom`/`makeChain`/`assertNoDbLeak`) used throughout API-2/FC tests; HTTP integration suites under `scripts/tests/`.
+
+No new frameworks are proposed. Pino (GAP-4) would be a new dependency and is itself subject to Chief-Engineer decision #3 ("Approve structured logging via pino").
+
+---
+
+## 4. Dependencies and risks
+
+### 4.1 Dependencies
+- **Gate 2 approval** (roadmap): "Review validation coverage + standardization. Approve before API-3." — API-2 is complete (Batches 1–6 + FC-1…FC-4 all resolved), but **no document records Gate 2 as passed**. This is a hard prerequisite.
+- **Chief-Engineer decision #4** (`API_ARCHITECTURE_PROPOSAL.md` §16): "Approve the Next.js middleware addition (API-3)." — outstanding.
+- **Chief-Engineer decision #3**: "Approve structured logging via pino." — outstanding (GAP-4 depends on it).
+- **GAP-1/GAP-2 route inventories**: the "38 RLS-only routes" and "6 `requireAuth`-only routes" counts come from the API-0 audit (`API_AUTHORIZATION_GAP_ANALYSIS.md`); they must be re-verified against the current route tree before implementation, since API-1C/API-2 added/changed routes.
+- **`security-drift` cleanup (GAP-7)**: the "replace with a SECURITY DEFINER RPC" option is a **database change** — forbidden by the programme's no-migration boundary. The "simplify the route to the working checks" option is code-only and is the only authorized path without separate DB authorization.
+
+### 4.2 Risks
+- **Scope drift / divergence**: the executed programme already diverged from the roadmap once. Beginning API-3 without re-confirming scope risks building against a stale proposal.
+- **Middleware regressions**: Next.js middleware runs at the edge for every request; a bug affects all routes. Must be defense-in-depth only (per-route checks remain authoritative) and tested with the existing HTTP integration suites.
+- **Coverage target**: 70% route coverage (134 routes) is a material test-writing effort and may itself warrant sub-batching.
+- **GAP-1 false sense of security**: adding `requirePermission` to RLS-only routes must not weaken RLS or imply RLS is optional.
+
+---
+
+## 5. Proposed implementation batches (CONDITIONAL on approval)
+
+These batches are **proposed only**. None may begin until the decisions in §7 are granted. Each batch is sized to be small, reviewable, independently testable, and reversible.
+
+| Batch | Deliverable | Scope | Tests | Acceptance |
+|---|---|---|---|---|
+| API-3 Batch 1 | Structured logging (GAP-4) — pino logger + request start/end + authz-denial logging, wired through existing `withErrorHandling`/correlation-id | All routes (incremental rollout, high-traffic first) | Unit: log-shape assertions (correlationId/profileId/route/method/status/duration; denial permissionCode). HTTP: log-emission on sampled routes. No behavior change to responses. | Decision #3 approved; pino added; logging on pilot routes; no response-contract change. |
+| API-3 Batch 2 | Next.js middleware (GAP-5) — `src/middleware.ts` session refresh + edge auth redirect + 401 for unauthenticated non-public `/api/v1/` (defense-in-depth) | Cross-cutting | Unit + HTTP: unauthenticated → 401 (non-public); public routes unaffected; app-page redirect; per-route checks still authoritative. | Decision #4 approved; middleware active; no regression in existing HTTP suites. |
+| API-3 Batch 3 | Defense-in-depth GAP-1 (38 RLS-only routes) + GAP-2 (6 `requireAuth`-only routes) — re-verify inventories, add explicit app-layer checks | ~44 routes | Per-route: authz denial → 403; legitimate access unchanged; RLS still authoritative. | 0 RLS-only routes without app-layer check; inventories re-verified. |
+| API-3 Batch 4 | `security-drift` cleanup (GAP-7) — code-only simplification (NOT the SECURITY DEFINER RPC option, which is a DB change) | 1 route + cron | Unit: route returns working checks only; no `information_schema` query; no dead code. | `security-drift` cron cleaned up (code-only). |
+| API-3 Batch 5 | Coverage push to 70% routes | Test-only | New unit/HTTP tests | 70% route coverage met (per `API_PHASE_0_TEST_BASELINE.md` §6). |
+
+Batches are sequential and each is committed/pushed to `feature/api-programme-1a-1b-1c` only after its verification gates pass. No merge to `main`, no deploy.
+
+---
+
+## 6. Tests and verification strategy
+
+- **Unit (Vitest):** extend the existing `src/__tests__/api/` pattern. Per-batch focused tests + full safe suite regression.
+- **HTTP integration:** reuse `scripts/tests/run-*.sh` (student/landlord/agent/admin/public). Middleware batch must show no regression across all safe suites.
+- **Typecheck / ESLint / `git diff --check` / staged secret scan:** mandatory per batch.
+- **No live financial/provider side-effect suites** without separate authorization (standing rule).
+- **No migrations / schema / RLS / role-grant / PROD access / DB writes** (standing rule).
+
+---
+
+## 7. Decisions and approvals required (BLOCKING)
+
+The following are **not granted** by anything in the repository and must be provided before any API-3 implementation begins. Per Part B §9, this plan stops here and does not implement.
+
+1. **Gate 2 approval (Chief Engineer):** "Review validation coverage + standardization. Approve before API-3." — API-2 is complete, but Gate 2 passage is not recorded anywhere. **Required before Batch 1.**
+2. **Decision #4 (Chief Engineer, `API_ARCHITECTURE_PROPOSAL.md` §16):** "Approve the Next.js middleware addition (API-3)." — **Required before Batch 2.**
+3. **Decision #3 (Chief Engineer):** "Approve structured logging via pino." — **Required before Batch 1** (pino is a new dependency).
+4. **Scope re-confirmation:** given the executed programme diverged from the roadmap, confirm whether the roadmap's API-3 (observability + middleware + defense-in-depth) is still the intended API-3, or whether the de-facto next-work queue in `API_FINAL_ACCEPTANCE_REPORT.md` §11 (account-deletion migration, API-1B expansion, live integration, `database.types.ts` regen, P2-2/P2-3 hardening) is the intended next phase instead. **Required before any batch.**
+5. **GAP-7 approach choice:** confirm the code-only "simplify the route" option is authorized (the SECURITY DEFINER RPC option is a DB change and is not authorized under the no-migration boundary). **Required before Batch 4.**
+
+---
+
+## 8. Acceptance criteria for the plan itself
+
+This plan is accepted as a planning artifact when:
+- It is committed and pushed to `feature/api-programme-1a-1b-1c`.
+- It accurately reflects the repository's authoritative API-3 definition and approval state.
+- It does NOT begin any implementation.
+
+API-3 implementation acceptance criteria (per-batch) are defined in §5 and apply only after §7 decisions are granted.
+
+---
+
+## 9. Authorization state summary
+
+- **API-2:** COMPLETE (Batches 1–6 + FC-1, FC-2, FC-3, FC-4 all resolved; commit `dfebaba`).
+- **API-3:** NOT STARTED. Formally defined only as an unapproved roadmap proposal; Gate 2 + decisions #3/#4 + scope re-confirmation required.
+- **Production readiness:** NOT declared (separate authorization).
+- **API-1 deferred items:** unchanged, separate authorizations.
+
+*End of API-3 scope and implementation plan. No implementation started.*
