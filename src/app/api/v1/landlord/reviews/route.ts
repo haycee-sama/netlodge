@@ -1,6 +1,6 @@
 /** GET /api/v1/landlord/reviews — list reviews for properties owned by this landlord. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -37,7 +37,10 @@ export function GET(request: Request) {
       query = query.eq("status", statusFilter as "published" | "hidden" | "removed");
     }
     const { data, error } = await query;
-    if (error) return ok([]);
+    if (error) {
+      console.error("[landlord/reviews] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
     // Phase 10: filter to only reviews on properties the landlord actually
     // owns. RLS allows landlords to see published reviews on other
     // landlords' properties too (they are public); for the landlord's own

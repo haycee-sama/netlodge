@@ -13,7 +13,7 @@
  * referrer_user_id = self_profile_id() (via the financial ledger RLS).
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -42,7 +42,10 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(limit);
 
-    if (error) return ok([], { pagination: { page: 1, perPage: limit, total: 0 } });
+    if (error) {
+      console.error("[agent/commissions] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
 
     // Summarize commission stats
     const items = data ?? [];

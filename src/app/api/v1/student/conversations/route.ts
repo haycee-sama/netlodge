@@ -23,7 +23,10 @@ export function GET() {
       .from("conversations").select(`id, type, subject, property_id, created_at, updated_at,
         properties!inner(id, name, slug)`).eq("student_id", profileId)
       .order("updated_at", { ascending: false }).limit(50);
-    if (error) return ok([]);
+    if (error) {
+      console.error("[student/conversations] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
 
     if (!convs || convs.length === 0) return ok([]);
 

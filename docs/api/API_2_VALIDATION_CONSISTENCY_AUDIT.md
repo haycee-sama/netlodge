@@ -144,6 +144,7 @@ Webhooks (Paystack), cron workers, notification dispatch, public discovery route
 | 5 | 4 (response shape) | L-6 wildcard selects, response-shape review | Response consistency | Possibly (column enumeration) — needs compat check |
 | 6 | 5 (medium/low) | L-1–L-5, L-8, L-9 — pagination helper adoption, uuid path validation, koboAmount reuse, auth-gate alignment | Consistency | Minor (param naming — needs compat check) |
 | **FC-1 (follow-up)** | 3 (error handling) | Final consistency remediation — 8 remaining unchecked / silent-swallow query paths surfaced by the final acceptance audit: (a) `admin/finance/transactions` **search branch** — 2 unchecked `payment_attempts` + `bookings` queries (lines ~40, ~48) silently returned `{payments:[], bookings:[]}` 200 on DB error; (b) 6 admin list routes returning `ok([], {total:0})` 200 on DB error — `admin/review-reports`, `admin/reviews/queue`, `admin/properties`, `admin/finance/refunds`, `admin/finance/commissions`, `admin/bookings`. Same defect class as the Batch 6 carryovers, outside the documented Batch 6 carryover scope. | Error handling | No (DB error → 500 `internal_error`, stable message; legitimate empty result → 200 unchanged; authz/filters/pagination/sort/response-shape unchanged) |
+| **FC-2 (follow-up)** | 3 (error handling) | Final silent-error pass — 13 additional `if (error) return ok(...)` silent-swallow query paths surfaced by the FC-1 wider scan (admin-scoped audit had missed student/landlord/agent routes): `student/refunds`, `student/reviews/eligible`, `student/conversations/[id]/messages`, `student/conversations`, `student/support/tickets`, `landlord/agents`, `landlord/reviews`, `landlord/finance/overview` (RPC → zero balances), `landlord/finance/ledger`, `landlord/support/tickets`, `agent/payouts`, `agent/support/tickets`, `agent/commissions`. Same defect class. | Error handling | No (DB error → 500 `internal_error`, stable message; legitimate empty result → 200 unchanged; authz/filters/pagination/sort/response-shape unchanged) |
 
 **Batch 1 selection rationale:** The H-leak cluster is the single largest group of HIGH findings, directly enforces the documented "never leak internal details" contract, is cohesive (one defect class, one fix pattern), is the safest possible change (only error `message` text changes — clients branch on `code`, not `message`), and is independently testable (mock the client to return an error with a known internal string; assert the response does not contain it). It is the natural foundation before adding validation (Batch 2) whose new error paths must themselves be leak-free.
 
@@ -164,4 +165,39 @@ Identified by the API-2 final acceptance audit (independent read-only review at 
 
 ---
 
-*End of API-2 audit. Batches 1–6 implemented and accepted; follow-up remediation FC-1 resolved. See `docs/api/API_2_BATCH_1_REPORT.md` through `API_2_BATCH_6_REPORT.md` for the implementation reports.*
+## Follow-up remediation — FC-2 (final silent-error pass)
+
+Identified by the FC-1 wider scan (the FC-1 acceptance audit was admin-scoped; a follow-up sweep of all v1 routes surfaced 13 additional `if (error) return ok(...)` silent-swallow sites in student/landlord/agent routes). All 13 reported sites were inspected individually; **all 13 were confirmed genuine defects** (0 false positives). None were intentionally-optional queries — each is a primary list/overview query whose failure previously produced a misleading HTTP 200 (empty list, or zero balances / zero summaries for the finance routes).
+
+| # | Route | Site | Old behavior on DB error |
+|---|---|---|---|
+| 1 | `student/refunds` | L42 | `ok([])` |
+| 2 | `student/reviews/eligible` | L23 | `ok([])` |
+| 3 | `student/conversations/[id]/messages` | L26 | `ok([])` |
+| 4 | `student/conversations` | L26 | `ok([])` |
+| 5 | `student/support/tickets` | L23 | `ok([])` |
+| 6 | `landlord/agents` | L37 | `ok([])` |
+| 7 | `landlord/reviews` | L40 | `ok([])` |
+| 8 | `landlord/finance/overview` | L20 | `ok({all-zero balances})` |
+| 9 | `landlord/finance/ledger` | L22 | `ok([], {total:0})` |
+| 10 | `landlord/support/tickets` | L23 | `ok([])` |
+| 11 | `agent/payouts` | L45 | `ok([], {total:0, summary:all-zero})` |
+| 12 | `agent/support/tickets` | L23 | `ok([])` |
+| 13 | `agent/commissions` | L45 | `ok([], {total:0, summary:all-zero})` |
+
+**Resolution:** each path now logs the underlying error server-side (route-prefixed `console.error` with `code`/`message`) and returns `fail("internal_error", "Lookup failed")` (500, stable client-safe message — no raw DB/PostgREST text leaked). Legitimate empty results still return 200 with the existing shape (list, pagination, or zero summary as appropriate). Authorization, ownership checks, filters, pagination, and sorting are unchanged. No business-rule, DB, migration, RLS, or grant changes. Full route-by-route detail in `API_FINAL_SILENT_ERROR_REMEDIATION_REPORT.md`.
+
+**Verification:** 39 new focused unit tests (`src/__tests__/api/api_final_silent_error_remediation.test.ts`) — 3 per route (DB error → 500 `internal_error` + no DB-message leak + server-side log asserted; legitimate empty → 200; auth denial → 403). Full safe Vitest suite, typecheck, lint, `git diff --check`, and staged secret scan all clean (see remediation commit). **FC-2 RESOLVED.**
+
+**New findings discovered during this pass (NOT fixed — out of scope, require separate authorization):** while inspecting the 13 routes, additional silent-failure sites of adjacent classes were found in some of the same files and are registered here for a future pass:
+
+- **FC-3 (unchecked destructure, sibling queries):** `student/conversations` (read-state, last-message, all-messages queries — data-only destructures, no `error` check; failure → partial/misleading 200), `student/reviews/eligible` (the `reviews` lookup — data-only destructure), `landlord/agents` (the `property_ownerships` ownership lookup — data-only destructure; failure → false "no agents"), `landlord/reviews` (the `property_ownerships` ownership filter — data-only destructure; failure → all reviews filtered out → false empty list).
+- **FC-4 (validation-as-success):** `landlord/finance/ledger` L16 returns `ok([], {total:0})` with HTTP 200 on query-param validation failure instead of 400 `validation_failed`.
+
+These are documented as new findings and left unfixed per the batch's stop-and-document rule for defects beyond the 13 reported. They do not block FC-2.
+
+**Acceptance note:** API-2 completion remains distinct from production readiness — production readiness is NOT declared. API-1 deferred items remain separate authorizations and are unchanged.
+
+---
+
+*End of API-2 audit. Batches 1–6 implemented and accepted; follow-up remediations FC-1 and FC-2 resolved; FC-3/FC-4 registered as new findings. See `docs/api/API_2_BATCH_1_REPORT.md` through `API_2_BATCH_6_REPORT.md`, `API_FINAL_SILENT_ERROR_REMEDIATION_REPORT.md`, and this file's FC-1/FC-2 sections.*

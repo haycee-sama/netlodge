@@ -12,7 +12,7 @@
  * (request_user_id = self_profile_id()).
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -42,7 +42,10 @@ export async function GET(request: Request) {
     if (status) query = query.eq("status", status as any);
 
     const { data, count, error } = await query;
-    if (error) return ok([], { pagination: { page: 1, perPage: limit, total: 0 } });
+    if (error) {
+      console.error("[agent/payouts] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
 
     const items = data ?? [];
     const totalRequested = items.reduce((sum: number, p: any) => sum + (p.amount_kobo ?? 0), 0);

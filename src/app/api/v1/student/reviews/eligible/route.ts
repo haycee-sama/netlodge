@@ -1,6 +1,6 @@
 /** GET /api/v1/student/reviews/eligible — bookings the student may review (completed/checked_out without a review). */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -20,7 +20,10 @@ export function GET() {
       .in("status", ["completed", "checked_out"])
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) return ok([]);
+    if (error) {
+      console.error("[student/reviews/eligible] bookings query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
     // Filter out bookings that already have a review.
     const bookings = data ?? [];
     if (bookings.length === 0) return ok([]);

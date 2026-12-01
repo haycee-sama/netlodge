@@ -1,6 +1,6 @@
 /** GET /api/v1/landlord/finance/ledger — landlord's ledger entries (RLS-gated). */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
@@ -19,7 +19,10 @@ export function GET(request: Request) {
     const { data, error, count } = await supabase
       .from("financial_ledger_entries").select("*", { count: "exact" })
       .order("created_at", { ascending: false }).range(from, from + p.data.per_page - 1);
-    if (error) return ok([], { pagination: { page: p.data.page, perPage: p.data.per_page, total: 0 } });
+    if (error) {
+      console.error("[landlord/finance/ledger] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok(data ?? [], { pagination: { page: p.data.page, perPage: p.data.per_page, total: count ?? 0 } });
   });
 }

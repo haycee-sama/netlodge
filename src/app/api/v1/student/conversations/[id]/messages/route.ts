@@ -23,7 +23,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         message_attachments (id, storage_path, file_name, content_type, file_size )
       `)
       .eq("conversation_id", parsed.data).order("created_at", { ascending: true }).limit(100);
-    if (error) return ok([]);
+    if (error) {
+      console.error("[student/messages] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok(data ?? []);
   });
 }

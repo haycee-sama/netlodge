@@ -20,7 +20,10 @@ export function GET(request: Request) {
       .eq("requester_id", profileId)
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) return ok([]);
+    if (error) {
+      console.error("[agent/support/tickets] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok(data ?? []);
   });
 }

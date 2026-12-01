@@ -34,7 +34,10 @@ export function GET() {
         agent_profile:profiles!property_agent_assignments_agent_user_id_fkey(first_name, last_name, email)`)
       .in("property_id", propIds)
       .order("created_at", { ascending: false });
-    if (error) return ok([]);
+    if (error) {
+      console.error("[landlord/agents] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok(data ?? []);
   });
 }
