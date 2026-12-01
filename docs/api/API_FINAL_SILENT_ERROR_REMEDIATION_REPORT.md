@@ -13,7 +13,7 @@
 - **Confirmed defects:** 13 / 13.
 - **False positives / intentional behavior:** 0.
 - **Fixed in this commit:** 13.
-- **New findings discovered (registered, NOT fixed — out of scope):** FC-3 (4 routes, unchecked sibling destructures) + FC-4 (1 route, validation-as-success). See §5.
+- **New findings discovered (registered here, NOT fixed in this commit — out of scope):** FC-3 (4 routes, unchecked sibling destructures) + FC-4 (1 route, validation-as-success). See §5. **Both were resolved in the subsequent FC-3/FC-4 remediation commit** (`API_FC3_FC4_REMEDIATION_REPORT.md`).
 
 Every reported site genuinely swallowed a genuine DB/query failure into a 200. None were intentionally-optional queries — each is a primary list/overview query for the authenticated user, where a failure must surface as an error rather than a misleading "empty" or "zero balances" response.
 
@@ -75,26 +75,30 @@ Live payment/payout/refund/reconciliation/provider side-effect suites were **not
 
 ---
 
-## 5. Remaining silent-error findings (new, registered — NOT fixed)
+## 5. Remaining silent-error findings (registered in this commit; RESOLVED in the subsequent FC-3/FC-4 commit)
 
-The directive's stop-and-document rule applies to defects discovered beyond the 13 reported. Two adjacent defect classes were found during inspection and are registered for a future authorized pass:
+The directive's stop-and-document rule applied to defects discovered beyond the 13 reported. Two adjacent defect classes were found during inspection and registered for a separate authorized pass. **Both were resolved in the immediately following FC-3/FC-4 remediation commit** — see `API_FC3_FC4_REMEDIATION_REPORT.md`. The text below is the original FC-2-time record, retained for traceability.
 
-### FC-3 — unchecked data-only destructures (sibling queries)
-In four of the 13 routes, a secondary query destructures only `data` (no `error` check). A failure there produces a partial/misleading 200 rather than an error:
-- **`student/conversations`** — `conversation_read_state` (L33), `messages` last-message (L41), `messages` all-messages (L55): a failure yields conversations with wrong/missing unread counts and last message.
-- **`student/reviews/eligible`** — `reviews` lookup (L28): a failure yields an incomplete `eligible` list (already-reviewed bookings shown as eligible).
-- **`landlord/agents`** — `property_ownerships` lookup (L18): a failure yields empty `propIds` → false "no agents" 200.
-- **`landlord/reviews`** — `property_ownerships` ownership filter (L49): a failure yields empty `ownedPropertyIds` → all reviews filtered out → false empty list 200.
+### FC-3 — unchecked data-only destructures (sibling queries)  [RESOLVED in FC-3/FC-4 commit]
+In four of the 13 routes, a secondary query destructures only `data` (no `error` check). A failure there produced a partial/misleading 200 rather than an error:
+- **`student/conversations`** — `conversation_read_state`, `messages` last-message, `messages` all-messages: a failure yielded conversations with wrong/missing unread counts and last message.
+- **`student/reviews/eligible`** — `reviews` lookup: a failure yielded an incomplete `eligible` list (already-reviewed bookings shown as eligible).
+- **`landlord/agents`** — `property_ownerships` lookup: a failure yielded empty `propIds` → false "no agents" 200.
+- **`landlord/reviews`** — `property_ownerships` ownership filter: a failure yielded empty `ownedPropertyIds` → all reviews filtered out → false empty list 200.
 
-### FC-4 — validation-as-success
-- **`landlord/finance/ledger`** L16: a query-param validation failure returns `ok([], {total:0})` with HTTP 200 instead of `400 validation_failed`. (Different defect class from silent-swallow; pre-existing.)
+**Resolution (FC-3/FC-4 commit):** each supporting query now destructures and inspects `error`; on genuine failure it logs server-side and returns `fail("internal_error", "Lookup failed")` (500, stable message). Legitimate empty results, authz, ownership, and filters unchanged.
 
-These are documented in `API_2_VALIDATION_CONSISTENCY_AUDIT.md` (FC-3/FC-4 register rows + notes) and `API_PROGRAMME_STATUS.md`. They are **not** fixed in this commit.
+### FC-4 — validation-as-success  [RESOLVED in FC-3/FC-4 commit]
+- **`landlord/finance/ledger`** L16: a query-param validation failure returned `ok([], {total:0})` with HTTP 200 instead of `400 validation_failed`. (Different defect class from silent-swallow; pre-existing.)
+
+**Resolution (FC-3/FC-4 commit):** validation failure now returns `fail("validation_failed", "Validation failed", { details })` (400), matching the project convention. Valid input → 200 unchanged; ledger rules/money units/DB behavior unchanged.
+
+These are documented in `API_2_VALIDATION_CONSISTENCY_AUDIT.md` (FC-3/FC-4 register rows + dedicated section) and `API_PROGRAMME_STATUS.md`. They were **not** fixed in the FC-2 commit (per scope discipline) and are **resolved in the FC-3/FC-4 commit**.
 
 ---
 
 ## 6. Acceptance note
 
-This pass closes the 13 FC-2 paths. API-2 completion remains distinct from production readiness — **production readiness is NOT declared**. API-1 deferred items (verification `review_started` audit event, `account_deletion_requests` schema gap, `database.types.ts` regeneration, API-1B handler expansion, outstanding live integration coverage, operator go-live approval) remain separate authorizations and are unchanged. API-3 is not started.
+This pass closes the 13 FC-2 paths. The FC-3/FC-4 paths it registered are closed in the immediately following commit. API-2 completion remains distinct from production readiness — **production readiness is NOT declared**. API-1 deferred items (verification `review_started` audit event, `account_deletion_requests` schema gap, `database.types.ts` regeneration, API-1B handler expansion, outstanding live integration coverage, operator go-live approval) remain separate authorizations and are unchanged. API-3 is not started.
 
 *End of FC-2 report.*

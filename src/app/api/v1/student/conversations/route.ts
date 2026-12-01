@@ -33,19 +33,27 @@ export function GET() {
     const convIds = convs.map(c => c.id);
 
     // Fetch read state for this user
-    const { data: readStates } = await supabase
+    const { data: readStates, error: readErr } = await supabase
       .from("conversation_read_state")
       .select("conversation_id, last_read_at")
       .eq("user_id", profileId)
       .in("conversation_id", convIds);
+    if (readErr) {
+      console.error("[student/conversations] read-state query failed", { code: readErr.code, message: readErr.message });
+      return fail("internal_error", "Lookup failed");
+    }
     const readMap = new Map((readStates ?? []).map((r: any) => [r.conversation_id, r.last_read_at]));
 
     // Fetch last message per conversation
-    const { data: lastMsgs } = await supabase
+    const { data: lastMsgs, error: lastMsgErr } = await supabase
       .from("messages")
       .select("conversation_id, body, sender_id, created_at")
       .in("conversation_id", convIds)
       .order("created_at", { ascending: false });
+    if (lastMsgErr) {
+      console.error("[student/conversations] last-message query failed", { code: lastMsgErr.code, message: lastMsgErr.message });
+      return fail("internal_error", "Lookup failed");
+    }
     // Group by conversation_id, keep only the most recent
     const lastMsgMap = new Map<string, any>();
     for (const m of (lastMsgs ?? [])) {
@@ -55,11 +63,15 @@ export function GET() {
     }
 
     // Count unread per conversation (messages after last_read_at)
-    const { data: allMsgs } = await supabase
+    const { data: allMsgs, error: allMsgErr } = await supabase
       .from("messages")
       .select("conversation_id, created_at")
       .in("conversation_id", convIds)
       .order("created_at", { ascending: true });
+    if (allMsgErr) {
+      console.error("[student/conversations] unread-count query failed", { code: allMsgErr.code, message: allMsgErr.message });
+      return fail("internal_error", "Lookup failed");
+    }
 
     const unreadMap = new Map<string, number>();
     for (const m of (allMsgs ?? [])) {

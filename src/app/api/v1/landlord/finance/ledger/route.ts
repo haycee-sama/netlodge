@@ -13,7 +13,7 @@ export function GET(request: Request) {
     const { profileId } = await requirePermission("landlord.finance.read_own");
     const rl = await enforceRateLimit(`${profileId}:landlord:finance:ledger`, "read"); if (rl) return rl;
     const p = q.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-    if (!p.success) return ok([], { pagination: { page: 1, perPage: 20, total: 0 } });
+    if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
     const supabase = await createTypedClient();
     const from = (p.data.page - 1) * p.data.per_page;
     const { data, error, count } = await supabase

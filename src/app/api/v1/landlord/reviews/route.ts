@@ -49,11 +49,15 @@ export function GET(request: Request) {
     const propertyIds = Array.from(new Set(rows.map((r) => r.property_id)));
     const ownedPropertyIds = new Set<string>();
     if (propertyIds.length > 0) {
-      const { data: owned } = await supabase
+      const { data: owned, error: ownedErr } = await supabase
         .from("property_ownerships")
         .select("property_id")
         .eq("landlord_user_id", profileId)
         .in("property_id", propertyIds);
+      if (ownedErr) {
+        console.error("[landlord/reviews] ownership filter query failed", { code: ownedErr.code, message: ownedErr.message });
+        return fail("internal_error", "Lookup failed");
+      }
       for (const o of owned ?? []) ownedPropertyIds.add(o.property_id);
     }
     const ownPropertyReviews = rows.filter((r) => ownedPropertyIds.has(r.property_id));

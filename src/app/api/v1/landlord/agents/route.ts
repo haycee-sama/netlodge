@@ -15,8 +15,12 @@ export function GET() {
     const rl = await enforceRateLimit(`${profileId}:landlord:agents:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Get owned property IDs
-    const { data: ownerships } = await supabase
+    const { data: ownerships, error: ownErr } = await supabase
       .from("property_ownerships").select("property_id").eq("landlord_user_id", profileId);
+    if (ownErr) {
+      console.error("[landlord/agents] ownership lookup query failed", { code: ownErr.code, message: ownErr.message });
+      return fail("internal_error", "Lookup failed");
+    }
     const propIds = (ownerships ?? []).map(o => o.property_id);
     if (propIds.length === 0) return ok([]);
 

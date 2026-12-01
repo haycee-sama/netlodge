@@ -28,10 +28,14 @@ export function GET() {
     const bookings = data ?? [];
     if (bookings.length === 0) return ok([]);
     const bookingIds = bookings.map((b: { id: string }) => b.id);
-    const { data: reviewed } = await supabase
+    const { data: reviewed, error: reviewedErr } = await supabase
       .from("reviews")
       .select("booking_id")
       .in("booking_id", bookingIds);
+    if (reviewedErr) {
+      console.error("[student/reviews/eligible] reviews lookup query failed", { code: reviewedErr.code, message: reviewedErr.message });
+      return fail("internal_error", "Lookup failed");
+    }
     const reviewedSet = new Set((reviewed ?? []).map((r: { booking_id: string }) => r.booking_id));
     const eligible = bookings.filter((b: { id: string }) => !reviewedSet.has(b.id));
     return ok(eligible);
