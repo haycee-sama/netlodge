@@ -31,14 +31,32 @@ const PAYMENT_ATTEMPTS_COLUMNS =
 const LEDGER_COLUMNS =
   "id, transaction_id, entry_type, source_type, source_id, booking_id, account_code, debit_kobo, credit_kobo, currency, description, created_at";
 
-// The bookings / booking_cost_breakdowns / booking_financial_allocations
-// relationships are intentionally left as `*` for now: there is no frontend
-// consumer of this route's body, these tables hold no provider secrets, and
-// enumerating all their columns would make the selection fragile to future
-// schema additions (a new column would silently vanish from the debug view).
-// If a real consumer is added, or if sensitive columns are introduced on these
-// tables, narrow them to an explicit list at that point. Tracked as a Batch 5
-// deferred dependency in docs/api/API_2_BATCH_5_REPORT.md.
+// L-6 (Batch 5.1): the three nested relationships below were retained as `*`
+// in Batch 5 pending a column-by-column sensitivity review. That review found
+// that `*` inappropriately exposed:
+//   - bookings.student_id  (student PII identifier — not needed for a finance
+//     detail view; this route is scoped to finance.transactions.read, not
+//     student identity)
+//   - bookings.notes        (free-text internal notes)
+//   - bookings.cancelled_by (internal actor id), cancellation_reason,
+//     hold_expires_at, property_id, updated_at (operational, not finance-purpose)
+//   - booking_financial_allocations.allocation_snapshot (a jsonb blob duplicating
+//     the typed kobo columns already returned — redundant bulk, flagged as a
+//     "snapshot" by the Batch 5.1 directive)
+//   - booking_cost_breakdowns.fee_rule_version (internal config versioning)
+// Each nested selection is now an explicit allowlist of the columns that are
+// demonstrably necessary for an admin finance transaction detail view. No
+// frontend, application, test, or documented API consumer reads the body of
+// this route (verified in Batch 5.1), so narrowing carries no contract risk; a
+// future consumer that needs a dropped field must add it here explicitly.
+const BOOKINGS_COLUMNS =
+  "id, reference, status, check_in_date, check_out_date, rental_period, created_at";
+
+const BOOKING_COST_BREAKDOWNS_COLUMNS =
+  "id, booking_id, rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency, rental_period, referrer_user_id, service_fee_rate_pct, finding_fee_rate_pct, created_at";
+
+const BOOKING_FINANCIAL_ALLOCATIONS_COLUMNS =
+  "id, booking_id, payment_attempt_id, transaction_id, rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, referrer_user_id, referrer_attributed, created_at";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
@@ -52,7 +70,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     // Try payment_attempts first
     const { data: payment, error } = await supabase
       .from("payment_attempts")
-      .select(`${PAYMENT_ATTEMPTS_COLUMNS}, bookings(*, booking_cost_breakdowns(*), booking_financial_allocations(*))`)
+      .select(`${PAYMENT_ATTEMPTS_COLUMNS}, bookings(${BOOKINGS_COLUMNS}, booking_cost_breakdowns(${BOOKING_COST_BREAKDOWNS_COLUMNS}), booking_financial_allocations(${BOOKING_FINANCIAL_ALLOCATIONS_COLUMNS}))`)
       .eq("id", parsed.data)
       .maybeSingle();
 
@@ -60,7 +78,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       // Try as a booking id
       const { data: booking, error: be } = await supabase
         .from("bookings")
-        .select(`*, payment_attempts(${PAYMENT_ATTEMPTS_COLUMNS}), booking_cost_breakdowns(*), booking_financial_allocations(*)`)
+        .select(`${BOOKINGS_COLUMNS}, payment_attempts(${PAYMENT_ATTEMPTS_COLUMNS}), booking_cost_breakdowns(${BOOKING_COST_BREAKDOWNS_COLUMNS}), booking_financial_allocations(${BOOKING_FINANCIAL_ALLOCATIONS_COLUMNS})`)
         .eq("id", parsed.data)
         .maybeSingle();
       if (be || !booking) return fail("not_found", "Transaction not available");

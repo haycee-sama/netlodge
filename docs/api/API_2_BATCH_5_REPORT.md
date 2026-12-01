@@ -111,7 +111,7 @@ No migrations, no RLS policies, no triggers, no grants, no roles, no constraint 
 ## Carryover tracking (from Batch 4 + this batch)
 
 - **`admin/risk/flags` GET (line 40)** — `if (error) return ok([], {...total:0})` (M-S-class silent-swallow, not in the M-S1–M-S8 cluster). Flagged in the Batch 4 report as an out-of-scope risk. **Still open.** Not in Batch 5 scope (L-6 is wildcard-select only). Remains flagged for a future consistency batch.
-- **`admin/finance/transactions/[id]` retained wildcards** — `bookings`, `booking_cost_breakdowns`, `booking_financial_allocations` retain `select("*")` with a documented dependency (no consumer, no secrets, fragility cost). If a consumer is added or a sensitive column is introduced on these tables, narrow them. Tracked here, not deferred as a defect.
+- **`admin/finance/transactions/[id]` retained wildcards** — `bookings`, `booking_cost_breakdowns`, `booking_financial_allocations` retained `select("*")` with a documented dependency in Batch 5. **RESOLVED in Batch 5.1** (`docs/api/API_2_BATCH_5_1_REPORT.md`): a column-by-column review found `bookings.student_id` (student PII), `bookings.notes` (internal notes), `bookings.cancelled_by` (internal actor id), and `booking_financial_allocations.allocation_snapshot` (redundant jsonb snapshot) were inappropriately exposed; all three nested wildcards were narrowed to explicit allowlists. No retained-wildcard dependency remains.
 
 ## Deferred / unresolved items
 

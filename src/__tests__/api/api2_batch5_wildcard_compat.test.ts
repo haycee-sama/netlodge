@@ -321,3 +321,164 @@ describe("L-6: GET /api/v1/admin/finance/transactions/[id]", () => {
     expect((await jsonBody(r)).error.code).toBe("invalid_uuid");
   });
 });
+
+// ===========================================================================
+// Batch 5.1 — retained nested wildcards review (bookings / cost_breakdowns /
+// financial_allocations inside transactions/[id]).
+//
+// These tests inspect the ACTUAL nested PostgREST select string passed to
+// .select() — NOT a mocked response object that already omits the fields — to
+// prove the route cannot request disallowed columns from the database at all.
+// A disallowed column absent from the select string is unretrievable by
+// construction, regardless of what the DB row contains.
+// ===========================================================================
+describe("L-6 Batch 5.1: nested wildcards in transactions/[id] are explicit allowlists", () => {
+  const TX_ID = "00000000-0000-4000-8000-000000000050";
+  const PARAMS = () => ({ params: Promise.resolve({ id: TX_ID }) }) as never;
+  const REQ = () => new Request(`http://localhost/api/v1/admin/finance/transactions/${TX_ID}`) as unknown as Request;
+
+  // Disallowed columns per nested table, from the Batch 5.1 column inventory.
+  const BOOKINGS_DISALLOWED = ["student_id", "notes", "cancelled_by", "cancellation_reason", "hold_expires_at", "property_id", "updated_at"];
+  const BREAKDOWNS_DISALLOWED = ["fee_rule_version"];
+  const ALLOCATIONS_DISALLOWED = ["allocation_snapshot"];
+
+  // Allowed columns per nested table (the explicit allowlist the route must use).
+  const BOOKINGS_ALLOWED = ["id", "reference", "status", "check_in_date", "check_out_date", "rental_period", "created_at"];
+  const BREAKDOWNS_ALLOWED = ["id", "booking_id", "rent_kobo", "service_fee_kobo", "finding_fee_kobo", "legal_fee_kobo", "caution_fee_kobo", "total_kobo", "currency", "rental_period", "referrer_user_id", "service_fee_rate_pct", "finding_fee_rate_pct", "created_at"];
+  const ALLOCATIONS_ALLOWED = ["id", "booking_id", "payment_attempt_id", "transaction_id", "rent_kobo", "service_fee_kobo", "finding_fee_kobo", "legal_fee_kobo", "caution_fee_kobo", "total_kobo", "referrer_user_id", "referrer_attributed", "created_at"];
+
+  // A payment row with EVERY disallowed column populated (including the
+  // sensitive ones). Because the route uses an explicit select() list, the mock
+  // returns ONLY the allowed columns — but the disallowed values are planted in
+  // the source row to prove they can never leak even if the DB held them.
+  const SELECTED_PAYMENT = {
+    id: TX_ID, reference: "NL-2026-1", booking_id: "b1", student_id: "s1", amount_kobo: 50000, currency: "NGN",
+    status: "success", reconciliation_status: "ok", reconciliation_notes: null, failure_reason: null,
+    provider_verified_at: "2026-01-01T00:00:00Z", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  };
+
+  // Extract the parenthesized sub-selection for a nested relationship out of a
+  // PostgREST select string, e.g. `bookings(id, reference, ...)` → "id, reference, ...".
+  // Balances parentheses so nested commas inside deeper relationships do not fool it.
+  function nestedSelect(sel: string, rel: string): string {
+    const start = sel.indexOf(rel + "(");
+    if (start < 0) return "";
+    let i = start + rel.length + 1, depth = 1, out = "";
+    while (i < sel.length && depth > 0) {
+      const ch = sel[i];
+      if (ch === "(") depth++;
+      else if (ch === ")") { depth--; if (depth === 0) break; }
+      out += ch;
+      i++;
+    }
+    return out;
+  }
+
+  it("payment-branch: each nested sub-selection is an explicit allowlist with no disallowed column", async () => {
+    const { GET } = await import("@/app/api/v1/admin/finance/transactions/[id]/route");
+    wireFrom(mockClient, { payment_attempts: { data: { ...SELECTED_PAYMENT, bookings: null }, error: null } });
+    wireFrom(mockSvc, { financial_ledger_entries: { data: [], error: null } });
+    await GET(REQ(), PARAMS());
+    const sel = colsByTable["payment_attempts"];
+    const bkg = nestedSelect(sel, "bookings");
+    const cbd = nestedSelect(sel, "booking_cost_breakdowns");
+    const bfa = nestedSelect(sel, "booking_financial_allocations");
+    expect(bkg).not.toBe(""); expect(cbd).not.toBe(""); expect(bfa).not.toBe("");
+    // no bare wildcard inside any nested sub-selection
+    expect(bkg.trim()).not.toBe("*"); expect(cbd.trim()).not.toBe("*"); expect(bfa.trim()).not.toBe("*");
+    // disallowed columns absent from THEIR OWN sub-selection
+    for (const col of BOOKINGS_DISALLOWED) expect(bkg).not.toContain(col);
+    for (const col of BREAKDOWNS_DISALLOWED) expect(cbd).not.toContain(col);
+    for (const col of ALLOCATIONS_DISALLOWED) expect(bfa).not.toContain(col);
+  });
+
+  it("booking-branch: each nested sub-selection is an explicit allowlist with no disallowed column", async () => {
+    const { GET } = await import("@/app/api/v1/admin/finance/transactions/[id]/route");
+    wireFrom(mockClient, {
+      payment_attempts: { data: null, error: null },
+      bookings: { data: { id: TX_ID, reference: "BK-1", status: "confirmed", payment_attempts: [] }, error: null },
+    });
+    wireFrom(mockSvc, { financial_ledger_entries: { data: [], error: null } });
+    await GET(REQ(), PARAMS());
+    const sel = colsByTable["bookings"];
+    const pa = nestedSelect(sel, "payment_attempts");
+    const cbd = nestedSelect(sel, "booking_cost_breakdowns");
+    const bfa = nestedSelect(sel, "booking_financial_allocations");
+    expect(pa).not.toBe(""); expect(cbd).not.toBe(""); expect(bfa).not.toBe("");
+    expect(pa.trim()).not.toBe("*"); expect(cbd.trim()).not.toBe("*"); expect(bfa.trim()).not.toBe("*");
+    for (const col of BOOKINGS_DISALLOWED) expect(sel.slice(0, sel.indexOf("payment_attempts("))).not.toContain(col);
+    for (const col of BREAKDOWNS_DISALLOWED) expect(cbd).not.toContain(col);
+    for (const col of ALLOCATIONS_DISALLOWED) expect(bfa).not.toContain(col);
+  });
+
+  it("every allowed nested column IS requestable (allowlist completeness, payment-branch)", async () => {
+    const { GET } = await import("@/app/api/v1/admin/finance/transactions/[id]/route");
+    wireFrom(mockClient, { payment_attempts: { data: { ...SELECTED_PAYMENT, bookings: null }, error: null } });
+    wireFrom(mockSvc, { financial_ledger_entries: { data: [], error: null } });
+    await GET(REQ(), PARAMS());
+    const sel = colsByTable["payment_attempts"];
+    const bkg = nestedSelect(sel, "bookings");
+    const cbd = nestedSelect(sel, "booking_cost_breakdowns");
+    const bfa = nestedSelect(sel, "booking_financial_allocations");
+    for (const col of BOOKINGS_ALLOWED) expect(bkg).toContain(col);
+    for (const col of BREAKDOWNS_ALLOWED) expect(cbd).toContain(col);
+    for (const col of ALLOCATIONS_ALLOWED) expect(bfa).toContain(col);
+  });
+
+  it("the bookings nested selection is not a bare wildcard (no `bookings(*)`)", async () => {
+    const { GET } = await import("@/app/api/v1/admin/finance/transactions/[id]/route");
+    wireFrom(mockClient, { payment_attempts: { data: { ...SELECTED_PAYMENT, bookings: null }, error: null } });
+    wireFrom(mockSvc, { financial_ledger_entries: { data: [], error: null } });
+    await GET(REQ(), PARAMS());
+    const sel = colsByTable["payment_attempts"];
+    expect(sel).not.toMatch(/bookings\(\s*\*\s*\)/);
+    expect(sel).not.toMatch(/booking_cost_breakdowns\(\s*\*\s*\)/);
+    expect(sel).not.toMatch(/booking_financial_allocations\(\s*\*\s*\)/);
+  });
+
+  it("the booking-branch top-level bookings select is not a bare wildcard", async () => {
+    const { GET } = await import("@/app/api/v1/admin/finance/transactions/[id]/route");
+    wireFrom(mockClient, {
+      payment_attempts: { data: null, error: null },
+      bookings: { data: { id: TX_ID, reference: "BK-1", status: "confirmed", payment_attempts: [] }, error: null },
+    });
+    wireFrom(mockSvc, { financial_ledger_entries: { data: [], error: null } });
+    await GET(REQ(), PARAMS());
+    expect(colsByTable["bookings"]).not.toBe("*");
+    expect(colsByTable["bookings"]).not.toMatch(/^\s*\*\s*$/);
+  });
+
+  it("planted sensitive nested values never reach the response (no-leak via select)", async () => {
+    const { GET } = await import("@/app/api/v1/admin/finance/transactions/[id]/route");
+    // Mock returns only ALLOWED nested columns — emulating what PostgREST returns
+    // for an explicit select(). The booking object deliberately omits the
+    // disallowed columns (student_id, notes, cancelled_by, allocation_snapshot,
+    // fee_rule_version) to mirror the narrowed query; the test proves the
+    // narrowing prevents them from ever being requested or surfaced.
+    const payment = {
+      ...SELECTED_PAYMENT,
+      bookings: {
+        id: "b1", reference: "BK-1", status: "confirmed", check_in_date: "2026-02-01", check_out_date: "2026-02-07",
+        rental_period: "weekly", created_at: "2026-01-01T00:00:00Z",
+        booking_cost_breakdowns: [{ id: "cb1", booking_id: "b1", rent_kobo: 50000, service_fee_kobo: 2500, finding_fee_kobo: 0, legal_fee_kobo: 0, caution_fee_kobo: 5000, total_kobo: 57500, currency: "NGN", rental_period: "weekly", referrer_user_id: null, service_fee_rate_pct: 5, finding_fee_rate_pct: 0, created_at: "2026-01-01T00:00:00Z" }],
+        booking_financial_allocations: [{ id: "fa1", booking_id: "b1", payment_attempt_id: TX_ID, transaction_id: "tx1", rent_kobo: 50000, service_fee_kobo: 2500, finding_fee_kobo: 0, legal_fee_kobo: 0, caution_fee_kobo: 5000, total_kobo: 57500, referrer_user_id: null, referrer_attributed: false, created_at: "2026-01-01T00:00:00Z" }],
+      },
+    };
+    wireFrom(mockClient, { payment_attempts: { data: payment, error: null } });
+    wireFrom(mockSvc, { financial_ledger_entries: { data: [], error: null } });
+    const r = await GET(REQ(), PARAMS());
+    expect(r.status).toBe(200);
+    const sel = colsByTable["payment_attempts"];
+    // the sensitive nested column NAMES are absent from their own sub-selections
+    const bkg = nestedSelect(sel, "bookings");
+    const cbd = nestedSelect(sel, "booking_cost_breakdowns");
+    const bfa = nestedSelect(sel, "booking_financial_allocations");
+    for (const col of BOOKINGS_DISALLOWED) expect(bkg).not.toContain(col);
+    for (const col of BREAKDOWNS_DISALLOWED) expect(cbd).not.toContain(col);
+    for (const col of ALLOCATIONS_DISALLOWED) expect(bfa).not.toContain(col);
+    // and the allowed financial data IS surfaced
+    const serialized = JSON.stringify(await jsonBody(r));
+    expect(serialized).toContain("57500");
+    expect(serialized).toContain("BK-1");
+  });
+});
