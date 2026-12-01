@@ -1,7 +1,7 @@
 # API-3 Scope and Implementation Plan
 
-**Status:** PLANNING ONLY — not approved for implementation. This plan documents the authoritative scope found in the repository and the approvals required before any API-3 implementation may begin. **No API-3 implementation is started in this batch.**
-**Author:** API programme agent (FC-3/FC-4 remediation turn, post-`dfebaba`)
+**Status:** Batch 1 (structured logging foundation) IMPLEMENTED, TESTED, COMMITTED, PUSHED (2026-12-01) — pending Chief Engineer review before Batch 2. Batches 2–5 remain PLANNING ONLY. This plan documents the authoritative scope found in the repository and the approvals required before each API-3 batch may begin.
+**Author:** API programme agent (FC-3/FC-4 remediation turn, post-`dfebaba`; updated for Batch 1)
 **Feature branch:** `feature/api-programme-1a-1b-1c`
 
 ---
@@ -106,7 +106,7 @@ These batches are **proposed only**. None may begin until the decisions in §7 a
 
 | Batch | Deliverable | Scope | Tests | Acceptance |
 |---|---|---|---|---|
-| API-3 Batch 1 | Structured logging (GAP-4) — pino logger + request start/end + authz-denial logging, wired through existing `withErrorHandling`/correlation-id | All routes (incremental rollout, high-traffic first) | Unit: log-shape assertions (correlationId/profileId/route/method/status/duration; denial permissionCode). HTTP: log-emission on sampled routes. No behavior change to responses. | Decision #3 approved; pino added; logging on pilot routes; no response-contract change. |
+| API-3 Batch 1 | Structured logging (GAP-4) — pino logger + request start/end + authz-denial logging, wired through existing `withErrorHandling`/correlation-id | **DONE (2026-12-01).** Shared logger (`src/lib/api/logger.ts`, pino 9.14.0 + pino-pretty 11.3.0) + integration into `withErrorHandling`/`apiHandler` + 4-route pilot (`me`, `admin/overview`, `public/properties`, `student/notifications`). NOT all routes — pilot only. | **DONE.** 30 logger tests (12 required scenarios) + 8 pilot route regression tests; full safe Vitest suite 553 passed / 33 skipped / 0 failed. | Decision #3 approved; pino added; logging on pilot routes; no response-contract change. See `API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md`. |
 | API-3 Batch 2 | Next.js middleware (GAP-5) — `src/middleware.ts` session refresh + edge auth redirect + 401 for unauthenticated non-public `/api/v1/` (defense-in-depth) | Cross-cutting | Unit + HTTP: unauthenticated → 401 (non-public); public routes unaffected; app-page redirect; per-route checks still authoritative. | Decision #4 approved; middleware active; no regression in existing HTTP suites. |
 | API-3 Batch 3 | Defense-in-depth GAP-1 (38 RLS-only routes) + GAP-2 (6 `requireAuth`-only routes) — re-verify inventories, add explicit app-layer checks | ~44 routes | Per-route: authz denial → 403; legitimate access unchanged; RLS still authoritative. | 0 RLS-only routes without app-layer check; inventories re-verified. |
 | API-3 Batch 4 | `security-drift` cleanup (GAP-7) — code-only simplification (NOT the SECURITY DEFINER RPC option, which is a DB change) | 1 route + cron | Unit: route returns working checks only; no `information_schema` query; no dead code. | `security-drift` cron cleaned up (code-only). |
@@ -152,8 +152,9 @@ API-3 implementation acceptance criteria (per-batch) are defined in §5 and appl
 ## 9. Authorization state summary
 
 - **API-2:** COMPLETE (Batches 1–6 + FC-1, FC-2, FC-3, FC-4 all resolved; commit `dfebaba`).
-- **API-3:** NOT STARTED. Formally defined only as an unapproved roadmap proposal; Gate 2 + decisions #3/#4 + scope re-confirmation required.
+- **API-3 Batch 1 (structured logging):** COMPLETE — implemented, tested, committed, pushed (2026-12-01). Decision #3 (pino) granted for this batch; Gate 2 passage confirmed. See `API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md`.
+- **API-3 Batches 2–5:** NOT STARTED. Batch 2 (middleware) requires decision #4; Batch 3 (defense-in-depth) requires re-verified inventories; Batch 4 (security-drift) requires the GAP-7 code-only approach confirmation; Batch 5 (coverage) is test-only.
 - **Production readiness:** NOT declared (separate authorization).
 - **API-1 deferred items:** unchanged, separate authorizations.
 
-*End of API-3 scope and implementation plan. No implementation started.*
+*End of API-3 scope and implementation plan. Batch 1 implemented; Batches 2–5 remain planning only.*

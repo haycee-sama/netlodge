@@ -32,6 +32,7 @@ import type { ZodType } from "zod";
 import { withErrorHandling, fail } from "@/lib/api/response";
 import { enforceRateLimit, type LimitTier } from "@/lib/api/rate-limit";
 import { getClientIp } from "@/lib/api/client-ip";
+import { createRequestLogger } from "@/lib/api/logger";
 import {
   requireAuth,
   requirePermission,
@@ -100,82 +101,106 @@ export function apiHandler<Auth extends AuthMode = "none">(
   handler: ApiHandlerFn<Auth>,
 ): (request: Request, nextCtx?: { params: Promise<Record<string, string>> | Record<string, string> }) => Promise<NextResponse> {
   return async (request, nextCtx) => {
-    return withErrorHandling(async () => {
-      const correlationId = randomUUID();
+    const correlationId = randomUUID();
+    // Per-request logger bound to the correlationId. Used for debug-level
+    // request tracing (success path) + passed to withErrorHandling so any
+    // UNEXPECTED exception logs with the same id the client receives.
+    const logger = createRequestLogger({ correlationId });
+    const startedAt = Date.now();
 
-      // --- 1. Auth ---------------------------------------------------------
-      let user: AuthenticatedUser | null = null;
-      if (options.auth === "required") {
-        user = options.permission
-          ? await requirePermission(options.permission)
-          : await requireAuth();
-      } else if (options.auth === "optional") {
-        user = await getCurrentUser();
-      }
-
-      // --- 2. Rate limit ---------------------------------------------------
-      if (options.rateLimit) {
-        const identityKey = user?.profileId
-          ? user.profileId
-          : `ip:${getClientIp(request)}`;
-        const rl = await enforceRateLimit(
-          `${identityKey}:${options.rateLimit.key}`,
-          options.rateLimit.tier,
-        );
-        if (rl) return rl;
-      }
-
-      // --- 3. Params + validation -----------------------------------------
-      let params: Record<string, string> = {};
-      if (nextCtx?.params) {
-        params =
-          nextCtx.params instanceof Promise
-            ? await nextCtx.params
-            : nextCtx.params;
-      }
-
-      let body: unknown = null;
-      if (options.bodySchema) {
-        const raw = await request.json().catch(() => null);
-        if (raw === null) {
-          return fail("invalid_request", "Invalid JSON body");
+    return withErrorHandling(
+      async () => {
+        // --- 1. Auth ---------------------------------------------------------
+        let user: AuthenticatedUser | null = null;
+        if (options.auth === "required") {
+          user = options.permission
+            ? await requirePermission(options.permission)
+            : await requireAuth();
+        } else if (options.auth === "optional") {
+          user = await getCurrentUser();
         }
-        const parsedBody = options.bodySchema.safeParse(raw);
-        if (!parsedBody.success) {
-          return fail("validation_failed", "Validation failed", {
-            correlationId,
-            details: parsedBody.error.issues,
-          });
-        }
-        body = parsedBody.data;
-      }
 
-      let query: Record<string, unknown> = {};
-      if (options.querySchema) {
-        const url = new URL(request.url);
-        const parsedQuery = options.querySchema.safeParse(
-          Object.fromEntries(url.searchParams.entries()),
-        );
-        if (!parsedQuery.success) {
-          return fail("validation_failed", "Invalid query parameters", {
-            correlationId,
-            details: parsedQuery.error.issues,
-          });
+        // --- 2. Rate limit ---------------------------------------------------
+        if (options.rateLimit) {
+          const identityKey = user?.profileId
+            ? user.profileId
+            : `ip:${getClientIp(request)}`;
+          const rl = await enforceRateLimit(
+            `${identityKey}:${options.rateLimit.key}`,
+            options.rateLimit.tier,
+          );
+          if (rl) return rl;
         }
-        query = parsedQuery.data as Record<string, unknown>;
-      }
 
-      // --- 4. Business logic ----------------------------------------------
-      const supabase = await createTypedClient();
-      return handler({
-        request,
-        supabase,
-        user: user as ApiContext<Auth>["user"],
-        body,
-        query,
-        params,
-        correlationId,
-      });
-    });
+        // --- 3. Params + validation -----------------------------------------
+        let params: Record<string, string> = {};
+        if (nextCtx?.params) {
+          params =
+            nextCtx.params instanceof Promise
+              ? await nextCtx.params
+              : nextCtx.params;
+        }
+
+        let body: unknown = null;
+        if (options.bodySchema) {
+          const raw = await request.json().catch(() => null);
+          if (raw === null) {
+            return fail("invalid_request", "Invalid JSON body");
+          }
+          const parsedBody = options.bodySchema.safeParse(raw);
+          if (!parsedBody.success) {
+            return fail("validation_failed", "Validation failed", {
+              correlationId,
+              details: parsedBody.error.issues,
+            });
+          }
+          body = parsedBody.data;
+        }
+
+        let query: Record<string, unknown> = {};
+        if (options.querySchema) {
+          const url = new URL(request.url);
+          const parsedQuery = options.querySchema.safeParse(
+            Object.fromEntries(url.searchParams.entries()),
+          );
+          if (!parsedQuery.success) {
+            return fail("validation_failed", "Invalid query parameters", {
+              correlationId,
+              details: parsedQuery.error.issues,
+            });
+          }
+          query = parsedQuery.data as Record<string, unknown>;
+        }
+
+        // --- 4. Business logic ----------------------------------------------
+        const supabase = await createTypedClient();
+        const response = await handler({
+          request,
+          supabase,
+          user: user as ApiContext<Auth>["user"],
+          body,
+          query,
+          params,
+          correlationId,
+        });
+
+        // Debug-level request-end trace. Only emitted at debug+ (dev default;
+        // NOT emitted in production where the default level is `info`). This
+        // gives local observability without flooding prod logs. Successful
+        // requests are intentionally NOT logged at info+ (no excessive logging).
+        const durationMs = Date.now() - startedAt;
+        logger.debug("request completed", {
+          method: request.method,
+          route: new URL(request.url).pathname,
+          status: response.status,
+          durationMs,
+          profileId: user?.profileId ?? null,
+        });
+        return response;
+      },
+      // Pass the per-request correlationId so an unexpected exception's log
+      // entry shares the id returned to the client (link client report → log).
+      { correlationId },
+    );
   };
 }

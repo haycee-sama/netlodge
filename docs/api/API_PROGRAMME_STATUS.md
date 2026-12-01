@@ -303,8 +303,90 @@ API-2 is a controlled improvement programme (no architecture rebuild, no busines
 
 Also deferred: `database.types.ts` regeneration (API-1 deferred; `serviceClientUntyped()` is the Batch 2/3 interim bridge — the M-A5 safeguard uses the typed client for the `payment_attempts` read, which is in `database.types.ts`); `admin/finance/reconciliation` raw constant subqueries (P4, not injectable); landlord-test KYC-gate fixture staleness (pre-existing). The two previously-flagged out-of-scope silent-swallows (`admin/risk/flags` GET line 40, `admin/finance/transactions` LIST line 73) were **closed in Batch 6**. The previously-open `admin/finance/transactions` LIST **search branch** (2 unchecked-query sites) plus six additional admin list-route silent-swallows (`admin/review-reports`, `admin/reviews/queue`, `admin/properties`, `admin/finance/refunds`, `admin/finance/commissions`, `admin/bookings`) — 8 paths total, registered as FC-1 — were **closed in the final consistency remediation** (DB error → 500 `internal_error`, stable message, server-side log; legitimate empty → 200 unchanged). A subsequent wider scan surfaced 13 more `if (error) return ok(...)` silent-swallows in student/landlord/agent routes (registered as FC-2) — **closed in the final silent-error pass**. Two adjacent defect classes discovered during that pass — **FC-3** (unchecked data-only destructures in sibling queries — `student/conversations` read-state/last-message/all-messages, `student/reviews/eligible` reviews lookup, `landlord/agents` ownerships lookup, `landlord/reviews` ownerships filter) and **FC-4** (`landlord/finance/ledger` L16 validation-as-success — returned 200 empty on bad query params instead of 400) — were **closed in the FC-3/FC-4 remediation** (FC-3: DB error → 500 `internal_error`, stable message, server-side log; FC-4: invalid input → 400 `validation_failed` with details; legitimate empty/valid input → 200 unchanged). See `API_FINAL_SILENT_ERROR_REMEDIATION_REPORT.md` and `API_FC3_FC4_REMEDIATION_REPORT.md`.
 
-**API-2 is COMPLETE.** Batches 1, 2, 3 (+3.1), 4, 5, 5.1, 6 are all published and accepted, and the FC-1, FC-2, FC-3, and FC-4 follow-up remediations are all resolved. L-1–L-9 and M-X7 are all resolved; both tracked silent-swallow carryovers and the 8 (FC-1) + 13 (FC-2) + 6 (FC-3) + 1 (FC-4) follow-up paths are closed. API-3 is not started. **API-2 completion is NOT equivalent to go-live approval — production readiness is NOT declared.**
+**API-2 is COMPLETE.** Batches 1, 2, 3 (+3.1), 4, 5, 5.1, 6 are all published and accepted, and the FC-1, FC-2, FC-3, and FC-4 follow-up remediations are all resolved. L-1–L-9 and M-X7 are all resolved; both tracked silent-swallow carryovers and the 8 (FC-1) + 13 (FC-2) + 6 (FC-3) + 1 (FC-4) follow-up paths are closed. **API-3 Batch 1 is COMPLETE** (see §14); Batches 2–5 are not started. **API-2 completion / API-3 Batch 1 are NOT equivalent to go-live approval — production readiness is NOT declared.**
 
 ---
 
-*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 (+3.1), 4, 5, 5.1, 6 implemented, committed and pushed (Batch 3 = `b143e41`; Batch 3.1 = `65d336d`; Batch 4 = `d91df5b`; Batch 5 = `9bf2d49`; Batch 5.1 = `fecdd67`; Batch 6 = this task). A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two in-scope conditions (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit. GAP-F3 FINAL (`docs/api/GAP_F3_FINAL_ACCEPTANCE.md`) closed the KYC-to-booking workflow, remediated the approval-audit + booking-audit defects (migrations 0114 + 0115), fixed the booking POST response, updated stale integration tests, and declared API-1 READY FOR API-2. API-2 Batch 1 (`docs/api/API_2_BATCH_1_REPORT.md`) eliminated 10 error-message leaks across 9 routes with 12 new unit tests; API-2 Batch 2 (`docs/api/API_2_BATCH_2_REPORT.md`) remediated admin search injection + admin query validation across 8 routes with 2 new shared helpers and 30 new unit tests; API-2 Batch 3 (`docs/api/API_2_BATCH_3_REPORT.md`) remediated swallowed read errors + unchecked audit/persistence RPCs across 17 routes with 26 new unit tests; API-2 Batch 3.1 (`docs/api/API_2_BATCH_3_1_REPORT.md`) closed the M-A4 verification state-machine gap and the M-A5 payment-retry idempotency gap with 16 new unit tests and admin HTTP back to 26/0 — Batch 3 accepted; API-2 Batch 4 (`docs/api/API_2_BATCH_4_REPORT.md`) closed M-X1–M-X6 + L-7 (admin message leaks + miscellaneous validation) across 13 routes with 29 new unit tests, full unit suite 381/0, admin HTTP 26/0 — Batch 4 accepted; API-2 Batch 5 (`docs/api/API_2_BATCH_5_REPORT.md`) closed L-6 (wildcard-select compatibility) across the 3 admin/finance routes — `ledger`+`payouts` narrowed to explicit column lists preserving every frontend-consumed field, `transactions/[id]` `payment_attempts` narrowed to drop 3 Paystack provider-secret fields, remaining wildcards retained with documented dependency — 15 new unit tests, full unit suite 396/0, admin HTTP 26/0 — Batch 5 accepted; API-2 Batch 5.1 (`docs/api/API_2_BATCH_5_1_REPORT.md`) verified the three retained nested wildcards in `transactions/[id]` and narrowed all of them to explicit allowlists after a column-by-column review found `bookings.student_id` (student PII), `bookings.notes`, `bookings.cancelled_by`, and `booking_financial_allocations.allocation_snapshot` (redundant jsonb snapshot) were inappropriately exposed — 6 new select-string unit tests, full unit suite 402/0, admin HTTP 26/0 — Batch 5.1 accepted, retained-wildcards carryover closed; API-2 Batch 6 (`docs/api/API_2_BATCH_6_REPORT.md`) closed the final consistency findings L-1–L-5, L-8, L-9 + M-X7 (pagination helper adoption, uuid path validation, koboAmount reuse, auth-gate alignment, dashboard bounded queries + error checks) across 18 routes, plus the two tracked silent-swallow carryovers (`admin/risk/flags` GET, `admin/finance/transactions` LIST) — 24 new focused unit tests, full unit suite 426/0, admin HTTP 26/0 — Batch 6 accepted. **API-2 COMPLETE.** The deletion-request schema gap, `verification.review_started` enum, API-1B handler expansion, and operator go-live remain separate authorizations. Production readiness is NOT declared.*
+## 14. API-3 Batch 1 — Structured logging foundation (DONE, 2026-12-01)
+
+`docs/api/API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md`. Implemented the approved
+structured-logging direction (roadmap GAP-4; Architecture Proposal decision #3
+"Approve structured logging via pino"). Scope was **Batch 1 only**: a shared
+logger, integration into the existing `withErrorHandling`/`apiHandler`
+wrappers, a small 4-route pilot, tests, and documentation. No middleware, no
+route-authorization remediation, no migrations, no RLS/role changes, no
+financial-behavior changes, no infrastructure changes, no response-contract
+changes.
+
+**Recovery (Option A):** before Batch 1, the mandatory preflight found local
+state had drifted (HEAD behind remote, `core.fileMode=true`, `.env.local`
+`0755`, 881 mode-only working-tree changes). The operator authorized a
+non-destructive recovery: `core.fileMode=false` (local), `chmod 0600 .env.local`,
+`git merge --ff-only 603493e`. No reset/rebase/force-push/clean. All 881
+"changes" were mode-only (hash-verified, zero content). Preflight re-passed:
+HEAD `603493e` == remote, working tree clean, `.env.local` `0600` + gitignored,
+`main`/`origin/main` unchanged at `4f0b87e`.
+
+**Logger architecture:** Pino 9.14.0 + pino-pretty 11.3.0 (both MIT, 0 npm-audit
+advisories). `src/lib/api/logger.ts` — typed `Logger` interface, server-only
+(`import "server-only"`), JSON-to-stdout in prod / pretty in dev / silent in
+test. Two-layer redaction: (A) pino `redact.paths` (top-level + nested
+authorization/cookie/password/token/service-role/Paystack/KYC/card/signed-URL,
+depths 0–3, `censor: "***"`); (B) custom `serializeErr` (Error →
+`error_name` + opaque `code` (SQLSTATE only) + `status` + capped
+`stack_summary`; raw `message`/`details`/`hint` stripped). One correlation ID
+per request — camelCase `correlationId` (matching `apiHandler`/`fail()`) shared
+between log + client response; the snake_case `getRequestContext.correlation_id`
+(audit DB) is unchanged (no third format).
+
+**Shared-wrapper integration:** `withErrorHandling` now logs the unexpected
+`internal_error` branch **once** with a correlationId shared with the client
+response; expected AuthError (401/403/404/400) + ZodError (validation) are
+**not** logged (no noise). `apiHandler` threads its per-request correlationId
+into `withErrorHandling` + emits a debug-level request-end trace (suppressed
+in prod). **No contract change** — `{ data }`/`{ data, meta }`, error envelope,
+codes, HTTP statuses, auth, authz, rate limits, validation all identical.
+
+**Pilot routes (4):** `GET /api/v1/me` (apiHandler + authenticated), `GET /api/v1/admin/overview` (admin + legacy wrapper; 2 `console.error` → `logger.error`), `GET /api/public/properties` (public + legacy wrapper), `GET /api/v1/student/notifications` (authenticated + legacy wrapper; 1 `console.error` → `logger.error`). The pilot demonstrates: successful requests not excessively logged; expected validation/authz errors not logged as server failures; unexpected exceptions logged once (not duplicated); correlation IDs link request + error log; sensitive values redacted.
+
+**Tests:** 30 logger tests (12 required scenarios — JSON output, levels,
+correlation propagation, safe error serialization, nested redaction,
+auth-header/cookie redaction, password/token/service-role redaction, KYC +
+payment redaction, no duplicate logging, withErrorHandling/apiHandler compat,
+contracts unchanged, no browser-bundle leak) + 8 pilot route regression tests.
+All secrets in tests are synthetic (`synthetic-sk_live_xxx`, `sk_live_SYNTHETICKEY`,
+`sk_live_value`). Full safe Vitest suite **553 passed / 33 skipped / 0 failed**
+(was 515; +38 new).
+
+**Verification:** typecheck 0 errors; ESLint 0 errors; `git diff --check`
+clean; secret scan clean (synthetic markers only); npm audit — pino/pino-pretty
+0 advisories (1 pre-existing moderate in `next` 16.0.0–16.4.4, unrelated, out
+of scope); production build succeeded; **bundle inspection — 0 pino/logger
+symbols in any client chunk**, logger correctly bundled server-side, pino-pretty
+tree-shaken from prod standalone, no `server-only` throw in client chunks.
+
+**Files:** new `src/lib/api/logger.ts`, `src/__tests__/lib/api/logger.test.ts`,
+`src/__tests__/api/api3_batch1_logging_pilot_routes.test.ts`,
+`docs/api/API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md` (this section's source);
+modified `package.json`, `bun.lock`, `src/lib/api/response.ts`,
+`src/lib/api/handler.ts`, `src/app/api/v1/admin/overview/route.ts`,
+`src/app/api/public/properties/route.ts`, `src/app/api/v1/student/notifications/route.ts`,
+`docs/api/API_3_SCOPE_AND_IMPLEMENTATION_PLAN.md`, `docs/api/API_PROGRAMME_STATUS.md`.
+
+**Known limitations (not blocking):** only 4 pilot routes instrumented (~187
+remain on bare `console.error`); cron + webhook routes are a pre-existing
+logging blind spot (highest-value next adoption target); two correlation-ID
+systems remain unified only on the logging/response side; no edge-runtime
+logger (no edge routes exist today); `error-sanitize.ts` intentionally not
+wired into server logs (server keeps diagnostic detail; clients get the stable
+generic message via the existing `fail()` envelope).
+
+**Authorization state:** Decision #3 (pino) granted for Batch 1. Gate 2
+passage confirmed. Decision #4 (middleware) outstanding for Batch 2.
+**Stopping after Batch 1 for Chief Engineer review.** Not proceeding to
+middleware or broad route adoption. No merge to `main`, no deploy, no PROD
+access, no schema/RLS/role/credential changes.
+
+---
+
+*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 (+3.1), 4, 5, 5.1, 6 implemented, committed and pushed (Batch 3 = `b143e41`; Batch 3.1 = `65d336d`; Batch 4 = `d91df5b`; Batch 5 = `9bf2d49`; Batch 5.1 = `fecdd67`; Batch 6 = this task). A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two in-scope conditions (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit. GAP-F3 FINAL (`docs/api/GAP_F3_FINAL_ACCEPTANCE.md`) closed the KYC-to-booking workflow, remediated the approval-audit + booking-audit defects (migrations 0114 + 0115), fixed the booking POST response, updated stale integration tests, and declared API-1 READY FOR API-2. API-2 Batch 1 (`docs/api/API_2_BATCH_1_REPORT.md`) eliminated 10 error-message leaks across 9 routes with 12 new unit tests; API-2 Batch 2 (`docs/api/API_2_BATCH_2_REPORT.md`) remediated admin search injection + admin query validation across 8 routes with 2 new shared helpers and 30 new unit tests; API-2 Batch 3 (`docs/api/API_2_BATCH_3_REPORT.md`) remediated swallowed read errors + unchecked audit/persistence RPCs across 17 routes with 26 new unit tests; API-2 Batch 3.1 (`docs/api/API_2_BATCH_3_1_REPORT.md`) closed the M-A4 verification state-machine gap and the M-A5 payment-retry idempotency gap with 16 new unit tests and admin HTTP back to 26/0 — Batch 3 accepted; API-2 Batch 4 (`docs/api/API_2_BATCH_4_REPORT.md`) closed M-X1–M-X6 + L-7 (admin message leaks + miscellaneous validation) across 13 routes with 29 new unit tests, full unit suite 381/0, admin HTTP 26/0 — Batch 4 accepted; API-2 Batch 5 (`docs/api/API_2_BATCH_5_REPORT.md`) closed L-6 (wildcard-select compatibility) across the 3 admin/finance routes — `ledger`+`payouts` narrowed to explicit column lists preserving every frontend-consumed field, `transactions/[id]` `payment_attempts` narrowed to drop 3 Paystack provider-secret fields, remaining wildcards retained with documented dependency — 15 new unit tests, full unit suite 396/0, admin HTTP 26/0 — Batch 5 accepted; API-2 Batch 5.1 (`docs/api/API_2_BATCH_5_1_REPORT.md`) verified the three retained nested wildcards in `transactions/[id]` and narrowed all of them to explicit allowlists after a column-by-column review found `bookings.student_id` (student PII), `bookings.notes`, `bookings.cancelled_by`, and `booking_financial_allocations.allocation_snapshot` (redundant jsonb snapshot) were inappropriately exposed — 6 new select-string unit tests, full unit suite 402/0, admin HTTP 26/0 — Batch 5.1 accepted, retained-wildcards carryover closed; API-2 Batch 6 (`docs/api/API_2_BATCH_6_REPORT.md`) closed the final consistency findings L-1–L-5, L-8, L-9 + M-X7 (pagination helper adoption, uuid path validation, koboAmount reuse, auth-gate alignment, dashboard bounded queries + error checks) across 18 routes, plus the two tracked silent-swallow carryovers (`admin/risk/flags` GET, `admin/finance/transactions` LIST) — 24 new focused unit tests, full unit suite 426/0, admin HTTP 26/0 — Batch 6 accepted. **API-2 COMPLETE.** API-3 Batch 1 (`docs/api/API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md`) introduced the structured-logging foundation (pino 9.14.0 + pino-pretty 11.3.0, MIT, 0 advisories) with two-layer redaction + safe error serialization, integrated into `withErrorHandling`/`apiHandler` with one shared per-request correlationId, adopted on a 4-route pilot (`me`, `admin/overview`, `public/properties`, `student/notifications`) — 38 new tests (30 logger + 8 pilot), full safe Vitest suite 553/33skip/0fail, typecheck/lint/diff/secret-scan/dep-audit/build/bundle-inspection clean, 0 client-bundle logger leakage — Batch 1 accepted, stopping for Chief Engineer review before Batch 2. The deletion-request schema gap, `verification.review_started` enum, API-1B handler expansion, and operator go-live remain separate authorizations. Production readiness is NOT declared.*
