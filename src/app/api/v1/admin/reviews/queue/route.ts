@@ -1,6 +1,6 @@
 /** GET /api/v1/admin/reviews/queue — moderation queue (all reviews, filterable by status). */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -29,7 +29,13 @@ export function GET(request: Request) {
       query = query.eq("status", status as "published" | "hidden" | "removed" | "draft");
     }
     const { data, count, error } = await query;
-    if (error) return ok([], { pagination: { page, perPage, total: 0 } });
+    // A DB error must NOT be reported as an empty queue with HTTP 200 (false
+    // "nothing to moderate"). Surface internal_error; the underlying error is
+    // logged server-side. An empty result still returns a legitimate 200 below.
+    if (error) {
+      console.error("[admin/reviews/queue] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok(data ?? [], { pagination: { page, perPage, total: count ?? 0 } });
   });
 }

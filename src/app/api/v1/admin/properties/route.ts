@@ -78,7 +78,7 @@ export async function GET(request: Request) {
     }
 
     const { data, count, error } = await query;
-    if (error) { console.error("[admin/properties] list query failed", { code: error.code, message: error.message }); return ok([], { pagination: { page, perPage: per_page, total: 0 } }); }
+    if (error) { console.error("[admin/properties] list query failed", { code: error.code, message: error.message }); return fail("internal_error", "Lookup failed"); }
     return ok(data ?? [], { pagination: { page, perPage: per_page, total: count ?? 0 } });
   });
 }

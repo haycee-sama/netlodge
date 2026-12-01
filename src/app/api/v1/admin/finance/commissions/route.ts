@@ -28,7 +28,7 @@ export function GET(request: Request) {
       .select(`id, booking_id, referrer_user_id, commission_amount_kobo, status, created_at, bookings(reference, property_id)`, { count: "exact" })
       .order("created_at", { ascending: false })
       .range(from, from + per_page - 1);
-    if (error) { console.error("[admin/finance/commissions] list query failed", { code: error.code, message: error.message }); return ok([], { pagination: { page, perPage: per_page, total: 0 } }); }
+    if (error) { console.error("[admin/finance/commissions] list query failed", { code: error.code, message: error.message }); return fail("internal_error", "Lookup failed"); }
     return ok(data ?? [], { pagination: { page, perPage: per_page, total: count ?? 0 } });
   });
 }

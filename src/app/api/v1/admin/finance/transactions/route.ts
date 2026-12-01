@@ -37,23 +37,34 @@ export function GET(request: Request) {
       // is not a filter-injection vector — only a wildcard-matching concern.
       const s = sanitizePostgrestIlike(search);
       // Search payment_attempts by reference
-      const { data: payments } = await supabase
+      const paymentsQ = await supabase
         .from("payment_attempts")
         .select(`id, reference, booking_id, student_id, amount_kobo, currency, status, reconciliation_status, created_at,
           bookings(id, reference, status, property_id)`)
         .ilike("reference", `%${s}%`)
         .order("created_at", { ascending: false })
         .limit(per_page);
+      // A genuine DB/query failure must NOT be reported as an empty `payments`
+      // array with HTTP 200 (false "no matches"). Surface internal_error; the
+      // underlying error is logged server-side with the search context.
+      if (paymentsQ.error) {
+        console.error("[admin/finance/transactions] search payments query failed", { code: paymentsQ.error.code, message: paymentsQ.error.message });
+        return fail("internal_error", "Lookup failed");
+      }
       // Search bookings by reference
-      const { data: bookings } = await supabase
+      const bookingsQ = await supabase
         .from("bookings")
         .select(`id, reference, student_id, property_id, status, check_in_date, check_out_date, created_at`)
         .ilike("reference", `%${s}%`)
         .order("created_at", { ascending: false })
         .limit(per_page);
+      if (bookingsQ.error) {
+        console.error("[admin/finance/transactions] search bookings query failed", { code: bookingsQ.error.code, message: bookingsQ.error.message });
+        return fail("internal_error", "Lookup failed");
+      }
       return ok({
-        payments: payments ?? [],
-        bookings: bookings ?? [],
+        payments: paymentsQ.data ?? [],
+        bookings: bookingsQ.data ?? [],
       });
     }
 

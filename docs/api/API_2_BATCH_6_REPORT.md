@@ -23,7 +23,7 @@ All eight documented findings (L-1–L-5, L-8, L-9, M-X7) were resolved, and bot
 
 **Resolution:** Added `paginationQuerySchema` to `src/lib/api/validation.ts` — a plain `ZodObject` (so routes can `.extend()`/`.merge()`/`.strict()` on it) that accepts both `perPage` (canonical, max 100, default 20) and the legacy `per_page` alias (max 100, optional). A `per_page`/`perPage` value > 100 is **rejected with 400**, not silently clamped. Routes resolve `parsed.data.per_page ?? parsed.data.perPage` so an explicit `?per_page=` is honored.
 
-**Routes converted (8):** `student/bookings`, `student/payments`, `student/discover`, `student/favourites`, `verification/cases`, `landlord/properties`, `landlord/bookings`, `agent/bookings`, `agent/properties`, `agent/assignments`. (`support/tickets` already used max 100 and was left as-is to avoid scope creep; `student/discover` also picked up L-3 + L-8-spirit fixes in the same edit.)
+**Routes converted (10 of 11 listed):** `student/bookings`, `student/payments`, `student/discover`, `student/favourites`, `verification/cases`, `landlord/properties`, `landlord/bookings`, `agent/bookings`, `agent/properties`, `agent/assignments`. (`support/tickets` — the 11th listed route — already used max 100 and was left inline, not converted in Batch 6, to avoid scope creep; `student/discover` also picked up L-3 + L-8-spirit fixes in the same edit.) *Correction (final consistency remediation): an earlier draft of this report stated "8 routes converted"; the accurate count is 10, matching the enumeration above.*
 
 **Compatibility:** the `?per_page=` query contract is preserved (accepted as an alias). `?perPage=` is newly accepted. Unknown keys are still rejected by `.strict()`.
 
