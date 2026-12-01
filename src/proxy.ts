@@ -55,17 +55,108 @@ function withNonce(response: NextResponse, request: NextRequest, nonce: string):
  * If Supabase is unreachable, protected routes redirect to /login (fail
  * closed — never grant access on auth failure).
  */
+/**
+ * API-3 Batch 2 (GAP-5) — defense-in-depth for authenticated API routes.
+ *
+ * Handles /api/v1/* requests: refreshes the Supabase session, and returns a
+ * stable 401 `unauthenticated` envelope if no session is present. The per-route
+ * `requireAuth` / `requirePermission` + RLS remain the authoritative boundary
+ * — this is defense-in-depth, not a replacement. An authenticated request
+ * passes through with refreshed cookies; the route handler then enforces
+ * permissions/account-status/ownership.
+ *
+ * No CSP/nonce is applied (JSON responses don't need it). No page redirect
+ * (API clients expect a 401, not a 302 to /login).
+ *
+ * Fails OPEN if Supabase is unreachable (transient outage): proceeds without a
+ * refreshed session so the per-route server-side authz decides. A proxy that
+ * fails closed during a transient outage would lock out every API client.
+ */
+async function proxyApiV1(request: NextRequest): Promise<NextResponse> {
+  let user: { id: string } | null = null;
+  let response = NextResponse.next({ request });
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+  if (supabaseUrl && supabaseKey) {
+    try {
+      const supabase = createServerClient(supabaseUrl, supabaseKey, {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) =>
+              request.cookies.set(name, value),
+            );
+            response = NextResponse.next({ request });
+            cookiesToSet.forEach(({ name, value, options }) =>
+              response.cookies.set(name, value, options),
+            );
+          },
+        },
+      });
+      const {
+        data: { user: resolvedUser },
+      } = await supabase.auth.getUser();
+      user = resolvedUser ? { id: resolvedUser.id } : null;
+    } catch {
+      // Supabase unreachable — fail open; per-route authz decides.
+      user = null;
+    }
+  }
+
+  if (!user) {
+    // Stable 401 envelope matching src/lib/api/response.ts fail("unauthenticated").
+    // Fresh correlation id (the proxy runs before apiHandler, so it cannot reuse
+    // the per-request id apiHandler generates).
+    const correlationId = crypto.randomUUID();
+    return NextResponse.json(
+      {
+        error: {
+          code: "unauthenticated",
+          message: "Authentication required",
+          correlationId,
+        },
+      },
+      { status: 401 },
+    );
+  }
+
+  // Authenticated — pass through with refreshed session cookies. The route
+  // handler's requireAuth/requirePermission + RLS enforce the real authz.
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+
+  // API-3 Batch 2 (GAP-5): defense-in-depth for authenticated API routes.
+  // /api/v1/* is NO LONGER short-circuited — it runs through session refresh
+  // and gets a 401 if unauthenticated (below). The other /api/ families
+  // (public, webhooks, cron, internal) keep their own auth (anonymous /
+  // HMAC / CRON_SECRET / WORKER_SECRET) and stay short-circuited here so the
+  // proxy never blocks them.
+  const isV1Api = pathname.startsWith("/api/v1/");
   if (
-    pathname.startsWith("/_next/") ||
-    pathname.startsWith("/api/") ||
-    pathname === "/favicon.ico" ||
-    pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$/)
+    !isV1Api &&
+    (pathname.startsWith("/_next/") ||
+      pathname.startsWith("/api/") ||
+      pathname === "/favicon.ico" ||
+      pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$/))
   ) {
-    // Static assets + API routes: use the next.config.ts CSP fallback
-    // (with 'unsafe-inline' — fine for non-HTML responses).
+    // Static assets + non-v1 API routes: use the next.config.ts CSP fallback
+    // (with 'unsafe-inline' — fine for non-HTML responses). Non-v1 API routes
+    // have their own auth and must not be touched by the proxy.
     return NextResponse.next();
+  }
+
+  // For /api/v1/* requests, skip the CSP/nonce machinery (CSP is for HTML
+  // responses; JSON API responses don't need it) but DO run session refresh
+  // + the defense-in-depth 401 check.
+  if (isV1Api) {
+    return proxyApiV1(request);
   }
 
   // Generate a per-request nonce for CSP (32 hex chars).
@@ -183,6 +274,20 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    /*
+     * Run the proxy on everything EXCEPT:
+     *   - _next/static, _next/image             (framework static assets)
+     *   - favicon.ico + image extensions        (static assets)
+     *   - api/public                            (anonymous public API)
+     *   - api/webhooks                          (HMAC-signed)
+     *   - api/cron                              (CRON_SECRET bearer)
+     *   - api/internal                          (WORKER_SECRET)
+     *
+     * This LEAVES /api/v1/* matched (so the proxy's defense-in-depth 401 runs
+     * for unauthenticated API requests) plus the (app)/(auth)/(public) pages
+     * (for session refresh + page redirect + CSP). The in-function short-
+     * circuit is a second layer of defense for the excluded /api/ families.
+     */
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$|api/public|api/webhooks|api/cron|api/internal).*)",
   ],
 };

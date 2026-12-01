@@ -1,7 +1,7 @@
 # API-3 Scope and Implementation Plan
 
-**Status:** Batch 1 (structured logging foundation) IMPLEMENTED, TESTED, COMMITTED, PUSHED (2026-12-01) — pending Chief Engineer review before Batch 2. Batches 2–5 remain PLANNING ONLY. This plan documents the authoritative scope found in the repository and the approvals required before each API-3 batch may begin.
-**Author:** API programme agent (FC-3/FC-4 remediation turn, post-`dfebaba`; updated for Batch 1)
+**Status:** Batches 1–2 (structured logging + middleware defense-in-depth) IMPLEMENTED, TESTED, COMMITTED, PUSHED (2026-12-01) — pending Chief Engineer review before Batch 3. Batches 3–5 remain PLANNING ONLY. This plan documents the authoritative scope found in the repository and the approvals required before each API-3 batch may begin.
+**Author:** API programme agent (FC-3/FC-4 remediation turn, post-`dfebaba`; updated for Batches 1–2)
 **Feature branch:** `feature/api-programme-1a-1b-1c`
 
 ---
@@ -107,7 +107,7 @@ These batches are **proposed only**. None may begin until the decisions in §7 a
 | Batch | Deliverable | Scope | Tests | Acceptance |
 |---|---|---|---|---|
 | API-3 Batch 1 | Structured logging (GAP-4) — pino logger + request start/end + authz-denial logging, wired through existing `withErrorHandling`/correlation-id | **DONE (2026-12-01).** Shared logger (`src/lib/api/logger.ts`, pino 9.14.0 + pino-pretty 11.3.0) + integration into `withErrorHandling`/`apiHandler` + 4-route pilot (`me`, `admin/overview`, `public/properties`, `student/notifications`). NOT all routes — pilot only. | **DONE.** 30 logger tests (12 required scenarios) + 8 pilot route regression tests; full safe Vitest suite 553 passed / 33 skipped / 0 failed. | Decision #3 approved; pino added; logging on pilot routes; no response-contract change. See `API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md`. |
-| API-3 Batch 2 | Next.js middleware (GAP-5) — `src/middleware.ts` session refresh + edge auth redirect + 401 for unauthenticated non-public `/api/v1/` (defense-in-depth) | Cross-cutting | Unit + HTTP: unauthenticated → 401 (non-public); public routes unaffected; app-page redirect; per-route checks still authoritative. | Decision #4 approved; middleware active; no regression in existing HTTP suites. |
+| API-3 Batch 2 | Next.js middleware (GAP-5) — `src/middleware.ts` session refresh + edge auth redirect + 401 for unauthenticated non-public `/api/v1/` (defense-in-depth) | **DONE (2026-12-01).** Next.js 16 `proxy.ts` (middleware.ts deprecated→renamed in v16); extended the pre-existing `src/proxy.ts` to add `/api/v1/*` defense-in-depth 401 (the core GAP-5 gap — previously all `/api/` was short-circuited with no auth check); refined matcher to exclude `api/public\|api/webhooks\|api/cron\|api/internal` while keeping `/api/v1` matched; preserved existing session refresh + protected-page redirect + CSP nonce + F-03 open-redirect validation. Node.js runtime (default; correct for Supabase SSR). | **DONE.** 40 new proxy tests (first-ever coverage) across 14 groups (unauth, auth, suspended, public, admin, callback, webhook/cron/internal exclusion, static exclusion, redirect-loop prevention, server-side authz still effective, F-03 preserved, Supabase-unreachable fail-open/closed, no sensitive-info exposure); full safe Vitest suite 593 passed / 33 skipped / 0 failed. | Decision #4 approved; proxy registered `nodejs` runtime + correct matcher in build manifest; no client-bundle leakage; no response-contract change. See `API_3_BATCH_2_MIDDLEWARE_REPORT.md`. |
 | API-3 Batch 3 | Defense-in-depth GAP-1 (38 RLS-only routes) + GAP-2 (6 `requireAuth`-only routes) — re-verify inventories, add explicit app-layer checks | ~44 routes | Per-route: authz denial → 403; legitimate access unchanged; RLS still authoritative. | 0 RLS-only routes without app-layer check; inventories re-verified. |
 | API-3 Batch 4 | `security-drift` cleanup (GAP-7) — code-only simplification (NOT the SECURITY DEFINER RPC option, which is a DB change) | 1 route + cron | Unit: route returns working checks only; no `information_schema` query; no dead code. | `security-drift` cron cleaned up (code-only). |
 | API-3 Batch 5 | Coverage push to 70% routes | Test-only | New unit/HTTP tests | 70% route coverage met (per `API_PHASE_0_TEST_BASELINE.md` §6). |
@@ -152,9 +152,10 @@ API-3 implementation acceptance criteria (per-batch) are defined in §5 and appl
 ## 9. Authorization state summary
 
 - **API-2:** COMPLETE (Batches 1–6 + FC-1, FC-2, FC-3, FC-4 all resolved; commit `dfebaba`).
-- **API-3 Batch 1 (structured logging):** COMPLETE — implemented, tested, committed, pushed (2026-12-01). Decision #3 (pino) granted for this batch; Gate 2 passage confirmed. See `API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md`.
-- **API-3 Batches 2–5:** NOT STARTED. Batch 2 (middleware) requires decision #4; Batch 3 (defense-in-depth) requires re-verified inventories; Batch 4 (security-drift) requires the GAP-7 code-only approach confirmation; Batch 5 (coverage) is test-only.
+- **API-3 Batch 1 (structured logging):** COMPLETE — implemented, tested, committed, pushed (2026-12-01). Decision #3 (pino) granted. See `API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md`.
+- **API-3 Batch 2 (middleware/proxy defense-in-depth):** COMPLETE — implemented, tested, committed, pushed (2026-12-01). Decision #4 (middleware) granted. Next.js 16 `proxy.ts` convention (not deprecated `middleware.ts`); `/api/v1/*` 401 defense-in-depth added; existing session refresh + page redirect + CSP + F-03 preserved. See `API_3_BATCH_2_MIDDLEWARE_REPORT.md`.
+- **API-3 Batches 3–5:** NOT STARTED. Batch 3 (GAP-1/GAP-2 defense-in-depth route-authorization remediation) requires re-verified inventories; Batch 4 (GAP-7 `security-drift` cleanup) requires the code-only approach confirmation; Batch 5 (coverage) is test-only.
 - **Production readiness:** NOT declared (separate authorization).
 - **API-1 deferred items:** unchanged, separate authorizations.
 
-*End of API-3 scope and implementation plan. Batch 1 implemented; Batches 2–5 remain planning only.*
+*End of API-3 scope and implementation plan. Batches 1–2 implemented; Batches 3–5 remain planning only.*

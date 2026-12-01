@@ -389,4 +389,85 @@ access, no schema/RLS/role/credential changes.
 
 ---
 
-*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 (+3.1), 4, 5, 5.1, 6 implemented, committed and pushed (Batch 3 = `b143e41`; Batch 3.1 = `65d336d`; Batch 4 = `d91df5b`; Batch 5 = `9bf2d49`; Batch 5.1 = `fecdd67`; Batch 6 = this task). A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two in-scope conditions (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit. GAP-F3 FINAL (`docs/api/GAP_F3_FINAL_ACCEPTANCE.md`) closed the KYC-to-booking workflow, remediated the approval-audit + booking-audit defects (migrations 0114 + 0115), fixed the booking POST response, updated stale integration tests, and declared API-1 READY FOR API-2. API-2 Batch 1 (`docs/api/API_2_BATCH_1_REPORT.md`) eliminated 10 error-message leaks across 9 routes with 12 new unit tests; API-2 Batch 2 (`docs/api/API_2_BATCH_2_REPORT.md`) remediated admin search injection + admin query validation across 8 routes with 2 new shared helpers and 30 new unit tests; API-2 Batch 3 (`docs/api/API_2_BATCH_3_REPORT.md`) remediated swallowed read errors + unchecked audit/persistence RPCs across 17 routes with 26 new unit tests; API-2 Batch 3.1 (`docs/api/API_2_BATCH_3_1_REPORT.md`) closed the M-A4 verification state-machine gap and the M-A5 payment-retry idempotency gap with 16 new unit tests and admin HTTP back to 26/0 — Batch 3 accepted; API-2 Batch 4 (`docs/api/API_2_BATCH_4_REPORT.md`) closed M-X1–M-X6 + L-7 (admin message leaks + miscellaneous validation) across 13 routes with 29 new unit tests, full unit suite 381/0, admin HTTP 26/0 — Batch 4 accepted; API-2 Batch 5 (`docs/api/API_2_BATCH_5_REPORT.md`) closed L-6 (wildcard-select compatibility) across the 3 admin/finance routes — `ledger`+`payouts` narrowed to explicit column lists preserving every frontend-consumed field, `transactions/[id]` `payment_attempts` narrowed to drop 3 Paystack provider-secret fields, remaining wildcards retained with documented dependency — 15 new unit tests, full unit suite 396/0, admin HTTP 26/0 — Batch 5 accepted; API-2 Batch 5.1 (`docs/api/API_2_BATCH_5_1_REPORT.md`) verified the three retained nested wildcards in `transactions/[id]` and narrowed all of them to explicit allowlists after a column-by-column review found `bookings.student_id` (student PII), `bookings.notes`, `bookings.cancelled_by`, and `booking_financial_allocations.allocation_snapshot` (redundant jsonb snapshot) were inappropriately exposed — 6 new select-string unit tests, full unit suite 402/0, admin HTTP 26/0 — Batch 5.1 accepted, retained-wildcards carryover closed; API-2 Batch 6 (`docs/api/API_2_BATCH_6_REPORT.md`) closed the final consistency findings L-1–L-5, L-8, L-9 + M-X7 (pagination helper adoption, uuid path validation, koboAmount reuse, auth-gate alignment, dashboard bounded queries + error checks) across 18 routes, plus the two tracked silent-swallow carryovers (`admin/risk/flags` GET, `admin/finance/transactions` LIST) — 24 new focused unit tests, full unit suite 426/0, admin HTTP 26/0 — Batch 6 accepted. **API-2 COMPLETE.** API-3 Batch 1 (`docs/api/API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md`) introduced the structured-logging foundation (pino 9.14.0 + pino-pretty 11.3.0, MIT, 0 advisories) with two-layer redaction + safe error serialization, integrated into `withErrorHandling`/`apiHandler` with one shared per-request correlationId, adopted on a 4-route pilot (`me`, `admin/overview`, `public/properties`, `student/notifications`) — 38 new tests (30 logger + 8 pilot), full safe Vitest suite 553/33skip/0fail, typecheck/lint/diff/secret-scan/dep-audit/build/bundle-inspection clean, 0 client-bundle logger leakage — Batch 1 accepted, stopping for Chief Engineer review before Batch 2. The deletion-request schema gap, `verification.review_started` enum, API-1B handler expansion, and operator go-live remain separate authorizations. Production readiness is NOT declared.*
+## 15. API-3 Batch 2 — Next.js middleware (proxy) defense-in-depth (DONE, 2026-12-01)
+
+`docs/api/API_3_BATCH_2_MIDDLEWARE_REPORT.md`. Implemented the approved
+middleware/proxy defense-in-depth direction (roadmap GAP-5; Architecture
+Proposal decision #4). Scope was **Batch 2 only**: inspect Next.js 16
+requirements, design a route-classification + matcher, extend the existing
+proxy to add the missing `/api/v1/*` defense-in-depth 401, add the first-ever
+proxy tests, and document. No business-operation authorization, no
+server-side permission-check replacement, no public-request blocking, no
+webhook/cron bypass, no weakened route authorization, no client-supplied-role
+trust, no session-token exposure, no redirect loops.
+
+**Critical Next.js 16 finding:** `middleware.ts` is **deprecated and renamed
+to `proxy.ts`** in Next.js 16 (v16.0.0). The project already had a pre-existing
+`src/proxy.ts` (commit `dbaa9fa`) implementing Supabase session refresh +
+protected-page redirect + CSP nonce + F-03 open-redirect validation — but it
+**short-circuited ALL `/api/` routes** with no auth check, so the roadmap's
+GAP-5 requirement ("401 for unauthenticated `/api/v1/` requests") was not met.
+Batch 2 is therefore a **surgical extension**, not a from-scratch implementation.
+
+**Implementation:** added `proxyApiV1(request)` helper — refreshes the Supabase
+session via `createServerClient` (standard `@supabase/ssr` pattern), returns a
+stable 401 `unauthenticated` envelope (`{ error: { code, message, correlationId } }`,
+matching `src/lib/api/response.ts` `fail("unauthenticated")`) if no session,
+else passes through with refreshed cookies. No CSP/nonce (JSON responses don't
+need it); no page redirect (API clients expect 401, not 302). Fails OPEN if
+Supabase is unreachable (returns 401, not 500). The main `proxy` function now
+delegates `/api/v1/*` to `proxyApiV1` instead of short-circuiting all `/api/`.
+Matcher refined to exclude `api/public|api/webhooks|api/cron|api/internal`
+(own auth, never blocked) while keeping `/api/v1` matched. Existing
+session-refresh + protected-page redirect + CSP nonce + F-03 validation
+**unchanged**. Node.js runtime (default in Next 16; correct for Supabase SSR;
+the `runtime` config option throws if set in proxy files).
+
+**What the proxy does NOT do (by design):** does NOT check permissions, roles,
+or account-status (those need DB RPCs — `has_permission`, `is_account_active`,
+`self_profile_id` — too expensive per-request + would duplicate the
+authoritative boundary); does NOT trust client-supplied roles/user-ids
+(spoofed `x-user-id`/`x-role` headers ignored; identity from validated session
+only); does NOT authorize business operations; does NOT block public/webhook/
+cron/internal routes; does NOT expose session tokens (401 body has only
+code/message/correlationId — verified by test).
+
+**Tests:** 40 new proxy tests (first-ever coverage) across 14 groups:
+unauthenticated requests, authenticated active accounts, suspended/inactive
+(proxy passes — account-status is per-route), public routes, administrative
+routes, authentication callbacks, webhook+cron exclusions, internal worker
+routes, static asset exclusions, redirect-loop prevention, server-side authz
+remains authoritative, F-03 open-redirect validation preserved, Supabase-
+unreachable fail-open/closed, no sensitive-info exposure. All session values
+synthetic. Full safe Vitest suite **593 passed / 33 skipped / 0 failed** (was
+553 after Batch 1; +40 proxy tests).
+
+**Verification:** typecheck 0 errors; ESLint 0 errors; `git diff --check`
+clean; secret scan clean (synthetic markers only); production build succeeded
+(build output shows `ƒ Proxy (Middleware)`); **bundle inspection — 0 proxy
+symbols in any client chunk**, proxy correctly bundled server-side;
+**manifest inspection — `/_middleware` registered with `runtime: "nodejs"` +
+the exact matcher** (including `api/public|api/webhooks|api/cron|api/internal`
+exclusions, `/api/v1` included) in `functions-config-manifest.json`.
+
+**Files:** new `src/__tests__/lib/proxy.test.ts`, `docs/api/API_3_BATCH_2_MIDDLEWARE_REPORT.md`;
+modified `src/proxy.ts` (+112/-7), `docs/api/API_3_SCOPE_AND_IMPLEMENTATION_PLAN.md`,
+`docs/api/API_PROGRAMME_STATUS.md`.
+
+**Known limitations (not blocking):** proxy checks only session presence (not
+account-status/permissions — by design); no live end-to-end proxy validation
+(unit tests + build/manifest only; live requires deploy, out of scope); proxy
+401 uses a fresh correlationId (runs before `apiHandler`); CSP not applied to
+`/api/v1` JSON responses (correct — CSP is for HTML); `(app)` layout remains a
+client component (proxy closes unauth-navigation gap; wrong-role-page still
+renders shell before client redirect — server-side `requirePermission` + RLS
+is the real boundary).
+
+**Authorization state:** Decision #4 (middleware) granted for Batch 2.
+**Stopping after Batch 2 for Chief Engineer review.** Not proceeding to
+GAP-1/GAP-2 route-authorization remediation. No merge to `main`, no deploy,
+no PROD access, no schema/RLS/role/credential changes.
+
+---
+
+*End of programme status report. Stages 0-2 complete and verified; Stage 3 assessment delivered and Batches 1, 2, 3 (+3.1), 4, 5, 5.1, 6 implemented, committed and pushed (Batch 3 = `b143e41`; Batch 3.1 = `65d336d`; Batch 4 = `d91df5b`; Batch 5 = `9bf2d49`; Batch 5.1 = `fecdd67`; Batch 6 = this task). A final acceptance audit (`API_FINAL_ACCEPTANCE_REPORT.md`) returned ACCEPTED WITH CONDITIONS; the two in-scope conditions (P2-1 support-ticket dead code, D-1 stale publication text) were corrected in a remediation commit. GAP-F3 FINAL (`docs/api/GAP_F3_FINAL_ACCEPTANCE.md`) closed the KYC-to-booking workflow, remediated the approval-audit + booking-audit defects (migrations 0114 + 0115), fixed the booking POST response, updated stale integration tests, and declared API-1 READY FOR API-2. API-2 Batch 1 (`docs/api/API_2_BATCH_1_REPORT.md`) eliminated 10 error-message leaks across 9 routes with 12 new unit tests; API-2 Batch 2 (`docs/api/API_2_BATCH_2_REPORT.md`) remediated admin search injection + admin query validation across 8 routes with 2 new shared helpers and 30 new unit tests; API-2 Batch 3 (`docs/api/API_2_BATCH_3_REPORT.md`) remediated swallowed read errors + unchecked audit/persistence RPCs across 17 routes with 26 new unit tests; API-2 Batch 3.1 (`docs/api/API_2_BATCH_3_1_REPORT.md`) closed the M-A4 verification state-machine gap and the M-A5 payment-retry idempotency gap with 16 new unit tests and admin HTTP back to 26/0 — Batch 3 accepted; API-2 Batch 4 (`docs/api/API_2_BATCH_4_REPORT.md`) closed M-X1–M-X6 + L-7 (admin message leaks + miscellaneous validation) across 13 routes with 29 new unit tests, full unit suite 381/0, admin HTTP 26/0 — Batch 4 accepted; API-2 Batch 5 (`docs/api/API_2_BATCH_5_REPORT.md`) closed L-6 (wildcard-select compatibility) across the 3 admin/finance routes — `ledger`+`payouts` narrowed to explicit column lists preserving every frontend-consumed field, `transactions/[id]` `payment_attempts` narrowed to drop 3 Paystack provider-secret fields, remaining wildcards retained with documented dependency — 15 new unit tests, full unit suite 396/0, admin HTTP 26/0 — Batch 5 accepted; API-2 Batch 5.1 (`docs/api/API_2_BATCH_5_1_REPORT.md`) verified the three retained nested wildcards in `transactions/[id]` and narrowed all of them to explicit allowlists after a column-by-column review found `bookings.student_id` (student PII), `bookings.notes`, `bookings.cancelled_by`, and `booking_financial_allocations.allocation_snapshot` (redundant jsonb snapshot) were inappropriately exposed — 6 new select-string unit tests, full unit suite 402/0, admin HTTP 26/0 — Batch 5.1 accepted, retained-wildcards carryover closed; API-2 Batch 6 (`docs/api/API_2_BATCH_6_REPORT.md`) closed the final consistency findings L-1–L-5, L-8, L-9 + M-X7 (pagination helper adoption, uuid path validation, koboAmount reuse, auth-gate alignment, dashboard bounded queries + error checks) across 18 routes, plus the two tracked silent-swallow carryovers (`admin/risk/flags` GET, `admin/finance/transactions` LIST) — 24 new focused unit tests, full unit suite 426/0, admin HTTP 26/0 — Batch 6 accepted. **API-2 COMPLETE.** API-3 Batch 1 (`docs/api/API_3_BATCH_1_STRUCTURED_LOGGING_REPORT.md`) introduced the structured-logging foundation (pino 9.14.0 + pino-pretty 11.3.0, MIT, 0 advisories) with two-layer redaction + safe error serialization, integrated into `withErrorHandling`/`apiHandler` with one shared per-request correlationId, adopted on a 4-route pilot (`me`, `admin/overview`, `public/properties`, `student/notifications`) — 38 new tests (30 logger + 8 pilot), full safe Vitest suite 553/33skip/0fail, typecheck/lint/diff/secret-scan/dep-audit/build/bundle-inspection clean, 0 client-bundle logger leakage — Batch 1 accepted, stopping for Chief Engineer review before Batch 2. API-3 Batch 2 (`docs/api/API_3_BATCH_2_MIDDLEWARE_REPORT.md`) extended the pre-existing Next.js 16 `src/proxy.ts` (middleware.ts deprecated→renamed in v16) to add `/api/v1/*` defense-in-depth 401 (the core GAP-5 gap — previously all `/api/` was short-circuited with no auth check), refined the matcher to exclude `api/public|api/webhooks|api/cron|api/internal` while keeping `/api/v1` matched, preserved existing session refresh + protected-page redirect + CSP nonce + F-03 open-redirect validation, Node.js runtime (default, correct for Supabase SSR), proxy does NOT check permissions/roles/account-status (per-route `requirePermission`/`requireAccountActive` + RLS remain authoritative) and does NOT trust client-supplied roles — 40 new proxy tests (first-ever coverage) across 14 groups, full safe Vitest suite 593/33skip/0fail, typecheck/lint/diff/secret-scan/build/bundle-inspection clean, 0 client-bundle proxy leakage, proxy registered `nodejs` runtime + correct matcher in build manifest — Batch 2 accepted, stopping for Chief Engineer review before Batch 3. The deletion-request schema gap, `verification.review_started` enum, API-1B handler expansion, and operator go-live remain separate authorizations. Production readiness is NOT declared.*
