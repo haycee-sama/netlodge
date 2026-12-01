@@ -6,14 +6,13 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { z } from "zod";
+import { paginationQuerySchema } from "@/lib/api/validation";
 
 export const dynamic = "force-dynamic";
 
-const querySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  per_page: z.coerce.number().int().min(1).max(50).default(20),
-}).strict();
+// L-1: reuse paginationQuerySchema (accepts legacy per_page, max 100) instead
+// of inline per_page (max 50). No extra fields, so the base schema suffices.
+const querySchema = paginationQuerySchema;
 
 /** GET /api/v1/agent/properties — properties with active, approved assignments. */
 export function GET(request: Request) {
@@ -24,6 +23,9 @@ export function GET(request: Request) {
     // M-S8: an invalid query must be rejected (400), not silently reported as
     // an empty success.
     if (!parsed.success) return fail("validation_failed", "Invalid query parameters", { details: parsed.error.flatten().fieldErrors });
+    // L-1: honor the legacy per_page alias when present.
+    const page = parsed.data.page;
+    const perPage = parsed.data.per_page ?? parsed.data.perPage;
     const supabase = await createTypedClient();
     const { data: assignments, error: asgErr } = await supabase
       .from("property_agent_assignments")
@@ -37,14 +39,14 @@ export function GET(request: Request) {
       return fail("internal_error", "Lookup failed");
     }
     const propIds = (assignments ?? []).map(a => a.property_id);
-    if (propIds.length === 0) return ok([], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: 0 } });
-    const from = (parsed.data.page - 1) * parsed.data.per_page;
+    if (propIds.length === 0) return ok([], { pagination: { page: page, perPage: perPage, total: 0 } });
+    const from = (page - 1) * perPage;
     const { data, count, error } = await supabase
       .from("properties")
       .select("id, name, description, property_type, status, address, published_at, universities(name), cities(name)", { count: "exact" })
       .in("id", propIds)
       .order("published_at", { ascending: false })
-      .range(from, from + parsed.data.per_page - 1);
+      .range(from, from + perPage - 1);
     if (error) {
       console.error("[agent/properties] properties query failed", { code: error.code, message: error.message, profileId });
       return fail("internal_error", "Lookup failed");
@@ -55,7 +57,7 @@ export function GET(request: Request) {
         property_type: p.property_type, status: p.status, address: p.address,
         published_at: p.published_at, university: p.universities?.name ?? null, city: p.cities?.name ?? null,
       })),
-      { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 } },
+      { pagination: { page: page, perPage: perPage, total: count ?? 0 } },
     );
   });
 }

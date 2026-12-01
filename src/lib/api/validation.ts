@@ -15,6 +15,24 @@ export const paginationSchema = z.object({
   perPage: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+/**
+ * Query-string pagination schema that accepts the legacy snake_case `per_page`
+ * alias (L-1 consistency) alongside the canonical `perPage` (max 100). Older
+ * list routes exposed `?per_page=` to clients; this keeps that contract while
+ * routing every route through one bounded schema.
+ *
+ * This is a PLAIN ZodObject (no `.transform()`), so routes can `.extend()`,
+ * `.merge()` and `.strict()` on it. After parsing, resolve the page size with
+ * `parsed.data.per_page ?? parsed.data.perPage` (the alias wins if present, so
+ * an explicit `?per_page=5` is honored even though `perPage` has a default).
+ * A value larger than 100 is rejected (not silently clamped).
+ */
+export const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  perPage: z.coerce.number().int().min(1).max(100).default(20),
+  per_page: z.coerce.number().int().min(1).max(100).optional(),
+});
+
 export const sortSchema = z
   .enum(["asc", "desc"])
   .default("asc")

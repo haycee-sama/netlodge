@@ -2,16 +2,18 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePropertyManagement } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { koboAmount, uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
+// L-8: reuse koboAmount instead of inline z.number().int().min(0).
 const updateUnitSchema = z.object({
   name: z.string().min(1).max(200).optional(),
   capacity: z.number().int().min(1).max(20).optional(),
-  rent_kobo: z.number().int().min(0).optional(),
-  caution_fee_kobo: z.number().int().min(0).optional(),
-  legal_fee_kobo: z.number().int().min(0).optional(),
+  rent_kobo: koboAmount.optional(),
+  caution_fee_kobo: koboAmount.optional(),
+  legal_fee_kobo: koboAmount.optional(),
   available_from: z.string().date().optional().nullable(),
   status: z.enum(["available", "held", "maintenance", "off_market"]).optional(),
 }).strict();
@@ -20,6 +22,9 @@ const updateUnitSchema = z.object({
 export async function GET(_request: Request, { params }: { params: Promise<{ propertyId: string; unitId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
+    // L-9: validate both path params before any DB use.
+    if (!uuidSchema.safeParse(propertyId).success) return fail("invalid_uuid", "Invalid property id");
+    if (!uuidSchema.safeParse(unitId).success) return fail("invalid_uuid", "Invalid unit id");
     const { profileId } = await requirePropertyManagement(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:unit:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
@@ -38,6 +43,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
 export async function PATCH(request: Request, { params }: { params: Promise<{ propertyId: string; unitId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
+    if (!uuidSchema.safeParse(propertyId).success) return fail("invalid_uuid", "Invalid property id");
+    if (!uuidSchema.safeParse(unitId).success) return fail("invalid_uuid", "Invalid unit id");
     const { profileId } = await requirePropertyManagement(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:unit:patch`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);

@@ -37,7 +37,12 @@ export function GET(request: Request) {
       query = query.eq("category", category as "payment_failure" | "duplicate_payment" | "amount_mismatch" | "booking_anomaly" | "payout_anomaly" | "verification_failure" | "reconciliation_anomaly" | "support_complaint" | "unusual_activity" | "other");
     }
     const { data, count, error } = await query;
-    if (error) return ok([], { pagination: { page, perPage, total: 0 } });
+    // Carryover (Batch 6): a DB error must NOT be reported as an empty
+    // success (false "no risk flags"). Surface internal_error + server log.
+    if (error) {
+      console.error("[admin/risk/flags] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok(data ?? [], { pagination: { page, perPage, total: count ?? 0 } });
   });
 }

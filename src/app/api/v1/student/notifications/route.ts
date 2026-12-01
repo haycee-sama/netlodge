@@ -11,34 +11,55 @@
  *
  * Supports:
  *   ?filter=unread  — only unread notifications
- *   ?limit=20       — max 50
+ *   ?page=1         — 1-based page (default 1)
+ *   ?perPage=20     — page size, max 100 (default 20)
+ *   ?limit=20       — DEPRECATED alias for perPage (kept for backward compat;
+ *                     the bell and older clients pass ?limit=). If both are
+ *                     present, perPage wins.
  *
- * RLS: notifications_select_self (user_id = self_profile_id()).
+ * L-2 (Batch 6): standardized on page+perPage pagination (was limit-only with
+ * no page). RLS: notifications_select_self (user_id = self_profile_id()).
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { paginationQuerySchema } from "@/lib/api/validation";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+// L-2: standard page+perPage pagination; `limit` is a deprecated alias.
+const querySchema = z
+  .object({
+    filter: z.enum(["unread"]).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .merge(paginationQuerySchema);
 
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("student.notifications.read_own");
     const rl = await enforceRateLimit(`${profileId}:student:notifications:list`, "read"); if (rl) return rl;
     const url = new URL(request.url);
-    const filter = url.searchParams.get("filter");
-    const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 50);
+    const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
+    if (!parsed.success) return fail("validation_failed", "Invalid query parameters", { details: parsed.error.issues });
+    const q = parsed.data;
+    // `limit` (deprecated) and `per_page` (legacy) both alias perPage;
+    // explicit perPage wins over the default, alias wins over default.
+    const perPage = q.limit ?? q.per_page ?? q.perPage;
+    const page = q.page;
 
     const supabase = await createTypedClient();
+    const from = (page - 1) * perPage;
     let query = supabase
       .from("notifications")
       .select("id, type, title, body, data, read_at, created_at", { count: "exact" })
       .eq("user_id", profileId)
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .range(from, from + perPage - 1);
 
-    if (filter === "unread") {
+    if (q.filter === "unread") {
       query = query.is("read_at", null);
     }
 
@@ -53,7 +74,7 @@ export async function GET(request: Request) {
     const unreadCount = (data ?? []).filter((n: any) => n.read_at === null).length;
 
     return ok(data ?? [], {
-      pagination: { page: 1, perPage: limit, total: count ?? 0 },
+      pagination: { page: page, perPage, total: count ?? 0 },
       unread_count: unreadCount,
     });
   });

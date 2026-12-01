@@ -3,6 +3,7 @@ import { withErrorHandling, ok, created, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { apiHandler } from "@/lib/api/handler";
+import { paginationQuerySchema } from "@/lib/api/validation";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -26,12 +27,13 @@ export const GET = apiHandler(
     auth: "required",
     permission: "landlord.properties.read_own",
     rateLimit: { key: "landlord:properties:get", tier: "read" },
+    // L-1: reuse paginationQuerySchema (accepts legacy per_page, max 100)
+    // instead of inline Math.min(50, ...) parsing.
+    querySchema: paginationQuerySchema,
   },
-  async ({ user, request, supabase }) => {
+  async ({ user, query, supabase }) => {
     const { profileId } = user;
-    const url = new URL(request.url);
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const perPage = Math.min(50, Math.max(1, Number(url.searchParams.get("per_page") ?? 20)));
+    const { page, perPage } = query as { page: number; perPage: number };
     const from = (page - 1) * perPage;
     const { data, count } = await supabase
       .from("property_ownerships")

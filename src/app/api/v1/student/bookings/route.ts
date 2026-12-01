@@ -25,15 +25,15 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { uuidSchema } from "@/lib/api/validation";
+import { paginationQuerySchema, uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 import { createHash, randomUUID } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
-const listQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  per_page: z.coerce.number().int().min(1).max(50).default(20),
+// L-1: reuse paginationQuerySchema (accepts legacy per_page, max 100) instead
+// of inline per_page (max 50).
+const listQuerySchema = paginationQuerySchema.extend({
   status: z.enum([
     "draft", "pending_payment", "payment_processing", "confirmed",
     "checked_in", "occupied", "checked_out", "completed", "cancelled", "expired",
@@ -60,10 +60,13 @@ export function GET(request: Request) {
     if (!parsed.success) {
       return fail("validation_failed", "Invalid query parameters", { details: parsed.error.issues });
     }
+    // L-1: honor the legacy per_page alias when present.
+    const page = parsed.data.page;
+    const perPage = parsed.data.per_page ?? parsed.data.perPage;
 
     const supabase = await createTypedClient();
-    const from = (parsed.data.page - 1) * parsed.data.per_page;
-    const to = from + parsed.data.per_page - 1;
+    const from = (page - 1) * perPage;
+    const to = from + perPage - 1;
 
     // RLS: bookings_select_own_or_manager — student sees only own rows.
     let query = supabase
@@ -125,7 +128,7 @@ export function GET(request: Request) {
           : null,
       }));
       return ok(fallbackItems, {
-        pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: fb.count ?? 0 },
+        pagination: { page: page, perPage: perPage, total: fb.count ?? 0 },
       });
     }
 
@@ -147,7 +150,7 @@ export function GET(request: Request) {
     }));
 
     return ok(items, {
-      pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 },
+      pagination: { page: page, perPage: perPage, total: count ?? 0 },
     });
   });
 }

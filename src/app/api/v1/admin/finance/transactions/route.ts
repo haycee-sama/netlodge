@@ -70,7 +70,13 @@ export function GET(request: Request) {
       query = query.eq("status", status);
     }
     const { data, count, error } = await query;
-    if (error) { console.error("[admin/finance/transactions] list query failed", { code: error.code, message: error.message }); return ok([], { pagination: { page, perPage: per_page, total: 0 } }); }
+    // Carryover (Batch 6): a DB error must NOT be reported as an empty
+    // success (false "no transactions"). Surface internal_error; the
+    // server-side log is retained.
+    if (error) {
+      console.error("[admin/finance/transactions] list query failed", { code: error.code, message: error.message });
+      return fail("internal_error", "Lookup failed");
+    }
     return ok(data ?? [], { pagination: { page, perPage: per_page, total: count ?? 0 } });
   });
 }

@@ -2,6 +2,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePropertyManagement } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,8 @@ const updatePropertySchema = z.object({
 export async function GET(_request: Request, { params }: { params: Promise<{ propertyId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId } = await params;
+    // L-9: validate the path param before it reaches the ownership RPC.
+    if (!uuidSchema.safeParse(propertyId).success) return fail("invalid_uuid", "Invalid property id");
     const { profileId } = await requirePropertyManagement(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:property:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
@@ -38,6 +41,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
 export async function PATCH(request: Request, { params }: { params: Promise<{ propertyId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId } = await params;
+    if (!uuidSchema.safeParse(propertyId).success) return fail("invalid_uuid", "Invalid property id");
     const { profileId } = await requirePropertyManagement(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:property:patch`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);

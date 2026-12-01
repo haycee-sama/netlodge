@@ -15,14 +15,20 @@
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAuth } from "@/lib/auth/authorization";
+import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
 export const dynamic = "force-dynamic";
 
 export function GET() {
   return withErrorHandling(async () => {
-    const { profileId } = await requireAuth();
+    // L-5: requireAccountActive() instead of the weaker requireAuth(). It calls
+    // requireAuth() internally and additionally enforces account_status =
+    // 'active' (suspended/disabled accounts cannot act on their referrer
+    // profile). No referrer.profile.* permission exists in the migrations, so
+    // this is the strongest applicable gate; RLS still scopes referral_codes/
+    // referrals to user_id = self.
+    const { profileId } = await requireAccountActive();
     const rl = await enforceRateLimit(`${profileId}:referrer:profile`, "read");
     if (rl) return rl;
     const supabase = await createTypedClient();

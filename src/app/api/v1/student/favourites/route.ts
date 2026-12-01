@@ -2,6 +2,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, created, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { paginationQuerySchema } from "@/lib/api/validation";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +22,13 @@ export function GET(request: Request) {
     const rl = await enforceRateLimit(`${profileId}:student:favourites:read`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     const url = new URL(request.url);
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const perPage = Math.min(50, Math.max(1, Number(url.searchParams.get("per_page") ?? 20)));
+    // L-1: reuse paginationQuerySchema (accepts legacy per_page, max 100)
+    // instead of inline Math.min(50, ...) parsing.
+    const pg = paginationQuerySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
+    if (!pg.success) return fail("validation_failed", "Invalid pagination parameters", { details: pg.error.issues });
+    // L-1: honor the legacy per_page alias when present.
+    const page = pg.data.page;
+    const perPage = pg.data.per_page ?? pg.data.perPage;
     const from = (page - 1) * perPage;
     // API-1C Batch 2: use the RLS-respecting typed client. The favourites_self
     // policy (FOR ALL user_id = self_profile_id()) plus .eq("user_id", profileId)

@@ -2,24 +2,23 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { koboAmount, paginationQuerySchema, propertyTypeSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-const discoverQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  per_page: z.coerce.number().int().min(1).max(50).default(20),
+// L-1: reuse paginationQuerySchema (accepts legacy per_page, max 100) instead
+// of inline per_page (max 50). L-3: reuse the shared propertyTypeSchema instead
+// of duplicating the enum locally. L-8 spirit: koboAmount for rent bounds.
+const discoverQuerySchema = paginationQuerySchema.extend({
   q: z.string().max(100).optional(),
   university_id: z.string().uuid().optional(),
   state_id: z.string().uuid().optional(),
   city_id: z.string().uuid().optional(),
   neighbourhood_id: z.string().uuid().optional(),
-  property_type: z.enum([
-    "hostel_block", "apartment_building", "terrace_house", "detached_house",
-    "self_contain_block", "shared_house",
-  ]).optional(),
-  min_rent_kobo: z.coerce.number().int().min(0).optional(),
-  max_rent_kobo: z.coerce.number().int().min(0).optional(),
+  property_type: propertyTypeSchema.optional(),
+  min_rent_kobo: koboAmount.optional(),
+  max_rent_kobo: koboAmount.optional(),
   sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
 });
 
@@ -38,6 +37,9 @@ export function GET(request: Request) {
       return fail("validation_failed", "Invalid query parameters", { details: parsed.error.issues });
     }
     const q = parsed.data;
+    // L-1: honor the legacy per_page alias when present.
+    const page = q.page;
+    const perPage = q.per_page ?? q.perPage;
     const supabase = await createTypedClient();
     // Query published properties (RLS: published visible to authenticated).
     let query = supabase
@@ -54,8 +56,8 @@ export function GET(request: Request) {
     if (q.neighbourhood_id) query = query.eq("neighbourhood_id", q.neighbourhood_id);
     if (q.property_type) query = query.eq("property_type", q.property_type);
 
-    const from = (q.page - 1) * q.per_page;
-    const to = from + q.per_page - 1;
+    const from = (page - 1) * perPage;
+    const to = from + q.perPage - 1;
     query = query.range(from, to);
     if (q.sort === "newest") query = query.order("published_at", { ascending: false });
     else if (q.sort === "price_asc") query = query.order("published_at", { ascending: false }); // price sort applied post-fetch below
@@ -88,6 +90,6 @@ export function GET(request: Request) {
     if (q.sort === "price_asc") results.sort((a, b) => (a.starting_rent_kobo ?? Infinity) - (b.starting_rent_kobo ?? Infinity));
     if (q.sort === "price_desc") results.sort((a, b) => (b.starting_rent_kobo ?? -1) - (a.starting_rent_kobo ?? -1));
 
-    return ok(results, { pagination: { page: q.page, perPage: q.per_page, total: count ?? 0 } });
+    return ok(results, { pagination: { page: page, perPage: perPage, total: count ?? 0 } });
   });
 }

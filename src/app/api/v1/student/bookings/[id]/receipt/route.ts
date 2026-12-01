@@ -12,7 +12,7 @@
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 
@@ -23,7 +23,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid booking id");
-    const { profileId } = await requireAccountActive();
+    // L-4: align with sibling student booking read routes (student/bookings/[id],
+    // student/payments) which use requirePermission("student.bookings.read_own")
+    // instead of the weaker requireAccountActive(). requirePermission() calls
+    // requireAccountActive() internally, so this strictly strengthens the gate
+    // (adds the permission check) without weakening it.
+    const { profileId } = await requirePermission("student.bookings.read_own");
     const rl = await enforceRateLimit(`${profileId}:student:booking:receipt`, "read"); if (rl) return rl;
 
     // API-1C Batch 2: use the RLS-respecting typed client. The

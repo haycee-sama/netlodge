@@ -8,6 +8,7 @@
  * generator can consume it.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { paginationQuerySchema } from "@/lib/api/validation";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
@@ -15,9 +16,7 @@ import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-const listQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  per_page: z.coerce.number().int().min(1).max(50).default(20),
+const listQuerySchema = paginationQuerySchema.extend({
   status: z.enum(["initialized", "pending", "processing", "success", "failed", "abandoned", "reversed"]).optional(),
 }).strict();
 
@@ -33,9 +32,13 @@ export function GET(request: Request) {
       return fail("validation_failed", "Invalid query parameters", { details: parsed.error.issues });
     }
 
+    // L-1: honor the legacy per_page alias when present.
+    const page = parsed.data.page;
+    const perPage = parsed.data.per_page ?? parsed.data.perPage;
+
     const supabase = await createTypedClient();
-    const from = (parsed.data.page - 1) * parsed.data.per_page;
-    const to = from + parsed.data.per_page - 1;
+    const from = (page - 1) * perPage;
+    const to = from + perPage - 1;
 
     let query = supabase
       .from("payment_attempts")
@@ -111,7 +114,7 @@ export function GET(request: Request) {
     });
 
     return ok(items, {
-      pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 },
+      pagination: { page: page, perPage: perPage, total: count ?? 0 },
     });
   });
 }

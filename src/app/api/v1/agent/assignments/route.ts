@@ -1,4 +1,5 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { paginationQuerySchema } from "@/lib/api/validation";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
@@ -6,9 +7,7 @@ import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-const querySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  per_page: z.coerce.number().int().min(1).max(50).default(20),
+const querySchema = paginationQuerySchema.extend({
   status: z.enum(["pending", "approved", "rejected", "expired", "revoked"]).optional(),
 }).strict();
 
@@ -21,14 +20,18 @@ export function GET(request: Request) {
     // M-S8: an invalid query must be rejected (400), not silently reported as
     // an empty success.
     if (!parsed.success) return fail("validation_failed", "Invalid query parameters", { details: parsed.error.flatten().fieldErrors });
+
+    // L-1: honor the legacy per_page alias when present.
+    const page = parsed.data.page;
+    const perPage = parsed.data.per_page ?? parsed.data.perPage;
     const supabase = await createTypedClient();
-    const from = (parsed.data.page - 1) * parsed.data.per_page;
+    const from = (page - 1) * perPage;
     let query = supabase
       .from("property_agent_assignments")
       .select("id, property_id, scope, status, starts_at, expires_at, approved_at, revoked_at, created_at, properties(id, name, property_type, status)", { count: "exact" })
       .eq("agent_user_id", profileId)
       .order("created_at", { ascending: false })
-      .range(from, from + parsed.data.per_page - 1);
+      .range(from, from + perPage - 1);
     if (parsed.data.status) query = query.eq("status", parsed.data.status);
     const { data, count, error } = await query;
     // M-S8: a DB error on the assignments list must NOT be reported as empty.
@@ -51,7 +54,7 @@ export function GET(request: Request) {
         revoked_at: a.revoked_at,
         created_at: a.created_at,
       })),
-      { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 } },
+      { pagination: { page: page, perPage: perPage, total: count ?? 0 } },
     );
   });
 }

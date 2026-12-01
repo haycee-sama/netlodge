@@ -1,5 +1,5 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -17,22 +17,32 @@ export function GET() {
     const rl = await enforceRateLimit(`${profileId}:admin:overview:get`, "expensive_read"); if (rl) return rl;
     const supabase = await createTypedClient();
     // User counts (RLS: admin.users.read_all allows reading all profiles)
-    const [{ count: totalUsers }, { count: activeUsers }] = await Promise.all([
+    const [totalUsersQ, activeUsersQ] = await Promise.all([
       supabase.from("profiles").select("*", { count: "exact", head: true }),
       supabase.from("profiles").select("*", { count: "exact", head: true }).eq("account_status", "active"),
     ]);
+    // M-X7 (Batch 6): check errors — a DB failure must not surface as zero
+    // counts (a misleading "all clear" dashboard).
+    if (totalUsersQ.error || activeUsersQ.error) {
+      console.error("[admin/overview] profiles count failed", { code: (totalUsersQ.error || activeUsersQ.error)?.code });
+      return fail("internal_error", "Overview unavailable");
+    }
     // Verification cases by status (RLS: officer or admin can read all)
-    const [{ count: pendingCases }, { count: approvedCases }, { count: rejectedCases }] = await Promise.all([
+    const [pendingCasesQ, approvedCasesQ, rejectedCasesQ] = await Promise.all([
       supabase.from("verification_cases").select("*", { count: "exact", head: true }).eq("status", "pending"),
       supabase.from("verification_cases").select("*", { count: "exact", head: true }).eq("status", "approved"),
       supabase.from("verification_cases").select("*", { count: "exact", head: true }).eq("status", "rejected"),
     ]);
+    if (pendingCasesQ.error || approvedCasesQ.error || rejectedCasesQ.error) {
+      console.error("[admin/overview] verification_cases count failed", { code: (pendingCasesQ.error || approvedCasesQ.error || rejectedCasesQ.error)?.code });
+      return fail("internal_error", "Overview unavailable");
+    }
     return ok({
-      users: { total: totalUsers ?? 0, active: activeUsers ?? 0 },
+      users: { total: totalUsersQ.count ?? 0, active: activeUsersQ.count ?? 0 },
       verification_cases: {
-        pending: pendingCases ?? 0,
-        approved: approvedCases ?? 0,
-        rejected: rejectedCases ?? 0,
+        pending: pendingCasesQ.count ?? 0,
+        approved: approvedCasesQ.count ?? 0,
+        rejected: rejectedCasesQ.count ?? 0,
       },
     });
   });

@@ -17,7 +17,7 @@
  * Permission: admin.system.health.read (added in Phase 3 migration 0073).
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClientUntyped } from "@/lib/api/service-client";
@@ -33,6 +33,19 @@ export function GET() {
     // in database.types.ts (pre-existing stale types). serviceClientUntyped()
     // avoids `as any` at the call site.
     const svc = serviceClientUntyped();
+
+    // M-X7 (Batch 6): check `error` on every count/scan query. A DB failure
+    // must surface as `internal_error`, not misleading zero counts. The
+    // storage.listBuckets call keeps its own try/catch (it is best-effort and
+    // must not break the health endpoint).
+    const failOnErr = (label: string, ...qs: { error: { code?: string; message?: string } | null }[]) => {
+      const err = qs.find((q) => q.error);
+      if (err) {
+        console.error(`[admin/system-health] ${label} failed`, { code: err.error?.code, message: err.error?.message });
+        return fail("internal_error", "Health check unavailable");
+      }
+      return null;
+    };
 
     // 1. Table counts (key entities)
     const [
@@ -51,6 +64,8 @@ export function GET() {
       supabase.from("risk_flags").select("*", { count: "exact", head: true }),
       supabase.from("notification_outbox").select("*", { count: "exact", head: true }),
     ]);
+    let e = failOnErr("table counts", usersCount, propertiesCount, bookingsCount, paymentsCount, payoutsCount, refundsCount, verificationCasesCount, ticketsCount, riskFlagsCount, notificationsOutboxCount);
+    if (e) return e;
 
     // 2. Pending operational items
     const [
@@ -63,14 +78,20 @@ export function GET() {
       supabase.from("bookings").select("*", { count: "exact", head: true }).in("status", ["confirmed", "checked_in", "occupied", "checked_out", "completed"]),
       supabase.from("notification_outbox").select("*", { count: "exact", head: true }).eq("status", "failed"),
     ]);
+    e = failOnErr("pending counts", pendingPayouts, pendingVerification, openTickets, unallocatedBookings, failedNotifications);
+    if (e) return e;
 
-    // 3. Recent critical audit events
-    const { data: recentAudit } = await supabase
+    // 3. Recent critical audit events (bounded: .limit(10))
+    const { data: recentAudit, error: auditErr } = await supabase
       .from("audit_logs")
       .select("action, actor_user_id, resource_type, severity, created_at")
       .eq("severity", "critical")
       .order("created_at", { ascending: false })
       .limit(10);
+    if (auditErr) {
+      console.error("[admin/system-health] audit_logs query failed", { code: auditErr.code, message: auditErr.message });
+      return fail("internal_error", "Health check unavailable");
+    }
 
     // 4. Storage buckets — use the Storage API (listBuckets) instead of the
     //    fragile `.from("storage.buckets")` PostgREST query, which is not a

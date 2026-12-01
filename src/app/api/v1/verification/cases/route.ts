@@ -1,4 +1,5 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { paginationQuerySchema } from "@/lib/api/validation";
 import { withErrorHandling, ok, created, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
@@ -7,9 +8,7 @@ import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-const querySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  per_page: z.coerce.number().int().min(1).max(50).default(20),
+const querySchema = paginationQuerySchema.extend({
   status: z.enum(["not_submitted", "pending", "under_review", "approved", "rejected", "resubmission_required", "expired"]).optional(),
   entity_type: z.enum(["student", "landlord", "agent", "property"]).optional(),
 }).strict();
@@ -27,14 +26,18 @@ export function GET(request: Request) {
     // M-S7: an invalid query must be rejected (400), not silently reported as
     // an empty success.
     if (!parsed.success) return fail("validation_failed", "Invalid query parameters", { details: parsed.error.flatten().fieldErrors });
+
+    // L-1: honor the legacy per_page alias when present.
+    const page = parsed.data.page;
+    const perPage = parsed.data.per_page ?? parsed.data.perPage;
     const supabase = await createTypedClient();
-    const from = (parsed.data.page - 1) * parsed.data.per_page;
+    const from = (page - 1) * perPage;
     let query = supabase
       .from("verification_cases")
       .select("id, entity_type, status, submitted_at, reviewed_at, decision_notes, created_at", { count: "exact" })
       .eq("entity_user_id", profileId)
       .order("created_at", { ascending: false })
-      .range(from, from + parsed.data.per_page - 1);
+      .range(from, from + perPage - 1);
     if (parsed.data.status) query = query.eq("status", parsed.data.status);
     if (parsed.data.entity_type) query = query.eq("entity_type", parsed.data.entity_type);
     const { data, count, error } = await query;
@@ -43,7 +46,7 @@ export function GET(request: Request) {
       console.error("[verification/cases] list query failed", { code: error.code, message: error.message, profileId });
       return fail("internal_error", "Lookup failed");
     }
-    return ok(data ?? [], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 } });
+    return ok(data ?? [], { pagination: { page: page, perPage: perPage, total: count ?? 0 } });
   });
 }
 

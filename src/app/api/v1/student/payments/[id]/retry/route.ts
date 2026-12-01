@@ -1,7 +1,7 @@
 /** POST /api/v1/student/payments/[id]/retry — retry a failed payment. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 
@@ -12,7 +12,11 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid payment id");
-    const { profileId } = await requireAccountActive();
+    // L-4: retry re-initiates a payment (same action class as the payment-init
+    // sibling student/bookings/[id]/payment, which uses student.bookings.create).
+    // requirePermission() calls requireAccountActive() internally — strict
+    // strengthening, no weakening.
+    const { profileId } = await requirePermission("student.bookings.create");
     const rl = await enforceRateLimit(`${profileId}:student:payment:retry`, "mutation"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Verify the payment belongs to the student and is failed
