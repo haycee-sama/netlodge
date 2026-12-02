@@ -30,11 +30,12 @@ MATRIX ROWS COVERED (DB):
  10  accept already-rejected -> 55006
  11  reject already-approved -> 55006
  12  accept revoked -> 55006
- 16  concurrency: two accepts same row -> one ok, one 55006
- 17  concurrency: accept + reject same row -> one ok, one 55006
+ 16  concurrency: two accepts same row -> one ok, one 55006 (barrier-synced)
+ 17  concurrency: accept + reject same row -> one ok, one 55006 (barrier-synced)
  19  audit row correctness (action/actor/resource/prev/new)
  20  audit row correctness for reject
- 21  audit atomicity (audit failure rolls back transition) — simulated
+ 21  audit atomicity: FORCED audit-INSERT failure rolls back the transition
+     (test-scoped BEFORE INSERT trigger; guaranteed DROP in finally)
  22  failed transitions write no audit row
  37  RLS policy count still 4 (no broad agent UPDATE added)
  39  direct agent UPDATE still blocked by RLS (no broad policy)
@@ -47,7 +48,6 @@ Exit 0 if ALL pass; non-zero otherwise. Prints a per-row PASS/FAIL summary.
 import os
 import sys
 import threading
-import time
 import traceback
 
 _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -401,27 +401,55 @@ def matrix_checks(conn):
     cur.execute("set local request.jwt.claim.sub = ''")
 
     # --- Row 16: concurrency — two accepts same row, same agent ---
-    # Two threads, two separate connections, same assignment id.
+    # DETERMINISTIC SYNCHRONIZATION (C1 remediation): a threading.Barrier(2)
+    # ensures both workers have opened their OWN connection, set
+    # `role authenticated` + the jwt claim, and are ready to issue the RPC
+    # BEFORE either fires it. This eliminates the fixed-sleep race (where one
+    # worker could fully connect+execute+commit before the other even
+    # connected) and exercises genuine FOR UPDATE lock contention:
+    #
+    #   - Both transactions are in-flight when the barrier releases.
+    #   - Both issue SELECT...FOR UPDATE on the same row at the same instant.
+    #   - Postgres serializes row-lock acquisition: one wins, the other BLOCKS
+    #     on the lock (not a late-arrival read).
+    #   - When the winner commits (UPDATE + audit INSERT), the lock releases;
+    #     the loser acquires it, re-reads the row (Read Committed re-evaluates
+    #     AFTER acquiring the lock), sees status='approved', and the function's
+    #     `if v_row.status <> 'pending'` raises 55006.
+    #
+    # No production function is altered. Worker exceptions + transaction
+    # cleanup are captured in `box` / `errors` and reported on failure.
     a16 = make_assignment("pending")
     conn.commit()  # commit fixtures so the concurrent connections can see a16
 
     results = {"ok": 0, "conflict": 0, "other": 0}
+    errors = []
+    barrier = threading.Barrier(2, timeout=10)
 
-    def concurrent_accept(auth_uid, assign_id, res_box, delay=0.0):
-        if delay:
-            time.sleep(delay)
+    def concurrent_accept(auth_uid, assign_id, res_box, bar):
         c = db_connect.connect(session_mode=True)
+        committed = False
         try:
             c.autocommit = False
             cc = c.cursor()
             cc.execute("set local role authenticated")
             cc.execute("set local request.jwt.claim.sub = %s", (auth_uid,))
+            # Both workers have completed setup. The barrier releases them
+            # simultaneously — both issue SELECT...FOR UPDATE now.
+            bar.wait()
             cc.execute("select public.accept_assignment(%s)", (assign_id,))
             res_box.append(("ok", cc.fetchone()[0]))
             c.commit()
+            committed = True
+        except threading.BrokenBarrierError as e:
+            res_box.append(("barrier_broken", str(e)[:80]))
         except Exception as e:
-            c.rollback()
-            res_box.append((pgcode(e) or "other", str(e)[:60]))
+            if not committed:
+                try:
+                    c.rollback()
+                except Exception:
+                    pass
+            res_box.append((pgcode(e) or "other", str(e)[:80]))
         finally:
             try:
                 c.close()
@@ -429,8 +457,8 @@ def matrix_checks(conn):
                 pass
 
     box = []
-    t1 = threading.Thread(target=concurrent_accept, args=(agent_auth, a16, box, 0.0))
-    t2 = threading.Thread(target=concurrent_accept, args=(agent_auth, a16, box, 0.15))
+    t1 = threading.Thread(target=concurrent_accept, args=(agent_auth, a16, box, barrier))
+    t2 = threading.Thread(target=concurrent_accept, args=(agent_auth, a16, box, barrier))
     t1.start(); t2.start()
     t1.join(); t2.join()
     for code, _ in box:
@@ -440,66 +468,187 @@ def matrix_checks(conn):
             results["conflict"] += 1
         else:
             results["other"] += 1
+            errors.append(_)
     check("R16 two concurrent accepts -> exactly one ok", results["ok"] == 1,
-          f"results={results}")
-    check("R16 loser got 55006 conflict", results["conflict"] == 1, f"results={results}")
-    # exactly one audit row
+          f"results={results} errors={errors}")
+    check("R16 loser got 55006 conflict (lock contention, not late-arrival)",
+          results["conflict"] == 1, f"results={results}")
+    check("R16 no unexpected errors / no barrier breakage", results["other"] == 0,
+          f"results={results} errors={errors}")
+    # exactly one audit row — the winner's transition committed; the loser's
+    # was rolled back, so no duplicate or contradictory audit event.
     cur.execute("select count(*) from public.audit_logs where action='assignment.accepted' and resource_id=%s", (a16,))
-    check("R16 exactly one audit row", cur.fetchone()[0] == 1)
+    check("R16 exactly one audit row (no duplicate)", cur.fetchone()[0] == 1)
 
-    # --- Row 17: concurrency — accept + reject same row ---
+    # --- Row 17: concurrency — accept + reject same row (deterministic) ---
+    # Same barrier design: both workers are in-flight before either issues
+    # the RPC. Exactly one transition wins; the other gets 55006.
     a17 = make_assignment("pending")
     conn.commit()
-    box2 = []
-    def concurrent_reject(auth_uid, assign_id, res_box, delay=0.0):
-        if delay:
-            time.sleep(delay)
+    barrier2 = threading.Barrier(2, timeout=10)
+
+    def concurrent_reject(auth_uid, assign_id, res_box, bar):
         c = db_connect.connect(session_mode=True)
+        committed = False
         try:
             c.autocommit = False
             cc = c.cursor()
             cc.execute("set local role authenticated")
             cc.execute("set local request.jwt.claim.sub = %s", (auth_uid,))
+            bar.wait()
             cc.execute("select public.reject_assignment(%s, NULL)", (assign_id,))
             res_box.append(("ok", cc.fetchone()[0]))
             c.commit()
+            committed = True
+        except threading.BrokenBarrierError as e:
+            res_box.append(("barrier_broken", str(e)[:80]))
         except Exception as e:
-            c.rollback()
-            res_box.append((pgcode(e) or "other", str(e)[:60]))
+            if not committed:
+                try:
+                    c.rollback()
+                except Exception:
+                    pass
+            res_box.append((pgcode(e) or "other", str(e)[:80]))
         finally:
             try:
                 c.close()
             except Exception:
                 pass
-    th_a = threading.Thread(target=concurrent_accept, args=(agent_auth, a17, box2, 0.0))
-    th_r = threading.Thread(target=concurrent_reject, args=(agent_auth, a17, box2, 0.15))
+
+    box2 = []
+    th_a = threading.Thread(target=concurrent_accept, args=(agent_auth, a17, box2, barrier2))
+    th_r = threading.Thread(target=concurrent_reject, args=(agent_auth, a17, box2, barrier2))
     th_a.start(); th_r.start()
     th_a.join(); th_r.join()
     ok_count = sum(1 for code, _ in box2 if code == "ok")
     conflict_count = sum(1 for code, _ in box2 if code == "55006")
+    other_count = sum(1 for code, _ in box2 if code not in ("ok", "55006"))
     check("R17 accept+reject concurrency -> exactly one ok", ok_count == 1,
           f"box={box2}")
-    check("R17 loser got 55006 conflict", conflict_count == 1, f"box={box2}")
+    check("R17 loser got 55006 conflict (lock contention)", conflict_count == 1,
+          f"box={box2}")
+    check("R17 no unexpected errors / no barrier breakage", other_count == 0,
+          f"box={box2}")
 
-    # --- Row 21: audit atomicity — force audit failure, transition rolls back ---
-    # Simulate by revoking INSERT on audit_logs for postgres? Too invasive.
-    # Instead: assert the structural guarantee — the INSERT is in the same
-    # function transaction as the UPDATE (verified by reading the function
-    # source: both are in the function body with no separate transaction
-    # control). We assert the source contains both statements with no
-    # COMMIT between them.
-    cur.execute("set local role postgres")
-    cur.execute("""
-        select pg_get_functiondef('public.accept_assignment(uuid)'::regprocedure)
-    """)
-    src = cur.fetchone()[0]
-    has_update = "update public.property_agent_assignments" in src
-    has_audit_insert = "insert into public.audit_logs" in src
-    has_commit = "commit" in src.lower()
-    check("R21 accept_assignment body has UPDATE + audit INSERT (atomic)",
-          has_update and has_audit_insert, f"update={has_update} insert={has_audit_insert}")
-    check("R21 no COMMIT inside function (single transaction)",
-          not has_commit, "commit found in body")
+    # --- Row 21: audit atomicity — FORCED audit-INSERT failure rolls back the
+    # transition (C2 remediation). Previously this was static source inspection
+    # only. Now we PROVE the guarantee at runtime: a test-scoped BEFORE INSERT
+    # trigger on audit_logs raises for THIS test's synthetic resource_id only,
+    # forcing the function's audit INSERT to fail. We then assert:
+    #   (a) the function raised (audit insert failed — no false success),
+    #   (b) the assignment status is STILL 'pending' (UPDATE rolled back), and
+    #   (c) NO audit row was committed for the failed transition.
+    #
+    # SAFETY:
+    #   - The trigger fires ONLY when NEW.resource_id = the synthetic C2
+    #     assignment id. It cannot affect any real audit insert (that id does
+    #     not exist outside this test). A lingering trigger from a crashed run
+    #     is harmless (its predicate never matches a real row) and is cleaned
+    #     by the DROP IF EXISTS at the start of the next run.
+    #   - The trigger + trigger function are DROPPED in a `finally` block in
+    #     autocommit — guaranteed cleanup regardless of test outcome.
+    #   - No production function, permanent audit policy, or append-only
+    #     protection is altered. audit_logs remains INSERT-only; the
+    #     prevent_update/prevent_delete triggers are untouched.
+    #   - No existing audit records are deleted or updated.
+    a21 = make_assignment("pending")
+    conn.commit()  # expose a21 + ensure a clean transaction for trigger DDL
+
+    TRIG_FN = "test_0116_audit_fail_fn"
+    TRIG_NAME = "test_0116_audit_fail_trigger"
+    c2_errors = []
+
+    try:
+        # Clean any stale trigger/function from a prior crashed run (idempotent).
+        cur.execute(f"DROP TRIGGER IF EXISTS {TRIG_NAME} ON public.audit_logs")
+        cur.execute(f"DROP FUNCTION IF EXISTS public.{TRIG_FN}()")
+        conn.commit()
+
+        # Create the test-scoped trigger function. Fires ONLY for the C2
+        # synthetic resource_id; all other audit inserts pass through untouched.
+        cur.execute(f"""
+            CREATE FUNCTION public.{TRIG_FN}() RETURNS trigger
+            LANGUAGE plpgsql
+            AS $$
+            BEGIN
+              IF NEW.resource_id = %s::uuid THEN
+                RAISE EXCEPTION 'test-forced audit insert failure (C2)'
+                  USING ERRCODE = 'P0001';
+              END IF;
+              RETURN NEW;
+            END;
+            $$
+        """, (str(a21),))
+        cur.execute(f"""
+            CREATE TRIGGER {TRIG_NAME} BEFORE INSERT ON public.audit_logs
+            FOR EACH ROW EXECUTE FUNCTION public.{TRIG_FN}()
+        """)
+        conn.commit()  # persist trigger so it is visible to the function call
+
+        # Run the accept RPC. Its audit INSERT (resource_id = a21) hits the
+        # trigger and raises -> the function raises -> call_fn_as rolls back
+        # the savepoint -> the UPDATE is undone.
+        res, err = call_fn_as(agent_auth, "accept_assignment", [a21])
+        check("R21 forced audit-INSERT failure -> function raised (no false success)",
+              err is not None, f"err={str(err)[:80] if err else None}")
+        check("R21 raised with a SQLSTATE (audit failure propagated)",
+              err is not None and pgcode(err) != "", f"code={pgcode(err)}")
+
+        # (a) status still pending — UPDATE rolled back with the failed audit.
+        cur.execute("set local role postgres")
+        cur.execute("set local request.jwt.claim.sub = ''")
+        cur.execute("select status from public.property_agent_assignments where id=%s", (a21,))
+        c2_status = cur.fetchone()[0]
+        check("R21 assignment status remains pending (UPDATE rolled back)",
+              c2_status == "pending", f"status={c2_status}")
+
+        # (b) no audit row committed for the failed transition.
+        cur.execute("select count(*) from public.audit_logs where resource_id=%s", (a21,))
+        c2_audit_count = cur.fetchone()[0]
+        check("R21 no audit row committed for failed transition",
+              c2_audit_count == 0, f"count={c2_audit_count}")
+
+        # Defense-in-depth: re-assert the structural guarantee (the UPDATE and
+        # audit INSERT share one function body with no COMMIT between them).
+        cur.execute("""
+            select pg_get_functiondef('public.accept_assignment(uuid)'::regprocedure)
+        """)
+        src = cur.fetchone()[0]
+        has_update = "update public.property_agent_assignments" in src
+        has_audit_insert = "insert into public.audit_logs" in src
+        has_commit = "commit" in src.lower()
+        check("R21 accept_assignment body has UPDATE + audit INSERT (structural)",
+              has_update and has_audit_insert,
+              f"update={has_update} insert={has_audit_insert}")
+        check("R21 no COMMIT inside function (single transaction, structural)",
+              not has_commit, "commit found in body")
+    except Exception as e:
+        c2_errors.append(f"framework: {e!r}")
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        check("R21 audit-failure test ran without framework error", False,
+              f"errors={c2_errors}")
+    finally:
+        # GUARANTEED cleanup: drop the test trigger + function. Run in
+        # autocommit so it persists even if the test transaction aborted.
+        try:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            conn.autocommit = True
+            cur3 = conn.cursor()
+            cur3.execute(f"DROP TRIGGER IF EXISTS {TRIG_NAME} ON public.audit_logs")
+            cur3.execute(f"DROP FUNCTION IF EXISTS public.{TRIG_FN}()")
+        except Exception as cleanup_err:
+            c2_errors.append(f"cleanup: {cleanup_err!r}")
+        finally:
+            try:
+                conn.autocommit = False
+            except Exception:
+                pass
 
     # Roll back the non-concurrency fixture transaction (synthetic
     # profiles/assignments/audit rows created in the rolled-back transaction

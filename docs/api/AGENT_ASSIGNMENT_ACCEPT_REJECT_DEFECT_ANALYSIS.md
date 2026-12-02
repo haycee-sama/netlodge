@@ -1040,14 +1040,63 @@ Tests 1–22 are the core; 23–24 idempotency; 25–34 unit/error-mapping; 35�
 
 ### 16.2 Function owner, grants, search-path review (verified live in TEST)
 
+The distinction below matters because `SECURITY DEFINER` functions are executable by `PUBLIC` by default and because, on the Supabase platform, `service_role` is a **member of `postgres`** (the function owner). Migration `0116` therefore does three separate things, which must not be conflated:
+
+1. **Explicit grants/revokes introduced by 0116** (the migration's own `GRANT`/`REVOKE` statements).
+2. **Effective privileges observed live in TEST** (`information_schema.routine_privileges`), which include privileges inherited through role membership, not only those granted by 0116.
+3. **The inherited `service_role` privilege** — present on *every* `postgres`-owned `SECURITY DEFINER` function in this database, regardless of whether the migration grants it.
+
+#### 16.2.1 Explicit grants/revokes introduced by migration 0116
+
+| Action | accept_assignment | reject_assignment |
+|---|---|---|
+| `GRANT EXECUTE TO authenticated` | yes | yes |
+| `REVOKE ALL FROM PUBLIC` | yes | yes |
+| `REVOKE ALL FROM anon` | yes | yes |
+| `GRANT EXECUTE TO service_role` | **no** (intentional — service_role already bypasses RLS) | **no** |
+| `GRANT EXECUTE TO postgres` | no (not needed — postgres is the owner) | no |
+
+0116 grants `EXECUTE` only to `authenticated` and explicitly revokes `PUBLIC` and `anon`. No `service_role` grant is issued.
+
+#### 16.2.2 Effective privileges observed live in TEST
+
+Querying `information_schema.routine_privileges` for the two functions returns **three** grantees each, not one:
+
+| Grantee | accept_assignment | reject_assignment | Source |
+|---|---|---|---|
+| `authenticated` | EXECUTE | EXECUTE | explicit grant by 0116 |
+| `postgres` | EXECUTE | EXECUTE | implicit as the function owner |
+| `service_role` | EXECUTE | EXECUTE | **inherited** — `service_role` is a member of `postgres` |
+
+This is **not** a privilege introduced by 0116 and is **not** a regression. It is the established platform baseline: `service_role <- postgres` membership (verified in `pg_auth_members`) means `service_role` inherits `EXECUTE` on every `postgres`-owned `SECURITY DEFINER` function in the database.
+
+#### 16.2.3 Equivalent pre-existing privilege pattern
+
+The same three-grantee pattern (`authenticated`, `postgres`, `service_role`) is observed on the pre-existing peer functions that 0116 mirrors:
+
+| Function | Migration | authenticated | postgres | service_role |
+|---|---|---|---|---|
+| `accept_assignment` | 0116 (this batch) | ✓ (explicit) | ✓ (owner) | ✓ (inherited) |
+| `reject_assignment` | 0116 (this batch) | ✓ (explicit) | ✓ (owner) | ✓ (inherited) |
+| `approve_verification_case_atomic` | 0103 (pre-existing) | ✓ (explicit) | ✓ (owner) | ✓ (inherited) |
+| `self_profile_id` | 0012 (pre-existing) | ✓ (explicit) | ✓ (owner) | ✓ (inherited) |
+
+0116's effective privilege surface is therefore **identical** to the established baseline for all `postgres`-owned `SECURITY DEFINER` functions in this database. The migration does not widen the `service_role` surface beyond what already exists for `0103`/`0012`.
+
+#### 16.2.4 Security implications
+
+- `anon` and `PUBLIC` are correctly revoked (verified live) — unauthenticated callers cannot execute the functions.
+- `service_role` effective `EXECUTE` is acceptable: `service_role` already bypasses RLS and is the trusted server-side role; it does not need this function but its inherited `EXECUTE` is harmless (the function re-derives identity from `auth.uid()`, which is meaningless for a service-role call, and performs its own ownership check, so a service-role caller that does not set a real agent identity cannot transition any row).
+- No function ownership or role membership is changed by 0116 or by this remediation.
+
 | Property | accept_assignment | reject_assignment | Verified |
 |---|---|---|---|
 | Owner | `postgres` | `postgres` | ✓ (pg_proc.proowner) |
 | SECURITY DEFINER | yes (`prosecdef=true`) | yes | ✓ |
 | Fixed search_path | `search_path=public,auth` (proconfig) | same | ✓ |
-| EXECUTE granted to | `authenticated` only | `authenticated` only | ✓ (routine_privileges) |
-| EXECUTE revoked from | `PUBLIC`, `anon` | `PUBLIC`, `anon` | ✓ |
-| service_role granted? | NO (intentional) | NO | ✓ |
+| Explicit `GRANT EXECUTE` to | `authenticated` only | `authenticated` only | ✓ (0116 source) |
+| `REVOKE` from `PUBLIC`, `anon` | yes | yes | ✓ |
+| Effective `service_role` EXECUTE | yes — **inherited via `service_role <- postgres`**, not granted by 0116 | yes — same | ✓ (routine_privileges + pg_auth_members); equivalent to 0103/0012 baseline |
 | Dynamic SQL | none | none | ✓ (no EXECUTE in body) |
 | Single-purpose | accepts only assignment id | accepts only assignment id + optional reason | ✓ |
 
@@ -1068,16 +1117,20 @@ Regression test R39 verified live: a direct agent `UPDATE` on own assignment sti
 | TypeScript typecheck (`tsc --noEmit`) | ✓ clean (exit 0) |
 | ESLint (changed files) | ✓ clean (exit 0) |
 | Production build (`npm run build`) | ✓ compiled; both routes in manifest |
-| Vitest unit — new `api3_agent_assignment_routes.test.ts` | ✓ 21/21 pass |
-| Vitest full suite | ✓ 614 pass / 33 skip / 0 fail |
-| Live-DB validation (`validate_0116_agent_assignment_rpc.py`) | ✓ 44/44 DB checks pass |
+| Vitest unit — `api3_agent_assignment_routes.test.ts` | ✓ 25/25 pass (21 original + 4 new C5 defensive-guard tests) |
+| Vitest full suite | ✓ 618 pass / 33 skip / 0 fail |
+| Live-DB validation (`validate_0116_agent_assignment_rpc.py`) | ✓ 50/50 DB checks pass (44 original + 6 new: 3 barrier-synced concurrency + 3 forced audit-failure) |
 | `git diff --check` | ✓ clean |
 | Secret scan (all changed/new files) | ✓ 0 credential patterns |
 | npm audit | 1 pre-existing moderate (next.js version advisory; not introduced by this batch; no new deps added) |
 
 **Skipped tests (33):** all in `src/__tests__/integration/blocked.test.ts` — pre-existing stubs that document live-env HTTP integration scenarios excluded from Vitest discovery (per `vitest.config.ts`). They are not related to this batch and were skipped before it. Not treated as passing.
 
-**Live-DB matrix rows verified (44 checks):** structural (12: function exists/owner/SECURITY DEFINER/search_path/grants/revokes/RLS-count) + behavioral (R1 accept, R2 reject, R3/R4 cross-agent 42501, R5 landlord 42501, R7/R8 missing P0002, R9–R12 wrong-state 55006, R22 no-audit-on-failure, R39 direct-UPDATE-blocked, R16/R17 concurrency one-winner-one-55006, R19/R20 audit-row correctness, R21 atomicity-via-source-inspection) + rollback (1: drops both functions).
+**Live-DB matrix rows verified (50 checks):** structural (12: function exists/owner/SECURITY DEFINER/search_path/grants/revokes/RLS-count) + behavioral (R1 accept, R2 reject, R3/R4 cross-agent 42501, R5 landlord 42501, R7/R8 missing P0002, R9–R12 wrong-state 55006, R22 no-audit-on-failure, R39 direct-UPDATE-blocked, R16/R17 **barrier-synced** concurrency one-winner-one-55006 + no-barrier-breakage + exactly-one-audit-row, R19/R20 audit-row correctness, R21 **forced audit-INSERT failure** proving UPDATE rollback + zero committed audit rows + structural) + rollback (1: drops both functions).
+
+**C1 concurrency test design (barrier-synchronized, genuine lock contention):** both workers open independent connections, set `role authenticated` + the jwt claim, then block on a `threading.Barrier(2)`. The barrier releases them simultaneously, so both issue `SELECT...FOR UPDATE` on the same row at the same instant. Postgres serializes row-lock acquisition: one wins (commits UPDATE + audit), the other blocks on the lock, then re-reads the now-`approved` row under Read Committed and raises `55006`. This is genuine `FOR UPDATE` lock contention — not a fixed-sleep stagger that only proves late-arrival observation. Verified live: exactly one `ok`, one `55006`, no barrier breakage, exactly one audit row.
+
+**C2 audit-failure test design (forced runtime failure, guaranteed cleanup):** a test-scoped `BEFORE INSERT` trigger on `audit_logs` raises (`P0001`) only when `NEW.resource_id = <C2 synthetic assignment id>`. The accept RPC's audit INSERT hits the trigger, the function raises, and the savepoint rolls back. Verified live: function raised with a SQLSTATE, assignment status remains `pending` (UPDATE rolled back), zero audit rows committed for the failed transition. The trigger + trigger function are dropped in a `finally` block (autocommit); verified post-run that neither persists. No production function, permanent audit policy, or append-only protection was altered; no existing audit records were deleted or updated.
 
 ### 16.5 TEST migration status
 
@@ -1085,12 +1138,79 @@ Migration `0116_agent_assignment_transition_rpc` is **applied to the authorized 
 
 ### 16.6 Unavoidable TEST artifacts (documented)
 
-The concurrency tests (R16/R17) require `COMMIT` to expose synthetic fixtures to separate connections, so their audit rows are committed. `audit_logs` is append-only (no DELETE; no UPDATE), and deleting the synthetic `auth.users` would cascade-set `audit_logs.actor_user_id=NULL` (blocked by the no-UPDATE trigger). Therefore the following **clearly-synthetic, identifiable** artifacts remain in TEST and cannot be removed:
-- 3 synthetic `auth.users` + 3 `profiles` (emails match `synth_*_0116@test.invalid`); each run uses a run-unique suffix so re-runs never collide.
-- 2 `audit_logs` rows (`assignment.accepted`, `assignment.rejected`) for the concurrency-test assignments.
-- Synthetic `properties` (name `'synth 0116'`) and `property_agent_assignments` are deleted after each run (safe to remove).
+The concurrency tests (R16/R17) and the audit-failure test (R21) require
+`COMMIT` to expose synthetic fixtures to separate connections / to persist the
+test-scoped trigger, so their audit rows are committed. `audit_logs` is
+append-only (no `DELETE`; no `UPDATE`), and deleting the synthetic
+`auth.users` would cascade-set `audit_logs.actor_user_id=NULL` (blocked by the
+no-`UPDATE` trigger). Therefore the following **clearly-synthetic,
+identifiable** artifacts remain in TEST and cannot be removed automatically.
 
-These artifacts contain no real user data and are identifiable by the `synth_*_0116` email pattern. They do not affect production. This is the unavoidable artifact the directive anticipated ("Document any unavoidable TEST artifacts").
+#### 16.6.1 Per-execution artifact footprint
+
+**Each execution** of `validate_0116_agent_assignment_rpc.py` leaves behind,
+in the authorized TEST database:
+
+- **3 synthetic `auth.users`** + **3 `profiles`** (one landlord, one agent,
+  one other). Emails match `synth_<8-hex-suffix>_0116@test.invalid` and
+  `synth_<role>_<8-hex-suffix>_0116@test.invalid`. Each run uses a fresh
+  run-unique 8-hex suffix so re-runs never collide with prior artifacts.
+- **2 `audit_logs` rows** for the concurrency-test assignments:
+  one `action = 'assignment.accepted'` (from R16) and one
+  `action = 'assignment.rejected'` (from R17). Each row's `resource_id` is
+  the synthetic concurrency-test assignment id, and `actor_user_id` is the
+  synthetic agent profile id.
+- Synthetic `properties` (name `'synth 0116'`) and
+  `property_agent_assignments` for the concurrency tests are deleted at the
+  end of each run (safe to remove). The R21 test-scoped trigger and trigger
+  function (`test_0116_audit_fail_*`) are dropped in a `finally` block, so
+  **no trigger artifacts persist**.
+
+#### 16.6.2 Accumulation across executions
+
+**Repeated executions accumulate unique synthetic records.** Because each run
+uses a fresh run-unique suffix and because append-only `audit_logs` rows
+cannot be deleted, every execution adds 3 `auth.users`, 3 `profiles`, and 2
+`audit_logs` rows to whatever prior runs already left. For example, after two
+executions TEST contains 6 synthetic `auth.users`, 6 `profiles`, and 4
+concurrency-test `audit_logs` rows (plus the R21 audit-failure test commits
+**zero** audit rows by design — the forced failure rolls back the insert).
+
+#### 16.6.3 How to recognize these artifacts
+
+```sql
+-- Synthetic auth.users + profiles from 0116 validation runs:
+select id, email from auth.users where email like 'synth_%_0116@test.invalid';
+select id, email, account_status from public.profiles
+  where email like 'synth_%_0116@test.invalid';
+
+-- Synthetic concurrency-test audit rows:
+select action, actor_user_id, resource_id, created_at from public.audit_logs
+  where action in ('assignment.accepted','assignment.rejected')
+    and actor_user_id in (
+      select id from public.profiles
+      where email like 'synth_%_0116@test.invalid');
+```
+
+#### 16.6.4 Cleanup policy
+
+**No automatic deletion of append-only audit records is permitted.** The
+validation script deliberately does **not** attempt to delete or update
+`audit_logs` rows (the append-only triggers would reject it, and doing so
+would violate the audit immutability guarantee). It also does not delete the
+synthetic `auth.users`/`profiles` once they have audit rows referencing them
+(the cascade-`SET NULL` is blocked by the no-`UPDATE` trigger).
+
+Any future cleanup of accumulated synthetic artifacts **must be an explicitly
+authorized maintenance operation with a separately reviewed procedure** —
+e.g. a one-off maintenance script that runs as a role able to bypass the
+append-only triggers (or a `TRUNCATE ... RESTART IDENTITY` under controlled
+conditions), scoped strictly to the `synth_%_0116@test.invalid` identifiers.
+Such a cleanup is **out of scope** for this remediation and has not been
+performed.
+
+These artifacts contain no real user data and are identifiable by the
+`synth_*_0116` email pattern. They do not affect production.
 
 ### 16.7 Known limitations and follow-up defects (out of scope, separate authorization)
 

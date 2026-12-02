@@ -16,6 +16,8 @@
 import { z } from "zod";
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { API_ERROR_CODES } from "@/lib/api/errors";
+import { createRequestLogger } from "@/lib/api/logger";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
@@ -74,6 +76,17 @@ export async function POST(
     // response. HTTP 200 only when error is falsy AND data is present.
     const mapped = mapAssignmentRpcError(error);
     if (mapped) return mapped;
+
+    // Defensive success guard (C5): the function returns the assignment id on
+    // success and raises on failure, so a falsy/empty data should not occur.
+    // If it ever does (function-signature change, PostgREST edge case), do NOT
+    // return a false 200 — treat as internal error, log server-side, and
+    // respond with the generic envelope (no raw DB details).
+    if (!data) {
+      const logger = createRequestLogger({});
+      logger.error("reject_assignment RPC returned no error but no data", {});
+      return fail(API_ERROR_CODES.INTERNAL, "Could not complete the request");
+    }
 
     return ok({ rejected: true, assignment_id: data });
   });

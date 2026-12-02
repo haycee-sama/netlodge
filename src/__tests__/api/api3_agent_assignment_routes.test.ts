@@ -149,6 +149,23 @@ describe("accept route", () => {
     expect(r.status).toBe(409);
   });
 
+  it("never returns 200 when error is null but data is null (defensive guard C5)", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const r = await callAccept();
+    expect(r.status).toBe(500);
+    const body = await jsonBody(r);
+    expect(body.error?.code).toBe("internal_error");
+    // Generic message — no raw database detail leaked.
+    expect(body.error?.message).toBe("Could not complete the request");
+  });
+
+  it("never returns 200 when error is null but data is empty string (defensive guard C5)", async () => {
+    mockRpc.mockResolvedValue({ data: "", error: null });
+    const r = await callAccept();
+    expect(r.status).toBe(500);
+    expect((await jsonBody(r)).error?.code).toBe("internal_error");
+  });
+
   it("rejects malformed UUID -> 400 invalid_uuid (RPC not called)", async () => {
     const r = await callAccept("not-a-uuid");
     expect(r.status).toBe(400);
@@ -262,6 +279,22 @@ describe("reject route", () => {
     mockRpc.mockResolvedValue({ data: AGENT_ID, error: { code: "55006", message: "x" } });
     const r = await callReject();
     expect(r.status).toBe(409);
+  });
+
+  it("never returns 200 when error is null but data is null (defensive guard C5)", async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const r = await callReject();
+    expect(r.status).toBe(500);
+    const body = await jsonBody(r);
+    expect(body.error?.code).toBe("internal_error");
+    expect(body.error?.message).toBe("Could not complete the request");
+  });
+
+  it("never returns 200 when error is null but data is empty string (defensive guard C5)", async () => {
+    mockRpc.mockResolvedValue({ data: "", error: null });
+    const r = await callReject();
+    expect(r.status).toBe(500);
+    expect((await jsonBody(r)).error?.code).toBe("internal_error");
   });
 
   it("maps unknown SQLSTATE -> 500", async () => {
