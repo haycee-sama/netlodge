@@ -1,5 +1,7 @@
 /** GET /api/cron/retention — daily data retention cleanup. */
 import { serviceClient } from "@/lib/api/service-client";
+import { createJobLogger } from "@/lib/api/job-logger";
+import { CORRELATION_ID_HEADER } from "@/lib/api/correlation";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +17,8 @@ function authenticate(request: Request): boolean {
 
 export async function GET(request: Request) {
   if (!authenticate(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const logger = createJobLogger("cron/retention", request.headers.get(CORRELATION_ID_HEADER));
+  const startedAt = Date.now();
   const svc: any = serviceClient();
   const results: Record<string, number> = {};
 
@@ -39,5 +43,13 @@ export async function GET(request: Request) {
     .from("notifications").delete().not("read_at","is",null).lt("read_at", notifCutoff).select("id");
   results.old_notifications_cleaned = oldNotifs?.length ?? 0;
 
-  return NextResponse.json({ status: "completed", ...results });
+  logger.info("retention.completed", {
+    outcome: "completed",
+    ...results,
+    durationMs: Date.now() - startedAt,
+  });
+  return NextResponse.json(
+    { status: "completed", ...results, correlationId: logger.correlationId },
+    { headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+  );
 }

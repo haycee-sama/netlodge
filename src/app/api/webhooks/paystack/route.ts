@@ -33,11 +33,17 @@
  */
 import { verifyTransaction, verifyWebhookSignature } from "@/lib/paystack/server";
 import { serviceClient } from "@/lib/api/service-client";
+import { createJobLogger } from "@/lib/api/job-logger";
+import { CORRELATION_ID_HEADER } from "@/lib/api/correlation";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  // API-3 Workstream A2: one correlation id per webhook delivery. Paystack
+  // sends no correlation header, so a fresh server id is generated. It is
+  // bound into every structured log line and echoed in the response header.
+  const logger = createJobLogger("webhook/paystack", request.headers.get(CORRELATION_ID_HEADER));
   // 1. Read the raw body.
   const rawBody = await request.text();
 
@@ -47,18 +53,30 @@ export async function POST(request: Request) {
     // No signature — reject. But return 200 so Paystack doesn't retry
     // (a malicious actor without the secret can't forge a valid signature,
     // and we don't want Paystack to keep retrying invalid deliveries).
-    return NextResponse.json({ status: "ignored", reason: "no signature" }, { status: 200 });
+    logger.warn("webhook.no_signature", { outcome: "ignored" });
+    return NextResponse.json(
+      { status: "ignored", reason: "no signature", correlationId: logger.correlationId },
+      { status: 200, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+    );
   }
 
   // 3. Verify the signature using the Paystack secret key.
   const secret = process.env.PAYSTACK_SECRET_KEY || "";
   if (!secret) {
-    return NextResponse.json({ status: "error", reason: "server misconfigured" }, { status: 500 });
+    logger.error("webhook.server_misconfigured", { outcome: "error" });
+    return NextResponse.json(
+      { status: "error", reason: "server misconfigured", correlationId: logger.correlationId },
+      { status: 500, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+    );
   }
 
   const signatureValid = verifyWebhookSignature(rawBody, signature, secret);
   if (!signatureValid) {
-    return NextResponse.json({ status: "ignored", reason: "invalid signature" }, { status: 200 });
+    logger.warn("webhook.invalid_signature", { outcome: "ignored" });
+    return NextResponse.json(
+      { status: "ignored", reason: "invalid signature", correlationId: logger.correlationId },
+      { status: 200, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+    );
   }
 
   // 4. Parse the verified payload.
@@ -66,14 +84,22 @@ export async function POST(request: Request) {
   try {
     payload = JSON.parse(rawBody);
   } catch {
-    return NextResponse.json({ status: "ignored", reason: "invalid JSON" }, { status: 200 });
+    logger.warn("webhook.invalid_json", { outcome: "ignored" });
+    return NextResponse.json(
+      { status: "ignored", reason: "invalid JSON", correlationId: logger.correlationId },
+      { status: 200, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+    );
   }
 
   const eventType: string = payload?.event || "";
   const txRef: string = payload?.data?.reference || "";
 
   if (!eventType || !txRef) {
-    return NextResponse.json({ status: "ignored", reason: "missing fields" }, { status: 200 });
+    logger.warn("webhook.missing_fields", { outcome: "ignored" });
+    return NextResponse.json(
+      { status: "ignored", reason: "missing fields", correlationId: logger.correlationId },
+      { status: 200, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+    );
   }
 
   const svc = serviceClient();
@@ -106,8 +132,12 @@ export async function POST(request: Request) {
     if (e?.code === "23505" || /duplicate/i.test(e?.message || "")) {
       isDuplicate = true;
     } else {
-      console.error("webhook insert error:", e?.message);
-      return NextResponse.json({ status: "error" }, { status: 500 });
+      // API-3 A2: structured log (safely serialized) instead of console.error.
+      logger.error("webhook.insert_failed", { err: e, eventType, reference: txRef });
+      return NextResponse.json(
+        { status: "error", correlationId: logger.correlationId },
+        { status: 500, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+      );
     }
   }
 
@@ -117,7 +147,11 @@ export async function POST(request: Request) {
       .update({ processing_result: "duplicate" })
       .eq("event_type", eventType)
       .eq("reference", txRef);
-    return NextResponse.json({ status: "duplicate" }, { status: 200 });
+    logger.info("webhook.duplicate", { outcome: "duplicate", eventType, reference: txRef });
+    return NextResponse.json(
+      { status: "duplicate", correlationId: logger.correlationId },
+      { status: 200, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+    );
   }
 
   // 6. Look up the payment attempt by reference, joined with the booking

@@ -25,7 +25,6 @@
  */
 import "server-only";
 
-import { randomUUID } from "node:crypto";
 import type { NextResponse } from "next/server";
 import type { ZodType } from "zod";
 
@@ -33,6 +32,7 @@ import { withErrorHandling, fail } from "@/lib/api/response";
 import { enforceRateLimit, type LimitTier } from "@/lib/api/rate-limit";
 import { getClientIp } from "@/lib/api/client-ip";
 import { createRequestLogger } from "@/lib/api/logger";
+import { readCorrelationId, CORRELATION_ID_HEADER } from "@/lib/api/correlation";
 import {
   requireAuth,
   requirePermission,
@@ -101,7 +101,16 @@ export function apiHandler<Auth extends AuthMode = "none">(
   handler: ApiHandlerFn<Auth>,
 ): (request: Request, nextCtx?: { params: Promise<Record<string, string>> | Record<string, string> }) => Promise<NextResponse> {
   return async (request, nextCtx) => {
-    const correlationId = randomUUID();
+    // API-3 Workstream A1: read the correlation id the proxy already stamped
+    // onto the request header (preserving a valid client-suggested id, or a
+    // fresh server id when none is present). This is the SAME id the proxy
+    // used for any 401, so a request that passes the proxy and then fails
+    // inside the handler shares one trace id end-to-end. A valid id is
+    // preserved; an invalid/absent one is replaced (never trusted blindly).
+    const correlationId = readCorrelationId(request.headers);
+    // Ensure the request header carries the resolved id so any downstream
+    // code (audit RPCs, getRequestContext) reading the header sees the same.
+    request.headers.set(CORRELATION_ID_HEADER, correlationId);
     // Per-request logger bound to the correlationId. Used for debug-level
     // request tracing (success path) + passed to withErrorHandling so any
     // UNEXPECTED exception logs with the same id the client receives.

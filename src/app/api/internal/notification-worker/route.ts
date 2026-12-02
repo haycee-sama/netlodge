@@ -53,6 +53,8 @@
  * column captures the failure reason for ops review.
  */
 import { serviceClient } from "@/lib/api/service-client";
+import { createJobLogger } from "@/lib/api/job-logger";
+import { CORRELATION_ID_HEADER } from "@/lib/api/correlation";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +82,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // API-3 Workstream A2: one correlation id per worker batch.
+  const logger = createJobLogger("internal/notification-worker", request.headers.get(CORRELATION_ID_HEADER));
+  const startedAt = Date.now();
   const batchSize = clampBatchSize(process.env.WORKER_BATCH_SIZE);
   const leaseSeconds = DEFAULT_LEASE_SECONDS;
 
@@ -96,15 +101,22 @@ export async function POST(request: Request) {
     });
 
     if (claimErr) {
+      // API-3 A3: log server-side (safely serialized); return stable code +
+      // correlation id only (no raw DB message in the HTTP body).
+      logger.error("notification-worker.claim_failed", { err: claimErr });
       return NextResponse.json(
-        { error: "Claim failed", detail: sanitizeError(claimErr) },
-        { status: 500 },
+        { error: "Claim failed", correlationId: logger.correlationId },
+        { status: 500, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
       );
     }
 
     const events: ClaimedEvent[] = Array.isArray(claimed) ? claimed : claimed ? [claimed] : [];
     if (events.length === 0) {
-      return NextResponse.json({ status: "idle", claimed: 0, delivered: 0, failed: 0, suppressed: 0 });
+      logger.info("notification-worker.idle", { outcome: "idle", claimed: 0, durationMs: Date.now() - startedAt });
+      return NextResponse.json(
+        { status: "idle", claimed: 0, delivered: 0, failed: 0, suppressed: 0, correlationId: logger.correlationId },
+        { headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+      );
     }
 
     let delivered = 0;
@@ -119,17 +131,30 @@ export async function POST(request: Request) {
       else if (result === "suppressed") suppressed++;
     }
 
-    return NextResponse.json({
-      status: "processed",
+    logger.info("notification-worker.processed", {
+      outcome: "processed",
       claimed: events.length,
       delivered,
       failed,
       suppressed,
+      durationMs: Date.now() - startedAt,
     });
-  } catch (err) {
     return NextResponse.json(
-      { error: "Worker error", detail: sanitizeError(err) },
-      { status: 500 },
+      {
+        status: "processed",
+        claimed: events.length,
+        delivered,
+        failed,
+        suppressed,
+        correlationId: logger.correlationId,
+      },
+      { headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+    );
+  } catch (err) {
+    logger.error("notification-worker.unhandled_error", { err });
+    return NextResponse.json(
+      { error: "Worker error", correlationId: logger.correlationId },
+      { status: 500, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
     );
   }
 }
@@ -298,10 +323,14 @@ function sanitizeError(err: unknown): string {
   if (err && typeof err === "object" && "message" in err) {
     const msg = (err as { message?: unknown }).message;
     if (typeof msg === "string") {
-      // Strip anything that looks like a JWT or secret.
-      return msg.replace(/(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/g, "[redacted]")
-                .replace(/(Bearer\s+)[^\s]+/gi, "$1[redacted]")
-                .slice(0, 500);
+      // API-3 A3: strip JWTs, Bearer tokens, connection-string passwords,
+      // and key=value secret fragments before storing in the outbox.
+      return msg
+        .replace(/(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/g, "[redacted]")
+        .replace(/(Bearer\s+)[^\s]+/gi, "$1[redacted]")
+        .replace(/(postgres(?:ql)?:\/\/[^\s:@/]+:)[^\s:@/]+(@[^\s/]+)/gi, "$1[redacted]$2")
+        .replace(/(password|passwd|secret|api_key|apikey|token)\s*=\s*[^\s;]+/gi, "$1=[redacted]")
+        .slice(0, 500);
     }
   }
   return "Unknown error";

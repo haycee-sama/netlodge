@@ -116,7 +116,7 @@ describe("internal notification-worker — POST queue contracts", () => {
     expect(body.delivered).toBe(0);
   });
 
-  it("returns 500 when claim_outbox_events errors (claim failure); sanitizeError strips Bearer/JWT but keeps message text", async () => {
+  it("returns 500 when claim_outbox_events errors (claim failure); no raw error message in body, correlationId returned", async () => {
     testState.rpcResults = {
       recover_stalled_outbox_events: { data: null, error: null },
       claim_outbox_events: {
@@ -128,14 +128,16 @@ describe("internal notification-worker — POST queue contracts", () => {
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.error).toBe("Claim failed");
-    // sanitizeError strips Bearer tokens and JWTs...
+    // API-3 A3: the raw DB/provider message is NO LONGER echoed in the HTTP
+    // body (the previous `detail` field is removed). Only a stable code +
+    // correlationId are returned; the full error is logged server-side
+    // (safely serialized by the logger's serializeErr).
     const detail = JSON.stringify(body);
     expect(detail).not.toContain("eyJabc.def.ghi");
-    expect(detail).toContain("[redacted]");
-    // ...but keeps the rest of the message text (truncated to 500). This is
-    // the actual behavior; fuller error-message redaction is tracked as
-    // separate operational work (see API-3 status doc).
-    expect(detail).toContain("claim failed");
+    expect(detail).not.toContain("claim failed");
+    expect(detail).not.toContain("Bearer");
+    expect(body.correlationId).toEqual(expect.any(String));
+    expect(res.headers.get("x-correlation-id")).toBe(body.correlationId);
   });
 });
 

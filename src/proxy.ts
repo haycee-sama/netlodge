@@ -1,5 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  resolveCorrelationId,
+  stampCorrelationId,
+  CORRELATION_ID_HEADER,
+} from "@/lib/api/correlation";
 
 /**
  * Build a per-request CSP with a nonce replacing 'unsafe-inline' for
@@ -73,6 +78,17 @@ function withNonce(response: NextResponse, request: NextRequest, nonce: string):
  * fails closed during a transient outage would lock out every API client.
  */
 async function proxyApiV1(request: NextRequest): Promise<NextResponse> {
+  // API-3 Workstream A1: resolve the correlation ID ONCE at the proxy edge.
+  // A valid client-suggested X-Correlation-Id is preserved; otherwise a fresh
+  // server UUID is generated. The id is stamped onto the request headers so
+  // the downstream apiHandler/withErrorHandling reads the SAME id (no second
+  // unrelated id), and onto the 401 response so the client can correlate.
+  const correlationId = resolveCorrelationId(
+    request.headers.get(CORRELATION_ID_HEADER),
+  );
+  // Stamp the resolved id onto the request so handlers inherit it.
+  request.headers.set(CORRELATION_ID_HEADER, correlationId);
+
   let user: { id: string } | null = null;
   let response = NextResponse.next({ request });
 
@@ -109,10 +125,10 @@ async function proxyApiV1(request: NextRequest): Promise<NextResponse> {
 
   if (!user) {
     // Stable 401 envelope matching src/lib/api/response.ts fail("unauthenticated").
-    // Fresh correlation id (the proxy runs before apiHandler, so it cannot reuse
-    // the per-request id apiHandler generates).
-    const correlationId = crypto.randomUUID();
-    return NextResponse.json(
+    // The correlation id is the SAME one resolved at the proxy edge (shared
+    // with the handler lifecycle), returned in both the JSON body and the
+    // X-Correlation-Id response header.
+    const unauthorized = NextResponse.json(
       {
         error: {
           code: "unauthenticated",
@@ -122,10 +138,14 @@ async function proxyApiV1(request: NextRequest): Promise<NextResponse> {
       },
       { status: 401 },
     );
+    stampCorrelationId(unauthorized.headers, correlationId);
+    return unauthorized;
   }
 
   // Authenticated — pass through with refreshed session cookies. The route
   // handler's requireAuth/requirePermission + RLS enforce the real authz.
+  // Stamp the correlation id onto the passthrough response header too.
+  stampCorrelationId(response.headers, correlationId);
   return response;
 }
 

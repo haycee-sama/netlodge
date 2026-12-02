@@ -172,17 +172,22 @@ describe("cron routes — authenticated success contracts", () => {
     expect(body.message).toContain("Manual review");
   });
 
-  it("reconciliation auth gate is exercised; line-34 destructure-of-null is a known latent defect (throws after auth)", async () => {
-    // The reconciliation route (route.ts:34) does:
-    //   const { data: ledgerSums } = await svc.rpc(...).then(() => null).catch(() => null);
-    // `.then(() => null)` resolves to null, so the destructure throws whenever
-    // the rpc resolves. This is a pre-existing latent route defect, NOT in
-    // scope for the API-3 coverage batch (no unrelated route fixes). We
-    // assert the auth gate passes (no 401) and the route reaches its body,
-    // surfacing the defect as a thrown error. Recorded in the coverage report.
-    await expect(
-      reconciliationGET(authed("http://localhost/api/cron/reconciliation")),
-    ).rejects.toThrow();
+  it("reconciliation reports completed with all four result fields (D4 defect fixed)", async () => {
+    // API-3 Workstream D4: the line-34 destructure-of-null defect is FIXED.
+    // The dead `get_active_config_value("nonexistent")` RPC is removed; each
+    // supporting query checks its `error` explicitly. With the mocked
+    // service client returning empty/error-free results, the route now
+    // reaches `status: "completed"` instead of throwing.
+    svcState.data = [];
+    svcState.count = 0;
+    const res = await reconciliationGET(authed("http://localhost/api/cron/reconciliation"));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.status).toBe("completed");
+    expect(body).toHaveProperty("unallocated_bookings");
+    expect(body).toHaveProperty("reconciliation_exceptions");
+    expect(body).toHaveProperty("ledger_balanced");
+    expect(body).toHaveProperty("pending_payouts");
   });
 
   it("risk-scan returns flags_created count on success", async () => {

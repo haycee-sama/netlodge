@@ -28,6 +28,8 @@
  * detects the misconfiguration rather than silently doing nothing.
  */
 import { serviceClient } from "@/lib/api/service-client";
+import { createJobLogger } from "@/lib/api/job-logger";
+import { CORRELATION_ID_HEADER } from "@/lib/api/correlation";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +61,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // API-3 Workstream A2: one correlation id per cron-worker invocation.
+  const logger = createJobLogger("cron/notification-worker", request.headers.get(CORRELATION_ID_HEADER));
+  const startedAt = Date.now();
+
   const batchSize = clampBatchSize(process.env.WORKER_BATCH_SIZE);
 
   const svc = serviceClient();
@@ -74,15 +80,22 @@ export async function GET(request: Request) {
     });
 
     if (claimErr) {
+      // API-3 A3: log the full error server-side (safely serialized); return
+      // only a stable code + correlation id to the caller (no raw message).
+      logger.error("notification-worker.claim_failed", { err: claimErr });
       return NextResponse.json(
-        { error: "Claim failed", detail: sanitizeError(claimErr) },
-        { status: 500 },
+        { error: "Claim failed", correlationId: logger.correlationId },
+        { status: 500, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
       );
     }
 
     const events: ClaimedEvent[] = Array.isArray(claimed) ? claimed : claimed ? [claimed] : [];
     if (events.length === 0) {
-      return NextResponse.json({ status: "idle", claimed: 0, delivered: 0, failed: 0, suppressed: 0 });
+      logger.info("notification-worker.idle", { outcome: "idle", claimed: 0, durationMs: Date.now() - startedAt });
+      return NextResponse.json(
+        { status: "idle", claimed: 0, delivered: 0, failed: 0, suppressed: 0, correlationId: logger.correlationId },
+        { headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+      );
     }
 
     let delivered = 0;
@@ -96,17 +109,30 @@ export async function GET(request: Request) {
       else if (result === "suppressed") suppressed++;
     }
 
-    return NextResponse.json({
-      status: "processed",
+    logger.info("notification-worker.processed", {
+      outcome: "processed",
       claimed: events.length,
       delivered,
       failed,
       suppressed,
+      durationMs: Date.now() - startedAt,
     });
-  } catch (err) {
     return NextResponse.json(
-      { error: "Worker error", detail: sanitizeError(err) },
-      { status: 500 },
+      {
+        status: "processed",
+        claimed: events.length,
+        delivered,
+        failed,
+        suppressed,
+        correlationId: logger.correlationId,
+      },
+      { headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
+    );
+  } catch (err) {
+    logger.error("notification-worker.unhandled_error", { err });
+    return NextResponse.json(
+      { error: "Worker error", correlationId: logger.correlationId },
+      { status: 500, headers: { [CORRELATION_ID_HEADER]: logger.correlationId } },
     );
   }
 }
@@ -210,8 +236,14 @@ function sanitizeError(err: unknown): string {
     const msg = (err as { message?: unknown }).message;
     if (typeof msg === "string") {
       return msg
+        // JWTs
         .replace(/(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/g, "[redacted]")
+        // Bearer tokens
         .replace(/(Bearer\s+)[^\s]+/gi, "$1[redacted]")
+        // Postgres / database connection strings (user:pass@host)
+        .replace(/(postgres(?:ql)?:\/\/[^\s:@/]+:)[^\s:@/]+(@[^\s/]+)/gi, "$1[redacted]$2")
+        // Generic password=... / secret=... / api_key=... fragments
+        .replace(/(password|passwd|secret|api_key|apikey|token)\s*=\s*[^\s;]+/gi, "$1=[redacted]")
         .slice(0, 500);
     }
   }

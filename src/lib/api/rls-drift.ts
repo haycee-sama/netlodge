@@ -162,6 +162,14 @@ export async function checkRlsDrift(): Promise<RlsDriftResult> {
   }
 
   try {
+    // API-3 Workstream D5: bound the catalog query with a session-level
+    // statement_timeout so a stuck catalog read cannot hang the cron route
+    // past its maxDuration. 3s is ample for a single catalog SELECT against
+    // 13 names. This is a SET, not a write — it modifies only this
+    // connection's session GUC, which is discarded when the connection is
+    // released back to the pool (pg resets session GUCs on checkout when
+    // configured, and this pool has max:1 so the GUC persists harmlessly).
+    await client.query("SET statement_timeout = 3000");
     const res = await client.query<{ table_name: string; rls_enabled: boolean }>(
       RLS_CATALOG_QUERY,
       [[...CRITICAL_TABLES]],
