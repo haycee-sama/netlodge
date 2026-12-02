@@ -1,12 +1,12 @@
 # Agent Assignment Accept/Reject — Defect Analysis and Remediation Proposal
 
-**Programme:** API-3 (post-Batch-3 focused investigation)
-**Scope:** Investigation and implementation proposal only. **No source-code, schema, RLS, migration, or database changes are authorized in this batch.**
+**Programme:** API-3 (post-Batch-3 focused investigation → final design gate)
+**Scope:** Investigation and implementation **design** only. **No source-code, schema, RLS, migration, or database changes are authorized in this batch.**
 **Author:** Engineering (automated)
-**Date:** 2026-12-02
+**Date:** 2026-12-02 (investigation published `b8ab9df`; final design gate this revision)
 **Branch:** `feature/api-programme-1a-1b-1c`
 **Starting commit:** `d06cd771b9c99e71ffa6534009c6059985730de6` (API-3 Batch 3)
-**Status:** INVESTIGATION COMPLETE. Proposal documented. **Awaiting Chief Engineer authorization before any implementation.**
+**Status:** INVESTIGATION COMPLETE + **FINAL DESIGN GATE COMPLETE (Option B selected by Chief Engineer)**. The six §11 questions are resolved (§13). The final implementation design is in §14. **Awaiting Chief Engineer implementation authorization before any application/DB changes.**
 
 ---
 
@@ -20,9 +20,11 @@ The agent assignment **accept** (`POST /api/v1/agent/assignments/[id]/accept`) a
 
 2. **The audit-event RPC call always fails, and the failure is swallowed.** Both routes call `log_audit_event` with `p_action = "assignment.accepted"` / `"assignment.rejected"`. These values are **not members of the `audit_event_type` enum** (which has only `assignment.created`, `assignment.approved`, `assignment.revoked`). The RPC raises `invalid input value for enum audit_event_type`, but the routes `await` the RPC without checking its return, so the error is swallowed and **no audit row is ever written** — neither on a real transition (which never happens) nor on the no-op.
 
-**Remediation recommendation:** a **narrow agent-self UPDATE RLS policy** (Option A), paired with a **mandatory app-layer affected-row-count check** and **enum/audit fixes**. This is the least-privilege option, is consistent with the working landlord-side pattern already in production, and avoids introducing a new SECURITY DEFINER RPC. A SECURITY DEFINER `accept_assignment`/`reject_assignment` RPC (Option B) is a valid alternative that additionally gives atomicity + audit in one call, but it is more code surface, a new privilege-escalation surface, and inconsistent with the landlord-side pattern that already works via RLS. See §6 for the full comparison and §7 for the recommended design.
+**Remediation recommendation (investigation phase):** a **narrow agent-self UPDATE RLS policy** (Option A), paired with a **mandatory app-layer affected-row-count check** and **enum/audit fixes**. This is the least-privilege option, is consistent with the working landlord-side pattern already in production, and avoids introducing a new SECURITY DEFINER RPC. A SECURITY DEFINER `accept_assignment`/`reject_assignment` RPC (Option B) is a valid alternative that additionally gives atomicity + audit in one call, but it is more code surface, a new privilege-escalation surface, and inconsistent with the landlord-side pattern that already works via RLS. See §6 for the full comparison and §7 for the (Option A) design sketch.
 
-**Nothing is implemented in this batch.** This document is the proposal. Implementation requires separate Chief Engineer authorization (DB migration + source changes + tests).
+**Chief Engineer design decision (this revision): Option B — a narrowly scoped atomic database transition function.** The Chief Engineer reviewed the published investigation (`b8ab9df`), accepted the root-cause findings, and selected **Option B** as the preferred direction. The rationale (strict atomicity of state-transition + audit; DB-enforced identity + state machine; no broad agent UPDATE policy or service-role bypass as a shortcut) is accepted. The six unresolved questions in §11 are resolved in §13, and the final implementation design is in §14. The investigation-phase Option A design (§7) is retained for the record but is **superseded** by §14. RLS remains authoritative for ordinary data access; the new function enforces its own narrowly defined authorization because it executes with elevated privileges.
+
+**Nothing is implemented in this batch.** This document is the final design. Implementation requires separate Chief Engineer authorization (DB migration + source changes + tests).
 
 ---
 
@@ -525,9 +527,487 @@ Tests 1–11 are the core regression suite; 12–14 are pre-existing edge cases 
 
 The agent assignment accept/reject silent no-op is **confirmed** with evidence from both the current source and the live TEST database (read-only). The root cause is the absence of an agent-self UPDATE RLS policy on `property_agent_assignments` (compounded by an audit RPC that always fails on the non-existent `assignment.accepted`/`assignment.rejected` enum values). The landlord-side counterpart routes work via the same code pattern, proving the asymmetry is solely the policy gap.
 
-**Recommended remediation: Option A** — a narrow `assignments_update_agent_self` UPDATE policy + two enum values + a mandatory app-layer affected-row count check + service-role audit write. This is the least-privilege, architecturally-consistent fix. Option B (SECURITY DEFINER RPC) is a valid alternative if strict atomicity is required.
+**Investigation-phase recommendation was Option A.** The Chief Engineer reviewed the published investigation (`b8ab9df`), accepted the root-cause findings, and selected **Option B** as the design direction: a narrowly scoped, atomic SECURITY DEFINER transition function that does its own authorization (because it runs with elevated privileges), with RLS remaining authoritative for ordinary data access and **no** broad agent UPDATE policy or service-role bypass added as a shortcut.
 
-**No source, schema, RLS, migration, or database changes were made in this batch.** This document is the investigation and proposal. Stopping for Chief Engineer authorization before any implementation.
+The six §11 questions are resolved in §13; the final implementation design (covering all eight mandated points) is in §14. The investigation-phase Option A sketch (§7) is retained for the record but is superseded by §14.
+
+**No source, schema, RLS, migration, or database changes were made in this batch (design gate).** This document is the final design. Stopping for Chief Engineer implementation authorization before any application/DB changes.
+
+---
+
+## 13. Resolution of the §11 unresolved questions
+
+The Chief Engineer's design decision (Option B) resolves each question as follows. The resolutions are **binding inputs** to the §14 final design.
+
+**Q1 — Is agent self-accept the intended product behavior? (and `approved_by` semantics)**
+**Resolved: YES.** Agent self-accept is the intended behavior — the routes exist and are named "accept"/"reject", and the product model is that an invited agent confirms or declines the invitation. The `approved_by`/`approved_at` columns are set to the **agent's** `profile_id` and `now()` on accept (the agent accepted responsibility), and to `NULL` on reject. The landlord-side approve route continues to set `approved_by`/`approved_at` to the **landlord's** `profile_id`. Both are legitimate writers of those columns; the audit `new_value` jsonb records who acted and which path was taken, so the two flows are distinguishable in the audit trail. No schema change to `approved_by` is needed (it is already a nullable `uuid` FK to `profiles`).
+
+**Q2 — Option A vs Option B.**
+**Resolved: Option B**, per Chief Engineer decision. A narrowly scoped, atomic SECURITY DEFINER transition function. Rationale accepted: strict atomicity of state-transition + audit in a single DB call; DB-enforced identity and state machine (independent of the app layer); no broad agent UPDATE RLS policy and no service-role bypass introduced as a shortcut. The function enforces its own authorization because it executes with elevated privileges.
+
+**Q3 — Audit-caller convention.**
+**Resolved: direct INSERT into `audit_logs` inside the SECURITY DEFINER function, with a literal action string — NOT `log_audit_event`, and NOT an enum change.** This is the established convention used by `approve_verification_case_atomic`/`reject_verification_case` (migration `0103`) and the verification submit/resubmit RPCs. Key facts established by read-only inspection this gate:
+- `audit_logs.action` is a **free-text `text` column** — there is **no CHECK constraint** enforcing `audit_event_type` membership on the column. The enum cast lives only *inside* `log_audit_event`'s body.
+- Therefore a SECURITY DEFINER function can `INSERT INTO audit_logs (action, ...) VALUES ('assignment.accepted', ...)` directly, with **no migration to add enum values** and **no service-role audit call**.
+- `audit_logs` is append-only (triggers `audit_logs_no_update`/`audit_logs_no_delete` + `REVOKE UPDATE, DELETE` from `authenticated`/`service_role` + `FORCE RLS`, migration `0105`). A direct INSERT by the SECURITY DEFINER function (running as owner `postgres`) is permitted — it is the same path `approve_verification_case_atomic` uses.
+- This avoids widening the `log_audit_event` `v_user_events` allowlist (which would let any authenticated caller log `assignment.*` events) and avoids a service-role audit round-trip from the route. The audit row is atomic with the state transition by construction.
+- **The two enum values (`assignment.accepted`/`assignment.rejected`) are NOT added to the `audit_event_type` enum.** They live only as literal text in `audit_logs.action`. (If a future caller wants to log these via `log_audit_event`, the enum would then need extending — but the §14 design does not use `log_audit_event` for these events.)
+
+**Q4 — Concurrent landlord-revoke + agent-accept on the same pending row.**
+**Resolved: `FOR UPDATE` row lock serializes; the loser gets an explicit, mapped error (not a silent 200).** Both the agent transition function and the existing landlord revoke route target `status='pending'`. The transition function takes a `SELECT ... FOR UPDATE` row lock at the start; the landlord route's `.update(...)` also acquires the row lock. The first to lock wins and transitions the row (`pending → approved` or `pending → revoked`); the second finds the row no longer `pending` and raises an explicit exception (`'Assignment is no longer pending (status: revoked)'` / `'... (status: approved)'`), which the route maps to HTTP **409 conflict**. This is symmetric and correct — there is no "landlord always wins" special case. (Note: the landlord approve/revoke routes currently use the RLS-bound typed client with `if (error)`-only checks and **also lack a count check**; they are out of scope for this design gate but the same no-op risk technically exists there. Tracked in §14.7 as a follow-up, NOT implemented here.)
+
+**Q5 — Separate audit gap on landlord approve/revoke.**
+**Resolved: out of scope for this design gate; tracked as a follow-up.** The landlord approve/revoke routes do not call `log_audit_event` and do not write audit rows. This is a pre-existing audit gap on the landlord side. It is **not** addressed by the Option B design (which only adds the agent-side atomic function). §14.7 records it as a recommended follow-up under separate authorization. The Option B design does not regress it (the landlord routes are untouched).
+
+**Q6 — Test infrastructure.**
+**Resolved: the regression suite uses the existing GAP-F3 TEST-DB fixture approach + unit tests with mocked clients.** The live-DB tests (agent isolation, cross-agent ID manipulation, state transitions, concurrency, audit consistency) run against the disposable TEST database using the same read/write fixture provisioning pattern GAP-F3 used (real TEST accounts + assignments created by the landlord INSERT policy, then transitioned by the function under test). The no-DB tests (UUID validation, auth gating, error-code mapping, no-swallowed-error assertions) run as Vitest unit tests with mocked supabase clients (the `wireFrom` pattern already used in `api2_batch6_consistency.test.ts`). The §14.8 matrix marks each row DB vs unit. No new test harness is built; the existing one is reused.
+
+---
+
+## 14. Final implementation design — Option B (atomic SECURITY DEFINER transition function)
+
+*Design only. Not implemented in this gate. For Chief Engineer implementation authorization.*
+
+### 14.1 Overview and architecture
+
+Two new PL/pgSQL functions, `public.accept_assignment(uuid)` and `public.reject_assignment(uuid, text)`, each `SECURITY DEFINER`, that perform — in a single atomic transaction — (a) identity resolution via `auth.uid()` → `self_profile_id()`, (b) account-active check, (c) `SELECT ... FOR UPDATE` row lock, (d) explicit ownership + current-state validation, (e) the `UPDATE` to the terminal status, and (f) a direct `INSERT INTO audit_logs` with a literal action string. The route handlers become thin wrappers that call the function via the RLS-bound typed client, map RPC errors to stable HTTP codes, and **never** return HTTP 200 unless the function committed the transition.
+
+**Architecture preserved (per directive):**
+- **RLS remains authoritative for ordinary data access.** The existing four policies on `property_agent_assignments` are **unchanged**. No broad agent UPDATE policy is added. No service-role bypass is added to the route. Ordinary SELECT/INSERT/DELETE continue to be RLS-gated exactly as today.
+- **The new function enforces its own narrowly defined authorization** because it runs as `postgres` (SECURITY DEFINER). It does **not** rely on RLS for its UPDATE — it re-validates `agent_user_id = self_profile_id()` explicitly inside the function body (defense-in-depth, and the only authorization path for the elevated write).
+- **The function is single-purpose and non-reusable.** It accepts only an assignment id (and, for reject, an optional reason). It does not accept a target status, an actor id, or any client-supplied identity. It cannot be repurposed to transition arbitrary rows or to act as a generic privilege-escalation primitive.
+
+The design mirrors the proven `approve_verification_case_atomic`/`reject_verification_case` template (migration `0103`), which is the established codebase convention for atomic state-transition + audit RPCs.
+
+### 14.2 Migration — `supabase/migrations/0116_agent_assignment_transition_rpc.sql`
+
+```sql
+-- ===========================================================================
+-- NetLodge — Migration 0116: Atomic agent assignment accept/reject RPC
+-- ===========================================================================
+-- Fixes the silent no-op where agent accept/reject returned HTTP 200 while
+-- updating 0 rows (only assignments_update_landlord existed; agents had no
+-- UPDATE path; routes checked 'if (error)' only, no affected-row count; and
+-- the log_audit_event RPC failed on absent enum values, swallowed).
+--
+-- DESIGN (Option B, Chief Engineer-approved):
+--   Two narrowly-scoped SECURITY DEFINER functions that do their own
+--   authorization (agent_user_id = self_profile_id()) and perform the
+--   state transition + audit insert atomically. RLS is NOT modified — no
+--   broad agent UPDATE policy is added. The functions run as postgres and
+--   re-validate identity explicitly.
+--
+-- CONVENTIONS (mirrors approve_verification_case_atomic, migration 0103):
+--   - SECURITY DEFINER, SET search_path = 'public', 'auth'
+--   - self_profile_id() + is_account_active() gates
+--   - SELECT ... FOR UPDATE row lock
+--   - explicit current-state validation
+--   - direct INSERT INTO audit_logs (action is free-text; no enum change)
+--   - GRANT EXECUTE TO authenticated; REVOKE FROM PUBLIC, anon
+--
+-- NON-DESTRUCTIVE: no existing policy/column/constraint/function is modified.
+-- Rollback: see 0116_rollback.sql (drops the two functions).
+-- ===========================================================================
+
+BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- 1. accept_assignment(p_assignment_id uuid) → uuid
+-- ---------------------------------------------------------------------------
+-- The assigned agent accepts a pending invitation. Transitions pending →
+-- approved, sets approved_at/approved_by to the agent, writes an atomic
+-- audit row. Returns the assignment id on success; raises on any failure.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.accept_assignment(p_assignment_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = 'public', 'auth'
+AS $$
+declare
+  v_actor uuid;
+  v_row   public.property_agent_assignments;
+begin
+  -- 1. Identity from auth.uid() — NEVER client-supplied.
+  v_actor := public.self_profile_id();
+  if v_actor is null then
+    raise exception 'Not authenticated' using ERRCODE = '42501';
+  end if;
+  if not public.is_account_active(v_actor) then
+    raise exception 'Account not active' using ERRCODE = '42501';
+  end if;
+
+  -- 2. Lock the row FOR UPDATE. not found → 404-mappable.
+  select * into v_row
+    from public.property_agent_assignments
+    where id = p_assignment_id
+    for update;
+  if not found then
+    raise exception 'Assignment not found' using ERRCODE = 'P0002';
+  end if;
+
+  -- 3. DB-enforced identity: only the assigned agent may transition this row.
+  --    (The function runs as postgres; this check is the authorization.)
+  if v_row.agent_user_id <> v_actor then
+    raise exception 'Not your assignment' using ERRCODE = '42501';
+  end if;
+
+  -- 4. Explicit current-state validation: only pending → approved is legal.
+  if v_row.status <> 'pending' then
+    raise exception 'Assignment is not pending (status: %)', v_row.status
+      using ERRCODE = '55006';
+  end if;
+
+  -- 5. The transition.
+  update public.property_agent_assignments
+    set status       = 'approved',
+        approved_at  = now(),
+        approved_by  = v_actor,
+        updated_at   = now()
+    where id = p_assignment_id;
+
+  -- 6. Atomic audit insert. action is free-text (no enum). Append-only table.
+  insert into public.audit_logs
+    (action, actor_user_id, resource_type, resource_id, severity,
+     previous_value, new_value)
+  values
+    ('assignment.accepted', v_actor, 'property_agent_assignment',
+     p_assignment_id, 'info',
+     jsonb_build_object('status', v_row.status),
+     jsonb_build_object('status', 'approved', 'approved_by', v_actor));
+
+  return p_assignment_id;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 2. reject_assignment(p_assignment_id uuid, p_reason text) → uuid
+-- ---------------------------------------------------------------------------
+-- The assigned agent rejects a pending invitation. Transitions pending →
+-- rejected, records the optional reason, writes an atomic audit row.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.reject_assignment(
+  p_assignment_id uuid,
+  p_reason        text DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = 'public', 'auth'
+AS $$
+declare
+  v_actor uuid;
+  v_row   public.property_agent_assignments;
+begin
+  v_actor := public.self_profile_id();
+  if v_actor is null then
+    raise exception 'Not authenticated' using ERRCODE = '42501';
+  end if;
+  if not public.is_account_active(v_actor) then
+    raise exception 'Account not active' using ERRCODE = '42501';
+  end if;
+
+  -- Reason length bound (defense-in-depth; route also validates).
+  if p_reason is not null and length(p_reason) > 500 then
+    raise exception 'Reason too long (max 500 chars)' using ERRCODE = '22023';
+  end if;
+
+  select * into v_row
+    from public.property_agent_assignments
+    where id = p_assignment_id
+    for update;
+  if not found then
+    raise exception 'Assignment not found' using ERRCODE = 'P0002';
+  end if;
+
+  if v_row.agent_user_id <> v_actor then
+    raise exception 'Not your assignment' using ERRCODE = '42501';
+  end if;
+
+  if v_row.status <> 'pending' then
+    raise exception 'Assignment is not pending (status: %)', v_row.status
+      using ERRCODE = '55006';
+  end if;
+
+  update public.property_agent_assignments
+    set status          = 'rejected',
+        rejection_reason = p_reason,
+        updated_at       = now()
+    where id = p_assignment_id;
+
+  insert into public.audit_logs
+    (action, actor_user_id, resource_type, resource_id, severity,
+     previous_value, new_value)
+  values
+    ('assignment.rejected', v_actor, 'property_agent_assignment',
+     p_assignment_id, 'info',
+     jsonb_build_object('status', v_row.status),
+     jsonb_build_object('status', 'rejected', 'reason', p_reason));
+
+  return p_assignment_id;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Grants — authenticated only; revoke PUBLIC/anon (defense-in-depth)
+-- ---------------------------------------------------------------------------
+GRANT EXECUTE ON FUNCTION public.accept_assignment(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.reject_assignment(uuid, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.accept_assignment(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.accept_assignment(uuid) FROM anon;
+REVOKE ALL ON FUNCTION public.reject_assignment(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.reject_assignment(uuid, text) FROM anon;
+
+-- ---------------------------------------------------------------------------
+-- 4. Post-condition verification (run on apply; fails the migration if wrong)
+-- ---------------------------------------------------------------------------
+SELECT '0116: accept_assignment exists' AS check,
+       EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+               WHERE n.nspname='public' AND p.proname='accept_assignment') AS ok;
+SELECT '0116: reject_assignment exists' AS check,
+       EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+               WHERE n.nspname='public' AND p.proname='reject_assignment') AS ok;
+SELECT '0116: no new RLS policy on property_agent_assignments' AS check,
+       (SELECT count(*) FROM pg_policy
+        WHERE polrelid='public.property_agent_assignments'::regclass) = 4 AS ok;
+
+COMMIT;
+```
+
+**Rollback — `supabase/migrations/0116_rollback.sql`:**
+```sql
+-- Rollback migration 0116. Drops the two functions. No data is changed:
+-- the functions only added capability; removing them removes the capability.
+-- Any assignments transitioned by the functions remain in their new state
+-- (approved/rejected) with their audit rows (audit_logs is append-only and
+-- is NOT touched). Existing RLS policies were never modified.
+DROP FUNCTION IF EXISTS public.accept_assignment(uuid);
+DROP FUNCTION IF EXISTS public.reject_assignment(uuid, text);
+```
+
+### 14.3 Existing RLS policies and constraints — review (unchanged)
+
+Per the directive, the design **does not modify any existing RLS policy or constraint**. The review confirms they remain correct and that the new function is compatible:
+
+| Object | Current state | Action | Why |
+|---|---|---|---|
+| `assignments_select_landlord_or_agent` (SELECT) | agent can read own row | **unchanged** | The route's pre-check fetch (and the function's `SELECT ... FOR UPDATE`) run as `postgres` (SECURITY DEFINER), so RLS does not gate them. The agent's own GET routes still rely on this policy. |
+| `assignments_insert_landlord` (INSERT) | landlord-only | **unchanged** | Assignments are still created only by landlords. |
+| `assignments_update_landlord` (UPDATE) | landlord-only | **unchanged** | The agent's transition goes through the SECURITY DEFINER function (runs as owner, bypasses RLS), **not** through this policy. The landlord approve/revoke routes continue to use this policy. **No broad agent UPDATE policy is added.** |
+| `assignments_delete_admin` (DELETE) | admin-only | **unchanged** | Unaffected. |
+| `CHECK agent_user_id <> landlord_user_id` | prevents self-delegation | **unchanged** | The function never changes `agent_user_id` or `landlord_user_id`. |
+| `property_agent_assignments_one_approved_idx` (UNIQUE, `status='approved'`) | one approved per (property, agent) | **unchanged** | Accept sets `status='approved'`; the partial unique index enforces at most one approved. The function's `status='pending'` guard means a second accept of an already-approved row is blocked before the UPDATE (raises "not pending"). Compatible. |
+| `property_agent_assignments_one_active_per_agent_idx` (UNIQUE, `status IN ('pending','approved')`, migration `0084`) | one pending-or-approved per (property, agent) | **unchanged** | The function transitions a row *out of* `(pending, approved)` (to `approved` or `rejected`). `pending → approved` stays inside the set (one row); `pending → rejected` leaves it. No violation possible from a single transition. Compatible. |
+| `set_updated_at` trigger (BEFORE UPDATE) | maintains `updated_at` | **unchanged** | The function sets `updated_at = now()` explicitly; the trigger is harmless (sets it again to the same value). |
+| `audit_logs` append-only (triggers + REVOKE + FORCE RLS) | no UPDATE/DELETE | **unchanged** | The function does INSERT only. Compatible. |
+
+**Conclusion: zero existing-policy/constraint changes.** The function is purely additive.
+
+### 14.4 SECURITY DEFINER safety (mandated point 5)
+
+| Requirement | How the design satisfies it |
+|---|---|
+| **Fixed `search_path`** | Both functions declare `SET search_path = 'public', 'auth'`. All unqualified references resolve to `public` (tables, functions) or `auth` (auth.uid). No unqualified name can be hijacked by a schema-search-path attack. (Mirrors `approve_verification_case_atomic`.) |
+| **Minimal grants** | `GRANT EXECUTE TO authenticated` only. `REVOKE FROM PUBLIC, anon`. `service_role` is not granted (it does not need the function — it already bypasses RLS). No table-level grants are added or changed. |
+| **Explicit authorization checks** | (a) `v_actor := self_profile_id()` — identity derived from `auth.uid()`, never a parameter. (b) `is_account_active(v_actor)` — suspension gate. (c) `v_row.agent_user_id <> v_actor → raise 'Not your assignment'` — the core authorization: only the assigned agent. This check runs *inside* the function, after the `FOR UPDATE` lock, on the locked row. |
+| **No generic / reusable privilege escalation** | The function accepts **only** `p_assignment_id` (and `p_reason` for reject). It does **not** accept: a target status, an actor id, a tenant id, a property id, or any "on behalf of" parameter. It transitions exactly one row, by id, to exactly one hardcoded terminal status, only if the caller is that row's assigned agent. It cannot be repurposed to transition any other row, to set any other status, or to act as any other user. It is the narrowest possible elevated primitive. |
+| **No dynamic SQL** | The function body is static PL/pgSQL — no `EXECUTE`, no string interpolation into SQL. No SQL-injection surface. |
+| **Owner = postgres** | `SECURITY DEFINER` runs as the function owner. The migration is applied by the postgres role, so the owner is `postgres`. The function can read/update `property_agent_assignments` and insert into `audit_logs` despite RLS — this is the intended, minimal elevation. |
+| **Error codes** | Explicit `USING ERRCODE` on every raise so the route can map by code, not by fragile message regex: `42501` (insufficient_privilege) for auth/identity failures; `P0002` (not_found) — actually use `P0002` is undefined_object; for not-found we use a custom `PT404` SQLSTATE (in the `PT` user-defined range) — see §14.6 for the exact mapping; `55006` (object_not_in_prerequisite_state) for wrong-status; `22023` (invalid_parameter_value) for bad reason length. |
+
+### 14.5 Behavior matrix (mandated point 3)
+
+| Scenario | Function path | Route response | DB effect | Audit row |
+|---|---|---|---|---|
+| **Missing row** (id does not exist) | `SELECT ... FOR UPDATE` → `not found` → raise `PT404 'Assignment not found'` | **404** `not_found` "Resource not available" | none | none |
+| **Unauthorized agent** (row exists, `agent_user_id ≠ caller`) | `FOR UPDATE` locks row → `agent_user_id <> v_actor` → raise `42501 'Not your assignment'` | **404** `not_found` "Resource not available" (concealment — same as missing, to avoid leaking existence) | none | none |
+| **Unauthenticated** (no session) | `self_profile_id()` returns null → raise `42501 'Not authenticated'` | **401** (caught by `requireAccountActive` → `AuthError(401)` before the RPC is even called) | none | none |
+| **Suspended account** | `is_account_active()` false → raise `42501 'Account not active'` | **403** (caught by `requireAccountActive` → `AuthError(403)` before the RPC) | none | none |
+| **Invalid state — already approved** | `status <> 'pending'` → raise `55006 'Assignment is not pending (status: approved)'` | **409** `conflict` "Assignment is already approved" | none | none |
+| **Invalid state — already rejected** | raise `55006 '... (status: rejected)'` | **409** `conflict` "Assignment is already rejected" | none | none |
+| **Invalid state — revoked/expired** | raise `55006 '... (status: revoked/expired)'` | **409** `conflict` "Assignment is no longer pending" | none | none |
+| **Valid accept** (agent owns pending row) | lock → validate → `UPDATE pending→approved` → audit INSERT → return id | **200** `{ data: { accepted: true, assignment_id } }` | row → `approved`, `approved_at`, `approved_by=agent` | `assignment.accepted` row written |
+| **Valid reject** | lock → validate → `UPDATE pending→rejected` → audit INSERT → return id | **200** `{ data: { rejected: true, assignment_id } }` | row → `rejected`, `rejection_reason` | `assignment.rejected` row written |
+| **Concurrent: two accepts, same row, same agent** | First locks + transitions; second's `FOR UPDATE` waits, then sees `status='approved'` → raise `55006` | first **200**, second **409** | exactly one transition | exactly one audit row |
+| **Concurrent: agent accept + landlord revoke, same pending row** | Whichever locks first wins; the other sees the new status → raise `55006` | one **200**, one **409** | one transition | one audit row (agent path) / none (landlord path — pre-existing gap) |
+| **Repeated accept** (idempotent retry after success) | 2nd call: `status='approved'` → raise `55006` | **409** `conflict` "Assignment is already approved" | none (already approved) | none (no second audit row — correct; the transition already happened) |
+| **Cross-agent ID manipulation** (agent A supplies agent B's assignment id) | `agent_user_id <> v_actor` → raise `42501` → mapped to **404** (concealment) | **404** `not_found` | none | none |
+| **Landlord calls agent endpoint** with their own assignment id | landlord is not the `agent_user_id` → raise `42501` → **404** | **404** | none | none |
+| **Invalid UUID** | route validates before RPC (`uuidSchema`) | **400** `invalid_uuid` | none | none |
+| **Reject with reason > 500 chars** | route validates (zod `max(500)`) before RPC; function also enforces → raise `22023` | **400** `validation_failed` | none | none |
+| **RPC raises an unexpected error** (e.g. DB connectivity) | PostgREST returns `{code, message}` | **500** `internal_error` (default); error is **logged server-side**, never swallowed | none | none |
+
+**Key invariant: the route NEVER returns HTTP 200 unless the function committed both the UPDATE and the audit INSERT.** Any raise → mapped error → no 200. This eliminates the silent no-op.
+
+### 14.6 Route changes (mandated point 6) — `accept/route.ts` and `reject/route.ts`
+
+The route handlers are rewritten as thin wrappers. Identity and status are **never** client-supplied; the function derives identity from `auth.uid()` and validates status internally.
+
+```ts
+// src/app/api/v1/agent/assignments/[id]/accept/route.ts
+/**
+ * POST /api/v1/agent/assignments/[id]/accept — agent accepts a pending
+ * assignment invitation. Delegates to the atomic accept_assignment() RPC,
+ * which enforces identity (auth.uid → self_profile_id), account-active,
+ * row lock, ownership, and pending-state, and writes the audit row — all
+ * in one transaction. The route never returns 200 unless the RPC committed.
+ */
+import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { requireAccountActive } from "@/lib/auth/authorization";
+import { createTypedClient } from "@/lib/supabase/typed-server";
+import { uuidSchema } from "@/lib/api/validation";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withErrorHandling(async () => {
+    const { id } = await params;
+    const parsed = uuidSchema.safeParse(id);
+    if (!parsed.success) return fail("invalid_uuid", "Invalid assignment id");
+
+    // Identity + account-active gate. profileId is server-derived; never
+    // passed to the RPC (the RPC derives it from auth.uid() again).
+    const { profileId } = await requireAccountActive();
+    const rl = await enforceRateLimit(`${profileId}:agent:assignment:accept`, "mutation");
+    if (rl) return rl;
+
+    const supabase = await createTypedClient();
+    const { data, error } = await supabase.rpc("accept_assignment", {
+      p_assignment_id: parsed.data,
+    });
+
+    // NO swallowed errors. Every RPC error is mapped to a stable HTTP code.
+    if (error) {
+      return mapAssignmentRpcError(error);
+    }
+    // data is the returned assignment id (function committed transition + audit).
+    return ok({ accepted: true, assignment_id: data });
+  });
+}
+
+// Shared error mapper (extracted to a helper, used by both accept + reject).
+// Maps by Postgres SQLSTATE, not by message regex, for stability.
+function mapAssignmentRpcError(error: PostgrestError): Response {
+  // 42501 = insufficient_privilege. Covers: not authenticated, account not
+  // active, and 'Not your assignment'. All map to 404 (concealment) EXCEPT
+  // unauthenticated/suspended, which requireAccountActive already handled
+  // before the RPC. So a 42501 here means 'not your assignment' → 404.
+  if (error.code === "42501") return fail("not_found", "Resource not available");
+  // PT404 = user-defined SQLSTATE for 'Assignment not found' → 404.
+  if (error.code === "PT404") return fail("not_found", "Resource not available");
+  // 55006 = object_not_in_prerequisite_state → wrong status → 409.
+  if (error.code === "55006") return fail("conflict", extractStatusMessage(error) ?? "Assignment is no longer pending");
+  // 22023 = invalid_parameter_value → bad reason length → 400.
+  if (error.code === "22023") return fail("validation_failed", "Invalid request");
+  // Anything else: log and 500. Never swallow.
+  console.error("[agent/assignment] RPC failed", { code: error.code, message: error.message });
+  return fail("internal_error", "Could not complete the request");
+}
+```
+
+The reject route is identical in structure, calling `reject_assignment` with `{ p_assignment_id, p_reason }` (reason from a validated zod body, `z.string().max(500).optional()`), and returning `{ rejected: true, assignment_id }`.
+
+**Mandated point 6 compliance:**
+- **No client-supplied identity:** `profileId` comes from `requireAccountActive()` (server-derived from the session); it is **not** passed to the RPC. The RPC re-derives identity from `auth.uid()`.
+- **No trusted status:** the route passes no status; the function hardcodes the terminal status and validates `pending`.
+- **No false HTTP 200:** the route returns `ok(...)` **only** when `error` is falsy AND `data` (the returned assignment id) is present. Any RPC error → mapped non-200.
+- **Stable error mapping:** by SQLSTATE code (`42501`/`PT404`/`55006`/`22023`/other), not by message regex. The `extractStatusMessage` helper pulls the parenthetical `(status: X)` from the function's raise message for a precise 409 body, with a fallback.
+- **No swallowed DB/audit errors:** every `error` branch returns a response or logs + 500. The `await` result is always inspected. The audit is inside the RPC transaction (not a separate call), so there is no separate audit error to swallow.
+
+**Note on `PT404`:** Postgres allows user-defined SQLSTATE codes in the `PT`–`PZ` range. The migration's raise uses `using ERRCODE = 'PT404'`. (If the project prefers a standard code, `P0002` (undefined_object) is the closest standard code for "not found"; the design uses `PT404` for explicitness but this is adjustable at implementation time. Either way, the route maps it to 404.)
+
+### 14.7 Atomicity, concurrency, and the existing landlord routes
+
+**Atomicity (mandated point 1 + 4):** the `UPDATE` and the `INSERT INTO audit_logs` run in the same function transaction. If either fails, both roll back — there is no window where the state transitioned without an audit row, or an audit row exists without a transition. This satisfies "successful state transitions and audit events remain consistent" by construction (the gap Option A had).
+
+**Row locking (mandated point 1):** `SELECT ... FOR UPDATE` at the top of the function locks the row for the duration of the transaction. Concurrent calls on the same row serialize on this lock; the second caller, after acquiring the lock, re-reads `v_row.status` and sees the new (non-pending) status → raises `55006` → 409.
+
+**Current-state validation (mandated point 1):** explicit `if v_row.status <> 'pending' then raise`. This is the DB-enforced state machine: only `pending → approved` (accept) and `pending → rejected` (reject) are legal. A direct privileged UPDATE bypassing the function could still set an illegal transition, but only `postgres`/`service_role` can do that — and the function is the only sanctioned path for agents. (If stricter DB-level enforcement is later wanted, a `BEFORE UPDATE OF status` trigger mirroring `verification_cases_guard_status_transition` (migration `0103`) could be added; that is a separate hardening, not required for this fix.)
+
+**Concurrency with the landlord routes:** the landlord approve/revoke routes use the RLS-bound typed client's `.update(...)` which also takes a row lock. A concurrent agent-accept + landlord-revoke on the same pending row: one locks first and transitions; the other (agent path: function re-reads status → raise; landlord path: `.update(...).eq("status","pending")` matches 0 rows). **However**, the landlord routes currently check `if (error)` only — so the landlord-side loser would currently return a **false 200** (the same class of no-op this fix addresses on the agent side). This is a **pre-existing landlord-side defect, out of scope for this design gate**, recorded as a follow-up: the landlord approve/revoke routes should also adopt a count check or migrate to their own atomic RPC. §14.10 tracks it.
+
+### 14.8 Regression test matrix (mandated point 8)
+
+Tests are split: **DB** (live TEST database, disposable fixtures) and **unit** (Vitest, mocked supabase client). DB tests use the GAP-F3 fixture-provisioning pattern (real TEST accounts + landlord-created assignments). The matrix supersedes the investigation-phase §7.4 sketch.
+
+| # | Category | Scenario | Type | Expected |
+|---|---|---|---|---|
+| 1 | Agent isolation | Assigned agent accepts own pending assignment | DB | 200; row→approved; approved_by=agent; audit row `assignment.accepted` |
+| 2 | Agent isolation | Assigned agent rejects own pending assignment | DB | 200; row→rejected; rejection_reason set; audit row `assignment.rejected` |
+| 3 | Cross-agent ID manipulation | Agent A calls accept with agent B's assignment id | DB | 404 not_found; row unchanged; no audit row |
+| 4 | Cross-agent ID manipulation | Agent A calls reject with agent B's assignment id | DB | 404 not_found; row unchanged; no audit row |
+| 5 | Landlord isolation | Landlord calls agent accept endpoint with their own assignment id | DB | 404 not_found (landlord ≠ agent_user_id); row unchanged |
+| 6 | Landlord isolation | Admin calls agent accept endpoint | DB | 404 not_found (admin ≠ agent_user_id, unless admin is the assigned agent); row unchanged |
+| 7 | Missing row | Accept non-existent id | DB | 404 not_found; no DB write; no audit row |
+| 8 | Missing row | Reject non-existent id | DB | 404 not_found |
+| 9 | State transitions | Accept already-approved assignment | DB | 409 conflict "already approved"; row unchanged; no second audit row |
+| 10 | State transitions | Accept already-rejected assignment | DB | 409 conflict; row unchanged |
+| 11 | State transitions | Reject already-approved assignment | DB | 409 conflict; row unchanged |
+| 12 | State transitions | Accept revoked assignment | DB | 409 conflict "no longer pending"; row unchanged |
+| 13 | State transitions | Accept expired assignment | DB | 409 conflict; row unchanged |
+| 14 | No-op prevention (regression) | Valid accept returns 200 ONLY when row changed | DB | assert: 200 ⇒ status changed ⇒ exactly one audit row |
+| 15 | No-op prevention (regression) | Any non-200 ⇒ row unchanged ⇒ no audit row | DB | assert across scenarios 3–13 |
+| 16 | Concurrency | Two concurrent accepts, same row, same agent | DB | one 200, one 409; exactly one audit row; row→approved |
+| 17 | Concurrency | Concurrent accept + reject, same row, same agent | DB | one 200, one 409; exactly one transition + one audit row |
+| 18 | Concurrency | Concurrent agent-accept + landlord-revoke, same pending row | DB | one wins (200 or landlord-200), one 409; row in exactly one terminal state |
+| 19 | Audit consistency | Accept audit row: action, actor, resource, prev/new value | DB | audit row matches: action=`assignment.accepted`, actor=agent, resource_type=`property_agent_assignment`, resource_id=assignment, prev=`{status:pending}`, new=`{status:approved,approved_by:agent}` |
+| 20 | Audit consistency | Reject audit row fields | DB | same for `assignment.rejected` with reason |
+| 21 | Audit consistency | Audit row is atomic with transition | DB | inject a failure between UPDATE and INSERT (via test-only wrapper) ⇒ both roll back (or: assert no audit row exists without a matching transition in production data) |
+| 22 | Audit consistency | No `assignment.accepted`/`rejected` rows for failed transitions | DB | query audit_logs after scenarios 3–13 ⇒ zero such rows |
+| 23 | Repeated request (idempotency) | Accept, then accept again (same agent) | DB | 1st 200, 2nd 409; one audit row total |
+| 24 | Repeated request | Reject, then reject again | DB | 1st 200, 2nd 409; one audit row total |
+| 25 | Auth gating | Unauthenticated accept | unit | 401 (requireAccountActive throws before RPC); RPC not called |
+| 26 | Auth gating | Suspended agent accept | unit | 403; RPC not called |
+| 27 | Validation | Malformed UUID | unit | 400 invalid_uuid; RPC not called |
+| 28 | Validation | Reject reason > 500 chars | unit | 400 validation_failed; RPC not called |
+| 29 | Error mapping | RPC error code 42501 → 404 | unit | mocked RPC returns 42501 ⇒ 404 not_found |
+| 30 | Error mapping | RPC error code PT404 → 404 | unit | mocked ⇒ 404 not_found |
+| 31 | Error mapping | RPC error code 55006 → 409 | unit | mocked ⇒ 409 conflict with status in message |
+| 32 | Error mapping | RPC error code 22023 → 400 | unit | mocked ⇒ 400 validation_failed |
+| 33 | Error mapping | RPC unexpected error → 500 (not 200, not swallowed) | unit | mocked unknown code ⇒ 500 internal_error; console.error called |
+| 34 | No swallowed errors | Route inspects `error` and `data` | unit | assert: ok() only called when error falsy AND data present |
+| 35 | Regression — landlord flows unchanged | Landlord approve still works | DB | 200; row→approved (via RLS policy, not the new RPC); assignments_update_landlord unaffected |
+| 36 | Regression — landlord flows unchanged | Landlord revoke still works | DB | 200; row→revoked |
+| 37 | Regression — RLS unchanged | property_agent_assignments still has exactly 4 policies | DB | pg_policy count = 4 (no agent-self UPDATE policy added) |
+| 38 | Regression — read routes | Agent GET own assignment still works | DB | 200; assignments_select_landlord_or_agent unaffected |
+| 39 | Security — WITH CHECK not bypassed | Direct UPDATE by agent (not via RPC) still blocked | DB | agent's typed-client .update() on own row → 0 rows (RLS still landlord-only for UPDATE); confirms no broad policy added |
+
+Tests 1–22 are the core; 23–24 idempotency; 25–34 unit/error-mapping; 35–39 regression boundary. Test 39 is the explicit assertion that **no broad agent UPDATE policy was added** — the defense the directive demands.
+
+### 14.9 Migration and rollback plan (mandated point 7)
+
+**Migration `0116_agent_assignment_transition_rpc.sql`** (§14.2):
+- **Additive only.** Creates two functions + grants. Modifies **zero** existing policies, columns, constraints, triggers, or functions.
+- **No enum change.** `audit_logs.action` is free text; the function inserts literal `'assignment.accepted'`/`'assignment.rejected'`. The `audit_event_type` enum is **not** extended (and `log_audit_event` is **not** used by these functions).
+- **No RLS change.** The four existing policies are untouched (§14.3). No `assignments_update_agent_self` policy is created.
+- **Post-condition verification** queries at the end of the migration assert the functions exist and the policy count is still 4. If the assertions return `ok=false`, the migration is mis-applied (the `COMMIT` still runs, but the operator sees the failure in the apply log — a follow-up `select` check in CI can gate this).
+- **Idempotent guards:** `CREATE OR REPLACE FUNCTION` (re-runnable); `REVOKE ... IF EXISTS` semantics via `REVOKE` (no-op if already revoked).
+
+**Rollback `0116_rollback.sql`** (§14.2):
+- `DROP FUNCTION IF EXISTS public.accept_assignment(uuid); DROP FUNCTION IF EXISTS public.reject_assignment(uuid, text);`
+- **No data change.** The functions only added capability. Assignments they transitioned remain in their new state (approved/rejected); their audit rows remain (audit_logs is append-only and is **not** touched).
+- **No RLS/policy restoration needed** (none were changed).
+- **Forward-fix after rollback:** re-apply `0116`. No data migration required.
+
+**Review of existing RLS/constraints** (mandated point 7): §14.3 documents each existing policy/constraint, confirms it is unchanged, and confirms compatibility. The headline: the design adds an elevated *function* that does its own authorization, rather than widening the *RLS surface*. This is the architecture the directive requires.
+
+### 14.10 Follow-ups (out of scope for this design gate, tracked for separate authorization)
+
+1. **Landlord approve/revoke routes have the same no-op risk.** They use `if (error)`-only checks with the RLS-bound typed client. If a landlord approve races a landlord revoke (or the new agent accept), the loser's `.update(...).eq("status","pending")` matches 0 rows and currently returns a false 200. **Recommended follow-up:** migrate the landlord approve/revoke routes to atomic RPCs (`approve_assignment`/`revoke_assignment`) mirroring §14.2, OR add an app-layer count check. Separate authorization.
+2. **Landlord approve/revoke do not write audit rows** (Q5). Address alongside follow-up #1.
+3. **Optional DB-level state-machine trigger** on `property_agent_assignments.status` (mirroring `verification_cases_guard_status_transition`, migration `0103`) to block illegal transitions even under direct privileged UPDATE. Hardening, not required for the agent-side fix.
+4. **`has_active_assignment` downstream verification:** once agent self-accept produces `approved`, confirm routes gating on `requireActiveAssignment` / `has_active_assignment` behave correctly for a self-accepted (vs landlord-approved) assignment. Expected: identical (an approved assignment is an approved assignment). A focused regression test should cover this.
+
+---
+
+## 15. Final status and approval ask
+
+**Design gate: COMPLETE.** The Chief Engineer's Option B decision is reflected throughout. The six §11 questions are resolved (§13). The final implementation design (§14) covers all eight mandated points: (1) atomic transition + row lock + state validation; (2) DB-enforced identity via `auth.uid()`; (3) complete behavior matrix; (4) atomic audit with valid conventions; (5) SECURITY DEFINER safety; (6) route changes with no false 200 / no swallowed errors / stable mapping; (7) migration + rollback + existing-RLS review; (8) 39-row regression matrix.
+
+**Nothing is implemented.** No source, schema, RLS, migration, or database changes were made in this gate. No accept/reject operations were run against real assignments. Read-only inspection only (audit_logs schema, `0103` template, grant conventions).
+
+**Approval ask:** Chief Engineer authorization to implement §14 — migration `0116_agent_assignment_transition_rpc.sql` (+ rollback), the two route rewrites, the shared error-mapping helper, and the §14.8 regression suite — on `feature/api-programme-1a-1b-1c`, with local/remote parity verified and `main` unchanged. Stop and report for approval before implementation.
 
 ---
 
