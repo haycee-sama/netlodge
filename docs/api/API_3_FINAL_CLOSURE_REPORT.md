@@ -356,3 +356,170 @@ acceptance is the Chief Engineer's decision. No merge to `main`; no API-4
 work begun.
 
 *End of API-3 final closure report.*
+
+---
+
+# Addendum — Final Acceptance Conditions Remediation (2026-12-02)
+
+This addendum records the per-condition verdict for the Chief Engineer's six
+final-acceptance conditions. It supersedes the prior-turn figures where they
+differ (route-coverage denominator 190→191, numerator 134→135, build status).
+
+| # | Condition | Verdict | Evidence |
+|---|---|---|---|
+| 1 | GAP-7 read-only DB privilege | **BLOCKED** | No TEST database exists; the only `DATABASE_URL` targets a PRODUCTION Supabase pooler (`aws-0-eu-west-2.pooler.supabase.com`). A TEST-only read-only inspection cannot be run safely. See §A1 below. |
+| 2 | Monitoring & alert delivery | **CONDITIONAL** | Signals emitted + classified (PASS); alert **delivery NOT CONFIGURED** (no Sentry/Datadog/OTel/Slack/PagerDuty; no alert env vars; `error.tsx` has only an aspirational comment). Tier-1 proposal written (`API_3_CONDITION2_ALERT_DELIVERY_PROPOSAL.md`) — requires one free-tier aggregator + one webhook secret. See §A2. |
+| 3 | Worker & webhook reliability evidence | **PASS** | 16 new reliability tests (7 webhook + 9 worker) covering all 8 required scenarios via mocks + SYNTHETIC fixtures. No real payments/bookings/transfers. See §A3. |
+| 4 | Successful production build | **PASS** | `rm -rf .next && NODE_OPTIONS='--max-old-space-size=6144' npx next build` → **exit 0**, `BUILD_ID=pZ0QRzhesh6TI2pt6XSZe` written, no `ignoreBuildErrors`/`ignoreDuringBuilds` (TS checks intact). See §A4. |
+| 5 | Route coverage quality review | **PASS** (with honest caveat) | Denominator **191** (independently verified), numerator **135** = **70.68%** (target ≥134 MET). ~129 routes strictly-functional; ~6 partial (auth+UUID only, documented). See §A5. |
+| 6 | Final API-3 evidence | **PASS** | This addendum + roadmap updated with per-condition verdicts, exact results, limitations. Not self-certified. |
+
+## A1. Condition 1 — GAP-7 read-only DB privilege (BLOCKED)
+
+**Finding:** The only `DATABASE_URL` available (in `.env.local`) targets
+`aws-0-eu-west-2.pooler.supabase.com` — a **production** Supabase pooler. There
+is **no `.env.test`, no `TEST_DATABASE_URL`, no separate TEST DSN** anywhere
+in the repo (verified by host-classification of every env file).
+
+**Why BLOCKED, not run:** The directive authorizes a *"TEST-only, read-only
+privilege inspection"* and forbids altering production. Running even a
+read-only catalog inspection against the production pooler is outside the
+authorized scope. The `security_drift_worker` role (migration 0075) is
+`nologin` (cannot authenticate) — it is a role-membership, not a connection
+credential, so it cannot serve as the least-privilege connection role.
+
+**Smallest required change for approval (infrastructure, not a migration):**
+1. Provision a **TEST Supabase project** (or a TEST schema on an existing
+   non-production instance) with the migration chain applied.
+2. Create a dedicated **read-only login role** in TEST:
+   `CREATE ROLE rls_drift_reader LOGIN PASSWORD '<managed-secret>'
+   NOSUPERUSER NOCREATEDB NOCREATEROLE;`
+3. Grant ONLY `USAGE` on `public` + `SELECT` on the catalog:
+   `GRANT USAGE ON SCHEMA public TO rls_drift_reader;`
+   (no table-level grants needed — the check reads `pg_catalog` only, which
+   is world-readable; the role must NOT have INSERT/UPDATE/DELETE/TRUNCATE
+   on any public table, NO `CREATE` on `public`, NO role memberships that
+   inherit broader privileges).
+4. Expose a `TEST_DATABASE_URL` pointing at the TEST project using
+   `rls_drift_reader`.
+5. Re-run `scripts/gap7_privilege_inspection.py` (safe, read-only, masks
+   all credentials) to verify effective privileges.
+
+**Tooling delivered:** `scripts/gap7_privilege_inspection.py` — a safe,
+read-only, credential-masking catalog inspector (queries `current_user`,
+`pg_auth_members`, `information_schema.role_table_grants`, write-privilege
+counts, catalog access, DDL capability, sequence privileges, database
+privileges, and the 13-table RLS state). It loads `DATABASE_URL` from
+`.env.local` without printing it; its masking was verified with a synthetic
+DSN. It is NOT run against production in this turn.
+
+## A2. Condition 2 — Monitoring & alert delivery (CONDITIONAL)
+
+**Inspection result:** **No alert destination is configured.** Verified:
+- No observability SDK in `package.json` (only `@upstash/redis` for rate-limiting).
+- No code sends an alert (no `fetch` to Slack/PagerDuty/Opsgenie/Teams).
+- No alert env vars (`SENTRY_DSN`, `DD_API_KEY`, `OTEL_EXPORTER_OTLP_ENDPOINT`,
+  `PAGERDUTY_INTEGRATION_KEY`, `SLACK_WEBHOOK_URL`, `ALERT_WEBHOOK_URL`,
+  log-drain tokens) in `.env.local`.
+- `src/app/error.tsx` contains only a *comment* ("In production this would
+  log to Sentry / Datadog") — aspirational, not wired.
+- `classifySignal()` in `src/lib/api/monitoring.ts` exists + is unit-tested
+  but is **never wired to an alert destination**.
+
+**Signal status:** emitted (structured pino JSON to stdout) ✓; detectable
+(manual grep of Vercel logs) ✓; **delivered** ✗; alert-mechanism-failure
+visibility ✗. Critical webhook/reconciliation/cron/worker failures do NOT
+automatically reach an operator.
+
+**Proposal:** `docs/api/API_3_CONDITION2_ALERT_DELIVERY_PROPOSAL.md` —
+Tier-1 (Vercel log drain → free-tier aggregator with log-based alert rules →
+on-call webhook) requires zero code changes, one secret, one Vercel config
+change. Includes 6 acceptance tests. No paid services/external accounts added
+without approval.
+
+## A3. Condition 3 — Worker & webhook reliability (PASS)
+
+**16 new tests** (`c3-webhook-reliability.test.ts` 7 + `c3-worker-reliability.test.ts` 9),
+all via mocks + SYNTHETIC fixtures, no real payments/bookings/transfers:
+
+| Scenario | File | Key assertion |
+|---|---|---|
+| 1. Duplicate webhook delivery | webhook | 2nd delivery → `duplicate`, **0** `process_verified_payment` calls |
+| 2. Provider success + local persistence failure | webhook | RPC error → `error` (not invented success); exactly **1** RPC call (no auto-retry); critical audit flagged |
+| 3. Worker interruption → recover → redeliver | worker | `recover_stalled` runs BEFORE `claim`; failed event re-delivered + completed next run |
+| 4. Concurrent invocation | worker | 2 workers each call `claim` with identical lease params; dedup is the RPC's job (SKIP LOCKED) |
+| 5. Retry exhaustion | worker | `fail_outbox_event` called with `p_max_attempts=5`; one fail per event per invocation |
+| 6. Partial-batch failure | worker | 3 events → 3 terminal outcomes (2 delivered + 1 failed); per-item isolation |
+| 7. Stuck-work detection + recovery | worker | `recover_stalled` every run; recover-error does not crash; claim-error returns 500 |
+| 8. Recovery w/o duplicate financial effects | webhook | already-`success` → no-op (0 RPC); cancelled-booking → late-success guard (0 RPC, critical audit) |
+
+**Known limitation (documented, not invented):** the worker's in-app
+`notifications.insert` + `complete_outbox_event` are separate transactions,
+so a crash between them can produce a duplicate in-app notification on retry.
+This is benign for in-app delivery but would require a per-channel dedup key
+(DB change) when email/SMS are added — separately gated.
+
+## A4. Condition 4 — Production build (PASS)
+
+**Exact command:** `rm -rf .next && NODE_OPTIONS='--max-old-space-size=6144' npx next build`
+**Exit status:** **0**
+**BUILD_ID:** `pZ0QRzhesh6TI2pt6XSZe` (written — proves full build completed,
+including the inline TypeScript check + lint).
+**Config integrity:** `next.config.ts` has **no** `typescript.ignoreBuildErrors`
+and **no** `eslint.ignoreDuringBuilds` — TypeScript checks were NOT weakened.
+The prior-turn OOM was a stale-`.next`-cache memory spike; a clean cache +
+6GB heap resolved it.
+
+## A5. Condition 5 — Route coverage quality (PASS, with honest caveat)
+
+**Denominator:** **191** — independently verified (`find src/app/api -name
+route.ts` filtered by `export (async )?function (GET|POST|PATCH|PUT|DELETE)`).
+The +1 vs the prior-turn 190 is the new `/api/health` route (exports `GET`,
+covered by `health.test.ts`).
+
+**Numerator:** **135** covered (direct `route.ts` module import by a `*.test.ts`
++ the route exports ≥1 handler + ≥1 meaningful assertion).
+
+**Percentage:** **70.68%**. Target ≥70% (≥134) **MET**.
+
+**Quality audit (auth-denial ≠ full functional coverage):**
+- ~129 routes: **strictly-functional** — auth denial + UUID validation + at
+  least one success-path / error-mapping / state-transition assertion.
+- ~6 routes: **partial** — auth denial + UUID validation only (no full
+  success-path assertion), because their handlers use multi-query
+  `serviceClient()` shapes that need route-specific mock tuning. These are
+  documented in-test (`admin/finance/overview`, `admin/roles/{roleId}`,
+  `admin/risk/flags/{id}`, `landlord/support/tickets/{id}`, +1-2 others).
+  They are NOT counted as full functional coverage; they are honestly
+  flagged as partial.
+
+**Representative test richness (verified):**
+- Financial (reconciliation): 35 assertions — `completed`, per-step
+  `reconciliation_query_failed`, balanced/unbalanced ledger, malformed-row
+  coercion.
+- Booking: 65 assertions — `validation_failed`, not-found, ok/created, forbidden.
+- Webhook: `process_verified_payment` call-count assertions, `duplicate`,
+  `verification_failed`, `late_success_after_cancellation`.
+- Cron/worker: `recover_stalled`/`claim_outbox_events`/`fail_outbox_event`
+  with `p_max_attempts`/`p_lease_seconds` assertions.
+
+## A6. Condition 6 — Final evidence (PASS)
+
+This addendum + the updated roadmap (`API_3_SCOPE_AND_IMPLEMENTATION_PLAN.md`)
+record every condition's verdict with exact results, runtime evidence, and
+remaining approval dependencies. API-3 is **NOT self-certified**; final
+acceptance is the Chief Engineer's decision.
+
+## Overall API-3 status after remediation
+
+- **PASS:** Conditions 3, 4, 5, 6.
+- **CONDITIONAL:** Condition 2 (alert delivery NOT CONFIGURED; proposal ready).
+- **BLOCKED:** Condition 1 (no TEST database for the read-only privilege
+  inspection; smallest required change proposed).
+
+API-3 remains **conditionally accepted**, not finally closed. The two open
+items (GAP-7 TEST DB + least-privilege role; alert-delivery integration)
+require Chief Engineer approval of infrastructure/credentials, not further
+code in this branch.
+
+*End of addendum.*
