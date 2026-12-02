@@ -99,6 +99,17 @@ Improve observability and add edge-level defense-in-depth.
 
 3. **Defense-in-depth for RLS-only routes** (GAP-1):
    - Add explicit `requirePermission` or `requireAccountActive` to the 38 RLS-only routes.
+   - **Chief Engineer adjudication (2026-12-02):** Legitimate own-row access
+     protected by authenticated identity, self-scoped queries, and verified
+     RLS satisfies the security objective without redundant application-level
+     ownership comparisons. The original "add `requirePermission` to all 38"
+     wording is superseded: a route is compliant when its identity comes from
+     the session, its queries are self-scoped, RLS independently enforces the
+     boundary, no service-role path bypasses the protection, and no
+     client-supplied identity/ownership value is trusted. See
+     `API_3_BATCH_3_AUTHORIZATION_INVENTORY.md` §6 for the five-pattern
+     classification (own-row RLS, explicit app ownership, RPC-enforced,
+     mixed, genuinely unprotected).
 
 4. **Account-active check for `requireAuth`-only routes** (GAP-2):
    - Audit the 6 routes; add `requireAccountActive()` unless intentionally accessible to suspended users.
@@ -110,7 +121,13 @@ Improve observability and add edge-level defense-in-depth.
 ### Exit criteria
 - Structured logging on all routes.
 - Next.js middleware active.
-- 0 RLS-only routes without app-layer check.
+- 0 RLS-only routes without app-layer check. **Chief Engineer adjudication
+  (2026-12-02):** an own-row RLS-protected route (authenticated identity +
+  self-scoped query + verified RLS, no service-role bypass, no trusted
+  client identity) satisfies this criterion. The criterion is met when no
+  route is *genuinely unprotected* — i.e. operates on a non-owned resource
+  without an app-layer ownership check, RPC authorization, or RLS
+  row-visibility. See `API_3_BATCH_3_AUTHORIZATION_INVENTORY.md` §6.
 - `security-drift` cron cleaned up.
 - 70% route test coverage.
 

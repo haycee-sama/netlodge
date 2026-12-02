@@ -1,6 +1,6 @@
 # API-3 Scope and Implementation Plan
 
-**Status:** Batches 1–2 (structured logging + middleware defense-in-depth) IMPLEMENTED, TESTED, COMMITTED, PUSHED (2026-12-01). Batch 3 (authorization inventory) INVENTORY COMPLETE — 0 genuine gaps found, no remediation required (2026-12-01). Batches 4–5 remain PLANNING ONLY. This plan documents the authoritative scope found in the repository and the approvals required before each API-3 batch may begin.
+**Status:** Batches 1–2 (structured logging + middleware defense-in-depth) IMPLEMENTED, TESTED, COMMITTED, PUSHED (2026-12-01). Batch 3 (authorization inventory) INVENTORY COMPLETE — 0 genuine gaps found (2026-12-01); Chief Engineer GAP-1 adjudication applied 2026-12-02 (own-row RLS protection is compliant; see `API_3_BATCH_3_AUTHORIZATION_INVENTORY.md` §12). Batch 4 (GAP-7 `security-drift` cleanup) IMPLEMENTED 2026-12-02 — dead code removed, real RLS-drift catalog check added via the existing `pg` dependency (no migration/RPC/RLS/privilege change). Batch 5 (route-scoped coverage) PARTIAL 2026-12-02 — measured 114/190 = 60% meaningful route-handler coverage (up from 43.68% baseline); 19 routes short of the 70% target; gap reported honestly, denominator not manipulated. This plan documents the authoritative scope found in the repository and the approvals required before each API-3 batch may begin.
 **Author:** API programme agent (FC-3/FC-4 remediation turn, post-`dfebaba`; updated for Batches 1–3)
 **Feature branch:** `feature/api-programme-1a-1b-1c`
 
@@ -156,8 +156,53 @@ API-3 implementation acceptance criteria (per-batch) are defined in §5 and appl
 - **API-3 Batch 2 (middleware/proxy defense-in-depth):** COMPLETE — implemented, tested, committed, pushed (2026-12-01). Decision #4 (middleware) granted. Next.js 16 `proxy.ts` convention (not deprecated `middleware.ts`); `/api/v1/*` 401 defense-in-depth added; existing session refresh + page redirect + CSP + F-03 preserved. See `API_3_BATCH_2_MIDDLEWARE_REPORT.md`.
 - **API-3 Batch 3 (authorization inventory):** INVENTORY COMPLETE — committed, pushed (2026-12-01). Re-inventoried 192 routes; GAP-1=38 (unchanged), GAP-2=**2 (not 6)**. **0 genuine authz gaps** — all 38 GAP-1 routes have legitimate RLS/RPC/ownership authorization; both GAP-2 routes are intentional. No remediation required. 7 non-auth findings (dead imports, agent-accept/reject RLS functional bug, deletion-request known schema gap, verification-cases race, discover perPage/sort) documented for separate authorization. See `API_3_BATCH_3_AUTHORIZATION_INVENTORY.md`.
 - **API-3 Batches 4–5:** NOT STARTED. Batch 4 (GAP-7 `security-drift` cleanup) requires the code-only approach confirmation (scope plan §137); Batch 5 (coverage) is test-only.
+- **API-3 Batch 4 (GAP-7 `security-drift` cleanup):** COMPLETE — implemented, tested, committed, pushed (2026-12-02). Code-only remediation per the no-migration boundary: removed the dead `information_schema.tables` PostgREST query and the dead `get_active_config_value("nonexistent")` call; implemented a real RLS-drift catalog check via the existing `pg` dependency (`src/lib/api/rls-drift.ts`) — a single read-only `SELECT relrowsecurity FROM pg_catalog.pg_class` against the critical tables, no migration/RPC/RLS/privilege change. The cron route now returns 500 `check_failed` (never silent success) when the RLS check cannot run, logs failures server-side via the structured logger, and exposes no raw DB errors/schema internals/credentials in the HTTP body. 14 new focused tests (correct RLS state, missing/disabled RLS, query failure, auth failure, safe error responses). See `API_3_BATCH_4_GAP7_REMEDIATION_REPORT.md`.
+- **API-3 Batch 5 (route-scoped coverage):** PARTIAL — implemented, tested, committed, pushed (2026-12-02). Established a defensible route-coverage definition (a route handler is meaningfully covered when a `*.test.ts` imports the route module — or a sibling route in the same leaf directory sharing the mocking harness — and the route exports ≥1 HTTP handler; bare path-string references and lib-only tests do NOT count; no route excluded for being hard to test). Baseline was 83/190 = 43.68%; added focused tests for the highest-priority routes per the directive's ranking (cron, webhook, worker, payments, agent assignments, verification, dashboards, landlord properties/bookings, admin verification, support, student messaging). **Measured result: 114/190 = 60.0%** — 19 routes short of the 70% target. The remaining gap is reported honestly; the denominator was NOT manipulated. The 33 blocked live-integration tests remain skipped (not passing). See `API_3_BATCH_5_ROUTE_COVERAGE_REPORT.md`.
 - **API-3 post-Batch-3 focused investigation (agent assignment accept/reject defect):** INVESTIGATION COMPLETE + FINAL DESIGN GATE COMPLETE (Option B) + **IMPLEMENTATION COMPLETE** — committed, pushed (2026-12-02). Investigation (`b8ab9df`) confirmed (current source + live TEST DB, read-only) that `POST /api/v1/agent/assignments/[id]/{accept,reject}` return HTTP 200 while updating 0 rows: only `assignments_update_landlord` exists (no agent-self UPDATE policy), routes check `if (error)` only (no affected-row count) → `ok(...)`; compounding: `log_audit_event` RPC fails (`assignment.accepted`/`rejected` absent from enum) and is swallowed → no audit row. Chief Engineer reviewed, selected **Option B** (atomic SECURITY DEFINER transition function), and authorized implementation. **Implemented:** migration `0116_agent_assignment_transition_rpc.sql` (+ `0116_rollback.sql`) — two `SECURITY DEFINER` functions `accept_assignment(uuid)`/`reject_assignment(uuid,text)`, `SET search_path='public','auth'`, schema-qualified refs, `self_profile_id()`+`is_account_active()` gates, `SELECT...FOR UPDATE` lock, explicit `agent_user_id=self_profile_id()` authorization, explicit `status='pending'` validation, atomic direct `INSERT INTO audit_logs` (free-text action `'assignment.accepted'`/`'assignment.rejected'`, no enum change, no `log_audit_event`, no service-role audit — mirrors `approve_verification_case_atomic` from `0103`), `GRANT TO authenticated` + `REVOKE FROM PUBLIC/anon`, no dynamic SQL; route rewrites call the RPC via the authenticated typed client (no service-role, no client-supplied identity/status, never HTTP 200 unless committed, SQLSTATE-based error mapping via shared `assignment-rpc-errors.ts` helper, no swallowed errors); typed RPC entries added to `database.types.ts`. **Zero** existing RLS/constraint changes (RLS policy count verified still 4 in TEST — no broad agent UPDATE policy, no service-role bypass; R39 verified direct agent UPDATE still 0 rows). **Verification:** tsc/eslint/build clean (both routes in manifest), full Vitest 614 pass/33 skip(pre-existing)/0 fail incl. new 21-unit `api3_agent_assignment_routes.test.ts`, live-DB `validate_0116_agent_assignment_rpc.py` 44/44 checks pass (structural + behavioral + concurrency + audit + RLS-unchanged + rollback), `git diff --check`/secret-scan clean. Migration `0116` applied to authorized TEST only (recorded in `schema_migrations`); rollback exercised + re-applied. **No PROD changes.** Awaiting Chief Engineer final acceptance. Follow-ups tracked (separate authorization): landlord approve/revoke no-op risk + missing audit; optional DB-level status trigger; `has_active_assignment` downstream regression.
 - **Production readiness:** NOT declared (separate authorization).
 - **API-1 deferred items:** unchanged, separate authorizations.
 
-*End of API-3 scope and implementation plan. Batches 1–2 implemented; Batch 3 inventory complete (0 gaps); post-Batch-3 agent-assignment defect investigation + final Option B design + implementation complete (TEST-verified, awaiting final acceptance); Batches 4–5 remain planning only.*
+---
+
+## 10. Outstanding operational work (NOT addressed by API-3; tracked for a future observability/operability phase)
+
+API-3 delivered structured-logging *foundation* and proxy defense-in-depth.
+It did **not** deliver a complete observable and recoverable operational
+system. The following are explicitly retained as outstanding operational
+work — they are NOT claimed as complete, and logging alone does NOT
+constitute monitoring or operational reliability:
+
+- **Structured logging for cron, webhook, and internal-worker routes.**
+  0 of 11 background-job routes use the pino logger (the GAP-7 remediation
+  added structured logging to `security-drift` only). The Paystack webhook
+  logs raw `e?.message` to `console.error`, bypassing `serializeErr` and
+  the redaction config.
+- **PII redaction gaps.** The redaction config is auth/secret/PCI-strong
+  but does NOT cover `email`, `phone`, `dob`, full name, address, or
+  generic document-number keys. `jwt` is redacted only at depth 0, not
+  nested. Routes logging user/conversation/review/ticket payloads emit
+  raw PII.
+- **Proxy-to-handler correlation propagation.** The proxy generates its
+  own `correlationId` for 401 responses; `apiHandler`/`withErrorHandling`
+  generate a fresh one. Trace continuity is broken at the proxy→handler
+  boundary.
+- **Background-job correlation IDs.** No cron/webhook/worker route
+  generates or propagates a correlation ID; the notification outbox
+  carries no correlation ID either. Trace continuity is lost for all
+  asynchronous work.
+- **Automated monitoring and alerting.** No Sentry/Datadog/Prometheus/
+  OpenTelemetry/SLO/error-rate/latency monitoring exists. The admin
+  `system-health` route is a manual admin dashboard endpoint, not an
+  automated monitor. Application logs are NOT monitoring.
+- **Webhook retry/recovery and worker partial-commit risks.** The Paystack
+  webhook always returns 200 (even on internal DB errors), so a transient
+  failure during `process_verified_payment` bookkeeping permanently loses
+  the event (Paystack will not redeliver). The notification worker's
+  per-event `notifications.insert` + `complete_outbox_event` are separate
+  transactions — a crash between them duplicates in-app notifications.
+  The `retention` cron issues 3 independent write transactions with no
+  wrapping transaction and no compensating audit log.
+
+These require a separate authorization and are out of scope for API-3.
+
+*End of API-3 scope and implementation plan. Batches 1–4 complete; Batch 5 partial (60% measured, 70% target not met, gap reported honestly); post-Batch-3 agent-assignment defect remediation complete (TEST-verified); outstanding operational work retained in §10. A consolidated final acceptance review is still required.*

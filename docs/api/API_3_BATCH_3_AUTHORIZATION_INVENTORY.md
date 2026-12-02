@@ -390,3 +390,80 @@ The API-3 Batch 3 inventory is **complete**. Against the current source (192 rou
 ---
 
 *End of API-3 Batch 3 inventory report. Inventory and planning only — no source-code changes, no schema/RLS/migration/credential changes, no live side-effecting operations. Stopping for Chief Engineer review.*
+
+---
+
+## 12. Chief Engineer adjudication (2026-12-02) and five-pattern classification
+
+**Decision.** The Chief Engineer adjudicated the GAP-1 definitional tension
+raised by the consolidated final acceptance audit (25 of the 40 inventoried
+routes are "RLS-only" by the audit's strict definition — no explicit in-app
+ownership comparison, no RPC delegation, relying on `requireAuth`/
+`requireAccountActive` + RLS row-visibility + a redundant `.eq(user_id,
+profileId)` belt-and-braces).
+
+> Legitimate own-row access protected by authenticated identity,
+> self-scoped queries, and verified RLS can satisfy the security objective
+> without redundant application-level ownership comparisons.
+
+A route is therefore **compliant** with the GAP-1 exit criterion
+("0 RLS-only routes without app-layer check") when **all five** of the
+following hold:
+
+1. **Identity from the session.** The caller's `profileId` is derived from
+   `getUser()` / `requireAuth()` / `requireAccountActive()` — never from a
+   client-supplied body, query, or header value.
+2. **Self-scoped query.** Every read/write is constrained to the caller's
+   own record via `.eq("user_id"|"entity_user_id"|"requester_id"|"id",
+   profileId)` (or the equivalent) on the typed (RLS-respecting) client.
+3. **RLS independently enforces the boundary.** The target table has an
+   RLS policy that re-scopes to `self_profile_id()` (e.g.
+   `favourites_self`, `verification_cases_select_self_or_officer`,
+   `support_tickets_select`). RLS is the authoritative boundary; the
+   `.eq(...)` is defense-in-depth.
+4. **No service-role bypass.** The route does not use `serviceClient()` to
+   read/write the protected table, OR where it does (e.g. audit logging,
+   the account-deletion RPCs), the operation is itself self-scoped or
+   append-only and does not expose another user's data.
+5. **No trusted client identity/ownership.** No `body.user_id`,
+   `body.owner_id`, or path-derived identity is used in place of the
+   session-derived `profileId`.
+
+### 12.1 Five-pattern classification (supersedes §6.1's "adequately protected" framing)
+
+| Pattern | Count (of 40) | Definition | Compliant? |
+|---|---:|---|---|
+| **A — Own-row RLS protection** | 25 | `requireAuth`/`requireAccountActive` + self-scoped `.eq(user_id, profileId)` + RLS self-scope policy; no explicit in-app ownership comparison; no RPC. | **Yes** (adjudication) — meets all five criteria above. |
+| **B — Explicit application ownership check** | 7 | The route fetches the resource and explicitly compares `row.entity_user_id !== profileId` (or equivalent) before proceeding, with RLS as the backstop. | **Yes** (exemplary defense-in-depth). |
+| **C — RPC-enforced authorization** | 7 | The route delegates to a `SECURITY DEFINER` RPC that calls `self_profile_id()` + `is_account_active()` and raises `'Not authorized'`/`'Not your case'`/`'Not your assignment'`. | **Yes** — the DB is the authoritative boundary. |
+| **D — Mixed** | 1 | `verification/cases/[id]`: APP-CHECK on GET, RPC-AUTHZ on PATCH. | **Yes.** |
+| **E — Genuinely unprotected** | 0 | Operates on a non-owned resource without an app-layer check, RPC authorization, or RLS row-visibility; OR trusts a client-supplied identity/ownership value. | n/a — none found. |
+
+(The earlier §5.5 "Pattern E — RLS write-blocked functional bug" label for
+the agent accept/reject routes is **superseded**: migration 0116 moved those
+two routes to Pattern C via the `accept_assignment`/`reject_assignment`
+SECURITY DEFINER RPCs. The functional-no-op bug is fixed.)
+
+### 12.2 GAP-2 — the two `requireAuth`-only routes
+
+Both `/api/v1/me/permissions` and `/api/v1/student/overview` use
+`requireAuth()` (not `requireAccountActive`) by documented intentional
+design (Phase-1 dashboard-shell fix; own-row reads). Both meet all five
+adjudication criteria. A suspended/pending user reading their own dashboard
+aggregates / own roles+permissions is not an authorization violation.
+**No change required.** The relaxation should be recorded as an explicit
+risk decision (it currently lives only as an inline code comment) — tracked
+as a documentation follow-up, not a security defect.
+
+### 12.3 Net result
+
+- **Genuine authorization gaps: 0.**
+- **GAP-1 exit criterion: met** under the adjudication (no genuinely
+  unprotected route; own-row RLS protection is compliant).
+- **GAP-2 exit criterion: met** (both `requireAuth`-only routes are
+  intentional and safe; the account-deletion schema gap remains a separate
+  deferred DB-change authorization, not an authorization-control defect).
+- **No redundant `requirePermission`/`requireAccountActive` was added** to
+  the 25 Pattern-A routes — doing so would either be a no-op (the route
+  already calls `requireAccountActive`) or would invent new permission
+  codes for self-service operations (scope creep + DB change, out of scope).
