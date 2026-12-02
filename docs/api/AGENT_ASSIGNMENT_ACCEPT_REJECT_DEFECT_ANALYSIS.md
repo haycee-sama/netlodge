@@ -1005,10 +1005,105 @@ Tests 1–22 are the core; 23–24 idempotency; 25–34 unit/error-mapping; 35�
 
 **Design gate: COMPLETE.** The Chief Engineer's Option B decision is reflected throughout. The six §11 questions are resolved (§13). The final implementation design (§14) covers all eight mandated points: (1) atomic transition + row lock + state validation; (2) DB-enforced identity via `auth.uid()`; (3) complete behavior matrix; (4) atomic audit with valid conventions; (5) SECURITY DEFINER safety; (6) route changes with no false 200 / no swallowed errors / stable mapping; (7) migration + rollback + existing-RLS review; (8) 39-row regression matrix.
 
-**Nothing is implemented.** No source, schema, RLS, migration, or database changes were made in this gate. No accept/reject operations were run against real assignments. Read-only inspection only (audit_logs schema, `0103` template, grant conventions).
+**Implementation: COMPLETE (Chief Engineer authorization granted).** See §16 for the implementation report, test evidence, and verification. Migration `0116` applied to the authorized TEST environment only. No PROD changes.
 
-**Approval ask:** Chief Engineer authorization to implement §14 — migration `0116_agent_assignment_transition_rpc.sql` (+ rollback), the two route rewrites, the shared error-mapping helper, and the §14.8 regression suite — on `feature/api-programme-1a-1b-1c`, with local/remote parity verified and `main` unchanged. Stop and report for approval before implementation.
+**Approval ask (next):** Chief Engineer final acceptance of the implemented remediation (§16). No merge to `main`; no PROD changes.
 
 ---
 
-*End of agent assignment accept/reject defect analysis. Investigation and proposal only — no source-code changes, no schema/RLS/migration/credential changes, no live side-effecting operations. Stopping for Chief Engineer review.*
+## 16. Implementation report (Option B — implemented)
+
+*Chief Engineer authorized implementation of §14. This section records what was built, the verification evidence, and the residual follow-ups. Implementation commit pending push at the end of this batch.*
+
+### 16.1 Exact changes delivered
+
+**Migration — `supabase/migrations/0116_agent_assignment_transition_rpc.sql`** (new):
+- `public.accept_assignment(p_assignment_id uuid) RETURNS uuid` — SECURITY DEFINER, `SET search_path = 'public','auth'`. Identity via `public.self_profile_id()` (auth.uid → profiles.id); `public.is_account_active()` gate; `SELECT ... FOR UPDATE` lock; explicit `agent_user_id <> v_actor → 42501`; explicit `status <> 'pending' → 55006`; `UPDATE pending→approved` + `approved_at/approved_by=agent`; direct `INSERT INTO audit_logs` (`'assignment.accepted'`, severity `info`, prev/new jsonb); returns the assignment id.
+- `public.reject_assignment(p_assignment_id uuid, p_reason text DEFAULT NULL) RETURNS uuid` — same structure; `UPDATE pending→rejected` + `rejection_reason`; reason length bound (500, defense-in-depth); audit `'assignment.rejected'`.
+- `GRANT EXECUTE TO authenticated`; `REVOKE FROM PUBLIC, anon`. `service_role` intentionally NOT granted.
+- Post-condition verification queries (function exists + SECURITY DEFINER + fixed search_path + RLS policy count still 4).
+- All security-sensitive references schema-qualified (`public.<table>`, `public.<function>`). No dynamic SQL. `pg_catalog` built-ins (`now()`, `jsonb_build_object`, operators) resolve via the implicit catalog search.
+
+**Rollback — `supabase/migrations/0116_rollback.sql`** (new): `DROP FUNCTION IF EXISTS` for both. No data change; append-only audit rows preserved; existing RLS untouched. Re-applying `0116` restores the fix with no data migration.
+
+**Route — `src/app/api/v1/agent/assignments/[id]/accept/route.ts`** (rewritten): validates UUID → `requireAccountActive()` → rate limit → `createTypedClient().rpc("accept_assignment", { p_assignment_id })` → `mapAssignmentRpcError(error)` → `ok({ accepted: true, assignment_id: data })` **only** when error falsy AND data present. No client-supplied identity/status. No service-role. No false 200. No swallowed errors.
+
+**Route — `src/app/api/v1/agent/assignments/[id]/reject/route.ts`** (rewritten): same structure; parses optional JSON body `{ reason }` (zod `.trim().max(500)`), passes `p_reason` only when supplied; calls `reject_assignment`; maps errors identically.
+
+**Shared helper — `src/lib/api/assignment-rpc-errors.ts`** (new): `mapAssignmentRpcError(error, correlationId?)` maps by SQLSTATE — `42501`/`P0002` → 404 `not_found` (concealment); `55006` → 409 `conflict` (status extracted from the raise message); `22023` → 400 `validation_failed`; unknown → 500 `internal_error` (logged server-side via `createRequestLogger`, SQLSTATE-only). Never returns 200; never swallows.
+
+**Typed RPC entries — `src/lib/supabase/database.types.ts`** (edited): added `accept_assignment` and `reject_assignment` to the typed RPC map so `supabase.rpc(...)` is type-safe.
+
+**Tests — `src/__tests__/api/api3_agent_assignment_routes.test.ts`** (new, 21 unit tests): auth gating (401/403 before RPC), UUID validation, reason>500 validation, SQLSTATE→HTTP mapping for 42501/P0002/55006/22023/unknown, no-false-success, no-swallowed-error, no-client-identity (asserts RPC args are exactly `{ p_assignment_id }` / `{ p_assignment_id, p_reason }`), success body shape.
+
+**Live-DB validation — `scripts/db/validate_0116_agent_assignment_rpc.py`** (new): applies 0116 to TEST, runs the DB rows of the §14.8 matrix against synthetic fixtures (rolled back for non-concurrency tests), verifies function owner/grants/search_path, verifies rollback, re-applies. 44 DB checks.
+
+### 16.2 Function owner, grants, search-path review (verified live in TEST)
+
+| Property | accept_assignment | reject_assignment | Verified |
+|---|---|---|---|
+| Owner | `postgres` | `postgres` | ✓ (pg_proc.proowner) |
+| SECURITY DEFINER | yes (`prosecdef=true`) | yes | ✓ |
+| Fixed search_path | `search_path=public,auth` (proconfig) | same | ✓ |
+| EXECUTE granted to | `authenticated` only | `authenticated` only | ✓ (routine_privileges) |
+| EXECUTE revoked from | `PUBLIC`, `anon` | `PUBLIC`, `anon` | ✓ |
+| service_role granted? | NO (intentional) | NO | ✓ |
+| Dynamic SQL | none | none | ✓ (no EXECUTE in body) |
+| Single-purpose | accepts only assignment id | accepts only assignment id + optional reason | ✓ |
+
+### 16.3 RLS policy comparison — no broad policy added (verified live)
+
+`property_agent_assignments` RLS policy count before `0116` = **4**; after `0116` = **4** (verified via `pg_policy` count in TEST). The four policies are unchanged:
+1. `assignments_select_landlord_or_agent` (SELECT) — unchanged
+2. `assignments_insert_landlord` (INSERT) — unchanged
+3. `assignments_update_landlord` (UPDATE) — unchanged; **no `assignments_update_agent_self` was added**
+4. `assignments_delete_admin` (DELETE) — unchanged
+
+Regression test R39 verified live: a direct agent `UPDATE` on own assignment still matches **0 rows** (RLS still landlord-only for UPDATE), proving no broad agent UPDATE policy was added. The agent's transition goes exclusively through the SECURITY DEFINER function (runs as owner, does its own `agent_user_id = self_profile_id()` authorization).
+
+### 16.4 Test evidence
+
+| Suite | Result |
+|---|---|
+| TypeScript typecheck (`tsc --noEmit`) | ✓ clean (exit 0) |
+| ESLint (changed files) | ✓ clean (exit 0) |
+| Production build (`npm run build`) | ✓ compiled; both routes in manifest |
+| Vitest unit — new `api3_agent_assignment_routes.test.ts` | ✓ 21/21 pass |
+| Vitest full suite | ✓ 614 pass / 33 skip / 0 fail |
+| Live-DB validation (`validate_0116_agent_assignment_rpc.py`) | ✓ 44/44 DB checks pass |
+| `git diff --check` | ✓ clean |
+| Secret scan (all changed/new files) | ✓ 0 credential patterns |
+| npm audit | 1 pre-existing moderate (next.js version advisory; not introduced by this batch; no new deps added) |
+
+**Skipped tests (33):** all in `src/__tests__/integration/blocked.test.ts` — pre-existing stubs that document live-env HTTP integration scenarios excluded from Vitest discovery (per `vitest.config.ts`). They are not related to this batch and were skipped before it. Not treated as passing.
+
+**Live-DB matrix rows verified (44 checks):** structural (12: function exists/owner/SECURITY DEFINER/search_path/grants/revokes/RLS-count) + behavioral (R1 accept, R2 reject, R3/R4 cross-agent 42501, R5 landlord 42501, R7/R8 missing P0002, R9–R12 wrong-state 55006, R22 no-audit-on-failure, R39 direct-UPDATE-blocked, R16/R17 concurrency one-winner-one-55006, R19/R20 audit-row correctness, R21 atomicity-via-source-inspection) + rollback (1: drops both functions).
+
+### 16.5 TEST migration status
+
+Migration `0116_agent_assignment_transition_rpc` is **applied to the authorized TEST environment** (`mmepornkpjfuvsmbzrlg`) and recorded in `supabase_migrations.schema_migrations`. Both functions present; RLS policy count = 4; grants verified. The rollback migration was exercised (functions dropped) and `0116` re-applied, leaving TEST in the applied state.
+
+### 16.6 Unavoidable TEST artifacts (documented)
+
+The concurrency tests (R16/R17) require `COMMIT` to expose synthetic fixtures to separate connections, so their audit rows are committed. `audit_logs` is append-only (no DELETE; no UPDATE), and deleting the synthetic `auth.users` would cascade-set `audit_logs.actor_user_id=NULL` (blocked by the no-UPDATE trigger). Therefore the following **clearly-synthetic, identifiable** artifacts remain in TEST and cannot be removed:
+- 3 synthetic `auth.users` + 3 `profiles` (emails match `synth_*_0116@test.invalid`); each run uses a run-unique suffix so re-runs never collide.
+- 2 `audit_logs` rows (`assignment.accepted`, `assignment.rejected`) for the concurrency-test assignments.
+- Synthetic `properties` (name `'synth 0116'`) and `property_agent_assignments` are deleted after each run (safe to remove).
+
+These artifacts contain no real user data and are identifiable by the `synth_*_0116` email pattern. They do not affect production. This is the unavoidable artifact the directive anticipated ("Document any unavoidable TEST artifacts").
+
+### 16.7 Known limitations and follow-up defects (out of scope, separate authorization)
+
+1. **Landlord approve/revoke routes have the same `if (error)`-only no-op risk** (Q4/§14.10). They were NOT altered in this batch (per directive: "Do not alter landlord approve/revoke routes"). They still use the RLS-bound typed client with `if (error)`-only checks and no affected-row count. A concurrent landlord-revoke + landlord-approve on the same pending row could currently produce a false 200 for the loser. **Recommended follow-up:** migrate landlord approve/revoke to atomic RPCs mirroring `0116`, or add an app-layer count check. Separate authorization.
+2. **Landlord approve/revoke write no audit rows** (Q5). Address alongside follow-up #1.
+3. **Optional DB-level status-transition trigger** on `property_agent_assignments.status` (mirroring `verification_cases_guard_status_transition`, migration `0103`) — hardening, not required for the agent-side fix.
+4. **`has_active_assignment` downstream regression** for self-accepted (vs landlord-approved) assignments — expected identical (an approved assignment is an approved assignment); a focused regression test should confirm.
+5. **npm audit** — 1 pre-existing moderate in `next` (version advisory). Not introduced by this batch; no new dependencies added. Track separately.
+
+### 16.8 PROD statement
+
+**PROD has NOT been changed or certified.** Migration `0116` was applied only to the authorized TEST environment. No connection was made to PROD (the `db_connect.py` safety layer refuses any DSN without the TEST project ref `mmepornkpjfuvsmbzrlg` and refuses PROD markers). No live payment, booking, or real assignment operations were performed. Production readiness is NOT declared.
+
+---
+
+*End of agent assignment accept/reject defect analysis. Investigation + design + implementation complete. Migration 0116 + route rewrites + regression suite delivered and verified in TEST only. No PROD changes. Stopping for Chief Engineer final acceptance.*

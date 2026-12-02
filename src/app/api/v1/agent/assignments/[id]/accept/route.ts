@@ -1,44 +1,55 @@
 /**
  * POST /api/v1/agent/assignments/[id]/accept — agent accepts a pending
  * assignment invitation.
+ *
+ * Delegates to the atomic accept_assignment() SECURITY DEFINER RPC, which
+ * enforces identity (auth.uid -> self_profile_id), account-active, row lock,
+ * ownership (agent_user_id = caller), and pending-state, and writes the audit
+ * row — all in one transaction. The route never returns HTTP 200 unless the
+ * RPC committed both the state transition and the audit insert.
+ *
+ * Design: docs/api/AGENT_ASSIGNMENT_ACCEPT_REJECT_DEFECT_ANALYSIS.md §14.6.
+ * No client-supplied identity or status; no service-role credentials; stable
+ * SQLSTATE-based error mapping; no swallowed errors; no false-success.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
+import { mapAssignmentRpcError } from "@/lib/api/assignment-rpc-errors";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
   return withErrorHandling(async () => {
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid assignment id");
+
+    // Identity + account-active gate. profileId is server-derived and is NOT
+    // passed to the RPC — the RPC re-derives identity from auth.uid().
     const { profileId } = await requireAccountActive();
-    const rl = await enforceRateLimit(`${profileId}:agent:assignment:accept`, "mutation"); if (rl) return rl;
+    const rl = await enforceRateLimit(
+      `${profileId}:agent:assignment:accept`,
+      "mutation",
+    );
+    if (rl) return rl;
 
     const supabase = await createTypedClient();
-    // Fetch the assignment and verify it belongs to this agent + is pending
-    const { data: assignment } = await supabase
-      .from("property_agent_assignments")
-      .select("id, agent_user_id, status")
-      .eq("id", parsed.data)
-      .maybeSingle();
-    if (!assignment) return fail("not_found", "Resource not available");
-    if (assignment.agent_user_id !== profileId) return fail("not_found", "Resource not available");
-    if (assignment.status !== "pending") return fail("conflict", `Assignment is already ${assignment.status}`);
+    const { data, error } = await supabase.rpc("accept_assignment", {
+      p_assignment_id: parsed.data,
+    });
 
-    // Accept by setting status to 'approved' (the landlord already created the
-    // assignment; the agent accepting confirms they're willing to take it on)
-    const { error } = await supabase
-      .from("property_agent_assignments")
-      .update({ status: "approved", approved_at: new Date().toISOString() })
-      .eq("id", parsed.data)
-      .eq("status", "pending");
-    if (error) return fail("internal_error", "Could not accept assignment");
+    // NO swallowed errors. Every RPC error is mapped to a stable non-200
+    // response. HTTP 200 only when error is falsy AND data (the returned
+    // assignment id) is present.
+    const mapped = mapAssignmentRpcError(error);
+    if (mapped) return mapped;
 
-    await supabase.rpc("log_audit_event", { p_action: "assignment.accepted", p_resource_type: "property_agent_assignment", p_resource_id: parsed.data, p_severity: "info" });
-    return ok({ accepted: true });
+    return ok({ accepted: true, assignment_id: data });
   });
 }

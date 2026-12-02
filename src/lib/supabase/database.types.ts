@@ -1309,6 +1309,12 @@ isOneToOne: false
 "self_profile_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"accept_assignment":
+{ Args: { "p_assignment_id": string }; Returns: string
+                           },
+"reject_assignment":
+{ Args: { "p_assignment_id": string,"p_reason"?: string }; Returns: string
+                           },
 "create_ticket":
 { Args: { "p_subject": string,"p_description": string,"p_category": Database["public"]['Enums']["ticket_category"],"p_priority"?: Database["public"]['Enums']["ticket_priority"],"p_requester_role"?: string,"p_booking_id"?: string,"p_payment_attempt_id"?: string,"p_property_id"?: string,"p_review_id"?: string,"p_verification_case_id"?: string }; Returns: string
                            },
