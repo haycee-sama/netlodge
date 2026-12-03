@@ -1,0 +1,1774 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NetLodge API",
+    "version": "1.0.0",
+    "description": "NetLodge REST API. All responses use the canonical envelope `{ data }` (success) or `{ error: { code, message, correlationId?, details? } }` (failure). Financial values are in kobo (integer). The server is the authoritative security boundary — RLS + PBAC (`has_permission`) + resource-scoped ownership checks are enforced server-side; client-supplied identity is never trusted.\n\nThis spec is generated from Zod schemas. Routes registered in this release are documented; not all 191 routes are covered yet (see `x-netlodge-coverage`).",
+    "contact": {
+      "name": "NetLodge Platform"
+    },
+    "license": {
+      "name": "Proprietary"
+    }
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "Same-origin (Next.js App Router under /api)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "me",
+      "description": "Authenticated identity / self profile."
+    },
+    {
+      "name": "student",
+      "description": "Student-facing booking, payment, and review routes."
+    },
+    {
+      "name": "landlord",
+      "description": "Landlord property, agent, and finance routes."
+    },
+    {
+      "name": "agent",
+      "description": "Agent assignment, booking, and commission routes."
+    },
+    {
+      "name": "admin",
+      "description": "Admin operations: users, finance, verification."
+    },
+    {
+      "name": "webhooks",
+      "description": "Inbound provider webhooks (Paystack). No session; HMAC-verified."
+    },
+    {
+      "name": "cron",
+      "description": "Scheduled-job routes. No session; CRON_SECRET bearer."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sb-access-token",
+        "description": "Supabase SSR session cookie. The browser sends it automatically; the server resolves the profile id from it and enforces RLS + PBAC (has_permission). No client-supplied identity is trusted. This scheme documents the cookie requirement; the actual cookie name is the configured Supabase auth cookie."
+      },
+      "PaystackWebhookSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-paystack-signature",
+        "description": "Paystack webhook HMAC-SHA512 signature of the raw request body, computed with the PAYSTACK_SECRET_KEY. The server verifies the signature (timing-safe), then independently re-verifies the transaction via Paystack's verify endpoint before any state transition. No session or permission applies."
+      },
+      "CronBearer": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-vercel-cron-auth",
+        "description": "Shared CRON_SECRET, sent either via the `x-vercel-cron-auth` header or `Authorization: Bearer <secret>`. No session or permission. Used by /api/cron/** routes invoked by the cron scheduler."
+      }
+    },
+    "schemas": {
+      "ApiSuccessBody": {
+        "type": "object",
+        "properties": {
+          "data": {},
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        }
+      },
+      "ResponseMeta": {
+        "type": "object",
+        "properties": {
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        }
+      },
+      "PaginationMeta": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "page",
+          "perPage",
+          "total"
+        ]
+      },
+      "ApiErrorBody": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "invalid_uuid",
+              "validation_failed",
+              "unauthenticated",
+              "account_not_provisioned",
+              "unauthorized",
+              "account_suspended",
+              "account_deactivated",
+              "account_banned",
+              "email_not_verified",
+              "missing_permission",
+              "verification_required",
+              "no_active_assignment",
+              "not_found",
+              "conflict",
+              "duplicate",
+              "unprocessable",
+              "rate_limited",
+              "internal_error"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "details": {}
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "MeData": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "first_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "account_status": {
+                "type": "string"
+              },
+              "email_verified_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "phone_verified_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "email",
+              "first_name",
+              "last_name",
+              "avatar_url",
+              "account_status",
+              "email_verified_at",
+              "phone_verified_at",
+              "created_at"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "profile"
+        ]
+      },
+      "StudentBookingsList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/BookingListItem"
+        }
+      },
+      "BookingListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "check_in_date": {
+            "type": "string"
+          },
+          "check_out_date": {
+            "type": "string"
+          },
+          "rental_period": {
+            "type": "string"
+          },
+          "hold_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "cancelled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "property": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug"
+            ]
+          },
+          "unit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "unit_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "unit_name_snapshot": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unit_type_snapshot": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rent_kobo_snapshot": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "unit_id",
+              "unit_name_snapshot",
+              "unit_type_snapshot",
+              "rent_kobo_snapshot"
+            ]
+          },
+          "cost": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "total_kobo": {
+                "type": "integer"
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "total_kobo",
+              "currency"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "check_in_date",
+          "check_out_date",
+          "rental_period",
+          "hold_expires_at",
+          "created_at",
+          "cancelled_at",
+          "property",
+          "unit",
+          "cost"
+        ]
+      },
+      "BookingCreateData": {
+        "type": "object",
+        "properties": {
+          "booking_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "check_in_date": {
+            "type": "string"
+          },
+          "check_out_date": {
+            "type": "string"
+          },
+          "hold_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "property": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug"
+            ]
+          },
+          "unit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "unit_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "unit_name_snapshot": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unit_type_snapshot": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rent_kobo_snapshot": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "unit_id",
+              "unit_name_snapshot",
+              "unit_type_snapshot",
+              "rent_kobo_snapshot"
+            ]
+          },
+          "cost": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "rent_kobo": {
+                "type": "integer"
+              },
+              "service_fee_kobo": {
+                "type": "integer"
+              },
+              "finding_fee_kobo": {
+                "type": "integer"
+              },
+              "legal_fee_kobo": {
+                "type": "integer"
+              },
+              "caution_fee_kobo": {
+                "type": "integer"
+              },
+              "total_kobo": {
+                "type": "integer"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "referrer_user_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "rent_kobo",
+              "service_fee_kobo",
+              "finding_fee_kobo",
+              "legal_fee_kobo",
+              "caution_fee_kobo",
+              "total_kobo",
+              "currency",
+              "referrer_user_id"
+            ]
+          }
+        },
+        "required": [
+          "booking_id",
+          "reference",
+          "status",
+          "check_in_date",
+          "check_out_date",
+          "hold_expires_at",
+          "property",
+          "unit",
+          "cost"
+        ]
+      },
+      "LandlordPropertiesList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PropertyOwnershipItem"
+        }
+      },
+      "PropertyOwnershipItem": {
+        "type": "object",
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownership_share": {
+            "type": "number"
+          },
+          "is_primary_owner": {
+            "type": "boolean"
+          },
+          "property": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "property_type": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "published_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "property_type",
+              "status",
+              "published_at",
+              "address"
+            ]
+          }
+        },
+        "required": [
+          "property_id",
+          "ownership_share",
+          "is_primary_owner",
+          "property"
+        ]
+      },
+      "PropertyCreateData": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "property_type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "property_type",
+          "status",
+          "created_at"
+        ]
+      },
+      "RefundApproveData": {
+        "type": "object",
+        "properties": {
+          "refund_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refund_id",
+          "status"
+        ]
+      },
+      "RoleAssignData": {
+        "type": "object",
+        "properties": {
+          "assignment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assigned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "assigned"
+        ]
+      },
+      "WebhookAck": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "CronReconciliationResult": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/api/v1/me": {
+      "get": {
+        "summary": "Current authenticated user + profile.",
+        "description": "Returns the caller's auth user id and their profile row. Authenticated via the Supabase SSR session cookie (no permission code — only a valid session is required). Implemented with the `apiHandler` wrapper.",
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The authenticated user's id and profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MeData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error — code in: unauthenticated, account_not_provisioned. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error — code in: internal_error. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/bookings": {
+      "get": {
+        "summary": "List the authenticated student's bookings.",
+        "description": "Returns the caller's bookings (RLS scopes to own rows), paginated. Accepts the shared `paginationQuerySchema` (page, perPage, legacy per_page) plus an optional `status` filter. Cost is server-side from `booking_cost_breakdowns` (kobo integer).",
+        "tags": [
+          "student"
+        ],
+        "x-netlodge-permission": "student.bookings.read_own",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-netlodge-rate-limit-tier": "read",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "perPage",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "per_page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "pending_payment",
+                "payment_processing",
+                "confirmed",
+                "checked_in",
+                "occupied",
+                "checked_out",
+                "completed",
+                "cancelled",
+                "expired"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of the student's bookings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StudentBookingsList"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error — code in: unauthenticated, account_not_provisioned. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error — code in: unauthorized, account_suspended, account_deactivated, account_banned, email_not_verified, missing_permission, verification_required, no_active_assignment. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error — code in: not_found. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error — code in: rate_limited. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error — code in: internal_error. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a booking (atomic, idempotent).",
+        "description": "Creates a booking via the `create_booking` SECURITY DEFINER RPC. The student_id is derived from the session (never the body). Cost is computed server-side inside the RPC; the client cannot override rent, fees, or total. An optional `Idempotency-Key` header enables safe replay (request-hash conflict detection). A P0001 KYC rejection is mapped to 403 `verification_required`.",
+        "tags": [
+          "student"
+        ],
+        "x-netlodge-permission": "student.bookings.create",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-netlodge-rate-limit-tier": "mutation",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Optional. Enables safe replay of identical create requests.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "unit_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "property_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "check_in": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "check_out": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "rental_period": {
+                    "type": "string",
+                    "enum": [
+                      "annual",
+                      "quarterly",
+                      "semester",
+                      "monthly"
+                    ],
+                    "default": "annual"
+                  }
+                },
+                "required": [
+                  "unit_id",
+                  "property_id",
+                  "check_in",
+                  "check_out"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created (or replayed) booking with its cost breakdown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BookingCreateData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error — code in: invalid_request, invalid_uuid, validation_failed. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error — code in: unauthenticated, account_not_provisioned. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error — code in: unauthorized, account_suspended, account_deactivated, account_banned, email_not_verified, missing_permission, verification_required, no_active_assignment. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error — code in: not_found. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error — code in: conflict, duplicate. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error — code in: rate_limited. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error — code in: internal_error. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/landlord/properties": {
+      "get": {
+        "summary": "List the landlord's own properties.",
+        "description": "Returns the caller's property ownerships (RLS-scoped), paginated. Implemented with the `apiHandler` wrapper pilot. Uses the shared `paginationQuerySchema`.",
+        "tags": [
+          "landlord"
+        ],
+        "x-netlodge-permission": "landlord.properties.read_own",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-netlodge-rate-limit-tier": "read",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "perPage",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "per_page",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of the landlord's property ownerships.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LandlordPropertiesList"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error — code in: unauthenticated, account_not_provisioned. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error — code in: unauthorized, account_suspended, account_deactivated, account_banned, email_not_verified, missing_permission, verification_required, no_active_assignment. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error — code in: not_found. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error — code in: rate_limited. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error — code in: internal_error. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a property + ownership atomically.",
+        "description": "Creates a draft property and its ownership via the `create_property_with_ownership` SECURITY DEFINER RPC (transactional). The landlord_user_id is derived from the session inside the RPC. Returns the created property (RLS: owner can read own draft).",
+        "tags": [
+          "landlord"
+        ],
+        "x-netlodge-permission": "landlord.properties.create",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-netlodge-rate-limit-tier": "mutation",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "property_type": {
+                    "type": "string",
+                    "enum": [
+                      "hostel_block",
+                      "apartment_building",
+                      "terrace_house",
+                      "detached_house",
+                      "self_contain_block",
+                      "shared_house"
+                    ]
+                  },
+                  "university_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "state_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "city_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "neighbourhood_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "house_rules": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "contact_phone": {
+                    "type": "string",
+                    "maxLength": 30
+                  }
+                },
+                "required": [
+                  "name",
+                  "property_type"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created draft property.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PropertyCreateData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error — code in: invalid_request, invalid_uuid, validation_failed. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error — code in: unauthenticated, account_not_provisioned. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error — code in: unauthorized, account_suspended, account_deactivated, account_banned, email_not_verified, missing_permission, verification_required, no_active_assignment. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error — code in: not_found. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error — code in: conflict, duplicate. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error — code in: rate_limited. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error — code in: internal_error. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/finance/refunds/{id}/approve": {
+      "post": {
+        "summary": "Approve a refund request (maker-checker).",
+        "description": "Approves a pending refund via the `approve_refund_request` SECURITY DEFINER RPC. The RPC enforces no-self-approval at the DB layer. Returns the approved refund id. Actor + correlation id are derived from the request context, never the body.",
+        "tags": [
+          "admin"
+        ],
+        "x-netlodge-permission": "finance.refunds.approve",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-netlodge-rate-limit-tier": "mutation",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The approved refund id and status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RefundApproveData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error — code in: invalid_request, invalid_uuid, validation_failed. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error — code in: unauthenticated, account_not_provisioned. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error — code in: unauthorized, account_suspended, account_deactivated, account_banned, email_not_verified, missing_permission, verification_required, no_active_assignment. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error — code in: not_found. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error — code in: conflict, duplicate. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error — code in: rate_limited. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error — code in: internal_error. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/roles": {
+      "post": {
+        "summary": "Assign a role to a user (RBAC; root_admin requires MFA).",
+        "description": "Resolves the role_id to a role name, then calls the `assign_role` SECURITY DEFINER RPC. The actor is derived from the session inside the RPC (never the body). If the target role is `root_admin`, the server enforces MFA early (`requireMfaForRootAdminTarget`) as defense-in-depth before the RPC re-checks it. Authorization: `admin.roles.assign` OR `admin.roles.assign_root`.",
+        "tags": [
+          "admin"
+        ],
+        "x-netlodge-permission": [
+          "admin.roles.assign",
+          "admin.roles.assign_root"
+        ],
+        "x-netlodge-mfa-for-root-admin": true,
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-netlodge-rate-limit-tier": "mutation",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "role_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created role assignment id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RoleAssignData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error — code in: invalid_request, invalid_uuid, validation_failed. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error — code in: unauthenticated, account_not_provisioned. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error — code in: unauthorized, account_suspended, account_deactivated, account_banned, email_not_verified, missing_permission, verification_required, no_active_assignment. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error — code in: not_found. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error — code in: conflict, duplicate. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error — code in: rate_limited. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error — code in: internal_error. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/webhooks/paystack": {
+      "post": {
+        "summary": "Paystack webhook (HMAC-verified, no session).",
+        "description": "Receives a Paystack event. The `x-paystack-signature` header is an HMAC-SHA512 of the raw body with PAYSTACK_SECRET_KEY; the server verifies it (timing-safe), then independently re-verifies the transaction via Paystack's verify endpoint before any state transition. The webhook body is NOT validated with Zod (the raw body is needed for signature verification); event type is checked inline. Always returns 200 so Paystack does not retry. The response uses a custom `{ status, correlationId }` shape, NOT the standard envelope.",
+        "tags": [
+          "webhooks"
+        ],
+        "x-netlodge-auth": "paystack-webhook-hmac",
+        "security": [
+          {
+            "PaystackWebhookSignature": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Always 200 with `{ status, correlationId? }`. `status` is one of: ok, ignored, duplicate, unknown_reference, verification_failed, failed, late_success_after_cancellation, error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WebhookAck"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error — code in: internal_error. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cron/reconciliation": {
+      "get": {
+        "summary": "Daily financial reconciliation scan (cron, no session).",
+        "description": "Scheduled reconciliation scan. Authenticated via a shared CRON_SECRET sent in `x-vercel-cron-auth` or `Authorization: Bearer`. No session, no permission. Runs service-role queries against bookings/payments/ledger; returns a custom summary envelope, NOT the standard `{data}` envelope. A failed supporting query returns 500 `reconciliation_query_failed` with a correlation id (the route never reports `completed` after a failed query). No financial records are altered.",
+        "tags": [
+          "cron"
+        ],
+        "x-netlodge-auth": "cron-bearer-secret",
+        "security": [
+          {
+            "CronBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 with a reconciliation summary (custom envelope). 401 on a bad/missing secret; 500 `reconciliation_query_failed` on a supporting-query error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CronReconciliationResult"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error — code in: internal_error. See the `ApiError.code` enum for the full set. The body is the canonical `{ error: { code, message, correlationId?, details? } }` envelope. `not_found` responses conceal resource existence (message forced to \"Resource not available\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {},
+  "x-netlodge-coverage": {
+    "registeredOperations": 9,
+    "totalHandlerRoutes": 191,
+    "sourceFiles": [
+      "src/app/api/cron/reconciliation/route.ts",
+      "src/app/api/v1/admin/finance/refunds/[id]/approve/route.ts",
+      "src/app/api/v1/admin/users/[id]/roles/route.ts",
+      "src/app/api/v1/landlord/properties/route.ts",
+      "src/app/api/v1/me/route.ts",
+      "src/app/api/v1/student/bookings/route.ts",
+      "src/app/api/webhooks/paystack/route.ts"
+    ],
+    "operationsBySource": {
+      "src/app/api/v1/me/route.ts": [
+        "GET /api/v1/me"
+      ],
+      "src/app/api/v1/student/bookings/route.ts": [
+        "GET /api/v1/student/bookings",
+        "POST /api/v1/student/bookings"
+      ],
+      "src/app/api/v1/landlord/properties/route.ts": [
+        "GET /api/v1/landlord/properties",
+        "POST /api/v1/landlord/properties"
+      ],
+      "src/app/api/v1/admin/finance/refunds/[id]/approve/route.ts": [
+        "POST /api/v1/admin/finance/refunds/{id}/approve"
+      ],
+      "src/app/api/v1/admin/users/[id]/roles/route.ts": [
+        "POST /api/v1/admin/users/{id}/roles"
+      ],
+      "src/app/api/webhooks/paystack/route.ts": [
+        "POST /api/webhooks/paystack"
+      ],
+      "src/app/api/cron/reconciliation/route.ts": [
+        "GET /api/cron/reconciliation"
+      ]
+    },
+    "note": "Partial coverage. This release documents a representative slice; remaining routes are added incrementally via the registry pattern."
+  }
+}
