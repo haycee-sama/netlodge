@@ -3,7 +3,7 @@
   "info": {
     "title": "NetLodge API",
     "version": "1.0.0",
-    "description": "NetLodge REST API. All responses use the canonical envelope `{ data }` (success) or `{ error: { code, message, correlationId?, details? } }` (failure). Financial values are in kobo (integer). The server is the authoritative security boundary — RLS + PBAC (`has_permission`) + resource-scoped ownership checks are enforced server-side; client-supplied identity is never trusted.\n\nThis spec is generated from Zod schemas. Routes registered in this release are documented; not all 191 routes are covered yet (see `x-netlodge-coverage`).",
+    "description": "NetLodge REST API. All responses use the canonical envelope `{ data }` (success) or `{ error: { code, message, correlationId?, details? } }` (failure). Financial values are in kobo (integer). The server is the authoritative security boundary — RLS + PBAC (`has_permission`) + resource-scoped ownership checks are enforced server-side; client-supplied identity is never trusted.\n\nThis spec is generated from Zod schemas. A representative slice of routes is documented in this release; not all business API routes are covered yet (see `x-netlodge-coverage`).",
     "contact": {
       "name": "NetLodge Platform"
     },
@@ -1734,7 +1734,20 @@
   "webhooks": {},
   "x-netlodge-coverage": {
     "registeredOperations": 9,
-    "totalHandlerRoutes": 191,
+    "registeredPaths": 7,
+    "registeredSourceFiles": 7,
+    "businessApiRouteCount": 191,
+    "totalHandlerRoutes": 193,
+    "exclusions": [
+      {
+        "path": "src/app/api/health/route.ts",
+        "reason": "Liveness probe for orchestrators (no session, no business logic, no client contract)."
+      },
+      {
+        "path": "src/app/api/internal/notification-worker/route.ts",
+        "reason": "Internal cron-triggered queue-drain worker; not part of the public or application API surface."
+      }
+    ],
     "sourceFiles": [
       "src/app/api/cron/reconciliation/route.ts",
       "src/app/api/v1/admin/finance/refunds/[id]/approve/route.ts",
@@ -1769,6 +1782,6 @@
         "GET /api/cron/reconciliation"
       ]
     },
-    "note": "Partial coverage. This release documents a representative slice; remaining routes are added incrementally via the registry pattern."
+    "note": "Partial coverage. `businessApiRouteCount` is the denominator: every `route.ts` under `src/app/api/**` minus the documented `exclusions` (infrastructure routes that carry no client contract). `registeredOperations` is the numerator (HTTP method × path pairs documented in this spec). Computed at generation time — never hardcoded. Remaining routes are added incrementally via the registry pattern."
   }
 }

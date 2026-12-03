@@ -1,9 +1,9 @@
 /**
  * OpenAPI — registered route slice (Batch API-4-1).
  * ===========================================================================
- * Wires eight representative existing routes into the OpenAPI registry. Each
- * registration documents a real route implementation; the `sourceFile` field
- * points at the route handler under test.
+ * Wires seven representative existing routes (9 HTTP operations) into the
+ * OpenAPI registry. Each registration documents a real route implementation;
+ * the `sourceFile` field points at the route handler under test.
  *
  * Selection spans the categories the API-4 directive cares about:
  *   - Identity (self):                 GET /api/v1/me
@@ -14,17 +14,24 @@
  *   - Webhook (HMAC, no session):      POST /api/webhooks/paystack
  *   - Cron (bearer, no session):       GET /api/cron/reconciliation
  *
- * That is 8 routes / 9 operations (bookings + properties each expose 2).
+ * That is 7 distinct OpenAPI paths / 9 registered HTTP operations
+ * (bookings + properties each expose 2 methods) across 7 source files.
  *
- * Schema sourcing:
+ * Schema sourcing (single source of truth — zero drift possible):
  *   - `uuidSchema`, `paginationQuerySchema` are imported from
  *     `@/lib/api/validation` (the same modules routes validate with).
- *   - Route-local schemas are re-declared as documentation-grade copies with
- *     `@source` citations; the drift-sentinel test asserts each matches the
- *     route's local schema by re-parsing the route source.
+ *   - The five route-local schemas (`bookingCreateSchema`,
+ *     `bookingListQuerySchema`, `propertyCreateSchema`, `refundApproveSchema`,
+ *     `roleAssignSchema`) are imported from `@/lib/api/route-schemas`, the
+ *     SAME module the runtime route handlers import from. The registry and
+ *     the routes receive the exact same Zod object reference, so the
+ *     documented contract cannot drift from the runtime validation.
+ *   - The identity regression test in `routes.test.ts` asserts reference
+ *     equality between each route's schema and the registry's schema.
  *
  * NO runtime route code is imported or executed here. This module only
- * constructs Zod schemas + metadata and calls `registerRoute`.
+ * references Zod schemas (already-constructed objects) + metadata and calls
+ * `registerRoute`.
  */
 import "./extend";
 import { z } from "zod";
@@ -64,9 +71,13 @@ const READ_ERRORS = [
 ] as const;
 
 // ---------------------------------------------------------------------------
-// Re-declared route-local schemas live in `./route-schemas` (shared with the
-// drift-sentinel test). Shared schemas (`uuidSchema`, `paginationQuerySchema`)
-// are imported directly from `@/lib/api/validation` — zero drift possible.
+// Route-local request schemas are imported from `./route-schemas`, which
+// re-exports the single source of truth in `@/lib/api/route-schemas` — the
+// SAME module the runtime route handlers import from. The registry and the
+// routes receive the exact same Zod object reference, so the documented
+// contract cannot drift from the runtime validation. Shared schemas
+// (`uuidSchema`, `paginationQuerySchema`) are imported directly from
+// `@/lib/api/validation` — also zero drift possible.
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------

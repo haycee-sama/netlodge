@@ -15,7 +15,8 @@
  *   7. Permission codes are carried in `x-netlodge-permission`, not as scopes.
  *   8. The spec is deterministic (two generations are byte-identical).
  *   9. No secrets / credentials / personal data leak into the spec.
- *  10. Coverage is reported honestly (registered operations vs the 191 total).
+ *  10. Coverage is reported honestly (registered operations vs the computed
+ *      business-API-route denominator, with documented exclusions).
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -279,16 +280,46 @@ describe("OpenAPI generator — secret / sensitive-data leakage", () => {
 });
 
 describe("OpenAPI generator — honest coverage reporting", () => {
-  it("the x-netlodge-coverage extension reports 9 operations of 191 total", () => {
+  it("the x-netlodge-coverage extension reports 9 operations across 7 paths / 7 source files", () => {
     const d = doc();
     const cov = d["x-netlodge-coverage"] as {
       registeredOperations: number;
+      registeredPaths: number;
+      registeredSourceFiles: number;
+      businessApiRouteCount: number;
       totalHandlerRoutes: number;
+      exclusions: { path: string; reason: string }[];
     };
     expect(cov.registeredOperations).toBe(9);
-    expect(cov.totalHandlerRoutes).toBe(191);
-    // The coverage figure must NOT be inflated: 9 < 191, and the spec says so.
-    expect(cov.registeredOperations).toBeLessThan(cov.totalHandlerRoutes);
+    expect(cov.registeredPaths).toBe(7);
+    expect(cov.registeredSourceFiles).toBe(7);
+    // The coverage figure must NOT be inflated: 9 operations < business route count.
+    expect(cov.registeredOperations).toBeLessThan(cov.businessApiRouteCount);
+    // The denominator is computed, not hardcoded: it equals total handlers
+    // minus the two documented infrastructure exclusions.
+    expect(cov.totalHandlerRoutes).toBe(cov.businessApiRouteCount + cov.exclusions.length);
+    expect(cov.exclusions).toHaveLength(2);
+    expect(cov.exclusions.map((e) => e.path).sort()).toEqual([
+      "src/app/api/health/route.ts",
+      "src/app/api/internal/notification-worker/route.ts",
+    ]);
+  });
+
+  it("the businessApiRouteCount matches an independent filesystem walk", () => {
+    // Independent re-count: every route.ts under src/app/api minus the two
+    // documented exclusions. This guards against the generator hardcoding the
+    // value instead of computing it.
+    const { execSync } = require("node:child_process") as typeof import("node:child_process");
+    const out = execSync("find src/app/api -name route.ts | sort", { cwd: process.cwd() }).toString();
+    const all = out.trim().split("\n").filter(Boolean);
+    const excluded = new Set([
+      "src/app/api/health/route.ts",
+      "src/app/api/internal/notification-worker/route.ts",
+    ]);
+    const business = all.filter((p) => !excluded.has(p));
+    const cov = doc()["x-netlodge-coverage"] as { businessApiRouteCount: number; totalHandlerRoutes: number };
+    expect(cov.totalHandlerRoutes).toBe(all.length);
+    expect(cov.businessApiRouteCount).toBe(business.length);
   });
 
   it("lists the 7 source files the slice documents", () => {

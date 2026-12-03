@@ -11,12 +11,12 @@
  *   - Shared schemas (`uuidSchema`, `paginationQuerySchema`) are IMPORTED
  *     directly from `@/lib/api/validation`, the same modules routes validate
  *     with. A change to a shared schema automatically updates the spec.
- *   - Route-local schemas (e.g. `createSchema` in the bookings route) are
- *     re-declared here as documentation-grade copies annotated with
- *     `@source` citations. They are NOT exported from the route file (the
- *     directive forbids modifying runtime route behaviour), so a drift
- *     sentinel test asserts each copy matches the route's local schema by
- *     re-parsing the route source — see `routes.test.ts`.
+ *   - Route-local schemas (e.g. `createSchema` in the bookings route) live in
+ *     the single source of truth `@/lib/api/route-schemas`, imported by BOTH
+ *     the runtime route handlers and this registry. There is no documentation
+ *     copy, so the spec and runtime validation cannot drift apart. The
+ *     identity regression test in `routes.test.ts` asserts each schema the
+ *     route uses is the exact object reference the OpenAPI registry receives.
  *   - No route handler is imported, called, or executed during generation.
  *     The spec is built from schemas + metadata only.
  *

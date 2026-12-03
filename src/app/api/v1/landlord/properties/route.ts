@@ -4,22 +4,17 @@ import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { apiHandler } from "@/lib/api/handler";
 import { paginationQuerySchema } from "@/lib/api/validation";
-import { z } from "zod";
+import { propertyCreateSchema as createPropertySchema } from "@/lib/api/route-schemas";
 
 export const dynamic = "force-dynamic";
 
-const createPropertySchema = z.object({
-  name: z.string().min(1).max(200),
-  description: z.string().max(5000).optional(),
-  property_type: z.enum(["hostel_block", "apartment_building", "terrace_house", "detached_house", "self_contain_block", "shared_house"]),
-  university_id: z.string().uuid().optional().nullable(),
-  state_id: z.string().uuid().optional().nullable(),
-  city_id: z.string().uuid().optional().nullable(),
-  neighbourhood_id: z.string().uuid().optional().nullable(),
-  address: z.string().max(500).optional(),
-  house_rules: z.string().max(5000).optional(),
-  contact_phone: z.string().max(30).optional(),
-}).strict();
+// The create-property schema is imported from the single source of truth in
+// `@/lib/api/route-schemas`, shared with the OpenAPI registry. This guarantees
+// the documented contract and the runtime validation cannot drift apart.
+// Re-exported under a stable name so the identity regression test in
+// `routes.test.ts` can assert the route uses the exact object reference the
+// OpenAPI registry receives.
+export { createPropertySchema as _openapi_propertyCreateSchema };
 
 /** GET /api/v1/landlord/properties — list own properties. (apiHandler pilot) */
 export const GET = apiHandler(

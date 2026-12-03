@@ -8,7 +8,8 @@
  * RLS). The database remains the authoritative security boundary.
  *
  * Three schemes are registered, matching the three authentication patterns
- * observed across the 191 routes (see API_4_IMPLEMENTATION_REPORT.md):
+ * observed across the application's API routes (see
+ * API_4_IMPLEMENTATION_REPORT.md):
  *
  *   1. `SessionCookie` — the default for all `/api/v1/**` routes. The
  *      Supabase SSR session cookie authenticates the request; the resolved

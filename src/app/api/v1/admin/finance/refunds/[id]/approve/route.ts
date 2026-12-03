@@ -11,12 +11,18 @@ import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
+import { refundApproveSchema as approveSchema } from "@/lib/api/route-schemas";
 import { getRequestContext } from "@/lib/api/request-context";
-import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-const approveSchema = z.object({ reason: z.string().min(1).max(1000) }).strict();
+// The refund-approve schema is imported from the single source of truth in
+// `@/lib/api/route-schemas`, shared with the OpenAPI registry. This guarantees
+// the documented contract and the runtime validation cannot drift apart.
+// Re-exported under a stable name so the identity regression test in
+// `routes.test.ts` can assert the route uses the exact object reference the
+// OpenAPI registry receives.
+export { approveSchema as _openapi_refundApproveSchema };
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {

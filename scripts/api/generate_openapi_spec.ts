@@ -4,17 +4,24 @@
  * Run:  `npx tsx scripts/api/generate_openapi_spec.ts`
  *
  * Registers the API-4-1 route slice, generates the OpenAPI 3.1 document,
- * validates it structurally, and writes a stable, deterministically-keyed
- * JSON file to `docs/api/openapi.json`.
+ * validates it BOTH structurally (cheap local checks) AND formally (against
+ * the official OpenAPI 3.1 meta-schema via @hyperjump/json-schema), then
+ * writes a stable, deterministically-keyed JSON file to `docs/api/openapi.json`.
  *
  * This script is build-time ONLY. It never imports a route handler, never
  * starts a server, and never touches the database. It reads shared Zod
- * schemas from `@/lib/api/validation` and re-declared documentation schemas
- * from `@/lib/api/openapi/routes`.
+ * schemas from `@/lib/api/validation` and the single-source route schemas
+ * from `@/lib/api/route-schemas` (via `@/lib/api/openapi/routes`).
  *
  * Determinism: the output JSON is serialized with sorted keys and a fixed
  * 2-space indent, so two runs over the same registrations produce a
- * byte-identical file. The reproducibility test asserts this.
+ * byte-identical file. The reproducibility test asserts this. Formal
+ * validation is local (the official OAS 3.1 meta-schema is pre-loaded in the
+ * `openapi-3-1` entry point — no network fetch at generation time).
+ *
+ * Non-zero exit: if structural OR formal validation fails, the script throws
+ * and exits non-zero, so a broken spec can never be written or committed via
+ * the generation workflow.
  */
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -22,6 +29,7 @@ import {
   registerOpenApiSlice,
   generateDocument,
   getRegistrationStats,
+  assertValidOpenApiDocument,
 } from "../../src/lib/api/openapi";
 import { API_ERROR_CODES, statusFor } from "../../src/lib/api/errors";
 
@@ -32,35 +40,48 @@ registerOpenApiSlice();
 const doc = generateDocument();
 const stats = getRegistrationStats();
 
-// 3. Structural validation (cheap, no external validator dependency).
-//    A full OpenAPI 3.1 schema validator would be ideal, but adding one is
-//    another dependency decision. These checks catch the structural defects
-//    that matter: missing paths, missing responses, bad refs, bad security
-//    scheme names, and envelope consistency.
+// 3. Structural validation (cheap local checks): missing paths, missing
+//    responses, bad refs, bad security scheme names, envelope consistency.
 assertStructurallyValid(doc);
 
-// 4. Drift guards against the runtime error-code table (errors.ts).
-assertErrorCodesInSync();
+// The formal validation + write run inside an async IIFE because the project
+// is CommonJS (no top-level await) and @hyperjump/json-schema's validate() is
+// async. Any throw inside the IIFE rejects the promise and exits non-zero.
+void (async () => {
+  // 4. FORMAL validation against the official OpenAPI 3.1 meta-schema via
+  //    @hyperjump/json-schema's dedicated `openapi-3-1` entry point. This is
+  //    full-document specification validation (not ordinary instance-vs-schema
+  //    JSON Schema validation). Throws → non-zero exit on any violation.
+  await assertValidOpenApiDocument(doc);
 
-// 5. Serialize deterministically (sorted keys, 2-space indent).
-const json = JSON.stringify(doc, null, 2) + "\n";
+  // 5. Drift guards against the runtime error-code table (errors.ts).
+  assertErrorCodesInSync();
 
-// 6. Write.
-const outPath = resolve(process.cwd(), "docs/api/openapi.json");
-mkdirSync(dirname(outPath), { recursive: true });
-writeFileSync(outPath, json, "utf8");
+  // 6. Serialize deterministically (sorted keys, 2-space indent).
+  const json = JSON.stringify(doc, null, 2) + "\n";
 
-// 7. Report (printed to stdout for the CI/build log).
-console.log(`✓ OpenAPI 3.1 spec written to ${outPath}`);
-console.log(`  registered operations: ${stats.operationCount}`);
-console.log(`  source files:          ${stats.sourceFiles.length}`);
-console.log(`  paths:                 ${Object.keys(doc.paths ?? {}).length}`);
-console.log(
-  `  components.schemas:    ${Object.keys(doc.components?.schemas ?? {}).length}`,
-);
-console.log(
-  `  securitySchemes:       ${Object.keys(doc.components?.securitySchemes ?? {}).length}`,
-);
+  // 7. Write.
+  const outPath = resolve(process.cwd(), "docs/api/openapi.json");
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, json, "utf8");
+
+  // 8. Report (printed to stdout for the CI/build log).
+  console.log(`✓ OpenAPI 3.1 spec written to ${outPath}`);
+  console.log(`  registered operations: ${stats.operationCount}`);
+  console.log(`  source files:          ${stats.sourceFiles.length}`);
+  console.log(`  paths:                 ${Object.keys(doc.paths ?? {}).length}`);
+  console.log(
+    `  components.schemas:    ${Object.keys(doc.components?.schemas ?? {}).length}`,
+  );
+  console.log(
+    `  securitySchemes:       ${Object.keys(doc.components?.securitySchemes ?? {}).length}`,
+  );
+  console.log(`  formal OAS 3.1 validation: PASS (@hyperjump/json-schema)`);
+})().catch((err) => {
+  // Surface the failure and exit non-zero so CI/build fails on an invalid spec.
+  console.error(err?.stack || String(err));
+  process.exitCode = 1;
+});
 
 // ---------------------------------------------------------------------------
 // Validators

@@ -19,14 +19,17 @@ import { requirePermission, requirePermissionAnyOf, requireMfaForRootAdminTarget
 import { getRequestContext } from "@/lib/api/request-context";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
-import { z } from "zod";
+import { roleAssignSchema as assignSchema } from "@/lib/api/route-schemas";
 
 export const dynamic = "force-dynamic";
 
-const assignSchema = z.object({
-  role_id: uuidSchema,
-  reason: z.string().min(1).max(1000),
-}).strict();
+// The role-assign schema is imported from the single source of truth in
+// `@/lib/api/route-schemas`, shared with the OpenAPI registry. This guarantees
+// the documented contract and the runtime validation cannot drift apart.
+// Re-exported under a stable name so the identity regression test in
+// `routes.test.ts` can assert the route uses the exact object reference the
+// OpenAPI registry receives.
+export { assignSchema as _openapi_roleAssignSchema };
 
 /** GET /api/v1/admin/users/[id]/roles */
 export async function GET(

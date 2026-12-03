@@ -18,6 +18,19 @@ export type {
 export { registerOpenApiSlice } from "./routes";
 export { generateDocument } from "./generate";
 export {
+  validateOpenApiDocument,
+  assertValidOpenApiDocument,
+} from "./validate";
+export type {
+  OpenApiValidationResult,
+  OpenApiValidationFinding,
+} from "./validate";
+export {
+  computeRouteInventory,
+  BUSINESS_ROUTE_EXCLUSIONS,
+} from "./inventory";
+export type { RouteInventory } from "./inventory";
+export {
   SECURITY_SCHEME_NAMES,
   SECURITY_SCHEMES,
   REQUIRE_SESSION_COOKIE,

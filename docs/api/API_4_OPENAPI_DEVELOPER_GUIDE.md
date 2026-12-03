@@ -18,7 +18,8 @@ The OpenAPI toolchain lives under `src/lib/api/openapi/`:
 | `security.ts` | The three security schemes (`SessionCookie`, `PaystackWebhookSignature`, `CronBearer`) describing the existing auth model. |
 | `responses.ts` | The reusable envelope components (`ApiSuccessBody`, `ApiErrorBody`, `ApiError`, `ResponseMeta`, `PaginationMeta`) + the `errorResponsesFor()` helper built from the runtime `API_ERROR_CODES` table. |
 | `registry.ts` | The typed `registerRoute()` API + the `OpenAPIRegistry` singleton. Enforces that every response schema carries a `.openapi("Name")` ref id. |
-| `route-schemas.ts` | The route-local documentation schemas (re-declared copies of route-local Zod schemas, shared with the drift-sentinel test). |
+| `route-schemas.ts` | Re-exports the route-local schemas from the single source of truth (`@/lib/api/route-schemas`). Both the runtime routes and the OpenAPI registry import the SAME Zod objects, so the spec and runtime validation cannot drift. |
+| `inventory.ts` | Computes the coverage denominator at generation time by walking `src/app/api/**` and excluding the documented infrastructure routes. |
 | `routes.ts` | `registerOpenApiSlice()` — wires the documented routes into the registry. |
 | `generate.ts` | `generateDocument()` — builds the OpenAPI 3.1 document from the registry. |
 | `index.ts` | Public barrel. |
@@ -26,35 +27,47 @@ The OpenAPI toolchain lives under `src/lib/api/openapi/`:
 The generation script is `scripts/api/generate_openapi_spec.ts`. The generated
 spec is committed at `docs/api/openapi.json`.
 
-**Coverage (honest):** 9 operations across 7 source files are documented. The
-total handler-route count is 191, so this batch documents ~4.7% of routes. The
-`x-netlodge-coverage` extension in the spec records this.
+**Coverage (honest, computed):** 9 registered HTTP operations across 7 distinct
+OpenAPI paths and 7 source files are documented. The denominator
+(`businessApiRouteCount`) is computed at generation time as every `route.ts`
+under `src/app/api/**` minus two documented infrastructure exclusions
+(`/api/health` and `/api/internal/notification-worker`). The `x-netlodge-coverage`
+extension in the spec records the full breakdown.
 
 ---
 
 ## How to add a route to the spec
 
-### 1. Add the route-local schema copy (if the route has one)
+### 1. Move the route-local schema into the single source of truth
 
 If the route validates input with a route-local Zod schema (the common case —
-most routes declare `const createSchema = z.object({...}).strict()`), add a
-documentation copy to `src/lib/api/openapi/route-schemas.ts`, annotated with
-`@source`:
+most routes declare `const createSchema = z.object({...}).strict()`), move
+that schema into `src/lib/api/route-schemas.ts` and import it from BOTH the
+route handler and the OpenAPI registry. This is the single source of truth:
+the runtime route and the spec receive the exact same Zod object reference,
+so they cannot drift apart.
 
 ```ts
-/** @source src/app/api/v1/student/reviews/route.ts:NN-MM (createSchema) */
+// src/lib/api/route-schemas.ts
 export const reviewCreateSchema = z
   .object({ booking_id: uuidSchema, rating: z.number().int().min(1).max(5), ... })
   .strict();
+
+// src/app/api/v1/student/reviews/route.ts
+import { reviewCreateSchema as createSchema } from "@/lib/api/route-schemas";
+// ... use createSchema.safeParse(body) as before ...
+// Re-export under a stable name so the identity regression test can verify it.
+export { createSchema as _openapi_reviewCreateSchema };
 ```
 
 If the route uses a **shared** schema (`uuidSchema`, `paginationQuerySchema`,
-`searchSchema`, `koboAmount`, etc.), import it directly — no copy needed, and
-zero drift is possible.
+`searchSchema`, `koboAmount`, etc.), import it directly in both places — no
+copy needed, and zero drift is possible.
 
 ### 2. Add a `registerRoute(...)` call in `src/lib/api/openapi/routes.ts`
 
 ```ts
+import { reviewCreateSchema } from "./route-schemas";  // re-exports the single source
 registerRoute({
   sourceFile: "src/app/api/v1/student/reviews/route.ts",
   method: "post",
@@ -62,7 +75,7 @@ registerRoute({
   summary: "Submit a review for a completed booking.",
   description: "…explain the route, the RPC it calls, the authz, and any quirks…",
   auth: { kind: "session", permission: "student.reviews.submit", accountActive: true },
-  bodySchema: reviewCreateSchema,            // from route-schemas.ts
+  bodySchema: reviewCreateSchema,            // the SAME object the route uses
   responseSchema: reviewResponseSchema.openapi("ReviewData"),  // MUST carry a ref id
   successStatus: 201,
   successDescription: "The created review.",
@@ -80,12 +93,14 @@ registerRoute({
 
 **Optional fields:** `bodySchema`, `querySchema`, `paramsSchema`, `successStatus` (200 default), `requestHeaders`, `rateLimitTier`.
 
-### 3. Update the drift-sentinel test
+### 3. Add an identity assertion to the drift test
 
-If you added a route-local schema copy, add a parallel "actual" block in
-`src/__tests__/lib/api/openapi/routes.test.ts` so the test asserts the copy
-matches the route's real schema. If the schema is shared (imported), no test
-entry is needed — shared schemas cannot drift.
+If you moved a route-local schema into `@/lib/api/route-schemas`, add an
+identity assertion in `src/__tests__/lib/api/openapi/routes.test.ts` proving
+the route's re-exported schema is the exact same object reference the OpenAPI
+registry receives (`expect(routeModule._openapi_X).toBe(canonicalX)`). Shared
+schemas (imported from `@/lib/api/validation`) need no test entry — they
+cannot drift.
 
 ### 4. Regenerate the spec
 
@@ -113,9 +128,11 @@ document, so if you forget to regenerate, the test fails.
 
 ## Constraints (from the API-4 directive)
 
-- **Do not modify runtime route files** to export their schemas. The directive
-  forbids changing runtime route behaviour. Re-declare schemas in
-  `route-schemas.ts` instead, guarded by the drift-sentinel test.
+- **Single source of truth for schemas.** Route-local Zod schemas live in
+  `@/lib/api/route-schemas` and are imported by BOTH the runtime route
+  handler AND the OpenAPI registry. Never re-declare a documentation copy —
+  the identity regression test (`routes.test.ts`) asserts the route and the
+  registry receive the exact same object reference.
 - **Do not invent contracts.** The `auth`, `permission`, `errorCodes`, and
   schema fields must match the route's actual implementation. Read the route
   handler before registering.
@@ -124,8 +141,9 @@ document, so if you forget to regenerate, the test fails.
 - **No secrets in examples.** The generator test scans the spec for
   credential-shaped strings. Use only SYNTHETIC examples (or none — the
   generator emits schemas, not examples, by default).
-- **Coverage must be honest.** The `x-netlodge-coverage` extension records the
-  real operation count. Do not inflate it.
+- **Coverage must be honest and computed.** The `x-netlodge-coverage` extension
+  computes the denominator at generation time from the route-handler inventory.
+  Do not inflate it, and do not hardcode it.
 
 ---
 
@@ -160,5 +178,12 @@ document, so if you forget to regenerate, the test fails.
 - **`error-code drift`** — the spec's `ApiError.code` enum doesn't match
   `API_ERROR_CODES`. This is intentional friction: if you add a code to
   `errors.ts`, regenerate the spec so the enum updates.
-- **Drift-sentinel test fails** — the route's local schema changed. Update the
-  "actual" block in `routes.test.ts` AND the copy in `route-schemas.ts` to match.
+- **Identity regression test fails** — a route's schema is no longer the same
+  object reference the OpenAPI registry receives. This happens if someone
+  re-introduces a local schema copy (`const createSchema = z.object(...)`) in
+  a route instead of importing from `@/lib/api/route-schemas`. Fix it by
+  importing the shared schema (and re-exporting it under the `_openapi_*`
+  name) so the route and the registry share one definition.
+- **`route inventory: API directory not found`** — the generator was run from
+  outside the repo root, so the `src/app/api/**` walk failed. Re-run from the
+  repo root. The inventory fails loudly rather than emitting a `0` denominator.

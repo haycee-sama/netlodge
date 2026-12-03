@@ -54,7 +54,7 @@ export const metaSchema = z
  * A success envelope wrapper. Operations should reference the registered
  * component name (`ApiResponse`) and supply the inner `data` schema via
  * `z.data(...)`; the per-route data component is composed separately so the
- * generic envelope is not duplicated 191 times.
+ * generic envelope is not duplicated once per route.
  *
  * The success envelope is documented as a reusable component `ApiSuccessBody`
  * (the `{ data, meta? }` shape). Individual operations reference it.

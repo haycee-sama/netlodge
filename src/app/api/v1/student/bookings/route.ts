@@ -25,28 +25,20 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { paginationQuerySchema, uuidSchema } from "@/lib/api/validation";
-import { z } from "zod";
+import { uuidSchema } from "@/lib/api/validation";
+import { bookingCreateSchema as createSchema, bookingListQuerySchema as listQuerySchema } from "@/lib/api/route-schemas";
 import { createHash, randomUUID } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
-// L-1: reuse paginationQuerySchema (accepts legacy per_page, max 100) instead
-// of inline per_page (max 50).
-const listQuerySchema = paginationQuerySchema.extend({
-  status: z.enum([
-    "draft", "pending_payment", "payment_processing", "confirmed",
-    "checked_in", "occupied", "checked_out", "completed", "cancelled", "expired",
-  ]).optional(),
-}).strict();
-
-const createSchema = z.object({
-  unit_id: uuidSchema,
-  property_id: uuidSchema,
-  check_in: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "check_in must be YYYY-MM-DD"),
-  check_out: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "check_out must be YYYY-MM-DD"),
-  rental_period: z.enum(["annual", "quarterly", "semester", "monthly"]).default("annual"),
-}).strict();
+// The list + create schemas are imported from the single source of truth in
+// `@/lib/api/route-schemas`, shared with the OpenAPI registry. This guarantees
+// the documented contract and the runtime validation cannot drift apart.
+// Re-exported under a stable name so the identity regression test in
+// `routes.test.ts` can assert the route uses the exact object reference the
+// OpenAPI registry receives.
+export { createSchema as _openapi_bookingCreateSchema };
+export { listQuerySchema as _openapi_bookingListQuerySchema };
 
 /** GET /api/v1/student/bookings */
 export function GET(request: Request) {
