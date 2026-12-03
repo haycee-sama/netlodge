@@ -41,6 +41,8 @@
     "examples",
     "tests",
     "docs",
-    "skills"
+    "skills",
+    "vendor",
+    "public/api-docs"
   ]
 }

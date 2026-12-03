@@ -18,7 +18,10 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report",
     "test": "bun run test:unit && bun run test:e2e",
-    "test:ci": "bun run typecheck && bun run lint && bun run test:unit:coverage"
+    "test:ci": "bun run typecheck && bun run lint && bun run test:unit:coverage",
+    "api:spec": "tsx scripts/api/generate_openapi_spec.ts",
+    "api:docs": "tsx scripts/api/build_api_docs.ts",
+    "api:docs:check": "tsx scripts/api/build_api_docs.ts --check"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.2",

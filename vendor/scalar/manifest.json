@@ -1,0 +1,10 @@
+{
+  "name": "@scalar/api-reference",
+  "version": "1.25.111",
+  "license": "MIT",
+  "source": "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.25.111/dist/browser/standalone.js",
+  "bundleFile": "api-reference-1.25.111.js",
+  "sha384Hex": "9d08785e15c9ce78de1ca2b219c6896cbedf0b1321a4a962c806b8682bec5c1ce116ab5bbbe598d6a7a04f0acb0db5ee",
+  "integrity": "nQh4XhXJznjeHKKyGcaJbL7fCxMhpKliyAa4aCvsXBzhFqtbu+WY1qegTwrLDbXu",
+  "_comment": "Vendored at a pinned version so the static API doc site has no runtime CDN dependency. The build script (scripts/api/build_api_docs.ts) re-verifies sha384Hex on every build and fails closed on mismatch. To upgrade: download the new standalone.js, update version + both hashes here, and re-run the build."
+}
