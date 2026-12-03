@@ -8,23 +8,35 @@
   <meta name="description" content="NetLodge API reference, generated from the canonical OpenAPI 3.1 spec. Static, no credentials." />
   <style>
     html, body { margin: 0; height: 100%; background: #0b0d0f; }
-    #api-reference { height: 100vh; }
+    /* Loading state: shown until Scalar mounts its app. The boot sits at the
+       default stacking level; Scalar's mounted app paints above it (its root
+       is position:relative with a higher z-index). We hide the boot via CSS
+       once a <main> sibling exists (:has), and remove it after a short delay
+       so it can never interfere with Vue's DOM patching. */
     .nl-boot { position: fixed; inset: 0; display: grid; place-items: center; color: #9aa0a6;
       font: 14px/1.4 system-ui, sans-serif; background: #0b0d0f; z-index: 0; }
+    /* Once the bundle has mounted a <main>, the reference is on top; hide the
+       boot visually even before JS removes it. */
+    body:has(main) .nl-boot { display: none; }
   </style>
 </head>
 <body>
-  <div class="nl-boot" id="nl-boot">Loading NetLodge API reference…</div>
-  <div id="api-reference" data-spec="" data-generated-from-spec="docs/api/openapi.json"></div>
+  <div class="nl-boot" id="nl-boot" aria-hidden="true">Loading NetLodge API reference…</div>
 
-  <!-- Canonical OpenAPI 3.1 spec, inlined. This is the single source of truth. -->
-  <script type="application/json" id="nl-openapi-spec">
+  <!--
+    Scalar v1.25.111 standalone mount: the bundle auto-discovers this element,
+    reads its JSON text as the OpenAPI spec, reads data-configuration for
+    theme/layout, and mounts a main next to it. No window.ApiReference API
+    exists; no init script is needed. The spec below is the canonical
+    docs/api/openapi.json with the contract guide in info.description.
+  -->
+  <script id="api-reference" type="application/json" data-configuration="{&quot;_integration&quot;:&quot;html&quot;,&quot;theme&quot;:&quot;alternate&quot;,&quot;darkMode&quot;:true,&quot;hideModels&quot;:false,&quot;hiddenClients&quot;:true,&quot;metadata&quot;:{&quot;title&quot;:&quot;NetLodge API — Reference&quot;}}">
 {
   "openapi": "3.1.0",
   "info": {
     "title": "NetLodge API",
     "version": "1.0.0",
-    "description": "NetLodge REST API. All responses use the canonical envelope `{ data }` (success) or `{ error: { code, message, correlationId?, details? } }` (failure). Financial values are in kobo (integer). The server is the authoritative security boundary — RLS + PBAC (`has_permission`) + resource-scoped ownership checks are enforced server-side; client-supplied identity is never trusted.\n\nThis spec is generated from Zod schemas. A representative slice of routes is documented in this release; not all business API routes are covered yet (see `x-netlodge-coverage`).",
+    "description": "# NetLodge API — Contract Guide\n\nThis reference is generated from the canonical OpenAPI 3.1 spec at `docs/api/openapi.json`. The spec is itself generated from the same Zod schemas the runtime routes use (single source of truth), so the documented request/response shapes cannot drift from the implementation.\n\n**Coverage is partial and honest.** Only a representative slice of routes is registered in this release; see the `x-netlodge-coverage` extension in the spec for the exact numerator/denominator. Routes are added incrementally via the registry pattern. Do not assume an unlisted route does not exist — assume the documented envelope, auth, and error conventions apply to every `/api/v1/*` route.\n\n## Authentication & sessions\n\n- **Session cookie** (`SessionCookie` scheme). Supabase SSR cookie-based sessions. The browser sends the session cookie automatically; clients must NOT supply identity in the request body. Identity is derived server-side via `supabase.auth.getUser()` (JWT) and mapped to a profile via the `self_profile_id()` RPC.\n- **Enforcement is handler-level.** Every `/api/v1/*` route is wrapped by `apiHandler`, which calls `requireAuth()` (resolving the session → profile) and, where the route is permission-gated, `requirePermission(code)` before the handler body runs. A missing or invalid session returns `401 { error: { code: \"unauthenticated\", message: \"Authentication required\", correlationId } }`. There is no edge/middleware authentication layer wired in this release: `src/proxy.ts` is present in the repository but is NOT registered as Next.js middleware (no `middleware.ts`; the build middleware manifest is empty), so it does not run. Do not rely on it. If `supabase.auth.getUser()` cannot reach Supabase, the handler's `requireAuth()` surfaces that as an authentication failure (no fail-open path exists).\n- Public routes under `/api/public/*`, webhooks under `/api/webhooks/*`, cron under `/api/cron/*`, and internal workers under `/api/internal/*` use their own auth (see below) and do not go through the session/authz wrapper.\n\n## Authorization & permissions\n\n- **PBAC via `has_permission`.** Authorization is enforced server-side by the `apiHandler` wrapper, which calls the SQL `has_permission(p_user, p_permission)` RPC. Permission codes are dotted lowercase strings (e.g. `student.bookings.create`). The server is the authoritative security boundary — RLS + PBAC + resource-scoped ownership checks are all enforced server-side; client-supplied identity is never trusted.\n- **Permission-denial code is route-dependent.** When `requirePermission()` throws, the default `apiHandler` error mapping returns `403 { error: { code: \"unauthorized\" } }`. Some routes instead remap the RPC message to `403 { error: { code: \"missing_permission\" } }` (e.g. `POST /api/v1/student/bookings`, refund approval, role assignment) — see the operation's own error responses. Treat `unauthorized` (403) as the generic denial code and `missing_permission` (403) as a route-specific variant. Account-state checks (`account_suspended`, `account_deactivated`, `account_banned`, `email_not_verified`, `verification_required`) are enforced before the permission check.\n\n## Response envelope\n\n- **Success:** `{ data }` (with optional `{ meta: { pagination: { page, perPage, total } } }`). `201 Created` returns `{ data }`; `204 No Content` returns an empty body.\n- **Error:** `{ error: { code, message, correlationId?, details? } }`. The `code` is a stable lowercase snake_case token from a fixed enum (see the `ApiError` component schema). `not_found` returns the generic message `\"Resource not available\"` to avoid leaking resource existence.\n\n## Pagination\n\nList endpoints accept `page` (int ≥ 1, default 1) and `perPage` (int 1–100, default 20). A legacy `per_page` alias is also accepted. Values above 100 are **rejected** (not clamped). The response carries `meta.pagination = { page, perPage, total }` — note the camelCase `perPage` field in the response, regardless of which query alias was used.\n\n## Idempotency\n\n- **NOT a global guarantee.** There is no framework-level `Idempotency-Key` middleware. A `Idempotency-Key` request header is honored on exactly **one** endpoint: `POST /api/v1/student/bookings`. On that route the key + request hash are passed to the `create_booking` RPC; a conflicting payload with the same key returns `409 { error: { code: \"conflict\" } }`.\n- Other create/mutation endpoints do NOT support `Idempotency-Key` unless explicitly documented on the operation. Webhook and payment-attempt de-duplication is enforced internally via database unique constraints, not via a client-supplied key.\n\n## Rate limiting\n\nRate limiting is enforced via `@upstash/ratelimit` + Upstash Redis (sliding window, 1 minute). Limits are per identity (profile id, or IP for anonymous public reads) per endpoint:\n\n| Tier | Limit | Window | Scope | Redis-outage behavior |\n|---|---|---|---|---|\n| `mutation` | 10 | 1 min | per (profile, endpoint) | **fail-closed** → `503` |\n| `read` | 60 | 1 min | per (profile, endpoint) | fail-open (allowed) |\n| `expensive_read` | 10 | 1 min | per (profile, endpoint) | fail-open (allowed) |\n| `public_read` | 120 | 1 min | per (ip, endpoint) | fail-open (allowed) |\n\nOn limit exceeded: `429 { error: { code: \"rate_limited\", message: \"Too many requests\" } }` with a `retry-after` header. **Known inconsistency:** the rate-limit `429`/`503` bodies do not include a `correlationId` (the canonical error envelope does). This is a pre-existing runtime behavior, not a documentation gap.\n\n## Webhook authentication (Paystack)\n\nPaystack webhooks (`PaystackWebhookSignature` scheme) are verified as follows:\n\n1. The raw request body is read (the signature is computed over the raw bytes).\n2. The `x-paystack-signature` header is read; if absent the request is ignored (`200 { status: \"ignored\" }`).\n3. An HMAC-SHA512 is computed over the raw body using the `PAYSTACK_SECRET_KEY` and compared to the signature with `timingSafeEqual` (timing-safe). A missing secret returns `500` (server misconfigured).\n4. After signature verification, `charge.success` events are independently re-verified via Paystack's `verifyTransaction` API before any state transition (defense in depth).\n5. De-duplication is enforced by a `UNIQUE(event_type, reference)` constraint on `webhook_events`.\n\n**Note:** `PAYSTACK_SECRET_KEY` is the same secret used for outbound Paystack API calls (`Authorization: Bearer <key>`). It must never appear in any client or in this documentation.\n\n## Cron & internal route restrictions\n\n- **Cron routes** (`CronBearer` scheme) under `/api/cron/*` are protected by a shared `CRON_SECRET`. The secret is sent via the `x-vercel-cron-auth` header OR the standard `Authorization: Bearer <secret>` header; an invalid token returns `401`. The missing-`CRON_SECRET` behavior is **route-dependent**: `/api/cron/notification-worker` returns `503` (server misconfigured), while `/api/cron/reconciliation` returns `401` for both missing-secret and invalid-token. These routes are invoked by the Vercel cron scheduler (see `vercel.json`); they are not client-facing APIs.\n- **Note on `/api/cron/reconciliation` and the public surface.** This reference registers `/api/cron/reconciliation` as an OpenAPI path (with the `CronBearer` scheme) so its contract is discoverable, but it is NOT a consumer API: it is callable only by the cron scheduler with `CRON_SECRET`. Its presence in this reference is a contract-visibility choice, not a publication as a public endpoint.\n- **Internal worker** (`/api/internal/notification-worker`) is protected by a **separate** `WORKER_SECRET` sent via the `x-worker-secret` header (NOT `Authorization`). It is excluded from the route inventory coverage denominator because it carries no client contract.\n- `/api/health` is a liveness probe for orchestrators (no session, no business logic) and is also excluded from the coverage denominator.\n\n## What is NOT documented here\n\n- Routes not yet registered in the OpenAPI registry. The `x-netlodge-coverage` extension lists the exact count. Do not infer the absence of a route from its absence in this reference.\n- Exact production rate-limit tunings beyond the tier table above (those are operational, not contractual).\n- Any OAuth2 / token-grant flow — NetLodge has none. The only security schemes are `SessionCookie`, `PaystackWebhookSignature`, and `CronBearer`.\n\n---\n\nNetLodge REST API. All responses use the canonical envelope `{ data }` (success) or `{ error: { code, message, correlationId?, details? } }` (failure). Financial values are in kobo (integer). The server is the authoritative security boundary — RLS + PBAC (`has_permission`) + resource-scoped ownership checks are enforced server-side; client-supplied identity is never trusted.\n\nThis spec is generated from Zod schemas. A representative slice of routes is documented in this release; not all business API routes are covered yet (see `x-netlodge-coverage`).",
     "contact": {
       "name": "NetLodge Platform"
     },
@@ -750,7 +762,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_v1_me"
       }
     },
     "/api/v1/student/bookings": {
@@ -892,7 +905,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_v1_student_bookings"
       },
       "post": {
         "summary": "Create a booking (atomic, idempotent).",
@@ -1055,7 +1069,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_v1_student_bookings"
       }
     },
     "/api/v1/landlord/properties": {
@@ -1177,7 +1192,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_v1_landlord_properties"
       },
       "post": {
         "summary": "Create a property + ownership atomically.",
@@ -1361,7 +1377,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_v1_landlord_properties"
       }
     },
     "/api/v1/admin/finance/refunds/{id}/approve": {
@@ -1502,7 +1519,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_v1_admin_finance_refunds_id_approve"
       }
     },
     "/api/v1/admin/users/{id}/roles": {
@@ -1652,7 +1670,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_v1_admin_users_id_roles"
       }
     },
     "/api/webhooks/paystack": {
@@ -1700,7 +1719,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "post_api_webhooks_paystack"
       }
     },
     "/api/cron/reconciliation": {
@@ -1748,7 +1768,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "get_api_cron_reconciliation"
       }
     }
   },
@@ -1806,50 +1827,23 @@
     "note": "Partial coverage. `businessApiRouteCount` is the denominator: every `route.ts` under `src/app/api/**` minus the documented `exclusions` (infrastructure routes that carry no client contract). `registeredOperations` is the numerator (HTTP method × path pairs documented in this spec). Computed at generation time — never hardcoded. Remaining routes are added incrementally via the registry pattern."
   }
 }
-
   </script>
 
-  <!-- Scalar configuration. Introduction content is source-verified contract guidance. -->
-  <script type="application/json" id="nl-scalar-config">
-{
-  "spec": { "content": "__SPEC_PLACEHOLDER__" },
-  "theme": "alternate",
-  "darkMode": true,
-  "layout": "modern",
-  "hideModels": false,
-  "hiddenClients": true,
-  "defaultOpenAllTags": false,
-  "pathRouting": { "enabled": false },
-  "metadata": { "title": "NetLodge API — Reference" }
-}
-  </script>
-
-  <!-- Vendored @scalar/api-reference bundle (pinned v1.25.111, MIT). Loaded locally — no CDN, no network fetch at runtime. -->
-  <script src="./api-reference-1.25.111.js" integrity="sha384-nQh4XhXJznjeHKKyGcaJbL7fCxMhpKliyAa4aCvsXBzhFqtbu+WY1qegTwrLDbXu" crossorigin="anonymous" referrerpolicy="no-referrer"
-    onerror="document.getElementById('nl-boot').textContent='Failed to load the API reference bundle. Run: npx tsx scripts/api/build_api_docs.ts'"></script>
+  <!-- Vendored @scalar/api-reference bundle (pinned v1.25.111, MIT).
+       Loaded locally — no CDN, no network fetch at runtime. SRI via sha384. -->
+  <script src="./api-reference-1.25.111.js" integrity="sha384-nQh4XhXJznjeHKKyGcaJbL7fCxMhpKliyAa4aCvsXBzhFqtbu+WY1qegTwrLDbXu" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script>
-    // Hand the inlined spec + config to Scalar once the bundle has loaded.
-    (function () {
-      var specEl = document.getElementById('nl-openapi-spec');
-      var cfgEl = document.getElementById('nl-scalar-config');
-      function init() {
-        try {
-          var spec = JSON.parse(specEl.textContent);
-          var cfg = JSON.parse(cfgEl.textContent.replace('"__SPEC_PLACEHOLDER__"', ''));
-          cfg.spec = { content: spec };
-          // Introduction is injected as the spec's x-introduction so Scalar renders it first.
-          spec['x-introduction'] = "# NetLodge API — Contract Guide\n\nThis reference is generated from the canonical OpenAPI 3.1 spec at `docs/api/openapi.json`. The spec is itself generated from the same Zod schemas the runtime routes use (single source of truth), so the documented request/response shapes cannot drift from the implementation.\n\n**Coverage is partial and honest.** Only a representative slice of routes is registered in this release; see the `x-netlodge-coverage` extension in the spec for the exact numerator/denominator. Routes are added incrementally via the registry pattern. Do not assume an unlisted route does not exist — assume the documented envelope, auth, and error conventions apply to every `/api/v1/*` route.\n\n## Authentication & sessions\n\n- **Session cookie** (`SessionCookie` scheme). Supabase SSR cookie-based sessions. The browser sends the session cookie automatically; clients must NOT supply identity in the request body. Identity is derived server-side via `supabase.auth.getUser()` (JWT) and mapped to a profile via the `self_profile_id()` RPC.\n- The Next.js proxy (session-refresh middleware) refreshes the session on every `/api/v1/*` request and returns a stable `401 { error: { code: \"unauthenticated\" } }` envelope when no session exists. It **fails open** if Supabase is unreachable (the route handler then enforces auth).\n- Public routes under `/api/public/*`, webhooks under `/api/webhooks/*`, cron under `/api/cron/*`, and internal workers under `/api/internal/*` are excluded from the session proxy and use their own auth (see below).\n\n## Authorization & permissions\n\n- **PBAC via `has_permission`.** Authorization is enforced server-side by the `apiHandler` wrapper, which calls the SQL `has_permission(p_user, p_permission)` RPC. Permission codes are dotted lowercase strings (e.g. `student.bookings.create`). The server is the authoritative security boundary — RLS + PBAC + resource-scoped ownership checks are all enforced server-side; client-supplied identity is never trusted.\n- A `403 { error: { code: \"missing_permission\" } }` is returned when the caller is authenticated but lacks the required permission. Account-state checks (`account_suspended`, `account_deactivated`, `account_banned`, `email_not_verified`, `verification_required`) are enforced before the permission check.\n\n## Response envelope\n\n- **Success:** `{ data }` (with optional `{ meta: { pagination: { page, perPage, total } } }`). `201 Created` returns `{ data }`; `204 No Content` returns an empty body.\n- **Error:** `{ error: { code, message, correlationId?, details? } }`. The `code` is a stable lowercase snake_case token from a fixed enum (see the `ApiError` component schema). `not_found` returns the generic message `\"Resource not available\"` to avoid leaking resource existence.\n\n## Pagination\n\nList endpoints accept `page` (int ≥ 1, default 1) and `perPage` (int 1–100, default 20). A legacy `per_page` alias is also accepted. Values above 100 are **rejected** (not clamped). The response carries `meta.pagination = { page, perPage, total }` — note the camelCase `perPage` field in the response, regardless of which query alias was used.\n\n## Idempotency\n\n- **NOT a global guarantee.** There is no framework-level `Idempotency-Key` middleware. A `Idempotency-Key` request header is honored on exactly **one** endpoint: `POST /api/v1/student/bookings`. On that route the key + request hash are passed to the `create_booking` RPC; a conflicting payload with the same key returns `409 { error: { code: \"conflict\" } }`.\n- Other create/mutation endpoints do NOT support `Idempotency-Key` unless explicitly documented on the operation. Webhook and payment-attempt de-duplication is enforced internally via database unique constraints, not via a client-supplied key.\n\n## Rate limiting\n\nRate limiting is enforced via `@upstash/ratelimit` + Upstash Redis (sliding window, 1 minute). Limits are per identity (profile id, or IP for anonymous public reads) per endpoint:\n\n| Tier | Limit | Window | Scope | Redis-outage behavior |\n|---|---|---|---|---|\n| `mutation` | 10 | 1 min | per (profile, endpoint) | **fail-closed** → `503` |\n| `read` | 60 | 1 min | per (profile, endpoint) | fail-open (allowed) |\n| `expensive_read` | 10 | 1 min | per (profile, endpoint) | fail-open (allowed) |\n| `public_read` | 120 | 1 min | per (ip, endpoint) | fail-open (allowed) |\n\nOn limit exceeded: `429 { error: { code: \"rate_limited\", message: \"Too many requests\" } }` with a `retry-after` header. **Known inconsistency:** the rate-limit `429`/`503` bodies do not include a `correlationId` (the canonical error envelope does). This is a pre-existing runtime behavior, not a documentation gap.\n\n## Webhook authentication (Paystack)\n\nPaystack webhooks (`PaystackWebhookSignature` scheme) are verified as follows:\n\n1. The raw request body is read (the signature is computed over the raw bytes).\n2. The `x-paystack-signature` header is read; if absent the request is ignored (`200 { status: \"ignored\" }`).\n3. An HMAC-SHA512 is computed over the raw body using the `PAYSTACK_SECRET_KEY` and compared to the signature with `timingSafeEqual` (timing-safe). A missing secret returns `500` (server misconfigured).\n4. After signature verification, `charge.success` events are independently re-verified via Paystack's `verifyTransaction` API before any state transition (defense in depth).\n5. De-duplication is enforced by a `UNIQUE(event_type, reference)` constraint on `webhook_events`.\n\n**Note:** `PAYSTACK_SECRET_KEY` is the same secret used for outbound Paystack API calls (`Authorization: Bearer <key>`). It must never appear in any client or in this documentation.\n\n## Cron & internal route restrictions\n\n- **Cron routes** (`CronBearer` scheme) under `/api/cron/*` are protected by a shared `CRON_SECRET`. The secret is sent via the `x-vercel-cron-auth` header OR the standard `Authorization: Bearer <secret>` header. A missing `CRON_SECRET` returns `503`; an invalid token returns `401`. These routes are invoked by the Vercel cron scheduler (see `vercel.json`); they are NOT part of the public API surface.\n- **Internal worker** (`/api/internal/notification-worker`) is protected by a **separate** `WORKER_SECRET` sent via the `x-worker-secret` header (NOT `Authorization`). It is excluded from the route inventory coverage denominator because it carries no client contract.\n- `/api/health` is a liveness probe for orchestrators (no session, no business logic) and is also excluded from the coverage denominator.\n\n## What is NOT documented here\n\n- Routes not yet registered in the OpenAPI registry. The `x-netlodge-coverage` extension lists the exact count. Do not infer the absence of a route from its absence in this reference.\n- Exact production rate-limit tunings beyond the tier table above (those are operational, not contractual).\n- Any OAuth2 / token-grant flow — NetLodge has none. The only security schemes are `SessionCookie`, `PaystackWebhookSignature`, and `CronBearer`.";
-          // Scalar's standalone build exposes window.ApiReference.
-          var AR = window.ApiReference;
-          if (AR && AR.create) { AR.create(document.getElementById('api-reference'), cfg); }
-          var boot = document.getElementById('nl-boot'); if (boot) boot.remove();
-        } catch (e) {
-          var b = document.getElementById('nl-boot'); if (b) b.textContent = 'Failed to render API reference: ' + e.message;
-        }
-      }
-      if (document.readyState === 'complete' || document.readyState === 'interactive') init();
-      else document.addEventListener('DOMContentLoaded', init);
-    })();
+    // Defer boot removal until well after Scalar's initial Vue mount+patch has
+    // settled, so removing the node can never race the renderer's DOM patch
+    // (an earlier MutationObserver-based removal caused null.style patch
+    // errors). The CSS :has(main) rule already hides the loader visually the
+    // instant the reference mounts; this only reclaims the node.
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        var b = document.getElementById("nl-boot");
+        if (b && document.querySelector("main")) b.remove();
+      }, 1500);
+    });
   </script>
 </body>
 </html>

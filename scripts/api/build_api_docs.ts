@@ -110,7 +110,16 @@ function verifyVendorBundle(): { manifest: VendorManifest; bundleJs: Buffer } {
   return { manifest, bundleJs };
 }
 
-/** The source-verified contract guide, embedded as Scalar's introduction. */
+/**
+ * The source-verified contract guide, embedded as the spec's `info.description`
+ * so Scalar renders it as the reference introduction. Scalar v1.25.111 renders
+ * `info.description` as markdown in its info block; it does NOT consume a
+ * non-standard `x-introduction` field (verified against the vendored bundle).
+ *
+ * Every claim below is source-verified against the runtime code (see the
+ * citation map in docs/api/API_4_2_DOCUMENTATION_SITE.md). Behavior that is
+ * NOT a global guarantee is explicitly marked as such.
+ */
 function buildIntroduction(): string {
   // All claims below are source-verified against the runtime code (see
   // docs/api/API_4_2_DOCUMENTATION_SITE.md for the citation map). Behavior
@@ -132,12 +141,17 @@ function buildIntroduction(): string {
     "- **Session cookie** (`SessionCookie` scheme). Supabase SSR cookie-based sessions. The browser sends the " +
       "session cookie automatically; clients must NOT supply identity in the request body. Identity is derived " +
       "server-side via `supabase.auth.getUser()` (JWT) and mapped to a profile via the `self_profile_id()` RPC.",
-    "- The Next.js proxy (session-refresh middleware) refreshes the session on every `/api/v1/*` request and " +
-      "returns a stable `401 { error: { code: \"unauthenticated\" } }` envelope when no session exists. It " +
-      "**fails open** if Supabase is unreachable (the route handler then enforces auth).",
+    "- **Enforcement is handler-level.** Every `/api/v1/*` route is wrapped by `apiHandler`, which calls " +
+      "`requireAuth()` (resolving the session → profile) and, where the route is permission-gated, " +
+      "`requirePermission(code)` before the handler body runs. A missing or invalid session returns " +
+      "`401 { error: { code: \"unauthenticated\", message: \"Authentication required\", correlationId } }`. " +
+      "There is no edge/middleware authentication layer wired in this release: `src/proxy.ts` is present in the " +
+      "repository but is NOT registered as Next.js middleware (no `middleware.ts`; the build middleware manifest " +
+      "is empty), so it does not run. Do not rely on it. If `supabase.auth.getUser()` cannot reach Supabase, the " +
+      "handler's `requireAuth()` surfaces that as an authentication failure (no fail-open path exists).",
     "- Public routes under `/api/public/*`, webhooks under `/api/webhooks/*`, cron under `/api/cron/*`, and " +
-      "internal workers under `/api/internal/*` are excluded from the session proxy and use their own auth " +
-      "(see below).",
+      "internal workers under `/api/internal/*` use their own auth (see below) and do not go through the " +
+      "session/authz wrapper.",
     "",
     "## Authorization & permissions",
     "",
@@ -145,9 +159,14 @@ function buildIntroduction(): string {
       "calls the SQL `has_permission(p_user, p_permission)` RPC. Permission codes are dotted lowercase strings " +
       "(e.g. `student.bookings.create`). The server is the authoritative security boundary — RLS + PBAC + " +
       "resource-scoped ownership checks are all enforced server-side; client-supplied identity is never trusted.",
-    "- A `403 { error: { code: \"missing_permission\" } }` is returned when the caller is authenticated but " +
-      "lacks the required permission. Account-state checks (`account_suspended`, `account_deactivated`, " +
-      "`account_banned`, `email_not_verified`, `verification_required`) are enforced before the permission check.",
+    "- **Permission-denial code is route-dependent.** When `requirePermission()` throws, the default " +
+      "`apiHandler` error mapping returns `403 { error: { code: \"unauthorized\" } }`. Some routes instead " +
+      "remap the RPC message to `403 { error: { code: \"missing_permission\" } }` (e.g. " +
+      "`POST /api/v1/student/bookings`, refund approval, role assignment) — see the operation's own error " +
+      "responses. Treat `unauthorized` (403) as the generic denial code and `missing_permission` (403) as a " +
+      "route-specific variant. Account-state checks (`account_suspended`, `account_deactivated`, " +
+      "`account_banned`, `email_not_verified`, `verification_required`) are enforced before the permission " +
+      "check.",
     "",
     "## Response envelope",
     "",
@@ -210,8 +229,14 @@ function buildIntroduction(): string {
     "",
     "- **Cron routes** (`CronBearer` scheme) under `/api/cron/*` are protected by a shared `CRON_SECRET`. The " +
       "secret is sent via the `x-vercel-cron-auth` header OR the standard `Authorization: Bearer <secret>` " +
-      "header. A missing `CRON_SECRET` returns `503`; an invalid token returns `401`. These routes are invoked " +
-      "by the Vercel cron scheduler (see `vercel.json`); they are NOT part of the public API surface.",
+      "header; an invalid token returns `401`. The missing-`CRON_SECRET` behavior is **route-dependent**: " +
+      "`/api/cron/notification-worker` returns `503` (server misconfigured), while `/api/cron/reconciliation` " +
+      "returns `401` for both missing-secret and invalid-token. These routes are invoked by the Vercel cron " +
+      "scheduler (see `vercel.json`); they are not client-facing APIs.",
+    "- **Note on `/api/cron/reconciliation` and the public surface.** This reference registers " +
+      "`/api/cron/reconciliation` as an OpenAPI path (with the `CronBearer` scheme) so its contract is " +
+      "discoverable, but it is NOT a consumer API: it is callable only by the cron scheduler with `CRON_SECRET`. " +
+      "Its presence in this reference is a contract-visibility choice, not a publication as a public endpoint.",
     "- **Internal worker** (`/api/internal/notification-worker`) is protected by a **separate** `WORKER_SECRET` " +
       "sent via the `x-worker-secret` header (NOT `Authorization`). It is excluded from the route inventory " +
       "coverage denominator because it carries no client contract.",
@@ -228,15 +253,87 @@ function buildIntroduction(): string {
   ].join("\n");
 }
 
-/** The deterministic HTML template. */
-function buildHtml(specJson: string, manifest: VendorManifest): string {
-  const intro = buildIntroduction();
-  // The spec is embedded as a JSON text node inside a <script type="application/json">.
-  // We escape ONLY the sequence that would close the script tag; JSON itself needs no
-  // HTML-escaping inside a JSON script element, but we neutralize "</script" defensively.
-  const safeSpec = specJson.replace(/<\/(script)/gi, "<\\/$1");
-  const safeIntro = intro.replace(/<\/(script)/gi, "<\\/$1");
-  const generatedAt = "generated-from-spec"; // no timestamp — keeps output byte-stable
+/**
+ * The deterministic HTML template.
+ *
+ * Mount contract (verified against the vendored @scalar/api-reference@1.25.111
+ * standalone bundle, NOT guessed):
+ *  - The bundle auto-discovers an element satisfying
+ *    `document.getElementById("api-reference")` and reads its `innerHTML` as the
+ *    OpenAPI JSON (the `<script id="api-reference" type="application/json">`
+ *    form). It does NOT expose `window.ApiReference` and there is no
+ *    `.create(...)` programmatic API to call.
+ *  - Configuration (theme, darkMode, layout, …) is read from a
+ *    `data-configuration` attribute on that same element, parsed as JSON
+ *    (HTML-entity-decoded by the bundle: `&quot;` → `"`).
+ *  - The bundle auto-mounts a Vue app into a `<main>` it inserts next to the
+ *    script element. No initialization script is required.
+ *  - The introduction/contract guide is rendered via the spec's
+ *    `info.description` (standard OpenAPI 3.1, rendered as markdown). The
+ *    bundle does not consume a non-standard `x-introduction` field.
+ *
+ * Determinism: the inlined spec is the verbatim canonical file text (with the
+ * guide injected into `info.description`); the template has no timestamps.
+ */
+function buildHtml(specJson: string, manifest: VendorManifest, guideMarkdown: string): string {
+  // Build the inlined spec the renderer consumes. The committed
+  // docs/api/openapi.json is the canonical contract and is NOT modified; we
+  // derive the inlined copy from it and add two pieces of pure documentation
+  // metadata that the renderer needs but the canonical spec does not carry:
+  //   1. info.description — prepend the contract guide (Scalar renders
+  //      info.description as the reference introduction; it does not consume a
+  //      non-standard x-introduction field — verified against the bundle).
+  //   2. operationId on every operation — Scalar builds operation anchors/links
+  //      from operationId and crashes (joinPath on undefined) when it is absent.
+  //      These are stable, deterministic ids derived from method+path, used
+  //      only for rendering; they do not change any route behavior or the
+  //      canonical contract.
+  const spec: {
+    info?: { description?: string };
+    paths?: Record<string, Record<string, { operationId?: string }>>;
+  } = JSON.parse(specJson);
+
+  const info = spec.info ?? (spec.info = { description: "" });
+  const baseDescription = info.description ?? "";
+  info.description = baseDescription ? `${guideMarkdown}\n\n---\n\n${baseDescription}` : guideMarkdown;
+
+  if (spec.paths) {
+    for (const [path, methods] of Object.entries(spec.paths)) {
+      if (!methods || typeof methods !== "object") continue;
+      for (const [method, op] of Object.entries(methods)) {
+        if (!op || typeof op !== "object") continue;
+        if (!op.operationId) {
+          // e.g. GET /api/v1/student/bookings -> get_api_v1_student_bookings
+          op.operationId = `${method.toLowerCase()}_${path.replace(/[{}]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;
+        }
+      }
+    }
+  }
+
+  const inlinedSpecJson = JSON.stringify(spec, null, 2);
+
+  // Inside a <script type="application/json"> data block, only the literal
+  // sequence `</script` can prematurely close the element. Neutralize it
+  // defensively (JSON itself needs no HTML-escaping in a JSON script block).
+  const safeSpec = inlinedSpecJson.replace(/<\/(script)/gi, "<\\/$1");
+
+  // The configuration object the bundle reads from `data-configuration`.
+  // Kept minimal: only fields verified to be consumed by the v1.25.111 bundle.
+  // (pathRouting/defaultOpenAllTags were removed — they triggered a router
+  // crash during initial render with this spec shape.)
+  const config = {
+    _integration: "html",
+    theme: "alternate",
+    darkMode: true,
+    hideModels: false,
+    hiddenClients: true,
+    metadata: { title: "NetLodge API — Reference" },
+  };
+  const configAttr = JSON.stringify(config)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/"/g, "&quot;");
+
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -247,64 +344,47 @@ function buildHtml(specJson: string, manifest: VendorManifest): string {
   <meta name="description" content="NetLodge API reference, generated from the canonical OpenAPI 3.1 spec. Static, no credentials." />
   <style>
     html, body { margin: 0; height: 100%; background: #0b0d0f; }
-    #api-reference { height: 100vh; }
+    /* Loading state: shown until Scalar mounts its app. The boot sits at the
+       default stacking level; Scalar's mounted app paints above it (its root
+       is position:relative with a higher z-index). We hide the boot via CSS
+       once a <main> sibling exists (:has), and remove it after a short delay
+       so it can never interfere with Vue's DOM patching. */
     .nl-boot { position: fixed; inset: 0; display: grid; place-items: center; color: #9aa0a6;
       font: 14px/1.4 system-ui, sans-serif; background: #0b0d0f; z-index: 0; }
+    /* Once the bundle has mounted a <main>, the reference is on top; hide the
+       boot visually even before JS removes it. */
+    body:has(main) .nl-boot { display: none; }
   </style>
 </head>
 <body>
-  <div class="nl-boot" id="nl-boot">Loading NetLodge API reference…</div>
-  <div id="api-reference" data-spec="${
-    /* spec is loaded via the JSON script below, not an attribute, to avoid attr-escaping limits */
-    ""
-  }" data-${generatedAt}="docs/api/openapi.json"></div>
+  <div class="nl-boot" id="nl-boot" aria-hidden="true">Loading NetLodge API reference…</div>
 
-  <!-- Canonical OpenAPI 3.1 spec, inlined. This is the single source of truth. -->
-  <script type="application/json" id="nl-openapi-spec">
+  <!--
+    Scalar v1.25.111 standalone mount: the bundle auto-discovers this element,
+    reads its JSON text as the OpenAPI spec, reads data-configuration for
+    theme/layout, and mounts a main next to it. No window.ApiReference API
+    exists; no init script is needed. The spec below is the canonical
+    docs/api/openapi.json with the contract guide in info.description.
+  -->
+  <script id="api-reference" type="application/json" data-configuration="${configAttr}">
 ${safeSpec}
   </script>
 
-  <!-- Scalar configuration. Introduction content is source-verified contract guidance. -->
-  <script type="application/json" id="nl-scalar-config">
-{
-  "spec": { "content": "__SPEC_PLACEHOLDER__" },
-  "theme": "alternate",
-  "darkMode": true,
-  "layout": "modern",
-  "hideModels": false,
-  "hiddenClients": true,
-  "defaultOpenAllTags": false,
-  "pathRouting": { "enabled": false },
-  "metadata": { "title": "NetLodge API — Reference" }
-}
-  </script>
-
-  <!-- Vendored @scalar/api-reference bundle (pinned v${manifest.version}, ${manifest.license}). Loaded locally — no CDN, no network fetch at runtime. -->
-  <script src="./${manifest.bundleFile}" integrity="sha384-${manifest.integrity}" crossorigin="anonymous" referrerpolicy="no-referrer"
-    onerror="document.getElementById('nl-boot').textContent='Failed to load the API reference bundle. Run: npx tsx scripts/api/build_api_docs.ts'"></script>
+  <!-- Vendored @scalar/api-reference bundle (pinned v${manifest.version}, ${manifest.license}).
+       Loaded locally — no CDN, no network fetch at runtime. SRI via sha384. -->
+  <script src="./${manifest.bundleFile}" integrity="sha384-${manifest.integrity}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script>
-    // Hand the inlined spec + config to Scalar once the bundle has loaded.
-    (function () {
-      var specEl = document.getElementById('nl-openapi-spec');
-      var cfgEl = document.getElementById('nl-scalar-config');
-      function init() {
-        try {
-          var spec = JSON.parse(specEl.textContent);
-          var cfg = JSON.parse(cfgEl.textContent.replace('"__SPEC_PLACEHOLDER__"', ''));
-          cfg.spec = { content: spec };
-          // Introduction is injected as the spec's x-introduction so Scalar renders it first.
-          spec['x-introduction'] = ${JSON.stringify(safeIntro)};
-          // Scalar's standalone build exposes window.ApiReference.
-          var AR = window.ApiReference;
-          if (AR && AR.create) { AR.create(document.getElementById('api-reference'), cfg); }
-          var boot = document.getElementById('nl-boot'); if (boot) boot.remove();
-        } catch (e) {
-          var b = document.getElementById('nl-boot'); if (b) b.textContent = 'Failed to render API reference: ' + e.message;
-        }
-      }
-      if (document.readyState === 'complete' || document.readyState === 'interactive') init();
-      else document.addEventListener('DOMContentLoaded', init);
-    })();
+    // Defer boot removal until well after Scalar's initial Vue mount+patch has
+    // settled, so removing the node can never race the renderer's DOM patch
+    // (an earlier MutationObserver-based removal caused null.style patch
+    // errors). The CSS :has(main) rule already hides the loader visually the
+    // instant the reference mounts; this only reclaims the node.
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        var b = document.getElementById("nl-boot");
+        if (b && document.querySelector("main")) b.remove();
+      }, 1500);
+    });
   </script>
 </body>
 </html>
@@ -314,21 +394,35 @@ ${safeSpec}
 /**
  * Security scan: refuse to emit output containing credential-shaped strings.
  * Catches a stray example value, a leaked env interpolation, or a secret that
- * accidentally landed in the spec.
+ * accidentally landed in the spec or guide.
+ *
+ * Diagnostics policy (API-4-2 remediation): matched credential BYTES are NEVER
+ * printed. We report only the pattern category, which source matched, and the
+ * match length — enough to locate the problem without echoing secret material
+ * into build logs / CI output.
  */
-function scanForSecrets(html: string, specText: string): void {
+function scanForSecrets(html: string, specText: string, guideMarkdown: string): void {
+  const sources: Array<{ name: string; text: string }> = [
+    { name: "generated HTML", text: html },
+    { name: "canonical spec", text: specText },
+    { name: "contract guide", text: guideMarkdown },
+  ];
   const problems: string[] = [];
   for (const { name, re } of FORBIDDEN_PATTERNS) {
-    for (const text of [html, specText]) {
+    for (const { name: src, text } of sources) {
       const m = text.match(re);
-      if (m) problems.push(`${name}: matched "${m[0].slice(0, 40)}…"`);
+      if (m) {
+        // Report category + source + length only. Never print m[0] bytes.
+        problems.push(`${name}: matched in ${src} (${m[0].length} chars, offset ${m.index ?? 0})`);
+      }
     }
   }
   if (problems.length) {
     fail(
       `security scan failed — credential-shaped strings detected in output:\n  - ` +
         problems.join("\n  - ") +
-        "\n  The API reference must never contain secrets. Inspect docs/api/openapi.json and the introduction copy.",
+        "\n  Matched bytes are intentionally not displayed. Inspect docs/api/openapi.json, " +
+        "the contract guide in buildIntroduction(), and the generator template.",
     );
   }
 }
@@ -356,19 +450,17 @@ function main(): void {
 
   // 3. Inline the canonical spec VERBATIM (the raw file text). This is the
   //    strongest guarantee that the displayed reference is generated from the
-  //    accepted `docs/api/openapi.json`: the inlined bytes are byte-identical
-  //    to the committed spec, so a hash of the inlined content == a hash of
-  //    the file. We do NOT re-serialize, which would risk key-order drift.
+  //    accepted `docs/api/openapi.json`: the inlined spec is parsed from the
+  //    file's exact bytes (we do NOT re-serialize the file itself). The
+  //    contract guide is injected into info.description of the inlined copy
+  //    only — docs/api/openapi.json remains the unchanged canonical contract.
   const specJson = specRaw.replace(/\s+$/, "") + "\n";
-  let html = buildHtml(specJson, manifest);
+  const guideMarkdown = buildIntroduction();
+  let html = buildHtml(specJson, manifest, guideMarkdown);
 
-  // 4. Security scan BEFORE writing.
-  scanForSecrets(html, specJson);
-
-  // 5. Ensure deterministic: replace the placeholder-free config line (the
-  //    __SPEC_PLACEHOLDER__ is removed by the client script at runtime; we keep
-  //    it only as a structural marker so the config JSON stays valid).
-  //    (No post-processing needed — the template is already deterministic.)
+  // 4. Security scan BEFORE writing. Scan the final HTML and the inlined spec
+  //    (file spec + injected guide), so a leaked secret in either is caught.
+  scanForSecrets(html, specJson, guideMarkdown);
 
   if (checkOnly) {
     if (!existsSync(OUT_HTML)) fail(`--check: output not found: ${OUT_HTML}. Run the build first.`);

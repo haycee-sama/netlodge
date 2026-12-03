@@ -15,14 +15,19 @@ claims embedded in the reference.
 v1.25.111 (MIT), loaded from a **vendored** bundle — not a runtime CDN.
 
 **Approach:** a single static HTML page (`public/api-docs/index.html`) with the
-canonical OpenAPI spec inlined verbatim and the Scalar bundle served from the
-same origin under `public/api-docs/`.
+canonical OpenAPI spec inlined as the Scalar mount source and the Scalar bundle
+served from the same origin under `public/api-docs/`. The build derives the
+inlined spec from `docs/api/openapi.json` (the canonical contract, never
+modified) and injects two pieces of pure documentation metadata into the
+inlined copy only: the contract guide into `info.description` and stable
+`operationId`s (Scalar builds operation anchors from these and crashes when
+absent). The canonical file remains the single source of truth.
 
 ### Why Scalar (vendored) over the alternatives
 
 | Option | Verdict |
 |---|---|
-| **Scalar — vendored bundle** (chosen) | MIT; one HTML file + one JS file; the spec is the single source of truth, inlined byte-for-byte; no runtime network dependency; no external account or credential; byte-reproducible; integrity-tracked via a pinned manifest. Simplest secure static approach. |
+| **Scalar — vendored bundle** (chosen) | MIT; one HTML file + one JS file; the canonical spec is the single source of truth (the inlined copy is a deterministic function of it); no runtime network dependency; no external account or credential; byte-reproducible; integrity-tracked via a pinned manifest. Simplest secure static approach. |
 | Scalar — runtime CDN (`cdn.jsdelivr.net`) | Rejected: introduces a runtime network fetch + a third-party trust dependency at view time; the directive requires the site to build and serve without exposing runtime configuration, and a CDN fetch is the opposite of self-contained. |
 | Scalar CLI (`@scalar/cli`) | Rejected: oriented toward the Scalar-hosted registry/publishing flow (external account); no clean "build single static HTML" subcommand in v2.x; would add an unapproved runtime dependency. |
 | Stoplight / Redocly CLI (`@redocly/cli build-docs`) | Rejected: heavier CLI dependency, larger output, oriented toward multi-page site builds; more moving parts than the single-page static requirement needs. |
@@ -38,13 +43,16 @@ tool is `tsx`, which the OpenAPI generator already uses.
 
 | File | Role | New/changed |
 |---|---|---|
-| `scripts/api/build_api_docs.ts` | Generator: reads `docs/api/openapi.json`, verifies the vendored bundle against its manifest, inlines the spec verbatim, embeds the source-verified contract guide, scans for secrets, and writes `public/api-docs/index.html` + the vendored bundle copy. Supports `--check` for CI drift detection. | New |
+| `scripts/api/build_api_docs.ts` | Generator: reads `docs/api/openapi.json`, verifies the vendored bundle against its manifest, inlines the spec as the Scalar mount source (with the contract guide in `info.description` and stable `operationId`s injected into the inlined copy only), scans for secrets without printing matched bytes, and writes `public/api-docs/index.html` + the vendored bundle copy. Supports `--check` for CI drift detection. | New (remediation: corrected mount contract) |
 | `vendor/scalar/manifest.json` | Pinned version, license, source URL, sha384 (hex + base64) of the vendored bundle. | New |
 | `vendor/scalar/api-reference-1.25.111.js` | The vendored `@scalar/api-reference` standalone bundle (v1.25.111, MIT, ~2.7 MB). | New |
-| `public/api-docs/index.html` | Generated static reference page (spec inlined, contract guide embedded). | New (generated, committed) |
+| `public/api-docs/index.html` | Generated static reference page (spec inlined as the Scalar `<script id="api-reference">` mount source, contract guide in `info.description`). | New (generated, committed) |
 | `public/api-docs/api-reference-1.25.111.js` | Copy of the vendored bundle, served from the same origin as the page. | New (generated, committed) |
-| `src/__tests__/lib/api/openapi/build-api-docs.test.ts` | Tests: drift, inlined-spec identity, vendor SRI, secret absence, contract-section presence, determinism, secret-scan effectiveness. | New |
-| `docs/api/API_4_2_DOCUMENTATION_SITE.md` | This guide. | New |
+| `src/__tests__/lib/api/openapi/build-api-docs.test.ts` | Tests: drift, inlined-spec identity + injected operationIds, vendor SRI, secret absence, contract-section presence (incl. corrected auth/cron claims), determinism, secret-scan effectiveness + no-bytes-leak. | New (remediation: updated for verified mount) |
+| `playwright.config.ts` | Playwright config for the docs browser regression test (spawns the static server). | New (remediation) |
+| `e2e/api-docs-render.spec.ts` | Browser regression test: asserts Scalar mounts and renders the reference in real Chromium (guard against the rejected-batch failure class). | New (remediation) |
+| `e2e/_static_server.mjs` | Dependency-free static server hosting `public/api-docs/` for the render test. | New (remediation) |
+| `docs/api/API_4_2_DOCUMENTATION_SITE.md` | This guide. | New (remediation: corrected C1/C2/C8 claims) |
 | `package.json` | Added `api:spec`, `api:docs`, `api:docs:check` scripts. | Changed |
 
 No route handlers, business logic, authorization, database, migrations, RLS,
@@ -132,11 +140,19 @@ are invented. Citations are summarized below (file:line in the NetLodge repo).
 - Supabase SSR cookie sessions; identity derived server-side via
   `supabase.auth.getUser()`. — `src/lib/supabase/server.ts:11-35`,
   `src/lib/auth/authorization.ts:47-62`.
-- Session-refresh proxy returns a stable `401 { error: { code:
-  "unauthenticated" } }` and fails open if Supabase is unreachable. —
-  `src/proxy.ts:80-150` (`proxyApiV1`), `:120-123`.
-- Public/webhook/cron/internal paths are excluded from the session proxy. —
-  `src/proxy.ts:295-313`.
+- **Enforcement is handler-level.** Every `/api/v1/*` route is wrapped by
+  `apiHandler`, which calls `requireAuth()` (resolving session → profile) and,
+  for permission-gated routes, `requirePermission(code)` before the handler
+  body. A missing/invalid session returns `401 { error: { code:
+  "unauthenticated", message: "Authentication required", correlationId } }`.
+  — `src/lib/api/handler.ts:99-130`, `src/lib/auth/authorization.ts:47-62`,
+  `src/lib/api/response.ts:86-105`.
+- `src/proxy.ts` is present in the repository but is **NOT registered as
+  Next.js middleware** (no `middleware.ts`; the build middleware manifest is
+  empty), so it does not run in production. Do not rely on it as an auth
+  boundary. If `supabase.auth.getUser()` cannot reach Supabase, the handler
+  surfaces it as an authentication failure — there is no fail-open path. —
+  verified: `find . -name middleware.ts` (none); `.next/server/middleware-manifest.json` is `{ middleware:{}, sortedMiddleware:[], functions:{} }`.
 - OpenAPI `SessionCookie` scheme. — `src/lib/api/openapi/security.ts:58-68`.
 
 ### Authorization & permissions
@@ -144,6 +160,13 @@ are invented. Citations are summarized below (file:line in the NetLodge repo).
   `apiHandler` wrapper. Permission codes are dotted lowercase strings (e.g.
   `student.bookings.create`). — `src/lib/api/handler.ts:124-130`,
   `src/lib/auth/authorization.ts:99-112`.
+- **Permission-denial code is route-dependent.** The default `apiHandler` 403
+  from `requirePermission` maps to `code: "unauthorized"`. Some routes remap
+  the RPC message to `code: "missing_permission"` (e.g. bookings, refunds,
+  roles). Treat `unauthorized` (403) as the generic denial code and
+  `missing_permission` (403) as a route-specific variant. —
+  `src/lib/api/response.ts:88-99`, `src/lib/api/errors.ts:14,19`,
+  `src/app/api/v1/student/bookings/route.ts:217`.
 - Account-state checks precede the permission check. —
   `src/lib/auth/authorization.ts:81-91`.
 
@@ -196,10 +219,18 @@ are invented. Citations are summarized below (file:line in the NetLodge repo).
 
 ### Cron & internal route restrictions
 - Cron routes (`/api/cron/*`) protected by a shared `CRON_SECRET`, sent via
-  `x-vercel-cron-auth` or `Authorization: Bearer <secret>`. Missing secret →
-  503; invalid token → 401. —
-  `src/app/api/cron/notification-worker/route.ts:42-61`,
-  `src/app/api/cron/reconciliation/route.ts:37-44`.
+  `x-vercel-cron-auth` or `Authorization: Bearer <secret>`; an invalid token
+  → 401. **Missing-`CRON_SECRET` behavior is route-dependent:**
+  `/api/cron/notification-worker` → 503 (server misconfigured),
+  `/api/cron/reconciliation` → 401 (it does not distinguish missing from
+  invalid). — `src/app/api/cron/notification-worker/route.ts:42-62`,
+  `src/app/api/cron/reconciliation/route.ts:37-47`.
+- `/api/cron/reconciliation` is registered as an OpenAPI path (with the
+  `CronBearer` scheme) so its contract is discoverable, but it is NOT a
+  consumer API — it is callable only by the cron scheduler with
+  `CRON_SECRET`. Its presence in the reference is a contract-visibility
+  choice, not publication as a public endpoint. —
+  `docs/api/openapi.json` (paths + securitySchemes).
 - Internal worker (`/api/internal/notification-worker`) protected by a
   **separate** `WORKER_SECRET` via the `x-worker-secret` header. —
   `src/app/api/internal/notification-worker/route.ts:70-83`.

@@ -5,15 +5,19 @@
  * These tests do NOT start a server or hit a database. They assert:
  *   1. The committed `public/api-docs/index.html` is in sync with the
  *      canonical OpenAPI spec (`docs/api/openapi.json`) — drift guard.
- *   2. The generated HTML inlines the canonical spec byte-for-byte (the
- *      displayed reference is generated from the accepted spec, not a copy).
+ *   2. The generated HTML inlines the canonical spec as the Scalar mount
+ *      source (`<script id="api-reference" type="application/json">`), so the
+ *      displayed reference is generated from the accepted spec. The contract
+ *      guide is injected into `info.description` of the inlined copy only
+ *      (the canonical file is never modified by the build).
  *   3. The vendored Scalar bundle matches its pinned manifest (SRI guard
  *      against a swapped/tampered renderer).
  *   4. No credential-shaped strings appear in the generated output.
- *   5. The source-verified contract guide sections are present.
+ *   5. The source-verified contract guide sections are present, including the
+ *      corrected auth/authorization/cron claims.
  *   6. The generator is byte-deterministic across runs.
- *   7. The generator exits non-zero when the spec contains a secret (security
- *      scan is effective, not decorative).
+ *   7. The generator exits non-zero when the spec contains a secret, AND the
+ *      scan never prints the matched secret bytes (only category + length).
  *
  * These tests run `scripts/api/build_api_docs.ts` via `tsx` in a temporary
  * working copy of the spec so they never mutate the committed files.
@@ -63,23 +67,40 @@ describe("API-4-2 static documentation site", () => {
   it("the displayed reference is generated from the accepted canonical spec", () => {
     expect(existsSync(OUT_HTML), `expected committed output at ${OUT_HTML}`).toBe(true);
     const html = readFileSync(OUT_HTML, "utf8");
-    // The canonical spec is inlined VERBATIM (raw file text) inside a
-    // <script type="application/json" id="nl-openapi-spec"> block. The
-    // generator never re-serializes, so the inlined bytes == the file bytes.
-    const specText = readFileSync(SPEC, "utf8");
-    expect(html).toContain(specText.trim());
-    // And the spec's openapi version + title are present in the rendered reference.
+    // The canonical spec is the mount source: it is inlined inside the Scalar
+    // auto-discovery element <script id="api-reference" type="application/json">.
+    // The build injects the contract guide into info.description and stable
+    // operationIds into the inlined copy ONLY (the canonical file is unchanged),
+    // so we assert the spec's structural identity rather than raw file bytes.
+    expect(html).toContain('<script id="api-reference" type="application/json" data-configuration=');
     expect(html).toContain('"openapi": "3.1.0"');
     expect(html).toContain('"title": "NetLodge API"');
+    // Every canonical path is present in the inlined spec.
+    const spec = JSON.parse(readFileSync(SPEC, "utf8"));
+    for (const path of Object.keys(spec.paths)) {
+      expect(html, `missing canonical path in inlined spec: ${path}`).toContain(path);
+    }
+    // The contract guide is injected into info.description of the inlined copy.
+    expect(html).toContain("NetLodge API — Contract Guide");
   });
 
-  it("the inlined spec is byte-identical to the canonical spec file", () => {
+  it("the inlined spec carries stable operationIds for the renderer", () => {
     const html = readFileSync(OUT_HTML, "utf8");
-    const specText = readFileSync(SPEC, "utf8");
-    // The inlined block is the verbatim file content (trim both sides of the
-    // surrounding script-tag whitespace).
-    expect(html).toContain(specText.trim());
-    expect(sha256Str(specText.trim())).toBe(sha256Str(specText.trim()));
+    // Scalar v1.25.111 builds operation anchors from operationId and crashes
+    // (joinPath on undefined) when it is absent. The build injects stable
+    // method+path-derived ids into the inlined copy only.
+    const spec = JSON.parse(readFileSync(SPEC, "utf8"));
+    for (const [path, methods] of Object.entries(spec.paths)) {
+      for (const method of Object.keys(methods as Record<string, unknown>)) {
+        const expectedId = `${method.toLowerCase()}_${path.replace(/[{}]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "")}`;
+        expect(html, `missing injected operationId for ${method.toUpperCase()} ${path}`).toContain(
+          `"operationId": "${expectedId}"`,
+        );
+      }
+    }
+    // The canonical file itself is NOT modified by the build (no operationIds added there).
+    const canonical = readFileSync(SPEC, "utf8");
+    expect(canonical).not.toContain('"operationId":');
   });
 
   it("the vendored Scalar bundle matches its pinned manifest (SRI)", () => {
@@ -146,6 +167,26 @@ describe("API-4-2 static documentation site", () => {
     // Internal worker separate secret.
     expect(html).toContain("WORKER_SECRET");
     expect(html).toContain("x-worker-secret");
+
+    // --- API-4-2 remediation: corrected contract claims ---
+    // C1: authentication is handler-level (requireAuth/requirePermission), and
+    // src/proxy.ts must NOT be described as active middleware.
+    expect(html).toContain("Enforcement is handler-level");
+    expect(html).toContain("requireAuth");
+    expect(html).toContain("requirePermission");
+    expect(html).toContain("is NOT registered as Next.js middleware");
+    expect(html).not.toMatch(/fails open/i);
+    // C2: permission-denial code is route-dependent (unauthorized default;
+    // missing_permission is route-specific).
+    expect(html).toContain("Permission-denial code is route-dependent");
+    expect(html).toContain('"unauthorized"');
+    expect(html).toContain('"missing_permission"');
+    // C8: cron missing-secret behavior is documented as route-dependent.
+    expect(html).toContain("route-dependent");
+    expect(html).toContain("/api/cron/notification-worker");
+    expect(html).toContain("/api/cron/reconciliation");
+    // The OpenAPI inclusion of the cron path is reconciled (not "not public").
+    expect(html).toContain("contract-visibility choice");
   });
 
   it("the generator is byte-deterministic across runs", () => {
@@ -156,23 +197,55 @@ describe("API-4-2 static documentation site", () => {
     expect(after).toBe(before);
   });
 
-  it("the generator exits non-zero when the spec contains a secret", () => {
-    // Directly exercise the scan by running the build against the real spec
-    // with a secret temporarily injected, then restore. The build script
-    // hard-codes REPO_ROOT from its own __dirname, so this is the faithful
-    // in-process path.
+  it("the generator exits non-zero when the spec contains a secret, and never prints matched bytes", () => {
+    // API-4-2 remediation (FIX C): the secret scan must refuse to emit, AND its
+    // diagnostics must never echo the matched secret bytes — only the pattern
+    // category + match length + offset. A leaked key must not land in CI logs.
+    const SECRET = "sk_test_abcdef1234567890ghijklMNOpqr";
     const backup = readFileSync(SPEC);
     try {
       const specObj = JSON.parse(backup.toString("utf8"));
-      specObj.info.description = (specObj.info.description ?? "") + " key: sk_test_abcdef1234567890ghijkl";
+      specObj.info.description = (specObj.info.description ?? "") + ` key: ${SECRET}`;
       writeFileSync(SPEC, JSON.stringify(specObj, null, 2));
       const r = runBuild([], { cwd: REPO_ROOT });
+      // 1. The build MUST fail (scan is effective).
       expect(r.status, `expected non-zero exit on secret; stdout:\n${r.stdout}`).not.toBe(0);
       expect(r.stdout).toContain("security scan failed");
-      expect(r.stdout).toContain("sk_test");
+      // 2. The scan reports the category + length, NOT the secret bytes.
+      expect(r.stdout).toContain("sk_live_/sk_test_");
+      expect(r.stdout).toContain("chars");
+      // 3. The matched secret bytes MUST NOT appear anywhere in stdout/stderr.
+      //    (Check the full secret and a long unique prefix of it.)
+      expect(r.stdout, "matched secret bytes leaked into build output").not.toContain(SECRET);
+      expect(r.stdout, "secret prefix leaked into build output").not.toContain(SECRET.slice(0, 24));
     } finally {
       writeFileSync(SPEC, backup);
       // Regenerate the committed output from the restored spec.
+      runBuild([], { cwd: REPO_ROOT });
+    }
+  });
+
+  it("the generator never prints matched bytes for a guide-injected secret either", () => {
+    // The scan also covers the contract guide (buildIntroduction). Inject a
+    // secret into a temp copy of the build script's guide and confirm the same
+    // no-bytes-in-output guarantee holds for the guide source.
+    const backup = readFileSync(BUILD_SCRIPT, "utf8");
+    const SECRET = "sk_live_ZYXwvutsrqponmlkjihgfedcba123";
+    try {
+      // Inject into a string literal in buildIntroduction() so the guide scan fires.
+      const patched = backup.replace(
+        '"# NetLodge API — Contract Guide"',
+        `"# NetLodge API — Contract Guide\\n\\nleak: ${SECRET}"`,
+      );
+      writeFileSync(BUILD_SCRIPT, patched);
+      const r = runBuild([], { cwd: REPO_ROOT });
+      expect(r.status, `expected non-zero exit on guide secret`).not.toBe(0);
+      expect(r.stdout).toContain("security scan failed");
+      expect(r.stdout).toContain("contract guide");
+      expect(r.stdout, "guide secret bytes leaked").not.toContain(SECRET);
+      expect(r.stdout, "guide secret prefix leaked").not.toContain(SECRET.slice(0, 24));
+    } finally {
+      writeFileSync(BUILD_SCRIPT, backup);
       runBuild([], { cwd: REPO_ROOT });
     }
   });
