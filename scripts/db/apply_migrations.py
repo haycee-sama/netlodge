@@ -60,6 +60,56 @@ def main():
 
     cur = conn.cursor()
     applied = 0; skipped = 0
+
+    # On a truly fresh database, the migration ledger
+    # (supabase_migrations.schema_migrations) does not exist yet — it is
+    # created by 0000_reset_baseline.sql. The check below would fail with
+    # "relation does not exist" before we ever get to apply 0000.
+    # Fix: check if the ledger exists; if not, apply 0000 first.
+    cur.execute("""
+        SELECT EXISTS (
+            SELECT 1 FROM information_schema.tables
+            WHERE table_schema = 'supabase_migrations'
+            AND table_name = 'schema_migrations'
+        )
+    """)
+    ledger_exists = cur.fetchone()[0]
+
+    if not ledger_exists:
+        # Apply 0000_reset_baseline.sql first — it creates the ledger
+        baseline_path = None
+        for f in files:
+            if os.path.basename(f).startswith("0000_reset_baseline"):
+                baseline_path = f
+                break
+        if baseline_path:
+            version = os.path.splitext(os.path.basename(baseline_path))[0]
+            sql = open(baseline_path).read()
+            conn.autocommit = False
+            try:
+                cur.execute(sql)
+                # The baseline itself inserts its version into the ledger
+                # (ON CONFLICT DO UPDATE). Verify it's there:
+                cur.execute(
+                    "select 1 from supabase_migrations.schema_migrations where version=%s",
+                    (version,))
+                if not cur.fetchone():
+                    cur.execute(
+                        "insert into supabase_migrations.schema_migrations "
+                        "(version, name, statements, tags) values (%s, %s, %s, %s)",
+                        (version, version, sql[:5000], []))
+                conn.commit()
+                print(f"  APPLIED {version} (baseline — created ledger)")
+                applied += 1
+            except Exception as e:
+                conn.rollback()
+                print(f"  FAILED {version}: {e}")
+                raise
+            finally:
+                conn.autocommit = True
+            # Remove baseline from the file list so it isn't processed again
+            files = [f for f in files if f != baseline_path]
+
     for path in files:
         version = os.path.splitext(os.path.basename(path))[0]
         # check if already recorded
@@ -69,6 +119,31 @@ def main():
             skipped += 1
             continue
         sql = open(path).read()
+        # Some migrations are intentionally comment-only (their DDL was
+        # relocated to bootstrap/reference_data.sql in Phase 10). psycopg2
+        # raises "can't execute an empty query" for these. Strip comments
+        # and whitespace; if nothing remains, record as applied and skip.
+        import re
+        stripped = re.sub(r'--.*$', '', sql, flags=re.MULTILINE)
+        stripped = stripped.strip().replace(';', '').strip()
+        if not stripped:
+            # Comment-only migration — record as applied without executing
+            conn.autocommit = False
+            try:
+                cur.execute(
+                    "insert into supabase_migrations.schema_migrations (version, name, statements, tags) "
+                    "values (%s, %s, %s, %s)",
+                    (version, version, sql[:5000], []))
+                conn.commit()
+                print(f"  APPLIED {version} (comment-only — no DDL to execute)")
+                applied += 1
+            except Exception as e:
+                conn.rollback()
+                print(f"  FAILED {version}: {e}")
+                raise
+            finally:
+                conn.autocommit = True
+            continue
         # apply in a transaction
         conn.autocommit = False
         try:

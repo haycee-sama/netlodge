@@ -102,10 +102,21 @@ def main():
                 "WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY 1")
     tables = [r[0] for r in cur.fetchall()]
     # functions/procedures (with arg-type signatures to handle overloads)
+    # EXCLUDE functions owned by extensions (e.g. btree_gist provides
+    # cash_dist in public schema — dropping it fails with
+    # DependentObjectsStillExist because the extension depends on it).
     cur.execute("""
         SELECT p.proname, pg_get_function_identity_arguments(p.oid)
-        FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='public' ORDER BY p.proname;
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='public'
+          AND NOT EXISTS (
+            SELECT 1 FROM pg_depend d
+            WHERE d.objid = p.oid
+              AND d.deptype = 'e'
+              AND d.classid = 'pg_proc'::regclass
+          )
+        ORDER BY p.proname;
     """)
     funcs = [(r[0], r[1]) for r in cur.fetchall()]
     # enums

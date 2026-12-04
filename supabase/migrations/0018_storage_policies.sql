@@ -38,6 +38,22 @@ drop policy if exists "Upload verification evidence" on storage.objects;
 drop policy if exists "Read ticket attachments" on storage.objects;
 drop policy if exists "Read verification evidence" on storage.objects;
 
+-- Also drop the NEW policy names (idempotency: safe on databases where this
+-- migration was already applied, e.g. TEST DB after a reset that preserves
+-- the storage schema). On a truly fresh database these are no-ops.
+drop policy if exists "property_images_read_public" on storage.objects;
+drop policy if exists "property_images_insert_managers" on storage.objects;
+drop policy if exists "property_images_delete_service_role" on storage.objects;
+drop policy if exists "room_photos_read_public" on storage.objects;
+drop policy if exists "room_photos_insert_managers" on storage.objects;
+drop policy if exists "room_photos_delete_service_role" on storage.objects;
+drop policy if exists "ticket_attachments_read_owner" on storage.objects;
+drop policy if exists "ticket_attachments_insert_owner" on storage.objects;
+drop policy if exists "ticket_attachments_delete_service_role" on storage.objects;
+drop policy if exists "verification_evidence_read_applicant_or_officer" on storage.objects;
+drop policy if exists "verification_evidence_insert_applicant_or_officer" on storage.objects;
+drop policy if exists "verification_evidence_delete_service_role" on storage.objects;
+
 -- ---- property-images (public read; authenticated upload by property managers) ----
 create policy "property_images_read_public" on storage.objects
   for select to anon, authenticated
@@ -65,6 +81,7 @@ create policy "property_images_delete_service_role" on storage.objects
 create policy "room_photos_read_public" on storage.objects
   for select to anon, authenticated
   using (bucket_id = 'room-photos');
+drop policy if exists "room_photos_insert_managers" on storage.objects;
 create policy "room_photos_insert_managers" on storage.objects
   for insert to authenticated
   with check (
@@ -83,6 +100,7 @@ create policy "room_photos_delete_service_role" on storage.objects
 create policy "ticket_attachments_read_owner" on storage.objects
   for select to authenticated
   using (bucket_id = 'ticket-attachments' and owner = auth.uid());
+drop policy if exists "ticket_attachments_insert_owner" on storage.objects;
 create policy "ticket_attachments_insert_owner" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'ticket-attachments' and auth.uid() is not null and owner = auth.uid());
@@ -100,6 +118,7 @@ create policy "verification_evidence_read_applicant_or_officer" on storage.objec
       or public.has_permission(auth.uid(), 'verification.documents.read')
     )
   );
+drop policy if exists "verification_evidence_insert_applicant_or_officer" on storage.objects;
 create policy "verification_evidence_insert_applicant_or_officer" on storage.objects
   for insert to authenticated
   with check (
