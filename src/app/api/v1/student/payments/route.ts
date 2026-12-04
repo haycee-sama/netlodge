@@ -50,7 +50,7 @@ export function GET(request: Request) {
           id, reference, check_in_date, check_out_date,
           booking_cost_breakdowns ( rent_kobo, caution_fee_kobo, service_fee_kobo, total_kobo ),
           booking_items ( unit_id, unit_name_snapshot ),
-          properties ( id, name, slug, public_address_line, address, city )
+          properties ( id, name, slug, address )
         )
       `, { count: "exact" })
       .eq("student_id", profileId)
@@ -105,7 +105,7 @@ export function GET(request: Request) {
                     id: property.id,
                     name: property.name,
                     slug: property.slug,
-                    public_address_line: property.public_address_line ?? property.address ?? property.city ?? null,
+                    public_address_line: property.address ?? null,
                   }
                 : undefined,
             }
