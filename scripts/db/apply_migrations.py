@@ -21,9 +21,27 @@ def main():
     print(f"Connected to TEST: {ident['project_ref']}")
 
     files = sorted(glob.glob(os.path.join(MIG_DIR, "*.sql")))
-    # skip the baseline (already applied in Phase 2)
-    files = [f for f in files if os.path.basename(f) != "0000_reset_baseline.sql"]
-    print(f"Found {len(files)} migration(s) to apply.")
+    # The baseline (0000_reset_baseline.sql) creates the migration ledger
+    # (supabase_migrations.schema_migrations) and records itself. It is
+    # idempotent (CREATE SCHEMA/TABLE IF NOT EXISTS + ON CONFLICT DO UPDATE),
+    # so it is safe to apply on every environment — including fresh databases,
+    # where it is REQUIRED (without it the ledger does not exist and the
+    # `select 1 from supabase_migrations.schema_migrations ...` check below
+    # fails on the first migration). The previous skip was a Phase-2
+    # optimisation that breaks fresh-install replay; it is removed here.
+    # Exclude manual rollback files. By convention (see
+    # docs/phase-reports/phase11_historical_migration_policy.md §2.2 and the
+    # headers of every *_rollback.sql), rollback files are disaster-recovery
+    # artifacts intended to be applied BY HAND only if a forward migration was
+    # applied in error. They sort immediately after their forward counterpart
+    # (e.g. 0087_revoke_destructive_privs.sql then 0087_rollback.sql), so
+    # applying them in a normal replay would immediately undo the forward
+    # migration — breaking the policy's own §2.1 principle that "a fresh
+    # install must apply every migration in order without failure" and, for
+    # 0087, re-granting ALL privileges to anon on sensitive tables.
+    files = [f for f in files if not os.path.basename(f).endswith("_rollback.sql")]
+    print(f"Found {len(files)} migration(s) to apply "
+          f"(rollback files excluded: disaster-recovery only).")
 
     cur = conn.cursor()
     applied = 0; skipped = 0
