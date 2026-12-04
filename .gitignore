@@ -116,3 +116,7 @@ supabase/.temp/
 .phase13-execution-state.md
 .phase13-logs/
 __pycache__/
+
+# Local environment (never committed)
+.env.local
+.env.*.local
