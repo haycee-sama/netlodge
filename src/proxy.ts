@@ -30,7 +30,7 @@ function buildCsp(nonce: string, isProd: boolean): string {
     "img-src 'self' data: https: blob:",
     "font-src 'self' data:",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://api.paystack.co https://liberal-thrush-242079.upstash.io",
-    "frame-ancestors 'none'",
+    isProd ? "frame-ancestors 'none'" : "frame-ancestors *",
     "base-uri 'none'",
     "object-src 'none'",
     "form-action 'self'",
