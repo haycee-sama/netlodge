@@ -7,7 +7,7 @@ import { createTypedClient } from "@/lib/supabase/typed-server";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("referrer.finance.read_own");
     const rl = await enforceRateLimit(`${profileId}:referrer:finance:overview`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
@@ -18,7 +18,7 @@ export function GET() {
     // who sees {gross_allocated_kobo:0, available_kobo:0} on a failed lookup
     // could act on a false "no earnings" signal. Fail with a stable code.
     if (error) {
-      console.error("[referrer/finance/overview] get_user_balance failed", { code: error.code, message: error.message, profileId });
+      logger.error("[referrer/finance/overview] get_user_balance failed", { err: error, profileId });
       return fail("internal_error", "Balance unavailable");
     }
     const row = Array.isArray(data) ? data[0] : data;

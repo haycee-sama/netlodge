@@ -22,7 +22,7 @@ import { createTypedClient } from "@/lib/supabase/typed-server";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requireAccountActive();
     const rl = await enforceRateLimit(`${profileId}:student:refunds:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
@@ -40,7 +40,7 @@ export function GET() {
       .limit(50);
 
     if (error) {
-      console.error("[student/refunds] list query failed", { code: error.code, message: error.message });
+      logger.error("[student/refunds] list query failed", { err: error });
       return fail("internal_error", "Lookup failed");
     }
 

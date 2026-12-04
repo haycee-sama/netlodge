@@ -11,7 +11,7 @@ import { z } from "zod";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("referrer.finance.read_own");
     const rl = await enforceRateLimit(`${profileId}:referrer:payouts:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
@@ -21,7 +21,7 @@ export function GET() {
     // M-S4: previously `error` was discarded and `ok(data ?? [])` returned an
     // empty array on failure. A failed payouts read must surface as an error.
     if (error) {
-      console.error("[referrer/finance/payouts] list query failed", { code: error.code, message: error.message, profileId });
+      logger.error("[referrer/finance/payouts] list query failed", { err: error, profileId });
       return fail("internal_error", "Lookup failed");
     }
     return ok(data ?? []);

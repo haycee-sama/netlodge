@@ -7,7 +7,7 @@ import { createTypedClient } from "@/lib/supabase/typed-server";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("referrer.finance.read_own");
     const rl = await enforceRateLimit(`${profileId}:referrer:finance:ledger`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
@@ -17,7 +17,7 @@ export function GET() {
     // empty array on failure. A failed ledger read must surface as an error,
     // not a silent empty list.
     if (error) {
-      console.error("[referrer/finance/ledger] query failed", { code: error.code, message: error.message, profileId });
+      logger.error("[referrer/finance/ledger] query failed", { err: error, profileId });
       return fail("internal_error", "Lookup failed");
     }
     return ok(data ?? []);

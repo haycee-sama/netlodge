@@ -13,7 +13,7 @@ import {
   type ApiSuccessBody,
   type ApiErrorBody,
 } from "./errors";
-import { createRequestLogger, type LogBindings } from "./logger";
+import { createRequestLogger, type LogBindings, type Logger } from "./logger";
 
 export type { ApiErrorCode, ApiSuccessBody, ApiErrorBody } from "./errors";
 
@@ -73,9 +73,15 @@ export function fail(
  * `bindings` lets the caller pass a pre-existing correlationId (e.g. from
  * `apiHandler`'s per-request id) so the log + response share one id. When
  * omitted, a fresh id is generated and used for both.
+ *
+ * The callback receives the per-request `logger` (bound to the correlationId
+ * + Pino's ~150 redact paths + `serializeErr`). Routes should use this logger
+ * instead of `console.*` so DB errors / personal / financial data are
+ * redacted consistently. Existing callbacks that ignore the argument
+ * (`async () => {...}`) remain valid — the logger is opt-in per route.
  */
 export function withErrorHandling(
-  fn: () => Promise<NextResponse>,
+  fn: (logger: Logger) => Promise<NextResponse>,
   bindings?: LogBindings,
 ): Promise<NextResponse> {
   // One correlation id shared between the log entry and the client response,
@@ -83,7 +89,7 @@ export function withErrorHandling(
   const cid = bindings?.correlationId ?? correlationId();
   const logger = createRequestLogger({ ...bindings, correlationId: cid });
 
-  return fn().catch((err) => {
+  return fn(logger).catch((err) => {
     // AuthError from src/lib/auth/authorization.ts carries a numeric .status.
     if (err && typeof err === "object" && "status" in err && typeof err.status === "number") {
       const status = err.status as number;

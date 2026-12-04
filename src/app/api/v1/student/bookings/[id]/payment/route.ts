@@ -40,7 +40,7 @@ export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid booking id");
@@ -113,7 +113,7 @@ export async function POST(
       .eq("id", attemptId)
       .maybeSingle();
     if (readErr) {
-      console.error("[student/bookings/[id]/payment] existing-attempt read failed", { code: readErr.code, message: readErr.message, attemptId, profileId });
+      logger.error("[student/bookings/[id]/payment] existing-attempt read failed", { err: readErr, attemptId, profileId });
       return fail("internal_error", "Lookup failed");
     }
     if (existingAttempt?.paystack_authorization_url) {
@@ -167,7 +167,7 @@ export async function POST(
         p_failure_reason: initResult.error || "Paystack initialization failed",
       });
       if (rfErr) {
-        console.error("[student/bookings/[id]/payment] record_payment_failure RPC failed", { code: rfErr.code, message: rfErr.message, attemptId, profileId });
+        logger.error("[student/bookings/[id]/payment] record_payment_failure RPC failed", { err: rfErr, attemptId, profileId });
       }
       return fail("internal_error", initResult.error || "Paystack initialization failed");
     }
@@ -189,7 +189,7 @@ export async function POST(
       })
       .eq("id", attemptId);
     if (stampErr) {
-      console.error("[student/bookings/[id]/payment] attempt stamp failed", { code: stampErr.code, message: stampErr.message, attemptId, profileId });
+      logger.error("[student/bookings/[id]/payment] attempt stamp failed", { err: stampErr, attemptId, profileId });
       return fail("internal_error", "Payment initialized but the attempt could not be updated; please retry payment");
     }
 
@@ -206,7 +206,7 @@ export async function POST(
       new_value: { reference, amount_kobo: amountKobo, booking_id: parsed.data },
     });
     if (auditErr) {
-      console.error("[student/bookings/[id]/payment] audit insert failed", { code: auditErr.code, message: auditErr.message, attemptId, profileId });
+      logger.error("[student/bookings/[id]/payment] audit insert failed", { err: auditErr, attemptId, profileId });
       return fail("internal_error", "Payment initialized and attempt updated but the audit event could not be recorded; the initialization has not been reported as audited");
     }
 

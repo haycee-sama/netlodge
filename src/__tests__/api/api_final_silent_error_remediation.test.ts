@@ -103,6 +103,7 @@ beforeEach(() => {
 });
 
 import { requirePermission, requireAccountActive } from "@/lib/auth/authorization";
+import { setLogDestination } from "@/lib/api/logger";
 const requirePermissionHolder = requirePermission;
 const requireAccountActiveHolder = requireAccountActive;
 
@@ -132,8 +133,43 @@ async function assertNoDbLeak(r: Response): Promise<JsonBody> {
  * Run the per-path error + no-leak + log assertions for a single-table GET
  * route. `table` is the table whose error triggers the swallow; `url` is the
  * request URL; `logTag` is the console.error substring expected.
+ *
+ * `useLogger` (default false): when true, the route logs via the Pino
+ * `logger.error` (the migrated pattern) instead of `console.error`; the
+ * assertion captures the Pino output via `setLogDestination` and checks the
+ * logTag + that the error was serialized (no raw message leak).
  */
-async function runSingleTableErrorCase(opts: { importPath: string; table: string; url: string; logTag: string }) {
+async function runSingleTableErrorCase(opts: { importPath: string; table: string; url: string; logTag: string; useLogger?: boolean }) {
+  if (opts.useLogger) {
+    // Migrated route: capture Pino output via the test hook.
+    const entries: Record<string, unknown>[] = [];
+    setLogDestination({
+      write(chunk: string) {
+        const line = String(chunk).trim();
+        if (line) { try { entries.push(JSON.parse(line)); } catch { /* ignore */ } }
+      },
+    });
+    try {
+      const mod = await import(opts.importPath);
+      wireFrom({ [opts.table]: { data: null, error: DB_ERR } });
+      const r = await mod.GET(new Request(opts.url) as unknown as Request);
+      expect(r.status).toBe(500);
+      const body = await assertNoDbLeak(r);
+      expect(body.error?.code).toBe("internal_error");
+      expect(body.data).toBeUndefined();
+      // The migrated route logs via logger.error(tag, { err, ... }).
+      // Assert: at least one entry contains the route tag, and the err was
+      // serialized via serializeErr (emits `code`, NOT raw `message`).
+      const tagged = entries.find((e) => String(e.msg ?? "").includes(opts.logTag));
+      expect(tagged, `expected a log entry tagged "${opts.logTag}"`).toBeDefined();
+      const out = JSON.stringify(entries);
+      expect(out).toContain(DB_ERR.code); // opaque SQLSTATE IS emitted
+      expect(out).not.toContain(DB_ERR.message); // raw message NOT leaked
+    } finally {
+      setLogDestination(null);
+    }
+    return;
+  }
   const spy = vi.spyOn(console, "error").mockImplementation(() => {});
   const mod = await import(opts.importPath);
   wireFrom({ [opts.table]: { data: null, error: DB_ERR } });
@@ -180,7 +216,7 @@ async function runAuthDenialCase(opts: { importPath: string; url: string; perm?:
 describe("1. student/refunds — DB error → 500 (was ok([]))", () => {
   const url = "http://localhost/api/v1/student/refunds";
   const imp = "@/app/api/v1/student/refunds/route";
-  it("DB error → 500 internal_error, no leak, logged", () => runSingleTableErrorCase({ importPath: imp, table: "support_tickets", url, logTag: "student/refunds" }));
+  it("DB error → 500 internal_error, no leak, logged", () => runSingleTableErrorCase({ importPath: imp, table: "support_tickets", url, logTag: "student/refunds", useLogger: true }));
   it("legitimate empty → 200 []", () => runSingleTableEmptyCase({ importPath: imp, table: "support_tickets", url }));
   it("auth denial → 403 (accountActive)", () => runAuthDenialCase({ importPath: imp, url, accountActive: true }));
 });

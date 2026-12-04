@@ -149,3 +149,60 @@ describe("A3. no unbounded log payloads", () => {
     expect(JSON.stringify(entries[0]).length).toBeGreaterThan(100_000);
   });
 });
+
+/**
+ * P4 — redaction for the migrated financial routes.
+ * ===========================================================================
+ * The referrer/finance/*, student/refunds, and student/bookings/[id]/payment
+ * routes previously used `console.error("...", { code: error.code, message:
+ * error.message, profileId })`, leaking raw PostgREST error messages (which
+ * can contain connection strings, constraint names, or row data) to stdout.
+ * They now use `logger.error("...", { err: error, profileId, attemptId })`,
+ * which routes the error through `serializeErr` (strips .message/.details/
+ * .hint, emits only error_name/code/status/stack_summary).
+ *
+ * These tests prove the migration's redaction guarantee: a PostgrestError-
+ * shaped object passed via `err` must NOT leak its raw message/details/hint.
+ */
+describe("P4. migrated financial routes — err serialization redacts DB internals", () => {
+  it("does not leak err.message / err.details / err.hint from a PostgrestError-shaped object", () => {
+    const { logger, entries } = createCapturedLogger("error");
+    // Synthetic PostgrestError shape (supabase-js). Values are clearly fake.
+    const postgrestErr = {
+      code: "23505",
+      message: "duplicate key value violates unique constraint bookings_reference_key (SYNTHETIC_ROW_DATA)",
+      details: 'Key (reference)=(NL-BKG-SYNTHETIC) already exists.',
+      hint: "Wait — the DSN is postgresql://svc:svcpass@10.0.0.5/netlodge",
+    };
+    logger.error("[referrer/finance/overview] get_user_balance failed", {
+      err: postgrestErr,
+      profileId: "00000000-0000-4000-8000-000000000001",
+    });
+    const out = emitted(entries);
+    // serializeErr emits only error_name/code/status/stack_summary — NOT
+    // .message/.details/.hint. So none of these sensitive fragments appear.
+    expect(out).not.toContain("duplicate key value");
+    expect(out).not.toContain("SYNTHETIC_ROW_DATA");
+    expect(out).not.toContain("NL-BKG-SYNTHETIC");
+    expect(out).not.toContain("svcpass");
+    expect(out).not.toContain("10.0.0.5");
+    // The opaque SQLSTATE code IS emitted (it's safe — no data content).
+    expect(out).toContain("23505");
+  });
+
+  it("does not leak err.message when the error is a plain Error instance", () => {
+    const { logger, entries } = createCapturedLogger("error");
+    const err = new Error("connect failed: postgresql://u:p@host/db SYNTHETIC_SECRET");
+    logger.error("[student/bookings/[id]/payment] attempt stamp failed", {
+      err,
+      attemptId: "00000000-0000-4000-8000-000000000002",
+      profileId: "00000000-0000-4000-8000-000000000003",
+    });
+    const out = emitted(entries);
+    expect(out).not.toContain("SYNTHETIC_SECRET");
+    expect(out).not.toContain("postgres://");
+    expect(out).not.toContain("connect failed");
+    // error_name (class name) IS emitted — safe.
+    expect(out).toContain("Error");
+  });
+});
