@@ -40,8 +40,23 @@ def main():
     # install must apply every migration in order without failure" and, for
     # 0087, re-granting ALL privileges to anon on sensitive tables.
     files = [f for f in files if not os.path.basename(f).endswith("_rollback.sql")]
+    # Exclude diagnostic / verification query scripts. These are read-only
+    # psql-formatted test suites, NOT schema migrations:
+    #   - phase2_verification_queries.sql — uses psql meta-commands
+    #     (\set, \pset, \echo) which are NOT valid SQL for psycopg2 and would
+    #     crash the runner.
+    #   - phase3_security_tests.sql — pure SELECT CASE WHEN ... 'PASS/FAIL'
+    #     queries; would execute harmlessly but pollute the migration ledger
+    #     and are not schema changes.
+    # Both sort last (non-numeric prefix) and must never be counted as forward
+    # schema migrations. See docs/api/P2_MIGRATION_RUNNER_VERIFICATION.md.
+    DIAGNOSTIC_FILES = {
+        "phase2_verification_queries.sql",
+        "phase3_security_tests.sql",
+    }
+    files = [f for f in files if os.path.basename(f) not in DIAGNOSTIC_FILES]
     print(f"Found {len(files)} migration(s) to apply "
-          f"(rollback files excluded: disaster-recovery only).")
+          f"(rollback + diagnostic files excluded).")
 
     cur = conn.cursor()
     applied = 0; skipped = 0
