@@ -268,7 +268,7 @@ Of the **56** frontend `Action` values:
 | `admin:view_audit` | `admin.audit.read` | admin audit logs | `GET /api/v1/admin/audit-logs` | app | (same as `finance:view_audit`) | mapped | route `admin/audit-logs/route.ts:18` |
 | `admin:manage_integrations` | — | none found | **no `/integrations` route** | — | — | no-backend | `find src/app/api/v1/admin -path "*integration*"` returns nothing |
 | `admin:view_reports` | — | none found | **no `/reports` route** (only `overview`, `operations/overview`, `system-health`) | — | — | no-backend | route `admin/overview/route.ts:18`; `operations/overview/route.ts:31`; `system-health/route.ts:29` |
-| `admin:manage_universities` | — | none found | only public `GET /api/v1/public/universities`; **no admin mutation** | — | — | no-backend | no POST/PATCH/DELETE under `admin/` for universities |
+| `admin:manage_universities` | — | none found | only public `GET /api/public/universities`; **no admin mutation** | — | — | no-backend | no POST/PATCH/DELETE under `admin/` for universities |
 | `admin:manage_facilities` | — | none found | only per-property `landlord/properties/[propertyId]/facilities` (`requirePropertyManagement`); **no admin mutation** | — | — | no-backend | no admin-level facility-management route |
 | `admin:manage_commissions` | `finance.commissions.approve` (read-only list reuses this code) | admin commissions (read-only) | `GET /api/v1/admin/finance/commissions` | app | **no approve/manage mutation route**; only read exists | no-backend | route `admin/finance/commissions/route.ts:17` |
 | `admin:manage_notifications` | — | none found | only student/landlord notification routes; **no admin mutation** | — | — | no-backend | no admin notification-management route |
