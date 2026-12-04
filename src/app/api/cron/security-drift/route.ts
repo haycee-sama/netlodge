@@ -28,24 +28,44 @@
  *     credentials, or query text are exposed.
  *
  * Logging:
- *   Uses the shared pino logger (`createRequestLogger`) so cron output is
- *   structured JSON in production and participates in centralized log
- *   collection. (Wiring structured logging into every cron route is tracked
- *   as separate operational work — see API-3 status doc.)
+ *   Uses the shared pino job logger (`createJobLogger`) so cron output is
+ *   structured JSON in production, participates in centralized log
+ *   collection, and carries a per-invocation correlation id (P7-F2). The
+ *   correlation id is read from the incoming `x-correlation-id` header (or
+ *   freshly generated) and echoed on every response path (401, 500, 200).
+ *
+ * Authentication:
+ *   The cron secret is compared with `crypto.timingSafeEqual` (P7-F3) so the
+ *   comparison leaks no per-character timing information. A missing or
+ *   empty configured secret never authenticates a request.
  */
 import { serviceClient } from "@/lib/api/service-client";
-import { createRequestLogger } from "@/lib/api/logger";
+import { createJobLogger } from "@/lib/api/job-logger";
+import {
+  CORRELATION_ID_HEADER,
+  resolveCorrelationId,
+} from "@/lib/api/correlation";
 import { checkRlsDrift, describeRlsDrift } from "@/lib/api/rls-drift";
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
 function authenticate(request: Request): boolean {
-  // Length-then-equality comparison (NOT constant-time). The cron secret is
-  // delivered over TLS by the Vercel cron scheduler; a timing oracle over a
-  // bearer header on a TLS channel is not a practical attack vector here.
-  // Constant-time comparison for all cron routes is tracked as separate
-  // operational hardening work.
+  // P7-F3: constant-time comparison of the cron secret. The cron secret is
+  // delivered over TLS by the Vercel cron scheduler; a timing oracle is not
+  // a practical attack vector here, but using a vetted constant-time compare
+  // removes the theoretical risk and aligns with operational hardening.
+  //
+  // `timingSafeEqual` requires equal-length Buffer inputs (it throws on
+  // length mismatch), so we:
+  //   - reject when no secret is configured (never authenticate by default),
+  //   - reject when no token was supplied,
+  //   - reject when the supplied token length differs from the secret length
+  //     (this length check is itself a minor timing signal, but it leaks only
+  //     the secret LENGTH — not its content — and is unavoidable because
+  //     `timingSafeEqual` cannot compare unequal-length buffers),
+  //   - otherwise compare the two equal-length buffers in constant time.
   const expected = process.env.CRON_SECRET;
   if (!expected) return false;
   const header =
@@ -54,15 +74,33 @@ function authenticate(request: Request): boolean {
     "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : header;
   if (!token || token.length !== expected.length) return false;
-  return token === expected;
+  try {
+    return timingSafeEqual(Buffer.from(token), Buffer.from(expected));
+  } catch {
+    return false;
+  }
 }
 
 export async function GET(request: Request) {
+  // P7-F2: resolve the correlation id ONCE per invocation, using the same
+  // convention as the other cron routes (`createJobLogger(job, header)`).
+  // The id is read from the incoming `x-correlation-id` header (preserving a
+  // valid client-suggested id) or freshly generated. It is bound to the
+  // structured logger AND echoed on every response path (including 401 and
+  // 500) so an operator can always correlate a cron run to its log lines.
+  const correlationId = resolveCorrelationId(
+    request.headers.get(CORRELATION_ID_HEADER),
+  );
+  const responseHeaders = { [CORRELATION_ID_HEADER]: correlationId };
+
   if (!authenticate(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Unauthorized", correlationId },
+      { status: 401, headers: responseHeaders },
+    );
   }
 
-  const logger = createRequestLogger({ route: "cron/security-drift" });
+  const logger = createJobLogger("cron/security-drift", correlationId);
   const svc: any = serviceClient();
   const driftIssues: string[] = [];
   let checkRlsRan = false;
@@ -167,8 +205,9 @@ export async function GET(request: Request) {
         stuck_notifications: stuckNotifications,
         unallocated_bookings: unallocatedBookings,
         rls_check_ran: false,
+        correlationId,
       },
-      { status: 500 },
+      { status: 500, headers: responseHeaders },
     );
   }
 
@@ -178,13 +217,17 @@ export async function GET(request: Request) {
     unallocated_bookings: unallocatedBookings,
   });
 
-  return NextResponse.json({
-    status: "completed",
-    drift_issues: driftIssues,
-    drift_count: driftIssues.length,
-    payouts_enabled: process.env.PAYOUTS_ENABLED === "true",
-    stuck_notifications: stuckNotifications,
-    unallocated_bookings: unallocatedBookings,
-    rls_check_ran: true,
-  });
+  return NextResponse.json(
+    {
+      status: "completed",
+      drift_issues: driftIssues,
+      drift_count: driftIssues.length,
+      payouts_enabled: process.env.PAYOUTS_ENABLED === "true",
+      stuck_notifications: stuckNotifications,
+      unallocated_bookings: unallocatedBookings,
+      rls_check_ran: true,
+      correlationId,
+    },
+    { headers: responseHeaders },
+  );
 }

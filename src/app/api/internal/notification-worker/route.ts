@@ -53,7 +53,7 @@
  * column captures the failure reason for ops review.
  */
 import { serviceClient } from "@/lib/api/service-client";
-import { createJobLogger } from "@/lib/api/job-logger";
+import { createJobLogger, type JobLogger } from "@/lib/api/job-logger";
 import { CORRELATION_ID_HEADER } from "@/lib/api/correlation";
 import { NextResponse } from "next/server";
 
@@ -125,7 +125,7 @@ export async function POST(request: Request) {
 
     // Step 3: Process each event.
     for (const event of events) {
-      const result = await processEvent(svc, event);
+      const result = await processEvent(svc, event, logger);
       if (result === "delivered") delivered++;
       else if (result === "failed") failed++;
       else if (result === "suppressed") suppressed++;
@@ -200,7 +200,7 @@ interface ClaimedEvent {
 
 type ProcessResult = "delivered" | "failed" | "suppressed";
 
-async function processEvent(svc: ReturnType<typeof serviceClient>, event: ClaimedEvent): Promise<ProcessResult> {
+async function processEvent(svc: ReturnType<typeof serviceClient>, event: ClaimedEvent, logger: JobLogger): Promise<ProcessResult> {
   try {
     // Resolve recipient profile — fetch email for potential email delivery.
     const { data: recipient, error: recipientErr } = await svc
@@ -294,7 +294,14 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
         });
       } catch (emailErr) {
         // Log but don't fail — in-app delivery already succeeded.
-        console.error(`[worker] Email delivery failed for event ${event.id}: ${sanitizeError(emailErr)}`);
+        // P7-F1: use the structured job logger so the line carries the
+        // batch correlation id and goes through Pino's redaction. Only the
+        // sanitized error message and the event id are logged — never the
+        // recipient email, subject, or message body.
+        logger.error("notification-worker.email_delivery_failed", {
+          eventId: event.id,
+          err: sanitizeError(emailErr),
+        });
       }
     }
 

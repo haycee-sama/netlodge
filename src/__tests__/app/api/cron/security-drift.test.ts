@@ -11,6 +11,14 @@
  *   5. safe error responses (no raw DB error, no schema internals, no
  *      credentials in the HTTP body)
  *
+ * P7-R1 regression coverage:
+ *   F2 — correlation id is bound to the logger and echoed on EVERY response
+ *        path (401, 500, 200), both as the `x-correlation-id` response header
+ *        and as a `correlationId` field in the JSON body.
+ *   F3 — the cron secret is compared with `crypto.timingSafeEqual`: valid
+ *        secret authenticates; wrong secret, missing secret, empty secret,
+ *        and a different-length supplied secret all return 401.
+ *
  * No real database. `pg` and the Supabase service client are mocked. The
  * logger is mocked to assert structured failure logging. CRON_SECRET is a
  * SYNTHETIC value (clearly fake).
@@ -22,12 +30,24 @@ vi.mock("server-only", () => ({}));
 // Synthetic, clearly-fake cron secret. Never a real credential.
 const SYNTHETIC_CRON_SECRET = "synthetic-cron-secret-for-unit-tests-only";
 
+// Synthetic correlation id used by the mocked resolver so header/body
+// assertions are deterministic. Clearly fake.
+const SYNTHETIC_CORRELATION_ID = "synthetic-cid-0000000000000000";
+
 // --- Mocks (hoisted) --------------------------------------------------------
 
-// Logger: capture calls so we can assert structured failure logging.
+// Correlation module: deterministic id + the real header constant value.
+vi.mock("@/lib/api/correlation", () => ({
+  CORRELATION_ID_HEADER: "x-correlation-id",
+  resolveCorrelationId: vi.fn(() => SYNTHETIC_CORRELATION_ID),
+}));
+
+// Job logger: capture calls so we can assert structured failure logging, and
+// expose `correlationId` exactly like the real createJobLogger wrapper does.
 const loggerCaptured: { level: string; msg: string; data: Record<string, unknown> }[] = [];
-vi.mock("@/lib/api/logger", () => ({
-  createRequestLogger: vi.fn(() => ({
+vi.mock("@/lib/api/job-logger", () => ({
+  createJobLogger: vi.fn((_job: string, _incoming?: unknown) => ({
+    correlationId: SYNTHETIC_CORRELATION_ID,
     info: (msg: string, data?: Record<string, unknown>) =>
       loggerCaptured.push({ level: "info", msg, data: data ?? {} }),
     error: (msg: string, data?: Record<string, unknown>) =>
@@ -170,7 +190,7 @@ describe("API-3 GAP-7 security-drift — 4. authentication failure", () => {
     const res = await GET(unauthedRequest());
     expect(res.status).toBe(401);
     const body = await res.json();
-    expect(body).toEqual({ error: "Unauthorized" });
+    expect(body.error).toBe("Unauthorized");
     // No checks ran.
     expect(loggerCaptured).toHaveLength(0);
   });
@@ -197,7 +217,6 @@ describe("API-3 GAP-7 security-drift — 1. correct RLS state (no drift)", () =>
     const res = await GET(authedRequest());
     expect(res.status).toBe(200);
     const body = await res.json();
-    console.log("DEBUG body=", JSON.stringify(body));
     expect(body.status).toBe("completed");
     expect(body.rls_check_ran).toBe(true);
     expect(body.drift_count).toBe(0);
@@ -396,5 +415,142 @@ describe("API-3 GAP-7 security-drift — 5. safe error responses (no leakage)", 
           l.data.code === "security_drift.stuck_notifications_failed",
       ),
     ).toBe(true);
+  });
+});
+
+// ===========================================================================
+// P7-R1 F2 — correlation-id propagation on every response path.
+// The id must appear as BOTH the `x-correlation-id` response header AND a
+// `correlationId` field in the JSON body, on the 401, 500 and 200 paths.
+// ===========================================================================
+describe("P7-R1 F2 — correlation id on every response path", () => {
+  it("echoes the correlation id as a header AND in the body on 401 (unauthorized)", async () => {
+    delete process.env.CRON_SECRET;
+    const res = await GET(unauthedRequest());
+    expect(res.status).toBe(401);
+    expect(res.headers.get("x-correlation-id")).toBe(SYNTHETIC_CORRELATION_ID);
+    const body = await res.json();
+    expect(body.correlationId).toBe(SYNTHETIC_CORRELATION_ID);
+  });
+
+  it("echoes the correlation id as a header AND in the body on 500 (check_failed)", async () => {
+    delete process.env.DATABASE_URL;
+    __setPoolForTesting(null); // no pool → no_database_url path
+    const res = await GET(authedRequest());
+    expect(res.status).toBe(500);
+    expect(res.headers.get("x-correlation-id")).toBe(SYNTHETIC_CORRELATION_ID);
+    const body = await res.json();
+    expect(body.correlationId).toBe(SYNTHETIC_CORRELATION_ID);
+    expect(body.status).toBe("check_failed");
+  });
+
+  it("echoes the correlation id as a header AND in the body on 200 (completed)", async () => {
+    const { CRITICAL_TABLES } = await import("@/lib/api/rls-drift");
+    mockPoolState.rows = CRITICAL_TABLES.map((t) => ({
+      table_name: t,
+      rls_enabled: true,
+    }));
+    const res = await GET(authedRequest());
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-correlation-id")).toBe(SYNTHETIC_CORRELATION_ID);
+    const body = await res.json();
+    expect(body.correlationId).toBe(SYNTHETIC_CORRELATION_ID);
+    expect(body.status).toBe("completed");
+  });
+
+  it("binds the same correlation id onto every structured log line", async () => {
+    const { CRITICAL_TABLES } = await import("@/lib/api/rls-drift");
+    mockPoolState.rows = CRITICAL_TABLES.map((t) => ({
+      table_name: t,
+      rls_enabled: true,
+    }));
+    await GET(authedRequest());
+    // The job-logger mock records every captured log line; the route emits at
+    // least one info line on completion. (The correlation id is bound inside
+    // createJobLogger, which we mock — so we assert the logger was invoked
+    // with the resolved id, proving the binding path is wired.)
+    const { createJobLogger } = await import("@/lib/api/job-logger");
+    expect(createJobLogger).toHaveBeenCalledWith(
+      "cron/security-drift",
+      SYNTHETIC_CORRELATION_ID,
+    );
+  });
+});
+
+// ===========================================================================
+// P7-R1 F3 — constant-time cron-secret comparison.
+// `authenticate` must accept the valid secret and reject: a wrong secret, a
+// missing configured secret, an empty configured secret, and a supplied
+// token whose length differs from the configured secret (timingSafeEqual
+// cannot compare unequal-length buffers, so the length guard is the gate).
+// The unauthorized contract (401) is preserved in every rejection case.
+// ===========================================================================
+describe("P7-R1 F3 — constant-time cron-secret comparison", () => {
+  it("authenticates when the supplied bearer token matches the configured secret", async () => {
+    const { CRITICAL_TABLES } = await import("@/lib/api/rls-drift");
+    mockPoolState.rows = CRITICAL_TABLES.map((t) => ({
+      table_name: t,
+      rls_enabled: true,
+    }));
+    const res = await GET(authedRequest());
+    expect(res.status).toBe(200); // authenticated → checks ran
+  });
+
+  it("rejects (401) a wrong secret of the same length", async () => {
+    process.env.CRON_SECRET = SYNTHETIC_CRON_SECRET;
+    const req = new Request("http://localhost/api/cron/security-drift", {
+      // Same length as SYNTHETIC_CRON_SECRET, different content.
+      headers: { "x-vercel-cron-auth": "Bearer synthetic-cron-secret-for-unit-tests-XXXX" },
+    });
+    const res = await GET(req);
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects (401) a wrong secret of a different length", async () => {
+    process.env.CRON_SECRET = SYNTHETIC_CRON_SECRET;
+    const req = new Request("http://localhost/api/cron/security-drift", {
+      headers: { "x-vercel-cron-auth": "Bearer short" },
+    });
+    const res = await GET(req);
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects (401) when no secret is configured (CRON_SECRET unset)", async () => {
+    delete process.env.CRON_SECRET;
+    const req = new Request("http://localhost/api/cron/security-drift", {
+      headers: { "x-vercel-cron-auth": `Bearer ${SYNTHETIC_CRON_SECRET}` },
+    });
+    const res = await GET(req);
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects (401) when the configured secret is empty", async () => {
+    process.env.CRON_SECRET = "";
+    const req = new Request("http://localhost/api/cron/security-drift", {
+      headers: { "x-vercel-cron-auth": `Bearer ${SYNTHETIC_CRON_SECRET}` },
+    });
+    const res = await GET(req);
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects (401) when no bearer token is supplied at all", async () => {
+    process.env.CRON_SECRET = SYNTHETIC_CRON_SECRET;
+    const res = await GET(unauthedRequest());
+    expect(res.status).toBe(401);
+  });
+
+  it("does not log the secret or any derived material on rejection", async () => {
+    process.env.CRON_SECRET = SYNTHETIC_CRON_SECRET;
+    const req = new Request("http://localhost/api/cron/security-drift", {
+      headers: { "x-vercel-cron-auth": "Bearer wrong-secret" },
+    });
+    loggerCaptured.length = 0;
+    await GET(req);
+    // No log line is emitted on the auth-rejection path (the logger is only
+    // created after auth succeeds), and no captured line may contain the
+    // secret.
+    for (const l of loggerCaptured) {
+      expect(JSON.stringify(l)).not.toContain(SYNTHETIC_CRON_SECRET);
+    }
   });
 });
