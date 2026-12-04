@@ -1830,7 +1830,18 @@
   </script>
 
   <!-- Vendored @scalar/api-reference bundle (pinned v1.25.111, MIT).
-       Loaded locally — no CDN, no network fetch at runtime. SRI via sha384. -->
+       The RENDERER JS is loaded locally — same origin, no CDN fetch for the
+       script, SRI via sha384. NOTE: the bundle ships 13 @font-face rules whose
+       src points at https://fonts.scalar.com/*.woff2 (Inter + Scalar Mono
+       subsets, split by unicode-range). At view time the browser fetches only
+       the subset(s) whose unicode-range matches the displayed text — NOT all
+       13 — so the number of runtime font requests depends on page content,
+       not on the rule count. This is a runtime external font request, NOT a
+       renderer fetch; if the font host is unreachable the text falls back to
+       the browser default and all operations still render. See
+       API_4_2_DOCUMENTATION_SITE.md "External font dependency". Do NOT modify
+       the vendored bundle without re-establishing provenance + sha384
+       integrity. -->
   <script src="./api-reference-1.25.111.js" integrity="sha384-nQh4XhXJznjeHKKyGcaJbL7fCxMhpKliyAa4aCvsXBzhFqtbu+WY1qegTwrLDbXu" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script>
     // Defer boot removal until well after Scalar's initial Vue mount+patch has

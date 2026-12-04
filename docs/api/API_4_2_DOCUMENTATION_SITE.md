@@ -12,7 +12,10 @@ claims embedded in the reference.
 ## 1. Selected technology and rationale
 
 **Renderer:** [`@scalar/api-reference`](https://github.com/scalar/scalar)
-v1.25.111 (MIT), loaded from a **vendored** bundle — not a runtime CDN.
+v1.25.111 (MIT), loaded from a **vendored** bundle — the renderer script is not a
+runtime CDN fetch. (The vendored bundle's `@font-face` rules do, however, fetch
+the Inter/Mono webfont from `https://fonts.scalar.com` at view time — see
+[External font dependency](#external-font-dependency).)
 
 **Approach:** a single static HTML page (`public/api-docs/index.html`) with the
 canonical OpenAPI spec inlined as the Scalar mount source and the Scalar bundle
@@ -27,7 +30,7 @@ absent). The canonical file remains the single source of truth.
 
 | Option | Verdict |
 |---|---|
-| **Scalar — vendored bundle** (chosen) | MIT; one HTML file + one JS file; the canonical spec is the single source of truth (the inlined copy is a deterministic function of it); no runtime network dependency; no external account or credential; byte-reproducible; integrity-tracked via a pinned manifest. Simplest secure static approach. |
+| **Scalar — vendored bundle** (chosen) | MIT; one HTML file + one JS file; the canonical spec is the single source of truth (the inlined copy is a deterministic function of it); the **renderer** has no runtime network dependency (vendored, same-origin, SRI); no external account or credential; byte-reproducible; integrity-tracked via a pinned manifest. Simplest secure static approach. (Caveat: the vendored bundle's `@font-face` rules fetch the Inter/Mono webfont from `fonts.scalar.com` at view time — see [External font dependency](#external-font-dependency).) |
 | Scalar — runtime CDN (`cdn.jsdelivr.net`) | Rejected: introduces a runtime network fetch + a third-party trust dependency at view time; the directive requires the site to build and serve without exposing runtime configuration, and a CDN fetch is the opposite of self-contained. |
 | Scalar CLI (`@scalar/cli`) | Rejected: oriented toward the Scalar-hosted registry/publishing flow (external account); no clean "build single static HTML" subcommand in v2.x; would add an unapproved runtime dependency. |
 | Stoplight / Redocly CLI (`@redocly/cli build-docs`) | Rejected: heavier CLI dependency, larger output, oriented toward multi-page site builds; more moving parts than the single-page static requirement needs. |
@@ -248,16 +251,159 @@ are invented. Citations are summarized below (file:line in the NetLodge repo).
   IDs, `process.env`/`${VAR}` residue) and aborts non-zero on any match. The
   test `the generator exits non-zero when the spec contains a secret` proves
   the scan is effective.
-- **No runtime network dependency.** The Scalar bundle is vendored and served
-  from the same origin; the page makes no external requests at view time.
+- **Renderer is vendored and same-origin.** The Scalar **JS bundle** is vendored and
+  served from the same origin as the page (no CDN fetch for the renderer script);
+  its sha384 is verified on every build. The page does **not**, however, make
+  *zero* external requests at view time: the vendored bundle ships `@font-face`
+  rules that fetch the Inter/Mono webfont subsets from `https://fonts.scalar.com`
+  (an external font request, not a renderer fetch). See
+  [External font dependency](#external-font-dependency) below.
 - **Integrity-tracked renderer.** The vendored bundle's sha384 is recorded in
   `vendor/scalar/manifest.json` and re-verified on every build (fail-closed on
   mismatch). The `<script>` tag carries a Subresource Integrity attribute.
-- **No new runtime dependencies.** The renderer is a static asset, not an
+- **No new runtime npm dependencies.** The renderer is a static asset, not an
   `npm` dependency; `tsx` (already used by the spec generator) is the only
   build-time tool.
 - **No index by search engines.** The page carries `<meta name="robots"
   content="noindex, nofollow">`.
+
+---
+
+## 6a. External font dependency
+
+An earlier version of this guide stated the documentation site has *no runtime
+network dependency* and makes *no external requests at view time*. That was
+**inaccurate** and is corrected here.
+
+**What is local.** The Scalar **renderer** (`api-reference-1.25.111.js`) is
+vendored, served from the same origin, and integrity-checked via sha384. No
+CDN fetch is made for the renderer script, and no runtime configuration or
+credential is exposed.
+
+**What is external.** The vendored bundle embeds 13 `@font-face` rules whose
+`src: url(...)` point at `https://fonts.scalar.com/*.woff2` — the Inter (sans)
+and Scalar Mono font subsets, split by `unicode-range` (cyrillic, cyrillic-ext,
+greek, greek-ext, vietnamese, latin, latin-ext for Inter; the same minus the
+Greek-ext subset for Mono). These are 13 *rules*, not 13 guaranteed *requests*:
+at view time the browser fetches only the subset(s) whose `unicode-range`
+matches the displayed text (verified: each rule has exactly one `@font-face`,
+one `.woff2` URL, and one `unicode-range`). The reference's content is
+predominantly Basic Latin, so in practice the Latin subset is fetched; other
+subsets load only if the rendered text contains those scripts. These are
+**font** requests to a Scalar-operated host, not renderer requests and not
+requests to a generic CDN like `cdn.jsdelivr.net`.
+
+**Impact.** Non-blocking. The bundle's `font-family: 'Inter'` declaration
+specifies no generic fallback (verified in the bundle: 7 occurrences, none
+carry `serif`/`sans-serif`/`monospace`). When the font host is unreachable or
+blocked, the browser applies its own default font per CSS font-matching rules
+(observed behavior, not a declared fallback). Empirically — by blocking
+`fonts.scalar.com` in the Playwright test harness — the reference content
+(title, contract guide, all operations) still renders and remains fully
+interactive, and no error boundary appears. The external request is purely
+cosmetic (typography); it does not gate rendering.
+
+**Why not self-host.** Self-hosting would require modifying the vendored
+bundle's 13 `@font-face` `src` URLs to point at local assets and adding 13 new
+woff2 files to the repo, each with verified provenance and a sha384 integrity
+record. Per the acceptance condition, the vendored bundle must not be modified
+without re-establishing provenance and integrity; the font assets would
+constitute a new vendored surface with its own trust/integrity requirements.
+That larger change is out of scope for this non-blocking condition; the
+accurate-documentation path above closes the condition without touching the
+bundle. (Inter is OFL-1.1 licensed, so self-hosting is license-permissible if a
+future change chooses to pursue it.)
+
+**Test coverage.** The Playwright render test (`e2e/api-docs-render.spec.ts`)
+classifies every runtime network request by its **full origin**
+(scheme + host + port), derived at runtime from the page's own navigation
+request. It permits same-origin requests and exactly one external origin —
+`https://fonts.scalar.com` (HTTPS only) — and fails on any other external
+origin, whether the request succeeds or fails. A same-host request over a
+different scheme (e.g. `http://fonts.scalar.com`) or port is rejected, and
+non-HTTP(S) schemes (`data:`, `blob:`, `file:`, …) are rejected explicitly
+rather than silently treated as safe. The pure-function classifier
+(`classifyRequest`) is covered by regression tests for each of these cases.
+
+---
+
+## 6b. Known non-fatal console warnings (Vue allowlist)
+
+When the vendored Scalar v1.25.111 bundle mounts against this spec shape,
+Chromium's console reports exactly **two** `TypeError` messages. The
+Playwright render test allowlists them narrowly. This section separates what
+is **directly observed** from what is **inferred** about their cause, so a
+reviewer is not asked to take an internal explanation on faith.
+
+### Observed facts (directly verifiable)
+
+These were confirmed by running the render test and by reading the vendored
+bundle; they are not inferences about Vue's internals:
+
+- **Two** distinct `TypeError` console messages appear, with these exact
+  substrings:
+  1. `Cannot read properties of null (reading 'style')`
+  2. `Cannot read properties of null (reading 'parentNode')`
+- Both reference `null` (not `undefined`) and the named property.
+- The identifiers `patchProp` and `remove` are present in the vendored bundle
+  (the Vue reconciler exports those names), and `.style` / `.parentNode`
+  property accesses occur in the bundle. This is consistent with — but does
+  not by itself prove — that the errors originate in those code paths.
+- The reference **content renders**: the spec title, the contract guide
+  heading, and all nine operation method+path pairs are present as visible
+  text (asserted by the render test).
+- Scalar's **error boundary is not shown**: the render test asserts
+  `body` does not contain `"something went wrong"`.
+- The reference **remains interactive** after mount (the boot loader is
+  removed, indicating the Vue app mounted its `<main>`).
+
+### Inferred cause (NOT established as fact)
+
+The most plausible explanation — consistent with the error text and with
+Vue's reconciler design — is that both errors occur when the reconciler
+attempts a DOM operation (setting an inline `style`, or `remove`-ing a node
+via its `parentNode`) on a node that is `null` at the call site. *Why* the
+node is null (e.g. it was detached earlier in the same patch cycle, a
+conditional subtree was not rendered, a ref was cleared) is **not directly
+verified**: the bundle is minified, the specific line numbers and call sites
+cannot be reliably cited, and no source-level trace was performed. Statements
+about "detached nodes", "no-op removal", or "CSS fallback" in earlier drafts
+of this section were inferences, not established facts, and are retracted
+here.
+
+### Why the allowlist is safe regardless of the cause
+
+The allowlist's safety does **not** depend on the inferred cause being
+correct. It depends on the directly-observed facts above:
+
+- The two signatures are matched by **full specific substring** (the exact
+  `null` + property-name text), not by a broad error class.
+- A `TypeError` reading a *different property* (e.g. `'replace'`, `'foo'`) —
+  including the original API-4-2 `aC`/`joinPath` crash class
+  (`Cannot read properties of undefined (reading 'replace')`) — does **not**
+  match and fails the test.
+- A `TypeError` reading from `undefined` (not `null`) does **not** match.
+- A thrown spec-parse error, a mount failure, or any new error class does
+  **not** match.
+- Independently of the console, the test asserts all nine operations render,
+  no error boundary appears, and no unexpected external request occurs — so a
+  genuine rendering failure is caught even if its console message happened to
+  match an allowlisted substring.
+
+The two allowlisted signatures are reported in test output as *known non-fatal
+warnings*, never as "zero console errors", so a reviewer is never misled into
+thinking the console is clean.
+
+### Residual limitation (disclosed)
+
+A *new* `null`-reading `TypeError` on the *same property name* (`'style'` or
+`'parentNode'`) arising from a *different* code path would match the
+allowlist and be suppressed at the console level. This residual gap is
+accepted because the all-operations-render, no-error-boundary, and
+no-unexpected-external-request assertions independently catch a real
+rendering failure regardless of console output. If a future Scalar upgrade
+changes the warning shape, the allowlist will stop matching and the test will
+fail — surfacing the change for review rather than silently absorbing it.
 
 ---
 
