@@ -34,7 +34,7 @@ export async function GET(
         id, reference, status, check_in_date, check_out_date, rental_period,
         hold_expires_at, created_at, updated_at, cancelled_at, cancelled_by,
         cancellation_reason, notes, student_id,
-        properties!inner ( id, name, slug, address, city, state ),
+        properties!inner ( id, name, slug, address ),
         booking_items ( id, unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
         booking_cost_breakdowns ( rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency, rental_period, service_fee_rate_pct, finding_fee_rate_pct, referrer_user_id, fee_rule_version ),
         booking_status_history ( previous_status, new_status, changed_by, changed_at, reason, source ),
@@ -96,8 +96,8 @@ export async function GET(
             name: b.properties.name,
             slug: b.properties.slug,
             address: b.properties.address,
-            city: b.properties.city,
-            state: b.properties.state,
+            // city column doesn't exist on properties — use address
+            // state column doesn't exist on properties — omitted
           }
         : null,
       unit: b.booking_items?.[0] ?? null,

@@ -43,7 +43,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       .select(`
         id, reference, status, check_in_date, check_out_date, rental_period,
         created_at, student_id,
-        properties ( id, name, slug, public_address_line, address, city, state ),
+        properties ( id, name, slug, address ),
         booking_items ( unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
         booking_cost_breakdowns ( rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency ),
         payment_attempts ( id, reference, gateway_reference, status, amount_kobo, fee_kobo, currency, channel, provider_verified_at, provider_response, created_at, updated_at )
@@ -114,7 +114,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
               id: property.id,
               name: property.name,
               slug: property.slug,
-              public_address_line: property.public_address_line ?? property.address ?? [property.city, property.state].filter(Boolean).join(", "),
+              public_address_line: property.address ?? null,
             }
           : undefined,
       },
