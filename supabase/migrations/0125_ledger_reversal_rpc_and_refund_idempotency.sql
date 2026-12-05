@@ -1,21 +1,22 @@
 -- ===========================================================================
--- NetLodge — Migration 0125: Ledger reversal RPC + refund idempotency
+-- NetLodge — Migration 0125: Ledger reversal RPC (corrected)
 -- ===========================================================================
 -- Scope A: Creates reverse_ledger_transaction RPC for safe, atomic
---   compensating-entry reversals. The schema already has reversal_of_id
---   (migration 0036) and the no-delete/no-update triggers (migration 0109),
---   but no operational RPC to create reversals.
+--   compensating-entry reversals. Includes:
+--   - Advisory lock for concurrent reversal prevention
+--   - Duplicate reversal detection
+--   - Balance verification (total debits = total credits)
+--   - Audit-log entry creation in the same transaction
+--   - Service-role-only execution
 --
--- Scope B: Adds a unique constraint on refunds to prevent duplicate pending
---   refund requests for the same booking+amount.
+-- Scope B: REMOVED — the refund idempotency index has been removed because
+--   the existing index refunds_one_active_per_booking_idx (covering
+--   pending/approved/processed) is strictly stronger. The Batch 2 index
+--   (booking_id, amount_kobo WHERE status='pending') was redundant.
 --
 -- This migration is forward-only and additive. No existing migrations are
 -- edited. No RLS policies are changed.
 -- ===========================================================================
-
--- ============================================================================
--- SCOPE A: reverse_ledger_transaction RPC
--- ============================================================================
 
 create or replace function public.reverse_ledger_transaction(
   p_transaction_id uuid,
@@ -38,6 +39,8 @@ as $$
 declare
   v_count int;
   v_existing_reversal int;
+  v_total_debit bigint;
+  v_total_credit bigint;
   v_currency text;
   v_source_type text;
   v_source_id uuid;
@@ -75,7 +78,22 @@ begin
     raise exception 'ALREADY_REVERSED' using errcode = 'P0003';
   end if;
 
-  -- 4. Create compensating entries: for each original entry, create a mirror
+  -- 4. Verify the original transaction is balanced (defense-in-depth)
+  --    Total debits must equal total credits for the original entries.
+  --    An unbalanced original indicates a posting defect; reversing it
+  --    would propagate the imbalance.
+  select coalesce(sum(debit_kobo), 0), coalesce(sum(credit_kobo), 0)
+  into v_total_debit, v_total_credit
+  from public.financial_ledger_entries
+  where transaction_id = p_transaction_id
+    and reversal_of_id is null;
+
+  if v_total_debit <> v_total_credit then
+    raise exception 'UNBALANCED_TRANSACTION' using errcode = 'P0004',
+      detail = 'Debit total does not match credit total';
+  end if;
+
+  -- 5. Create compensating entries: for each original entry, create a mirror
   --    entry with swapped debit/credit, linked via reversal_of_id.
   --    The original entry is NEVER modified or deleted.
   insert into public.financial_ledger_entries (
@@ -84,7 +102,7 @@ begin
     description, actor_user_id, idempotency_key, reversal_of_id
   )
   select
-    p_transaction_id,  -- same transaction_id for audit grouping
+    p_transaction_id,
     e.entry_type,
     e.source_type,
     e.source_id,
@@ -103,7 +121,26 @@ begin
     and e.reversal_of_id is null  -- don't reverse a reversal
   returning id into v_reversal_id;
 
-  -- 5. Return the reversal mapping for audit
+  -- 6. Create audit-log entry in the same transaction
+  insert into public.audit_logs (
+    action, actor_user_id, resource_type, resource_id, severity, new_value
+  )
+  values (
+    'ledger.reversal',
+    p_actor_user_id,
+    'financial_ledger_transaction',
+    p_transaction_id,
+    'critical'::public.audit_severity,
+    jsonb_build_object(
+      'reason', p_reason,
+      'reversed_entry_count', v_count,
+      'total_debit_kobo', v_total_debit,
+      'total_credit_kobo', v_total_credit,
+      'currency', v_currency
+    )
+  );
+
+  -- 7. Return the reversal mapping for audit
   return query
   select
     e.id as original_entry_id,
@@ -125,15 +162,3 @@ revoke execute on function public.reverse_ledger_transaction(uuid, uuid, text) f
 revoke execute on function public.reverse_ledger_transaction(uuid, uuid, text) from anon;
 revoke execute on function public.reverse_ledger_transaction(uuid, uuid, text) from authenticated;
 grant execute on function public.reverse_ledger_transaction(uuid, uuid, text) to service_role;
-
--- ============================================================================
--- SCOPE B: Refund idempotency — unique constraint on pending refunds
--- ============================================================================
-
--- Prevent duplicate pending refund requests for the same booking + amount.
--- A booking can have multiple refunds (e.g., partial), but not duplicate
--- pending requests for the same amount. Once a refund is approved/rejected,
--- a new pending request for the same amount is allowed.
-create unique index if not exists refunds_pending_unique_idx
-  on public.refunds (booking_id, amount_kobo)
-  where status = 'pending';

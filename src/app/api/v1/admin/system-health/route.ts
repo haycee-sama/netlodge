@@ -41,7 +41,7 @@ export function GET() {
     const failOnErr = (label: string, ...qs: { error: { code?: string; message?: string } | null }[]) => {
       const err = qs.find((q) => q.error);
       if (err) {
-        logger.error(`[admin/system-health] ${label} failed`, { code: err.error?.code, message: err.error?.message });
+        logger.error(`[admin/system-health] ${label} failed`, { err: err.error });
         return fail("internal_error", "Health check unavailable");
       }
       return null;
@@ -105,10 +105,10 @@ export function GET() {
           id: b.id, name: b.name, public: b.public,
         }));
       } else if (bucketError) {
-        logger.error("[admin/system-health] storage listBuckets failed", { message: bucketError.message });
+        logger.error("[admin/system-health] storage listBuckets failed", { err: bucketError });
       }
     } catch (e) {
-      logger.error("[admin/system-health] storage listBuckets threw", { message: (e as Error).message });
+      logger.error("[admin/system-health] storage listBuckets threw", { err: e });
     }
 
     // 5. Platform config — expose only the operational boolean flag, not the

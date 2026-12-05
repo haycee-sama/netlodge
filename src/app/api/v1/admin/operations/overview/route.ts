@@ -43,7 +43,7 @@ export function GET() {
     );
     const propErr = propResults.find((r) => r.error);
     if (propErr) {
-      logger.error("[admin/operations/overview] properties count failed", { code: propErr.error?.code, message: propErr.error?.message });
+      logger.error("[admin/operations/overview] properties count failed", { err: propErr.error });
       return fail("internal_error", "Overview unavailable");
     }
     const propCounts: Record<string, number> = {};
@@ -68,7 +68,7 @@ export function GET() {
     );
     const bookingErr = bookingResults.find((r) => r.error);
     if (bookingErr) {
-      logger.error("[admin/operations/overview] bookings count failed", { code: bookingErr.error?.code, message: bookingErr.error?.message });
+      logger.error("[admin/operations/overview] bookings count failed", { err: bookingErr.error });
       return fail("internal_error", "Overview unavailable");
     }
     const bookingCounts: Record<string, number> = {};
@@ -100,7 +100,7 @@ export function GET() {
     // Support tickets
     const openTicketsQ = await svc.from("support_tickets").select("*", { count: "exact", head: true }).in("status", ["open", "reopened"]);
     if (openTicketsQ.error) {
-      logger.error("[admin/operations/overview] support_tickets count failed", { code: openTicketsQ.error.code, message: openTicketsQ.error.message });
+      logger.error("[admin/operations/overview] support_tickets count failed", { err: openTicketsQ.error });
       return fail("internal_error", "Overview unavailable");
     }
 

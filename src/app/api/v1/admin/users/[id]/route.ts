@@ -29,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .select("status, assigned_at, expires_at, revoked_at, roles(name, display_name)")
       .eq("user_id", parsed.data);
     if (rolesErr) {
-      logger.error("[admin/users/[id]] roles lookup failed", { code: rolesErr.code, message: rolesErr.message, userId: parsed.data, profileId });
+      logger.error("[admin/users/[id]] roles lookup failed", { err: rolesErr, userId: parsed.data, profileId });
       return fail("internal_error", "Lookup failed");
     }
     return ok({
