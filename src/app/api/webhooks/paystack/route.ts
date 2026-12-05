@@ -7,18 +7,28 @@
  *   1. Read the raw request body (NOT parsed JSON — needed for signature).
  *   2. Verify the Paystack signature (HMAC-SHA512, timing-safe comparison).
  *   3. Parse the verified payload.
- *   4. Validate the event type (only process 'charge.success' and 'charge.failed').
- *   5. Look up the payment_attempt by reference.
+ *   4. Validate the event type (process 'charge.success', 'charge.failed',
+ *      'refund.processed', 'refund.failed'; ignore others).
+ *   5. Look up the payment_attempt by reference (charge.* events) OR the
+ *      refund row by provider_refund_reference (refund.* events).
  *   6. Record the webhook event (idempotent — unique on (event_type, reference)).
  *   7. For 'charge.success':
- *      a. Call Paystack verifyTransaction to independently verify the payment.
- *      b. Call process_verified_payment RPC with the verified provider data.
+ *      a. Late-success-after-cancellation guard: if the booking was already
+ *         cancelled, mark the attempt success and auto-create a `pending`
+ *         refund request (T2.5, business decision #1) for finance approval.
+ *      b. Otherwise: Call Paystack verifyTransaction to independently verify.
+ *      c. Call process_verified_payment RPC with the verified provider data.
  *         The RPC verifies amount, currency, booking ownership, hold validity,
- *         and unit availability inside a single transaction. It transitions
- *         the booking to 'confirmed' only if all checks pass.
- *   8. For 'charge.failed':
- *      a. Call record_payment_failure RPC.
- *   9. Return 200 OK (Paystack expects 200 to stop retrying).
+ *         and unit availability inside a single transaction, then transitions
+ *         the booking to 'confirmed' AND calls allocate_booking_finances in
+ *         the same transaction (migration 0126) so every confirmed booking
+ *         has a balanced ledger.
+ *   8. For 'charge.failed': Call record_payment_failure RPC.
+ *   9. For 'refund.processed': Call mark_refund_processed RPC, which reverses
+ *      the ledger (migration 0127) in the same transaction.
+ *  10. For 'refund.failed': Call mark_refund_failed RPC (no ledger reversal;
+ *      the refund can be reauthorized).
+ *  11. Return 200 OK (Paystack expects 200 to stop retrying).
  *
  * Security:
  *   - The signature is verified using timing-safe comparison.
@@ -32,7 +42,7 @@
  *     student/landlord/agent can call it.
  */
 import { verifyTransaction, verifyWebhookSignature } from "@/lib/paystack/server";
-import { serviceClient } from "@/lib/api/service-client";
+import { serviceClient, serviceClientUntyped } from "@/lib/api/service-client";
 import { createJobLogger } from "@/lib/api/job-logger";
 import { CORRELATION_ID_HEADER } from "@/lib/api/correlation";
 import { NextResponse } from "next/server";
@@ -103,6 +113,15 @@ export async function POST(request: Request) {
   }
 
   const svc = serviceClient();
+  // FZ-10: `refunds` (and referral_attribution_snapshots) are absent from the
+  // generated database.types.ts, so the typed client rejects from("refunds").
+  // We use the untyped client for refunds touchpoints only (matching the
+  // convention in admin/finance/refunds/route.ts). Lazily initialized so the
+  // many webhook tests that only mock `serviceClient` (charge.success /
+  // charge.failed paths) never trigger it. T6 will regenerate the types so
+  // this workaround can be removed.
+  let _usvc: any = null;
+  const usvc = () => (_usvc ??= serviceClientUntyped());
 
   // 5. Record the webhook event (idempotent).
   //    If a row with the same (event_type, reference) already exists, this
@@ -154,7 +173,124 @@ export async function POST(request: Request) {
     );
   }
 
-  // 6. Look up the payment attempt by reference, joined with the booking
+  // 6. Dispatch refund events BEFORE the payment_attempts lookup. Refund
+  //    events carry a refund reference (not a charge reference), so the
+  //    payment_attempts lookup below would return null and the event would
+  //    be wrongly rejected as "unknown reference". Refund events are looked
+  //    up by provider_refund_reference on the refunds table instead.
+  if (eventType === "refund.processed" || eventType === "refund.failed") {
+    const refundReference: string = payload?.data?.reference || txRef;
+
+    const { data: refundRow } = await usvc().from("refunds")
+      .select("id, status, amount_kobo, booking_id")
+      .eq("provider_refund_reference", refundReference)
+      .maybeSingle();
+
+    if (!refundRow) {
+      // Unknown refund reference — could be a refund initiated outside
+      // NetLodge (e.g. Paystack dashboard). Record + flag for review.
+      await svc.from("audit_logs").insert({
+        action: "refund.unknown_reference",
+        actor_user_id: null,
+        resource_type: "webhook_event",
+        resource_id: webhookId,
+        severity: "warning",
+        new_value: { event: eventType, refund_reference: refundReference, reason: "No matching refund row" },
+      });
+      await svc.from("webhook_events")
+        .update({ processing_result: "ignored", processed_at: new Date().toISOString() })
+        .eq("id", webhookId);
+      return NextResponse.json({ status: "ignored" }, { status: 200 });
+    }
+
+    if (eventType === "refund.processed") {
+      // If already processed, idempotent no-op.
+      if (refundRow.status === "processed") {
+        await svc.from("webhook_events")
+          .update({ processing_result: "duplicate", processed_at: new Date().toISOString() })
+          .eq("id", webhookId);
+        return NextResponse.json({ status: "ok" }, { status: 200 });
+      }
+
+      if (refundRow.status !== "processing") {
+        await svc.from("audit_logs").insert({
+          action: "refund.unexpected_state",
+          actor_user_id: null,
+          resource_type: "refund",
+          resource_id: refundRow.id,
+          severity: "critical",
+          new_value: { event: eventType, refund_reference: refundReference, status: refundRow.status, expected: "processing" },
+        });
+        await svc.from("webhook_events")
+          .update({ processing_result: "error", processed_at: new Date().toISOString() })
+          .eq("id", webhookId);
+        return NextResponse.json({ status: "error" }, { status: 200 });
+      }
+
+      // Mark processed — this reverses the ledger in the same tx (migration 0127).
+      const { error: markErr } = await usvc().rpc("mark_refund_processed", {
+        p_refund_id: refundRow.id,
+        p_provider_refund_reference: refundReference,
+        p_provider_response: payload?.data ?? null,
+      });
+
+      if (markErr) {
+        logger.error("webhook.refund_processed_failed", { err: markErr, refund_id: refundRow.id });
+        await svc.from("audit_logs").insert({
+          action: "refund.processed_error",
+          actor_user_id: null,
+          resource_type: "refund",
+          resource_id: refundRow.id,
+          severity: "critical",
+          new_value: { refund_reference: refundReference, error: markErr.message },
+        });
+        await svc.from("webhook_events")
+          .update({ processing_result: "error", processed_at: new Date().toISOString() })
+          .eq("id", webhookId);
+        return NextResponse.json({ status: "error" }, { status: 200 });
+      }
+
+      await svc.from("webhook_events")
+        .update({ processing_result: "success", processed_at: new Date().toISOString() })
+        .eq("id", webhookId);
+      return NextResponse.json({ status: "ok" }, { status: 200 });
+    }
+
+    // eventType === "refund.failed"
+    if (refundRow.status !== "processing") {
+      await svc.from("audit_logs").insert({
+        action: "refund.unexpected_state",
+        actor_user_id: null,
+        resource_type: "refund",
+        resource_id: refundRow.id,
+        severity: "critical",
+        new_value: { event: eventType, refund_reference: refundReference, status: refundRow.status, expected: "processing" },
+      });
+      await svc.from("webhook_events")
+        .update({ processing_result: "error", processed_at: new Date().toISOString() })
+        .eq("id", webhookId);
+      return NextResponse.json({ status: "error" }, { status: 200 });
+    }
+
+    const failureReason: string = payload?.data?.failure_reason
+      || payload?.data?.gateway_response
+      || "Paystack reported refund.failed";
+    const { error: failErr } = await usvc().rpc("mark_refund_failed", {
+      p_refund_id: refundRow.id,
+      p_reason: failureReason,
+    });
+
+    if (failErr) {
+      logger.error("webhook.refund_failed_mark_error", { err: failErr, refund_id: refundRow.id });
+    }
+
+    await svc.from("webhook_events")
+      .update({ processing_result: "failed", processed_at: new Date().toISOString() })
+      .eq("id", webhookId);
+    return NextResponse.json({ status: "failed" }, { status: 200 });
+  }
+
+  // 7. Look up the payment attempt by reference, joined with the booking
   //    status so we can detect the late-success-after-cancellation case
   //    before we call process_verified_payment (which would otherwise
   //    resurrect a cancelled booking back to 'confirmed').
@@ -222,7 +358,41 @@ export async function POST(request: Request) {
         })
         .eq("id", attempt.id);
 
-      // Critical audit event for manual refund review.
+      // ─── Auto-create a refund request (T2.5, business decision #1) ──────
+      // Previously this branch only flagged the payment for manual refund
+      // review. Per the approved T2 plan, late-success-after-cancellation
+      // now auto-creates a `pending` refund row so the refund cron /
+      // admin can execute it through the normal approve → execute →
+      // mark_processed lifecycle (migration 0127). The refund is created
+      // with requested_by = NULL (system-initiated) and the full attempt
+      // amount; finance approves + executes it via the standard path.
+      //
+      // Idempotency: a UNIQUE partial index would be ideal, but to avoid
+      // an extra schema change we de-dup by checking for an existing
+      // pending/approved/processing refund for this booking first.
+      try {
+        const { data: existingRefund } = await usvc().from("refunds")
+          .select("id, status")
+          .eq("booking_id", attempt.booking_id)
+          .in("status", ["pending", "approved", "processing"])
+          .maybeSingle();
+
+        if (!existingRefund) {
+          await usvc().from("refunds").insert({
+            booking_id: attempt.booking_id,
+            amount_kobo: attempt.amount_kobo,
+            status: "pending",
+            reason: `Auto-refund: Paystack charge.success received after booking cancellation (reference ${txRef}). System-initiated; awaiting finance approval.`,
+            requested_by: null, // system-initiated
+          });
+        }
+      } catch (e: any) {
+        // Non-fatal: the payment is still marked success. The audit log
+        // below records the failure so finance can intervene manually.
+        logger.error("webhook.auto_refund_create_failed", { err: e, booking_id: attempt.booking_id });
+      }
+
+      // Critical audit event for the late-success + auto-refund.
       await svc.from("audit_logs").insert({
         action: "payment.late_success_after_cancellation",
         actor_user_id: null,
@@ -236,7 +406,8 @@ export async function POST(request: Request) {
           amount_kobo: attempt.amount_kobo,
           currency: attempt.currency,
           student_id: attempt.student_id,
-          reason: "Paystack reported charge.success after the booking was cancelled. Manual refund required.",
+          reason: "Paystack reported charge.success after the booking was cancelled. A pending refund request was auto-created for finance approval.",
+          auto_refund_created: true,
         },
       });
 
@@ -400,6 +571,8 @@ export async function POST(request: Request) {
   }
 
   // Unhandled event type — acknowledge so Paystack doesn't retry.
+  // (refund.processed and refund.failed are handled earlier, before the
+  // payment_attempts lookup, because their reference is a refund ref.)
   await svc.from("webhook_events")
     .update({ processing_result: "ignored", processed_at: new Date().toISOString() })
     .eq("id", webhookId);

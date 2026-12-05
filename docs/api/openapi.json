@@ -1736,8 +1736,8 @@
     "registeredOperations": 9,
     "registeredPaths": 7,
     "registeredSourceFiles": 7,
-    "businessApiRouteCount": 191,
-    "totalHandlerRoutes": 193,
+    "businessApiRouteCount": 193,
+    "totalHandlerRoutes": 195,
     "exclusions": [
       {
         "path": "src/app/api/health/route.ts",

@@ -444,12 +444,14 @@ describe("B2D refund — provider-execution defect (labelled simulation)", () =>
     expect(r.error).toMatch(/not configured/i);
   });
 
-  it("DEFECT: no application route imports/calls refundTransaction (execution step missing)", async () => {
-    // Grep the source tree at runtime: assert that NO route under src/app/api
-    // imports refundTransaction. This makes the defect machine-detectable.
+  it("FIXED (T2.6): the refund-execute admin route imports/calls refundTransaction", async () => {
+    // T2.6 closed the FZ-2 / R-2 / R-4 defect: a route now exists that calls
+    // refundTransaction to move approved → processing → (webhook) processed.
+    // Previously this test asserted the defect (no route called refundTransaction).
+    // It now asserts the fix: the execute route exists AND calls refundTransaction.
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const root = "/tmp/batch-2d/src/app/api";
+    const root = path.resolve(__dirname, "../../../../app/api");
     const found: string[] = [];
     function walk(dir: string) {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -462,9 +464,8 @@ describe("B2D refund — provider-execution defect (labelled simulation)", () =>
       }
     }
     walk(root);
-    // Document the defect: found should be EMPTY (no route calls it).
-    // When the execution route is added, this test will fail — that is the
-    // signal to update it to assert the route EXISTS and calls it.
-    expect(found).toEqual([]);
+    // The execute route must be present and reference refundTransaction.
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.some((f) => f.includes("refunds") && f.includes("execute"))).toBe(true);
   });
 });
