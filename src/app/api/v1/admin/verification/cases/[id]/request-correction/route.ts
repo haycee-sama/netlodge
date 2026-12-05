@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const correctionSchema = z.object({ reason: z.string().min(1).max(1000) }).strict();
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid case id");
@@ -49,14 +49,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // non-idempotent).
     const { error: caseErr } = await svc.from("verification_cases").update({ status: "resubmission_required", reviewed_by: profileId, reviewed_at: new Date().toISOString(), decision_notes: parsedBody.data.reason }).eq("id", parsed.data);
     if (caseErr) {
-      console.error("[verif/request-correction] case-status update failed", { code: caseErr.code, message: caseErr.message, caseId: parsed.data, profileId });
+      logger.error("[verif/request-correction] case-status update failed", { code: caseErr.code, message: caseErr.message, caseId: parsed.data, profileId });
       return fail("internal_error", "Decision recorded but the case status could not be updated; the case is in an inconsistent state and must be reconciled");
     }
     if (caseData.entity_user_id && caseData.entity_type !== "property") {
       const tbl = caseData.entity_type === "student" ? "student_profiles" : caseData.entity_type === "landlord" ? "landlord_profiles" : "agent_profiles";
       const { error: profErr } = await svc.from(tbl).update({ verification_status: "resubmission_required" }).eq("user_id", caseData.entity_user_id);
       if (profErr) {
-        console.error("[verif/request-correction] profile-status update failed", { code: profErr.code, message: profErr.message, caseId: parsed.data, entityType: caseData.entity_type, profileId });
+        logger.error("[verif/request-correction] profile-status update failed", { code: profErr.code, message: profErr.message, caseId: parsed.data, entityType: caseData.entity_type, profileId });
         return fail("internal_error", "Decision recorded and case updated but the profile verification status could not be synced; the case is in an inconsistent state and must be reconciled");
       }
     }

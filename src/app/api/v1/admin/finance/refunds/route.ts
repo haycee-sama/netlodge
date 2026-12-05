@@ -15,7 +15,7 @@ const querySchema = z.object({
 }).strict();
 
 export function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("finance.refunds.approve");
     const rl = await enforceRateLimit(`${profileId}:finance:refunds:list`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
@@ -34,7 +34,7 @@ export function GET(request: Request) {
       query = query.eq("status", status);
     }
     const { data, count, error } = await query;
-    if (error) { console.error("[admin/finance/refunds] list query failed", { code: error.code, message: error.message }); return fail("internal_error", "Lookup failed"); }
+    if (error) { logger.error("[admin/finance/refunds] list query failed", { err: error }); return fail("internal_error", "Lookup failed"); }
     return ok(data ?? [], { pagination: { page, perPage: per_page, total: count ?? 0 } });
   });
 }

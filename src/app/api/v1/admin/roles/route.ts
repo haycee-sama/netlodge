@@ -18,7 +18,7 @@ import { createTypedClient } from "@/lib/supabase/typed-server";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("admin.users.read_all");
     const rl = await enforceRateLimit(`${profileId}:admin:roles:list`, "read");
     if (rl) return rl;
@@ -37,7 +37,7 @@ export function GET() {
     // M-S6: a DB error on the role catalogue must NOT be reported as an empty
     // list (admin would see a falsely empty role table).
     if (error) {
-      console.error("[admin/roles] catalogue query failed", { code: error.code, message: error.message, profileId });
+      logger.error("[admin/roles] catalogue query failed", { err: error, profileId });
       return fail("internal_error", "Lookup failed");
     }
 
@@ -48,7 +48,7 @@ export function GET() {
       .from("role_permissions")
       .select("role_id");
     if (rpErr) {
-      console.error("[admin/roles] permission-count query failed", { code: rpErr.code, message: rpErr.message, profileId });
+      logger.error("[admin/roles] permission-count query failed", { err: rpErr, profileId });
       return fail("internal_error", "Lookup failed");
     }
 
@@ -66,7 +66,7 @@ export function GET() {
       .select("role_id")
       .eq("status", "active");
     if (urErr) {
-      console.error("[admin/roles] active-user-count query failed", { code: urErr.code, message: urErr.message, profileId });
+      logger.error("[admin/roles] active-user-count query failed", { err: urErr, profileId });
       return fail("internal_error", "Lookup failed");
     }
 

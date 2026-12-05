@@ -27,7 +27,7 @@ const PROPERTY_STATUSES = ["draft", "pending_verification", "verified", "rejecte
 const BOOKING_STATUSES = ["draft", "pending_payment", "payment_processing", "confirmed", "checked_in", "occupied", "checked_out", "completed", "cancelled", "expired"] as const;
 
 export function GET() {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("operations.properties.read_all");
     // API-1C Batch 3: expensive_read tier (10/min, fail-open). This route runs
     // bounded aggregate count queries across properties/users/bookings/units/
@@ -43,7 +43,7 @@ export function GET() {
     );
     const propErr = propResults.find((r) => r.error);
     if (propErr) {
-      console.error("[admin/operations/overview] properties count failed", { code: propErr.error?.code, message: propErr.error?.message });
+      logger.error("[admin/operations/overview] properties count failed", { code: propErr.error?.code, message: propErr.error?.message });
       return fail("internal_error", "Overview unavailable");
     }
     const propCounts: Record<string, number> = {};
@@ -58,7 +58,7 @@ export function GET() {
       svc.from("profiles").select("*", { count: "exact", head: true }).eq("account_status", "active"),
     ]);
     if (totalUsersQ.error || activeUsersQ.error) {
-      console.error("[admin/operations/overview] profiles count failed", { code: (totalUsersQ.error || activeUsersQ.error)?.code });
+      logger.error("[admin/operations/overview] profiles count failed", { code: (totalUsersQ.error || activeUsersQ.error)?.code });
       return fail("internal_error", "Overview unavailable");
     }
 
@@ -68,7 +68,7 @@ export function GET() {
     );
     const bookingErr = bookingResults.find((r) => r.error);
     if (bookingErr) {
-      console.error("[admin/operations/overview] bookings count failed", { code: bookingErr.error?.code, message: bookingErr.error?.message });
+      logger.error("[admin/operations/overview] bookings count failed", { code: bookingErr.error?.code, message: bookingErr.error?.message });
       return fail("internal_error", "Overview unavailable");
     }
     const bookingCounts: Record<string, number> = {};
@@ -83,7 +83,7 @@ export function GET() {
       svc.from("units").select("*", { count: "exact", head: true }).eq("status", "available"),
     ]);
     if (totalUnitsQ.error || availableUnitsQ.error) {
-      console.error("[admin/operations/overview] units count failed", { code: (totalUnitsQ.error || availableUnitsQ.error)?.code });
+      logger.error("[admin/operations/overview] units count failed", { code: (totalUnitsQ.error || availableUnitsQ.error)?.code });
       return fail("internal_error", "Overview unavailable");
     }
 
@@ -93,14 +93,14 @@ export function GET() {
       svc.from("reviews").select("*", { count: "exact", head: true }).eq("status", "hidden"),
     ]);
     if (publishedReviewsQ.error || hiddenReviewsQ.error) {
-      console.error("[admin/operations/overview] reviews count failed", { code: (publishedReviewsQ.error || hiddenReviewsQ.error)?.code });
+      logger.error("[admin/operations/overview] reviews count failed", { code: (publishedReviewsQ.error || hiddenReviewsQ.error)?.code });
       return fail("internal_error", "Overview unavailable");
     }
 
     // Support tickets
     const openTicketsQ = await svc.from("support_tickets").select("*", { count: "exact", head: true }).in("status", ["open", "reopened"]);
     if (openTicketsQ.error) {
-      console.error("[admin/operations/overview] support_tickets count failed", { code: openTicketsQ.error.code, message: openTicketsQ.error.message });
+      logger.error("[admin/operations/overview] support_tickets count failed", { code: openTicketsQ.error.code, message: openTicketsQ.error.message });
       return fail("internal_error", "Overview unavailable");
     }
 

@@ -42,7 +42,7 @@ export { listQuerySchema as _openapi_bookingListQuerySchema };
 
 /** GET /api/v1/student/bookings */
 export function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("student.bookings.read_own");
     const rl = await enforceRateLimit(`${profileId}:student:bookings:list`, "read");
     if (rl) return rl;
@@ -100,7 +100,7 @@ export function GET(request: Request) {
       if (parsed.data.status) fallbackQuery.eq("status", parsed.data.status);
       const fb = await fallbackQuery;
       if (fb.error) {
-        console.error("[student/bookings] list fallback lookup failed", { code: fb.error.code, message: fb.error.message });
+        logger.error("[student/bookings] list fallback lookup failed", { err: fb.error });
         return fail("internal_error", "Lookup failed");
       }
       const fallbackItems = (fb.data ?? []).map((b: any) => ({
@@ -149,7 +149,7 @@ export function GET(request: Request) {
 
 /** POST /api/v1/student/bookings */
 export async function POST(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("student.bookings.create");
     const rl = await enforceRateLimit(`${profileId}:student:bookings:create`, "mutation");
     if (rl) return rl;
@@ -238,15 +238,13 @@ export async function POST(request: Request) {
       // without leaking internal details to the client. The Postgres SQLSTATE
       // code (e.g. P0001, 42703, 23503) is opaque and safe to surface — it
       // lets an operator correlate the client's report with this log entry
-      // via the shared correlationId. The message, details, hint, and any
-      // payload are logged server-side ONLY.
+      // via the shared correlationId. The error is passed through the Pino
+      // serializer which strips .message/.details/.hint and emits only
+      // error_name, code, status, stack_summary — no raw DB text is logged.
       const cid = randomUUID();
-      console.error("[bookings.create] RPC failed", {
+      logger.error("[bookings.create] RPC failed", {
         correlationId: cid,
-        rpc_error_code: error.code ?? "unknown",
-        rpc_error_message: error.message ?? null,
-        rpc_error_details: error.details ?? null,
-        rpc_error_hint: error.hint ?? null,
+        err: error,
         payload: {
           unit_id: parsed.data.unit_id,
           property_id: parsed.data.property_id,

@@ -25,7 +25,7 @@ import { serviceClientUntyped } from "@/lib/api/service-client";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("admin.system.health.read");
     const rl = await enforceRateLimit(`${profileId}:admin:system-health`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
@@ -41,7 +41,7 @@ export function GET() {
     const failOnErr = (label: string, ...qs: { error: { code?: string; message?: string } | null }[]) => {
       const err = qs.find((q) => q.error);
       if (err) {
-        console.error(`[admin/system-health] ${label} failed`, { code: err.error?.code, message: err.error?.message });
+        logger.error(`[admin/system-health] ${label} failed`, { code: err.error?.code, message: err.error?.message });
         return fail("internal_error", "Health check unavailable");
       }
       return null;
@@ -89,7 +89,7 @@ export function GET() {
       .order("created_at", { ascending: false })
       .limit(10);
     if (auditErr) {
-      console.error("[admin/system-health] audit_logs query failed", { code: auditErr.code, message: auditErr.message });
+      logger.error("[admin/system-health] audit_logs query failed", { err: auditErr });
       return fail("internal_error", "Health check unavailable");
     }
 
@@ -105,10 +105,10 @@ export function GET() {
           id: b.id, name: b.name, public: b.public,
         }));
       } else if (bucketError) {
-        console.error("[admin/system-health] storage listBuckets failed", { message: bucketError.message });
+        logger.error("[admin/system-health] storage listBuckets failed", { message: bucketError.message });
       }
     } catch (e) {
-      console.error("[admin/system-health] storage listBuckets threw", { message: (e as Error).message });
+      logger.error("[admin/system-health] storage listBuckets threw", { message: (e as Error).message });
     }
 
     // 5. Platform config — expose only the operational boolean flag, not the

@@ -15,7 +15,7 @@ const querySchema = z.object({
 
 /** GET /api/v1/admin/verification/cases — review queue. */
 export function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("verification.students.read");
     const rl = await enforceRateLimit(`${profileId}:admin:verif:cases:get`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
@@ -34,7 +34,7 @@ export function GET(request: Request) {
     const { data, count, error } = await query;
     // M-S3-class: a DB error on the review queue must NOT be reported as empty.
     if (error) {
-      console.error("[admin/verification/cases] queue query failed", { code: error.code, message: error.message, profileId });
+      logger.error("[admin/verification/cases] queue query failed", { err: error, profileId });
       return fail("internal_error", "Lookup failed");
     }
     // Fetch applicant profiles separately (avoids the ambiguous FK embed)
@@ -46,7 +46,7 @@ export function GET(request: Request) {
         .select("id, email, first_name, last_name")
         .in("id", userIds);
       if (profErr) {
-        console.error("[admin/verification/cases] profiles query failed", { code: profErr.code, message: profErr.message, profileId });
+        logger.error("[admin/verification/cases] profiles query failed", { err: profErr, profileId });
         return fail("internal_error", "Lookup failed");
       }
       for (const p of profiles ?? []) {

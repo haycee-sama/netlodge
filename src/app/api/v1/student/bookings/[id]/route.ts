@@ -17,7 +17,7 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid booking id");
@@ -65,7 +65,7 @@ export async function GET(
         `)
         .eq("id", parsed.data)
         .maybeSingle();
-      if (fbErr) { console.error("[student/bookings/[id]] detail fallback lookup failed", { code: fbErr.code, message: fbErr.message }); return fail("internal_error", "Lookup failed"); }
+      if (fbErr) { logger.error("[student/bookings/[id]] detail fallback lookup failed", { err: fbErr }); return fail("internal_error", "Lookup failed"); }
       if (!fb) return fail("not_found", "Resource not available");
       return ok(fb);
     }

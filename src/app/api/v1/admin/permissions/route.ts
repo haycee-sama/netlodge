@@ -15,7 +15,7 @@ import { createTypedClient } from "@/lib/supabase/typed-server";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("admin.users.read_all");
     const rl = await enforceRateLimit(`${profileId}:admin:perms:list`, "read");
     if (rl) return rl;
@@ -29,7 +29,7 @@ export function GET() {
 
     // M-S6: a DB error must NOT be reported as an empty permission catalogue.
     if (error) {
-      console.error("[admin/permissions] catalogue query failed", { code: error.code, message: error.message, profileId });
+      logger.error("[admin/permissions] catalogue query failed", { err: error, profileId });
       return fail("internal_error", "Lookup failed");
     }
 

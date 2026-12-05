@@ -40,7 +40,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid payment attempt id");
@@ -108,7 +108,7 @@ export async function POST(
       } as any,
     });
     if (auditErr) {
-      console.error("[admin/finance/reconciliation/[id]/resolve] audit write failed", { code: auditErr.code, message: auditErr.message, attemptId: parsed.data, profileId });
+      logger.error("[admin/finance/reconciliation/[id]/resolve] audit write failed", { err: auditErr, attemptId: parsed.data, profileId });
       return fail("internal_error", "Reconciliation updated but the audit event could not be recorded; the change has not been reported as audited");
     }
 

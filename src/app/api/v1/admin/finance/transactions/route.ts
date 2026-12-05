@@ -21,7 +21,7 @@ const querySchema = z.object({
 }).strict();
 
 export function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("finance.transactions.read");
     const rl = await enforceRateLimit(`${profileId}:finance:transactions`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
@@ -48,7 +48,7 @@ export function GET(request: Request) {
       // array with HTTP 200 (false "no matches"). Surface internal_error; the
       // underlying error is logged server-side with the search context.
       if (paymentsQ.error) {
-        console.error("[admin/finance/transactions] search payments query failed", { code: paymentsQ.error.code, message: paymentsQ.error.message });
+        logger.error("[admin/finance/transactions] search payments query failed", { err: paymentsQ.error });
         return fail("internal_error", "Lookup failed");
       }
       // Search bookings by reference
@@ -59,7 +59,7 @@ export function GET(request: Request) {
         .order("created_at", { ascending: false })
         .limit(per_page);
       if (bookingsQ.error) {
-        console.error("[admin/finance/transactions] search bookings query failed", { code: bookingsQ.error.code, message: bookingsQ.error.message });
+        logger.error("[admin/finance/transactions] search bookings query failed", { err: bookingsQ.error });
         return fail("internal_error", "Lookup failed");
       }
       return ok({
@@ -85,7 +85,7 @@ export function GET(request: Request) {
     // success (false "no transactions"). Surface internal_error; the
     // server-side log is retained.
     if (error) {
-      console.error("[admin/finance/transactions] list query failed", { code: error.code, message: error.message });
+      logger.error("[admin/finance/transactions] list query failed", { err: error });
       return fail("internal_error", "Lookup failed");
     }
     return ok(data ?? [], { pagination: { page, perPage: per_page, total: count ?? 0 } });

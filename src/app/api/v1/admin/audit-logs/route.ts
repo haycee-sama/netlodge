@@ -14,7 +14,7 @@ const querySchema = z.object({
 
 /** GET /api/v1/admin/audit-logs — audit log access (admin.audit.read). */
 export function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("admin.audit.read");
     const rl = await enforceRateLimit(`${profileId}:admin:audit:get`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
@@ -32,7 +32,7 @@ export function GET(request: Request) {
     const { data, count, error } = await query;
     // M-S3-class: a DB error on the audit log must NOT be reported as empty.
     if (error) {
-      console.error("[admin/audit-logs] query failed", { code: error.code, message: error.message, profileId });
+      logger.error("[admin/audit-logs] query failed", { err: error, profileId });
       return fail("internal_error", "Lookup failed");
     }
     return ok(data ?? [], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 } });

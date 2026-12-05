@@ -36,7 +36,7 @@ const querySchema = z.object({
 }).strict();
 
 export async function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermissionAnyOf(
       "operations.bookings.read_all",
       "admin.properties.manage_all",
@@ -61,7 +61,7 @@ export async function GET(request: Request) {
     if (status) query = query.eq("status", status);
 
     const { data, count, error } = await query;
-    if (error) { console.error("[admin/bookings] list query failed", { code: error.code, message: error.message }); return fail("internal_error", "Lookup failed"); }
+    if (error) { logger.error("[admin/bookings] list query failed", { err: error }); return fail("internal_error", "Lookup failed"); }
     return ok(data ?? [], { pagination: { page, perPage: per_page, total: count ?? 0 } });
   });
 }

@@ -57,7 +57,7 @@ async function assertCanManageTargetUser(actorProfileId: string, targetUserId: s
 
 /** PATCH /api/v1/admin/users/[id]/status — change user account status. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid user id");
@@ -89,7 +89,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     // 404, error → 500 internal_error (no leak).
     const { data: current, error: curErr } = await svc.from("profiles").select("account_status").eq("id", parsed.data).maybeSingle();
     if (curErr) {
-      console.error("[admin/users/[id]/status] current-status lookup failed", { code: curErr.code, message: curErr.message, target: parsed.data, profileId });
+      logger.error("[admin/users/[id]/status] current-status lookup failed", { code: curErr.code, message: curErr.message, target: parsed.data, profileId });
       return fail("internal_error", "Could not look up the current account status");
     }
     if (!current) return fail("not_found", "User not found");
@@ -101,7 +101,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       reason: parsedBody.data.reason,
     });
     if (histErr) {
-      console.error("[admin/users/[id]/status] history insert failed", { code: histErr.code, message: histErr.message, target: parsed.data, profileId });
+      logger.error("[admin/users/[id]/status] history insert failed", { code: histErr.code, message: histErr.message, target: parsed.data, profileId });
       return fail("internal_error", "Could not record status history; the status was not changed");
     }
     const { error } = await svc.from("profiles").update({ account_status: parsedBody.data.account_status }).eq("id", parsed.data);
@@ -121,7 +121,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       p_severity: "warning", p_actor_user_id: profileId,
     });
     if (auditErr) {
-      console.error("[admin/users/[id]/status] audit write failed", { code: auditErr.code, message: auditErr.message, target: parsed.data, profileId, action });
+      logger.error("[admin/users/[id]/status] audit write failed", { code: auditErr.code, message: auditErr.message, target: parsed.data, profileId, action });
       return fail("internal_error", "Status updated but the audit event could not be recorded; the change has not been reported as audited");
     }
     return ok({ updated: true, account_status: parsedBody.data.account_status });

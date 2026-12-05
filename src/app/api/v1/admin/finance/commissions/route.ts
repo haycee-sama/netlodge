@@ -13,7 +13,7 @@ const querySchema = z.object({
 }).strict();
 
 export function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("finance.commissions.approve");
     const rl = await enforceRateLimit(`${profileId}:finance:commissions:list`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
@@ -28,7 +28,7 @@ export function GET(request: Request) {
       .select(`id, booking_id, referrer_user_id, referral_id, attributed, attribution_reason, created_at, bookings(reference, property_id)`, { count: "exact" })
       .order("created_at", { ascending: false })
       .range(from, from + per_page - 1);
-    if (error) { console.error("[admin/finance/commissions] list query failed", { code: error.code, message: error.message }); return fail("internal_error", "Lookup failed"); }
+    if (error) { logger.error("[admin/finance/commissions] list query failed", { err: error }); return fail("internal_error", "Lookup failed"); }
     return ok(data ?? [], { pagination: { page, perPage: per_page, total: count ?? 0 } });
   });
 }

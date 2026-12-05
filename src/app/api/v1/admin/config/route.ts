@@ -8,7 +8,7 @@ import { z } from "zod";
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("admin.platform.settings.manage");
     const rl = await enforceRateLimit(`${profileId}:admin:config:list`, "read"); if (rl) return rl;
     const url = new URL(request.url);
@@ -25,7 +25,7 @@ export function GET(request: Request) {
     // M-S6: a DB error on the definitions catalogue must NOT be reported as an
     // empty list (admin would see a falsely empty config table).
     if (error) {
-      console.error("[admin/config] definitions query failed", { code: error.code, message: error.message, profileId });
+      logger.error("[admin/config] definitions query failed", { err: error, profileId });
       return fail("internal_error", "Lookup failed");
     }
     // Get active version for each definition. These enrichments are part of the
@@ -37,7 +37,7 @@ export function GET(request: Request) {
       .eq("status", "active")
       .order("effective_from", { ascending: false });
     if (avErr) {
-      console.error("[admin/config] active-versions query failed", { code: avErr.code, message: avErr.message, profileId });
+      logger.error("[admin/config] active-versions query failed", { err: avErr, profileId });
       return fail("internal_error", "Lookup failed");
     }
     const activeMap = new Map<string, { value: unknown; version_number: number; effective_from: string; created_by: string; approved_by: string | null; approved_at: string | null; change_reason: string }>();
@@ -51,7 +51,7 @@ export function GET(request: Request) {
       .in("status", ["draft", "pending_approval", "approved"])
       .order("created_at", { ascending: false });
     if (pvErr) {
-      console.error("[admin/config] pending-versions query failed", { code: pvErr.code, message: pvErr.message, profileId });
+      logger.error("[admin/config] pending-versions query failed", { err: pvErr, profileId });
       return fail("internal_error", "Lookup failed");
     }
     const pendingMap = new Map<string, { config_key: string; id: string; version_number: number; value: unknown; status: string; effective_from: string; change_reason: string; created_by: string; submitted_at: string | null; approved_by: string | null; rejected_by: string | null }>();
@@ -112,7 +112,7 @@ async function validateConfigValue(
 }
 
 export async function POST(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("admin.platform.settings.manage");
     const rl = await enforceRateLimit(`${profileId}:admin:config:create`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);

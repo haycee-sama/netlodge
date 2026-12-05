@@ -20,7 +20,7 @@ const LEDGER_COLUMNS =
   "id, transaction_id, entry_type, source_type, source_id, booking_id, account_code, debit_kobo, credit_kobo, currency, description, created_at";
 
 export function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("finance.ledger.read");
     const rl = await enforceRateLimit(`${profileId}:admin:finance:ledger`, "read"); if (rl) return rl;
     const p = q.safeParse(Object.fromEntries(new URL(request.url).searchParams));
@@ -34,7 +34,7 @@ export function GET(request: Request) {
       .order("created_at", { ascending: false }).range(from, from + p.data.per_page - 1);
     // M-S3-class: a DB error on the ledger must NOT be reported as empty.
     if (error) {
-      console.error("[admin/finance/ledger] query failed", { code: error.code, message: error.message, profileId });
+      logger.error("[admin/finance/ledger] query failed", { err: error, profileId });
       return fail("internal_error", "Lookup failed");
     }
     return ok(data ?? [], { pagination: { page: p.data.page, perPage: p.data.per_page, total: count ?? 0 } });

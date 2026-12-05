@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** GET /api/v1/admin/users/[id] — user detail (admin only). */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid user id");
@@ -29,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .select("status, assigned_at, expires_at, revoked_at, roles(name, display_name)")
       .eq("user_id", parsed.data);
     if (rolesErr) {
-      console.error("[admin/users/[id]] roles lookup failed", { code: rolesErr.code, message: rolesErr.message, userId: parsed.data, profileId });
+      logger.error("[admin/users/[id]] roles lookup failed", { code: rolesErr.code, message: rolesErr.message, userId: parsed.data, profileId });
       return fail("internal_error", "Lookup failed");
     }
     return ok({

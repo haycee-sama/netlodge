@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** GET /api/v1/admin/verification/cases/[id] — reviewer case detail. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid case id");
@@ -24,7 +24,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .eq("id", parsed.data)
       .maybeSingle();
     if (caseErr) {
-      console.error("[admin/verification/cases/[id]] case lookup failed", { code: caseErr.code, message: caseErr.message, caseId: parsed.data, profileId });
+      logger.error("[admin/verification/cases/[id]] case lookup failed", { code: caseErr.code, message: caseErr.message, caseId: parsed.data, profileId });
       return fail("internal_error", "Lookup failed");
     }
     if (!caseData) return fail("not_found", "Case not found");
@@ -34,7 +34,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .select("id, evidence_type, storage_path, uploaded_by, created_at")
       .eq("verification_case_id", parsed.data);
     if (docsErr) {
-      console.error("[admin/verification/cases/[id]] documents lookup failed", { code: docsErr.code, message: docsErr.message, caseId: parsed.data, profileId });
+      logger.error("[admin/verification/cases/[id]] documents lookup failed", { code: docsErr.code, message: docsErr.message, caseId: parsed.data, profileId });
       return fail("internal_error", "Lookup failed");
     }
     // Decision history
@@ -44,7 +44,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .eq("verification_case_id", parsed.data)
       .order("decided_at", { ascending: false });
     if (decErr) {
-      console.error("[admin/verification/cases/[id]] decisions lookup failed", { code: decErr.code, message: decErr.message, caseId: parsed.data, profileId });
+      logger.error("[admin/verification/cases/[id]] decisions lookup failed", { code: decErr.code, message: decErr.message, caseId: parsed.data, profileId });
       return fail("internal_error", "Lookup failed");
     }
     return ok({

@@ -9,7 +9,7 @@ import { uuidSchema } from "@/lib/api/validation";
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermission("risk.flags.read");
     const rl = await enforceRateLimit(`${profileId}:risk:flags:list`, "read"); if (rl) return rl;
     const url = new URL(request.url);
@@ -40,7 +40,7 @@ export function GET(request: Request) {
     // Carryover (Batch 6): a DB error must NOT be reported as an empty
     // success (false "no risk flags"). Surface internal_error + server log.
     if (error) {
-      console.error("[admin/risk/flags] list query failed", { code: error.code, message: error.message });
+      logger.error("[admin/risk/flags] list query failed", { err: error });
       return fail("internal_error", "Lookup failed");
     }
     return ok(data ?? [], { pagination: { page, perPage, total: count ?? 0 } });
@@ -62,7 +62,7 @@ const createSchema = z.object({
 }).strict();
 
 export async function POST(request: Request) {
-  return withErrorHandling(async () => {
+  return withErrorHandling(async (logger) => {
     const { profileId } = await requirePermissionAnyOf("risk.flags.read", "risk.flags.investigate");
     const rl = await enforceRateLimit(`${profileId}:risk:flags:create`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
