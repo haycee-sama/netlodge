@@ -196,13 +196,17 @@ export async function GET(request: Request) {
   }
 
   // 4. Confirmed bookings without a financial-allocation row.
+  // Two-step query: PostgREST doesn't support SQL subqueries in .not("in").
   let unallocatedBookings = 0;
   try {
+    const { data: allocIds } = await svc
+      .from("booking_financial_allocations").select("booking_id");
+    const allocIdArray = (allocIds ?? []).map((a: any) => a.booking_id);
     const { count, error } = await svc
       .from("bookings")
       .select("*", { count: "exact", head: true })
       .in("status", ["confirmed", "checked_in", "occupied"])
-      .not("id", "in", "(select booking_id from booking_financial_allocations)");
+      .not("id", "in", allocIdArray.length > 0 ? allocIdArray : ["00000000-0000-0000-0000-000000000000"]);
     if (error) throw error;
     unallocatedBookings = count ?? 0;
     if (unallocatedBookings > 0) {

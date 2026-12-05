@@ -21,12 +21,15 @@ export async function GET(request: Request) {
   const startedAt = Date.now();
   const svc: any = serviceClient();
   // Check for accounts with account_status = 'deactivated' that have no active bookings
-  // This is a safe, conservative approach — only processes accounts that are already deactivated
-  // and have no financial obligations.
+  // Two-step query: PostgREST doesn't support SQL subqueries in .not("in").
+  const { data: activeStudentIds } = await svc
+    .from("bookings").select("student_id")
+    .in("status", ['confirmed','checked_in','occupied','pending_payment','payment_processing']);
+  const activeIdArray = (activeStudentIds ?? []).map((b: any) => b.student_id).filter(Boolean);
   const { data: candidates, error } = await svc
     .from("profiles").select("id, email")
     .eq("account_status", "deactivated")
-    .not("id","in","(select student_id from bookings where status in ('confirmed','checked_in','occupied','pending_payment','payment_processing'))");
+    .not("id","in", activeIdArray.length > 0 ? activeIdArray : ["00000000-0000-0000-0000-000000000000"]);
 
   if (error) {
     logger.error("process-deletions.scan_failed", { err: error });

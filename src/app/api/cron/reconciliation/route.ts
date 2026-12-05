@@ -52,9 +52,14 @@ export async function GET(request: Request) {
   const results: Record<string, unknown> = {};
 
   // 1. Confirmed bookings without financial allocation.
+  // Two-step query: PostgREST .not("in", "(select ...)") doesn't support
+  // SQL subqueries. Fetch allocated IDs first, then filter.
+  const { data: allocatedIds } = await svc
+    .from("booking_financial_allocations").select("booking_id");
+  const allocatedIdArray = (allocatedIds ?? []).map((a: any) => a.booking_id);
   const unallocatedRes = await svc
     .from("bookings").select("id, reference").in("status", ["confirmed","checked_in","occupied","checked_out","completed"])
-    .not("id","in","(select booking_id from booking_financial_allocations)");
+    .not("id","in", allocatedIdArray.length > 0 ? allocatedIdArray : ["00000000-0000-0000-0000-000000000000"]);
   if (unallocatedRes.error) {
     logger.error("reconciliation.unallocated_query_failed", { err: unallocatedRes.error });
     return NextResponse.json(

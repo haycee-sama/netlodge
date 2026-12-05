@@ -118,8 +118,19 @@ function getPool(): Pool | null {
   // An injected (test) pool takes precedence over the env-derived one so unit
   // tests can drive the catalog check without a real DATABASE_URL.
   if (_pool) return _pool;
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) return null;
+  const rawUrl = process.env.DATABASE_URL;
+  if (!rawUrl) return null;
+  // Convert pgbouncer URL (port 6543) to direct connection (port 5432).
+  // pg.Pool uses prepared statements which pgbouncer transaction mode doesn't
+  // support. The direct connection on port 5432 works for catalog reads.
+  let connectionString = rawUrl
+    .replace(":6543", ":5432")
+    .replace("?pgbouncer=true", "")
+    .replace("&pgbouncer=true", "")
+    .replace("pgbouncer=true", "");
+  if (connectionString.endsWith("?") || connectionString.endsWith("&")) {
+    connectionString = connectionString.replace(/[?&]$/, "");
+  }
   _pool = new Pool({
     connectionString,
     max: 1, // a single connection suffices for a periodic catalog read
