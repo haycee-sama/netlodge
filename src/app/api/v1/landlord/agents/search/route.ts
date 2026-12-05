@@ -10,6 +10,7 @@ import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
+import { sanitizePostgrestIlike } from "@/lib/api/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
     const { data: profiles, error } = await svc
       .from("profiles")
       .select("id, first_name, last_name, email, account_status")
-      .or(`email.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%`)
+      .or(`email.ilike.%${sanitizePostgrestIlike(q)}%,first_name.ilike.%${sanitizePostgrestIlike(q)}%,last_name.ilike.%${sanitizePostgrestIlike(q)}%`)
       .limit(20);
 
     if (error) return fail("internal_error", "Search failed");

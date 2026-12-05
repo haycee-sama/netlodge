@@ -55,61 +55,10 @@ import {
 } from "@/lib/api/correlation";
 import { checkRlsDrift, describeRlsDrift } from "@/lib/api/rls-drift";
 import { NextResponse } from "next/server";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { authenticateCronRequest } from "@/lib/security/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-function authenticate(request: Request): boolean {
-  // P7-F3 (corrected): FIXED-LENGTH constant-time comparison.
-  // ---------------------------------------------------------------------------
-  // The previous implementation (a length check followed by `timingSafeEqual`
-  // on the raw buffers) is NOT fully constant-time: the `token.length !==
-  // expected.length` guard is a length-dependent early exit that leaks the
-  // configured secret's LENGTH to a timing attacker, and `timingSafeEqual`
-  // itself only ever runs on equal-length inputs.
-  //
-  // This implementation removes the length-dependent branch entirely:
-  //   1. Reject a missing or empty configured secret (never authenticate by
-  //      default).
-  //   2. Reject a missing or empty supplied value.
-  //   3. Derive a fixed-size 32-byte SHA-256 digest from BOTH the supplied
-  //      value and the configured secret. Digest length is independent of the
-  //      input length, so there is no length-dependent code path.
-  //   4. Compare the two equal-length (32-byte) digest buffers with
-  //      `timingSafeEqual`. Both digests are always 32 bytes, so the compare
-  //      never short-circuits on length and runs in constant time.
-  //
-  // Why a digest and not the raw buffers? `crypto.timingSafeEqual` throws on
-  // unequal-length inputs, which forces a length guard before it can be used
-  // on raw secrets of unknown length — reintroducing the timing leak. Hashing
-  // both sides to a fixed length first eliminates that guard.
-  //
-  // The SHA-256 computation itself is not constant-time, but its timing
-  // depends only on each input's own length (which the attacker already
-  // controls for their own value, and which is a fixed deployment property
-  // for the configured secret) — it reveals nothing about the secret's
-  // *content*, and the secret-comparison step that follows is fully
-  // constant-time. No secret, digest, or derived material is ever logged.
-  //
-  // `createHash` and `timingSafeEqual` are stable `node:crypto` APIs
-  // available in the Node.js runtime that backs server route handlers and the
-  // proxy edge under Next.js 16.
-  const expected = process.env.CRON_SECRET;
-  if (!expected) return false;
-  const header =
-    request.headers.get("x-vercel-cron-auth") ||
-    request.headers.get("authorization") ||
-    "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : header;
-  if (!token) return false;
-  const suppliedDigest = createHash("sha256").update(token).digest();
-  const expectedDigest = createHash("sha256").update(expected).digest();
-  try {
-    return timingSafeEqual(suppliedDigest, expectedDigest);
-  } catch {
-    return false;
-  }
-}
 
 export async function GET(request: Request) {
   // P7-F2: resolve the correlation id ONCE per invocation, using the same
@@ -123,7 +72,7 @@ export async function GET(request: Request) {
   );
   const responseHeaders = { [CORRELATION_ID_HEADER]: correlationId };
 
-  if (!authenticate(request)) {
+  if (!authenticateCronRequest(request)) {
     return NextResponse.json(
       { error: "Unauthorized" },
       { status: 401, headers: responseHeaders },
@@ -227,17 +176,15 @@ export async function GET(request: Request) {
     );
   }
 
-  // The security-critical check (RLS state) could not run. In production
-  // this should return 500 (an operator must investigate). In development
-  // (where pg library may have connection issues with Turbopack), return
-  // 200 with a warning so the route doesn't block cron monitoring.
-  // The drift_issues array still contains the warning — it's never hidden.
+  // The security-critical check (RLS state) could not run. Never report
+  // `status: "completed"` in that case — surface a 500 with a stable
+  // `check_failed` envelope so an operator (or future monitor) cannot
+  // mistake "could not check" for "no drift".
   if (!checkRlsRan) {
-    const isDev = process.env.NODE_ENV !== "production";
     return NextResponse.json(
       {
-        status: isDev ? "completed_with_warnings" : "check_failed",
-        check_failed_reason: isDev ? undefined : rlsFailureReason,
+        status: "check_failed",
+        check_failed_reason: rlsFailureReason,
         drift_issues: driftIssues,
         drift_count: driftIssues.length,
         payouts_enabled: process.env.PAYOUTS_ENABLED === "true",
@@ -245,7 +192,7 @@ export async function GET(request: Request) {
         unallocated_bookings: unallocatedBookings,
         rls_check_ran: false,
       },
-      { status: isDev ? 200 : 500, headers: responseHeaders },
+      { status: 500, headers: responseHeaders },
     );
   }
 
