@@ -286,12 +286,15 @@ describe("M-A5: POST /api/v1/student/bookings/[id]/payment", () => {
     expect(mockSvc.from).not.toHaveBeenCalled();
   });
 
-  it("a failed payment_attempts stamp after provider init returns 500 (not 200)", async () => {
+  it("a failed stamp_payment_attempt_pending RPC returns 500 (not 200)", async () => {
     const { POST } = await import("@/app/api/v1/student/bookings/[id]/payment/route");
     setupAttempt({ data: { paystack_authorization_url: null, status: "initialized" } });
-    fromSeq(mockSvc, [
-      { data: null, error: { code: "PGRST", message: "stamp leak" } },  // stamp fails
-    ]);
+    // T3 / FZ-5 (migration 0129): the stamp is now a SECURITY DEFINER RPC
+    // (stamp_payment_attempt_pending) that does the update + audit in one tx.
+    // There is no separate payment_attempts.update() or audit_logs.insert()
+    // anymore, so a single failing RPC call must surface as 500 with the
+    // stable internal_error code, and the raw RPC message must NOT leak.
+    mockSvc.rpc = vi.fn(async () => ({ data: null, error: { code: "PGRST", message: "stamp leak" } }));
     const r = await POST(PAY_REQ(), PAY_PARAMS());
     expect(r.status).toBe(500);
     const body = await jsonBody(r);
@@ -300,20 +303,8 @@ describe("M-A5: POST /api/v1/student/bookings/[id]/payment", () => {
     expect(JSON.stringify(body)).not.toContain("stamp leak");
     // Paystack WAS called once (the failed stamp happens after init).
     expect(paystackInit).toHaveBeenCalledTimes(1);
-  });
-
-  it("a failed audit insert after provider init + stamp returns 500 (audit not silently lost)", async () => {
-    const { POST } = await import("@/app/api/v1/student/bookings/[id]/payment/route");
-    setupAttempt({ data: { paystack_authorization_url: null, status: "initialized" } });
-    fromSeq(mockSvc, [
-      { data: null, error: null },                                        // stamp ok
-      { data: null, error: { code: "PGRST", message: "audit leak" } },   // audit insert fails
-    ]);
-    const r = await POST(PAY_REQ(), PAY_PARAMS());
-    expect(r.status).toBe(500);
-    const body = await jsonBody(r);
-    expect(body.error.code).toBe("internal_error");
-    expect(body.error.message).toMatch(/audit event could not be recorded/);
+    // The service-role stamp now goes through rpc(), not from().
+    expect(mockSvc.from).not.toHaveBeenCalled();
   });
 
   it("a failed scoped read of the existing attempt returns 500 (no silent fall-through to Paystack)", async () => {

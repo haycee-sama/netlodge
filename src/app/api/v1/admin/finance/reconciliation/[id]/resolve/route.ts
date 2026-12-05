@@ -12,15 +12,19 @@
  *      Phase 3 migration 0073).
  *   2. Accepts body: { note: string (required, min 10 chars),
  *                      mark_resolved?: boolean (default true) }
- *   3. Updates payment_attempts.reconciliation_notes with the note.
- *      If mark_resolved=true, also sets reconciliation_status='ok'.
- *   4. Writes an audit log entry via log_audit_event.
+ *   3. Calls the resolve_reconciliation_exception SECURITY DEFINER RPC
+ *      (migration 0129), which re-checks the permission, verifies the
+ *      attempt has a real exception, updates reconciliation_notes +
+ *      optionally reconciliation_status='ok', and writes the audit row
+ *      in the same transaction.
  *
  * The `id` path param is the payment_attempt_id.
  *
- * Uses serviceClient() because payment_attempts has no UPDATE policy
- * for authenticated — only service_role can update financial records
- * (migration 0039 revoked DML from authenticated on financial tables).
+ * T3 / FZ-5 (migration 0129): previously this route did a direct service_role
+ * UPDATE on payment_attempts (which has no authenticated UPDATE policy) +
+ * a separate audit RPC. Both are now encapsulated in the SD RPC, making the
+ * RPC the sole writer (RLS is the authoritative boundary) and removing the
+ * audit-arg-name bug the prior code carried.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
@@ -40,7 +44,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  return withErrorHandling(async (logger) => {
+  return withErrorHandling(async () => {
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid payment attempt id");
@@ -54,62 +58,24 @@ export async function POST(
 
     const svc = serviceClientUntyped();
 
-    // Verify the payment attempt exists and has a reconciliation issue
-    const { data: attempt } = await svc
-      .from("payment_attempts")
-      .select("id, reference, reconciliation_status, reconciliation_notes")
-      .eq("id", parsed.data)
-      .maybeSingle();
-
-    if (!attempt) return fail("not_found", "Payment attempt not found");
-    if (attempt.reconciliation_status === "ok" && p.data.mark_resolved) {
-      return fail("conflict", "Payment attempt has no reconciliation exception to resolve");
-    }
-
-    // Update reconciliation notes + optionally mark as resolved
-    const update: any = {
-      reconciliation_notes: p.data.note,
-    };
-    if (p.data.mark_resolved) {
-      update.reconciliation_status = "ok";
-    }
-
-    const { error: updateErr } = await svc
-      .from("payment_attempts")
-      .update(update)
-      .eq("id", parsed.data);
-
-    if (updateErr) return fail("internal_error", "Could not update reconciliation record");
-
-    // Audit log.
-    // M-A3: the audit event is a REQUIRED outcome of marking a reconciliation
-    // exception resolved (same defect class GAP-F3 fixed in verification
-    // approve/reject). Previously this call discarded the RPC result, so a
-    // failed audit write was silently lost while the endpoint returned 200.
-    // The reconciliation update IS durable; we do NOT repeat it. Surface the
-    // audit failure loudly with a stable code so the missing trail is
-    // observable. No raw RPC message is leaked.
-    //
-    // Also fixes a latent arg-name bug: the previous call passed `p_new_value`,
-    // which is NOT a parameter of log_audit_event (the RPC signature uses
-    // `p_metadata`). PostgREST would ignore the unknown arg, so the audit row
-    // would have been written with an empty metadata payload even when the
-    // call succeeded. Use the correct `p_metadata` parameter.
-    const { error: auditErr } = await svc.rpc("log_audit_event", {
-      p_action: "finance.reconciliation_resolved",
-      p_resource_type: "payment_attempt",
-      p_resource_id: parsed.data,
-      p_severity: "info",
-      p_actor_user_id: profileId,
-      p_metadata: {
-        note: p.data.note,
-        mark_resolved: p.data.mark_resolved,
-        previous_status: attempt.reconciliation_status,
-      } as any,
+    // T3 / FZ-5 (migration 0129): the RPC re-checks the permission, verifies
+    // the attempt exists + has a real exception, updates notes/status, and
+    // writes the audit row in the same transaction.
+    const { error: rpcErr } = await svc.rpc("resolve_reconciliation_exception", {
+      p_attempt_id: parsed.data,
+      p_note: p.data.note,
+      p_mark_resolved: p.data.mark_resolved,
+      p_user_agent: null,
+      p_correlation_id: null,
     });
-    if (auditErr) {
-      logger.error("[admin/finance/reconciliation/[id]/resolve] audit write failed", { err: auditErr, attemptId: parsed.data, profileId });
-      return fail("internal_error", "Reconciliation updated but the audit event could not be recorded; the change has not been reported as audited");
+
+    if (rpcErr) {
+      const m = rpcErr.message || "";
+      if (/not found/i.test(m)) return fail("not_found", "Payment attempt not found");
+      if (/no reconciliation exception/i.test(m)) return fail("conflict", "Payment attempt has no reconciliation exception to resolve");
+      if (/missing permission/i.test(m)) return fail("missing_permission", "Missing permission to resolve reconciliation exceptions");
+      if (/Note is required|at least 10|exceeds 2000/i.test(m)) return fail("validation_failed", m);
+      return fail("internal_error", "Could not resolve reconciliation record");
     }
 
     return ok({

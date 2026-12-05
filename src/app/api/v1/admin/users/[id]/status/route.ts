@@ -1,7 +1,7 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
-import { serviceClient } from "@/lib/api/service-client";
+import { serviceClient, serviceClientUntyped } from "@/lib/api/service-client";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
@@ -75,55 +75,37 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!body) return fail("invalid_request", "Invalid JSON body");
     const parsedBody = statusSchema.safeParse(body);
     if (!parsedBody.success) return fail("validation_failed", "Validation failed", { details: parsedBody.error.issues });
-    // Use service-role for the update (RLS profiles_update_admin requires admin.users.manage)
-    const svc = serviceClient();
-    // Record status history.
-    // M-A2: the history insert is part of the status-change operation's
-    // consistency unit (status + traceable history). If it fails, we must NOT
-    // proceed to mutate profiles.account_status — otherwise the status would
-    // change with no history record. Fail here, before any mutation; the case
-    // is unchanged so there is no partial state to reconcile.
-    // M-X6 (Batch 4): .single() on a missing row raises PGRST116 (error, not
-    // null), so a real DB error was indistinguishable from "user not found" and
-    // masked as a 404. Use .maybeSingle() and check error explicitly: null →
-    // 404, error → 500 internal_error (no leak).
-    const { data: current, error: curErr } = await svc.from("profiles").select("account_status").eq("id", parsed.data).maybeSingle();
-    if (curErr) {
-      logger.error("[admin/users/[id]/status] current-status lookup failed", { err: curErr, target: parsed.data, profileId });
-      return fail("internal_error", "Could not look up the current account status");
-    }
-    if (!current) return fail("not_found", "User not found");
-    const { error: histErr } = await svc.from("user_status_history").insert({
-      user_id: parsed.data,
-      previous_status: current.account_status,
-      new_status: parsedBody.data.account_status,
-      changed_by: profileId,
-      reason: parsedBody.data.reason,
+
+    // T3 / FZ-6 (migration 0130): call the set_user_account_status SECURITY
+    // DEFINER RPC instead of direct service_role writes on profiles +
+    // user_status_history. The RPC re-checks admin.users.manage + the
+    // root_admin backstop, records history, updates the status, and writes
+    // the audit row in the same transaction. This makes the RPC the sole
+    // writer (RLS is the authoritative boundary) and removes the partial-
+    // state risk where history could be recorded but the status update fail.
+    // Uses the untyped client because set_user_account_status is a new RPC
+    // not yet in database.types.ts (FZ-10; T6 will regenerate the types).
+    const svc: any = serviceClientUntyped();
+    const { error: rpcErr } = await svc.rpc("set_user_account_status", {
+      p_target_user_id: parsed.data,
+      p_new_status: parsedBody.data.account_status,
+      p_reason: parsedBody.data.reason,
+      p_user_agent: null,
+      p_correlation_id: null,
     });
-    if (histErr) {
-      logger.error("[admin/users/[id]/status] history insert failed", { err: histErr, target: parsed.data, profileId });
-      return fail("internal_error", "Could not record status history; the status was not changed");
+
+    if (rpcErr) {
+      const m = rpcErr.message || "";
+      // Log the unexpected RPC error server-side (the client gets a stable
+      // message; the raw RPC message is never leaked to the response).
+      logger.error("[admin/users/[id]/status] set_user_account_status RPC failed", { err: rpcErr, target: parsed.data, profileId });
+      if (/not found/i.test(m)) return fail("not_found", "User not found");
+      if (/Cannot change the status of a root administrator/i.test(m)) return fail("unauthorized", "Cannot change the status of a root administrator");
+      if (/missing permission/i.test(m)) return fail("missing_permission", "Missing permission to change user status");
+      if (/Invalid account status/i.test(m)) return fail("validation_failed", m);
+      return fail("internal_error", "Status update failed");
     }
-    const { error } = await svc.from("profiles").update({ account_status: parsedBody.data.account_status }).eq("id", parsed.data);
-    if (error) return fail("internal_error", "Status update failed");
-    // Audit.
-    // M-A2: the audit event is a REQUIRED outcome of an account-status change
-    // (same defect class GAP-F3 fixed in verification approve/reject). The
-    // status IS now durable; we do NOT repeat the (history-duplicating)
-    // mutation. Surface the audit failure loudly with a stable code so the
-    // missing trail is observable and can be reconciled. No raw RPC message
-    // is leaked.
-    const action = parsedBody.data.account_status === "active" ? "account.reinstated" :
-                   parsedBody.data.account_status === "suspended" ? "account.suspended" :
-                   parsedBody.data.account_status === "banned" ? "account.banned" : "account.deactivated";
-    const { error: auditErr } = await svc.rpc("log_audit_event", {
-      p_action: action, p_resource_type: "user", p_resource_id: parsed.data,
-      p_severity: "warning", p_actor_user_id: profileId,
-    });
-    if (auditErr) {
-      logger.error("[admin/users/[id]/status] audit write failed", { err: auditErr, target: parsed.data, profileId, action });
-      return fail("internal_error", "Status updated but the audit event could not be recorded; the change has not been reported as audited");
-    }
+
     return ok({ updated: true, account_status: parsedBody.data.account_status });
   });
 }

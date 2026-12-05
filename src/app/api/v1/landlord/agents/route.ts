@@ -68,9 +68,10 @@ export async function POST(request: Request) {
     const { data: owns } = await supabase.rpc("owns_property", { p_user: profileId, p_property_id: p.data.property_id });
     if (!owns) return fail("not_found", "Property not available");
 
-    // Check for existing active assignment
-    const svc = serviceClient();
-    const { data: existing } = await svc
+    // Check for existing active assignment via the typed client (the
+    // assignments_select_landlord_or_agent RLS policy scopes to
+    // landlord_user_id = self_profile_id()).
+    const { data: existing } = await supabase
       .from("property_agent_assignments")
       .select("id, status")
       .eq("property_id", p.data.property_id)
@@ -79,8 +80,13 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (existing) return fail("conflict", "Agent already assigned to this property");
 
-    // Create assignment (status=pending — landlord must approve)
-    const { data: assignment, error } = await svc
+    // T3 / FZ-12: create the assignment via the TYPED client, not
+    // service_role. The assignments_insert_landlord RLS policy enforces
+    // landlord_user_id = self_profile_id() AND owns_property(...) AND
+    // has_permission('landlord.agents.invite') at the DB level — so RLS is
+    // the authoritative boundary, not the app layer. (Previously this used
+    // serviceClient(), bypassing RLS for the INSERT.)
+    const { data: assignment, error } = await supabase
       .from("property_agent_assignments")
       .insert({
         property_id: p.data.property_id,

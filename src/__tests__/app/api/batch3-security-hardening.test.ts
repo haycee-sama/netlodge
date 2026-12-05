@@ -65,11 +65,16 @@ vi.mock("@/lib/auth/authorization", () => {
   };
 });
 
-// serviceClient — used by the admin status route for has_role() + the update.
+// serviceClient — used by the admin status route for has_role() (root_admin
+// backstop, via the typed client). serviceClientUntyped — used for the
+// set_user_account_status SECURITY DEFINER RPC (T3 / FZ-6, migration 0130),
+// which does the history + status + audit in one tx. Both route to the same
+// mocked client here, so a single setServiceClient() config drives both.
 // Stable ref so hoisted vi.mock factory can close over it.
 const serviceClientRef: { spy: ReturnType<typeof vi.fn> } = { spy: vi.fn() };
 vi.mock("@/lib/api/service-client", () => ({
   serviceClient: (...args: unknown[]) => (serviceClientRef.spy as (...a: unknown[]) => unknown)(...args),
+  serviceClientUntyped: (...args: unknown[]) => (serviceClientRef.spy as (...a: unknown[]) => unknown)(...args),
 }));
 
 // Typed Supabase client — used by the support ticket routes. Stable ref.
@@ -117,13 +122,16 @@ function setQueryResult(data: unknown, error: unknown = null, count?: number) {
  * root_admin status, then — only if the target is root — for the actor's). For
  * fine-grained control (e.g. target=root, actor=not-root), pass
  * `hasRoleSequence`: an array of booleans consumed in call order.
+ *
+ * T3 / FZ-6 (migration 0130): the route no longer does direct service_role
+ * writes on profiles / user_status_history. Instead it calls the
+ * set_user_account_status SECURITY DEFINER RPC (history + status + audit in
+ * one tx). `accountStatus` controls that RPC's result; default is success.
  */
 function setServiceClient(opts: {
   hasRole?: Record<string, boolean>;
   hasRoleSequence?: boolean[];
-  profileCurrent?: { data: unknown; error: unknown };
-  update?: { error: unknown };
-  insert?: { error: unknown };
+  accountStatus?: { data?: unknown; error?: unknown };
   logAudit?: { error: unknown };
 }) {
   let seqIdx = 0;
@@ -136,25 +144,14 @@ function setServiceClient(opts: {
         const role = args.p_role as string;
         return { data: opts.hasRole?.[role] ?? false, error: null };
       }
+      if (name === "set_user_account_status") {
+        const r = opts.accountStatus ?? { data: "user-id", error: null };
+        return { data: r.data ?? null, error: r.error ?? null };
+      }
       if (name === "log_audit_event") return { error: opts.logAudit?.error ?? null };
       return { data: null, error: null };
     }),
-    from: vi.fn((table: string) => {
-      if (table === "profiles") {
-        const sel = chainFor(opts.profileCurrent ?? { data: { account_status: "active" }, error: null });
-        const upd = chainFor({ data: null, error: opts.update?.error ?? null });
-        const entry: any = {
-          select: vi.fn(() => sel),
-          update: vi.fn(() => upd),
-          insert: vi.fn(() => chainFor({ data: null, error: opts.insert?.error ?? null })),
-        };
-        return entry;
-      }
-      if (table === "user_status_history") {
-        return { insert: vi.fn(() => chainFor({ data: null, error: opts.insert?.error ?? null })) };
-      }
-      return chainFor({ data: null, error: null });
-    }),
+    from: vi.fn(() => chainFor({ data: null, error: null })),
   };
   serviceClientRef.spy = vi.fn(() => client);
   return client;
@@ -195,10 +192,12 @@ describe("Batch 3: admin/users/[id]/status — root_admin target protection", ()
   it("ordinary admin acting on an ordinary user → allowed (200, status updated)", async () => {
     const { requirePermission } = await import("@/lib/auth/authorization");
     (requirePermission as ReturnType<typeof vi.fn>).mockResolvedValue({ profileId: actorProfileId });
+    // T3 / FZ-6 (migration 0130): the route calls has_role (target not root →
+    // false, so the actor check is skipped) then the set_user_account_status
+    // SECURITY DEFINER RPC, which does history + status + audit in one tx.
     setServiceClient({
       hasRoleSequence: [false], // target not root — actor check never reached
-      profileCurrent: { data: { account_status: "active" }, error: null },
-      update: { error: null },
+      accountStatus: { data: "user-id", error: null },
     });
     const res = await statusPatch(jsonReq(validBody), { params: Promise.resolve({ id: ordinaryTargetId }) });
     expect(res.status).toBe(200);
@@ -224,14 +223,17 @@ describe("Batch 3: admin/users/[id]/status — root_admin target protection", ()
   it("root_admin acting on a root_admin target → allowed (200)", async () => {
     const { requirePermission } = await import("@/lib/auth/authorization");
     (requirePermission as ReturnType<typeof vi.fn>).mockResolvedValue({ profileId: actorProfileId });
-    // has_role: [0] target root → true; [1] actor root → true (both root).
+    // T3 / FZ-6 (migration 0130): has_role [0] target root → true; [1] actor
+    // root → true (both root, so the backstop allows it); then the
+    // set_user_account_status SECURITY DEFINER RPC succeeds.
     setServiceClient({
       hasRoleSequence: [true, true],
-      profileCurrent: { data: { account_status: "active" }, error: null },
-      update: { error: null },
+      accountStatus: { data: "user-id", error: null },
     });
     const res = await statusPatch(jsonReq(validBody), { params: Promise.resolve({ id: rootTargetId }) });
     expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data.updated).toBe(true);
   });
 
   it("unauthorized actor (no admin.users.manage) → requirePermission throws 403", async () => {

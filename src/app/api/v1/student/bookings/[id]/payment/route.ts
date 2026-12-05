@@ -179,35 +179,23 @@ export async function POST(
     // NOT repeat the (non-idempotent) Paystack init. If the stamp fails we
     // surface it loudly with a stable code; the student should retry payment
     // init, which re-uses the existing pending attempt + reference.
+    //
+    // T3 / FZ-5 (migration 0129): call the stamp_payment_attempt_pending
+    // SECURITY DEFINER RPC instead of a direct service_role UPDATE on
+    // payment_attempts. The RPC verifies ownership (student_id = caller) and
+    // state (initialized → pending only), so a scoping bug here cannot mutate
+    // another student's attempt or set status='success'. The RPC also writes
+    // the audit row in the same transaction (defense-in-depth), so the
+    // separate audit insert below is removed.
     const svc = serviceClientUntyped();
-    const { error: stampErr } = await svc.from("payment_attempts")
-      .update({
-        status: "pending",
-        paystack_authorization_url: initResult.authorizationUrl,
-        paystack_access_code: undefined,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", attemptId);
+    const { error: stampErr } = await svc.rpc("stamp_payment_attempt_pending", {
+      p_attempt_id: attemptId,
+      p_authorization_url: initResult.authorizationUrl,
+      p_access_code: null,
+    });
     if (stampErr) {
       logger.error("[student/bookings/[id]/payment] attempt stamp failed", { err: stampErr, attemptId, profileId });
       return fail("internal_error", "Payment initialized but the attempt could not be updated; please retry payment");
-    }
-
-    // 4. Audit the initialization.
-    // M-A5: the audit trail is a required outcome (GAP-F3 principle). The
-    // attempt IS now stamped; we do NOT repeat the stamp. Surface an audit
-    // failure loudly so the missing trail is observable. No raw message leaked.
-    const { error: auditErr } = await svc.from("audit_logs").insert({
-      action: "payment.initialized",
-      actor_user_id: profileId,
-      resource_type: "payment_attempt",
-      resource_id: attemptId,
-      severity: "info",
-      new_value: { reference, amount_kobo: amountKobo, booking_id: parsed.data },
-    });
-    if (auditErr) {
-      logger.error("[student/bookings/[id]/payment] audit insert failed", { err: auditErr, attemptId, profileId });
-      return fail("internal_error", "Payment initialized and attempt updated but the audit event could not be recorded; the initialization has not been reported as audited");
     }
 
     // 5. Return only what the frontend needs.

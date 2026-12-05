@@ -249,31 +249,50 @@ describe("M-X6: PATCH /api/v1/admin/users/[id]/status", () => {
   const PARAMS = () => ({ params: Promise.resolve({ id: USER_ID }) }) as never;
   const REQ = (body: unknown) => new Request(`http://localhost/api/v1/admin/users/${USER_ID}/status`, { method: "PATCH", body: JSON.stringify(body) }) as unknown as Request;
 
-  it("a DB error on the current-status lookup returns 500 (not masked as 404)", async () => {
+  // T3 / FZ-6 (migration 0130): the route no longer does a direct service_role
+  // lookup on profiles. It calls has_role (root_admin backstop) and then the
+  // set_user_account_status SECURITY DEFINER RPC, which does the history +
+  // status + audit in one tx. Both calls go through mockSvc.rpc (the file's
+  // vi.mock routes serviceClient() and serviceClientUntyped() to the same
+  // mockSvc object). This helper drives the two-call rpc sequence.
+
+  /** Drive mockSvc.rpc so has_role → hasRoleData (call 1) and
+   *  set_user_account_status → statusData/statusError (call 2). */
+  function setRpcSeq(hasRoleData: boolean, statusResult: { data?: unknown; error?: unknown }) {
+    mockSvc.rpc = vi.fn(async (name: string) => {
+      if (name === "has_role") return { data: hasRoleData, error: null };
+      if (name === "set_user_account_status") return { data: statusResult.data ?? null, error: statusResult.error ?? null };
+      return { data: null, error: null };
+    });
+  }
+
+  it("a missing user returns 404", async () => {
     const { PATCH } = await import("@/app/api/v1/admin/users/[id]/status/route");
-    fromSeq(mockSvc, [{ data: null, error: { code: "PGRST", message: "lookup leak" } }]);
+    // has_role → false (target not root, so the actor check is skipped); the
+    // set_user_account_status RPC raises "User not found" → 404 not_found.
+    setRpcSeq(false, { data: null, error: { message: "User not found" } });
+    const r = await PATCH(REQ({ account_status: "suspended", reason: "spam" }), PARAMS());
+    expect(r.status).toBe(404);
+    const body = await jsonBody(r);
+    expect(body.error.code).toBe("not_found");
+  });
+
+  it("a set_user_account_status RPC error returns 500", async () => {
+    const { PATCH } = await import("@/app/api/v1/admin/users/[id]/status/route");
+    // has_role → false; set_user_account_status raises a generic DB error. The
+    // raw message must NOT leak to the client (stable internal_error code).
+    setRpcSeq(false, { data: null, error: { code: "PGRST", message: "db leak" } });
     const r = await PATCH(REQ({ account_status: "suspended", reason: "spam" }), PARAMS());
     expect(r.status).toBe(500);
     const body = await jsonBody(r);
     expect(body.error.code).toBe("internal_error");
-    expect(JSON.stringify(body)).not.toContain("lookup leak");
+    expect(JSON.stringify(body)).not.toContain("db leak");
   });
 
-  it("a missing user returns 404", async () => {
+  it("a valid status change proceeds (set_user_account_status RPC succeeds)", async () => {
     const { PATCH } = await import("@/app/api/v1/admin/users/[id]/status/route");
-    fromSeq(mockSvc, [{ data: null, error: null }]);
-    const r = await PATCH(REQ({ account_status: "suspended", reason: "spam" }), PARAMS());
-    expect(r.status).toBe(404);
-  });
-
-  it("a valid status change proceeds (history insert + profiles.update succeed)", async () => {
-    const { PATCH } = await import("@/app/api/v1/admin/users/[id]/status/route");
-    fromSeq(mockSvc, [
-      { data: { account_status: "active" }, error: null },  // current lookup
-      { data: null, error: null },                            // history insert
-      { data: null, error: null },                            // profiles.update
-    ]);
-    mockSvc.rpc = vi.fn(async () => ({ data: "audit-id", error: null }));
+    // has_role → false (ordinary target); set_user_account_status succeeds.
+    setRpcSeq(false, { data: "user-id", error: null });
     const r = await PATCH(REQ({ account_status: "suspended", reason: "spam" }), PARAMS());
     expect(r.status).toBe(200);
   });

@@ -281,53 +281,38 @@ describe("M-A1: POST /api/v1/verification/cases — audit RPC error surfaced", (
 // ===========================================================================
 // M-A2: admin/users/[id]/status — history insert + audit RPC errors
 // ===========================================================================
-describe("M-A2: PATCH /api/v1/admin/users/[id]/status — history + audit errors", () => {
+describe("M-A2: PATCH /api/v1/admin/users/[id]/status — RPC-based status change (T3/FZ-6)", () => {
   const STATUS_REQ = (id: string) => new Request(`http://localhost/api/v1/admin/users/${id}/status`, { method: "PATCH", body: JSON.stringify({ account_status: "suspended", reason: "policy violation" }) }) as unknown as Request;
   const PARAMS = (id: string) => ({ params: Promise.resolve({ id }) }) as never;
-  // Route flow on mockSvc: (1) profiles.select().single() → current status,
-  // (2) user_status_history.insert() → history, (3) profiles.update() → status.
-  // has_role RPC (target not root) returns false → allowed after 1 RPC; then
-  // log_audit_event RPC after the updates.
-  it("a failed user_status_history insert returns 500 BEFORE the profiles update (no partial state)", async () => {
+  // T3/FZ-6 (migration 0130): the route now calls the set_user_account_status
+  // SECURITY DEFINER RPC (via serviceClientUntyped) instead of direct
+  // service_role writes on profiles + user_status_history. The RPC handles
+  // history + status + audit in one transaction. The route still calls
+  // has_role (via serviceClient typed) for the root_admin backstop precheck.
+  // mockSvc.rpc sequence: (1) has_role → false (target not root), (2)
+  // set_user_account_status.
+  it("a failed set_user_account_status RPC returns 500 (no partial state)", async () => {
     const { PATCH } = await import("@/app/api/v1/admin/users/[id]/status/route");
-    fromSeq(mockSvc, [
-      { data: { account_status: "active" }, error: null },            // current status
-      { data: null, error: { code: "23505", message: "history leak" } }, // history insert fails
-    ]);
-    mockSvc.rpc = vi.fn(async () => ({ data: false, error: null }));   // has_role: target not root
-    const r = await PATCH(STATUS_REQ("00000000-0000-4000-8000-000000000001"), PARAMS("00000000-0000-4000-8000-000000000001"));
-    expect(r.status).toBe(500);
-    const body = await jsonBody(r);
-    expect(body.error.code).toBe("internal_error");
-    expect(body.error.message).toMatch(/history/);
-    // The profiles.update (3rd from() call) must NOT have been reached.
-    expect((mockSvc.from as ReturnType<typeof vi.fn>).mock.calls.length).toBe(2);
-  });
-  it("a failed log_audit_event RPC after a successful status update returns 500 (audit not silently lost)", async () => {
-    const { PATCH } = await import("@/app/api/v1/admin/users/[id]/status/route");
-    fromSeq(mockSvc, [
-      { data: { account_status: "active" }, error: null },            // current status
-      { data: null, error: null },                                    // history insert ok
-      { data: null, error: null },                                    // profiles.update ok
-    ]);
-    // has_role (1 RPC, false) then log_audit_event (fails).
     let rpcCall = 0;
-    mockSvc.rpc = vi.fn(async () => { rpcCall++; return rpcCall === 1 ? { data: false, error: null } : { data: null, error: { code: "PGRST", message: "audit leak" } }; });
+    mockSvc.rpc = vi.fn(async () => {
+      rpcCall++;
+      if (rpcCall === 1) return { data: false, error: null }; // has_role: target not root
+      return { data: null, error: { code: "PGRST", message: "status leak" } }; // set_user_account_status fails
+    });
     const r = await PATCH(STATUS_REQ("00000000-0000-4000-8000-000000000001"), PARAMS("00000000-0000-4000-8000-000000000001"));
     expect(r.status).toBe(500);
     const body = await jsonBody(r);
     expect(body.error.code).toBe("internal_error");
-    expect(body.error.message).toMatch(/audit event could not be recorded/);
-    expect(JSON.stringify(body)).not.toContain("audit leak");
+    expect(JSON.stringify(body)).not.toContain("status leak");
   });
   it("all-success returns 200 updated (positive control)", async () => {
     const { PATCH } = await import("@/app/api/v1/admin/users/[id]/status/route");
-    fromSeq(mockSvc, [
-      { data: { account_status: "active" }, error: null },
-      { data: null, error: null },
-      { data: null, error: null },
-    ]);
-    mockSvc.rpc = vi.fn(async () => ({ data: false, error: null }));
+    let rpcCall = 0;
+    mockSvc.rpc = vi.fn(async () => {
+      rpcCall++;
+      if (rpcCall === 1) return { data: false, error: null }; // has_role: not root
+      return { data: "user-id", error: null }; // set_user_account_status ok
+    });
     const r = await PATCH(STATUS_REQ("00000000-0000-4000-8000-000000000001"), PARAMS("00000000-0000-4000-8000-000000000001"));
     expect(r.status).toBe(200);
     expect((await jsonBody(r)).data).toMatchObject({ updated: true, account_status: "suspended" });
@@ -335,40 +320,35 @@ describe("M-A2: PATCH /api/v1/admin/users/[id]/status — history + audit errors
 });
 
 // ===========================================================================
-// M-A3: admin/finance/reconciliation/[id]/resolve — audit RPC + arg-name fix
+// M-A3: admin/finance/reconciliation/[id]/resolve — RPC-based resolve (T3/FZ-5)
 // ===========================================================================
-describe("M-A3: POST /api/v1/admin/finance/reconciliation/[id]/resolve — audit + arg", () => {
+describe("M-A3: POST /api/v1/admin/finance/reconciliation/[id]/resolve — RPC-based resolve", () => {
   const RESOLVE_REQ = (id: string) => new Request(`http://localhost/api/v1/admin/finance/reconciliation/${id}/resolve`, { method: "POST", body: JSON.stringify({ note: "reviewed and resolved", mark_resolved: true }) }) as unknown as Request;
   const PARAMS = (id: string) => ({ params: Promise.resolve({ id }) }) as never;
   const ATTEMPT = { id: "pa-1", reconciliation_status: "exception", reconciliation_notes: null };
-  // Route flow on mockSvc: (1) payment_attempts.select().maybeSingle() → attempt,
-  // (2) payment_attempts.update() → update, then rpc("log_audit_event").
-  it("a failed log_audit_event RPC returns 500 (not 200 success)", async () => {
+  // T3/FZ-5 (migration 0129): the route now calls resolve_reconciliation_exception
+  // RPC instead of a direct service_role UPDATE + separate audit RPC. The RPC
+  // handles the update + audit in one transaction. Route flow: (1)
+  // from("payment_attempts").select().maybeSingle() → attempt lookup, (2)
+  // rpc("resolve_reconciliation_exception").
+  it("a failed resolve_reconciliation_exception RPC returns 500 (not 200 success)", async () => {
     const { POST } = await import("@/app/api/v1/admin/finance/reconciliation/[id]/resolve/route");
-    fromSeq(mockSvc, [
-      { data: ATTEMPT, error: null },   // attempt lookup
-      { data: null, error: null },      // update ok
-    ]);
-    mockSvc.rpc = vi.fn(async () => ({ data: null, error: { code: "PGRST", message: "audit leak" } }));
+    fromSeq(mockSvc, [{ data: ATTEMPT, error: null }]); // attempt lookup
+    mockSvc.rpc = vi.fn(async () => ({ data: null, error: { code: "PGRST", message: "resolve leak" } }));
     const r = await POST(RESOLVE_REQ("00000000-0000-4000-8000-000000000002"), PARAMS("00000000-0000-4000-8000-000000000002"));
     expect(r.status).toBe(500);
     const body = await jsonBody(r);
     expect(body.error.code).toBe("internal_error");
-    expect(body.error.message).toMatch(/audit event could not be recorded/);
+    expect(JSON.stringify(body)).not.toContain("resolve leak");
   });
-  it("the audit RPC is called with p_metadata (NOT the buggy p_new_value)", async () => {
+  it("the resolve_reconciliation_exception RPC is called with the note + mark_resolved", async () => {
     const { POST } = await import("@/app/api/v1/admin/finance/reconciliation/[id]/resolve/route");
-    fromSeq(mockSvc, [
-      { data: ATTEMPT, error: null },
-      { data: null, error: null },
-    ]);
-    mockSvc.rpc = vi.fn(async () => ({ data: "audit-id", error: null }));
+    fromSeq(mockSvc, [{ data: ATTEMPT, error: null }]);
+    mockSvc.rpc = vi.fn(async () => ({ data: "pa-1", error: null }));
     await POST(RESOLVE_REQ("00000000-0000-4000-8000-000000000002"), PARAMS("00000000-0000-4000-8000-000000000002"));
-    const arg = (mockSvc.rpc as ReturnType<typeof vi.fn>).mock.calls.find((c: unknown[]) => c[0] === "log_audit_event")?.[1] as Record<string, unknown>;
+    const arg = (mockSvc.rpc as ReturnType<typeof vi.fn>).mock.calls.find((c: unknown[]) => c[0] === "resolve_reconciliation_exception")?.[1] as Record<string, unknown>;
     expect(arg).toBeDefined();
-    expect(arg).toHaveProperty("p_metadata");
-    expect(arg).not.toHaveProperty("p_new_value");
-    expect((arg.p_metadata as Record<string, unknown>)).toMatchObject({ note: "reviewed and resolved", mark_resolved: true });
+    expect(arg).toMatchObject({ p_note: "reviewed and resolved", p_mark_resolved: true });
   });
 });
 
@@ -426,44 +406,29 @@ describe("M-A4: POST /api/v1/admin/verification/cases/[id]/approve — state-syn
 // ===========================================================================
 // M-A5: student/bookings/[id]/payment POST — post-init write errors
 // ===========================================================================
-describe("M-A5: POST /api/v1/student/bookings/[id]/payment — post-init write errors", () => {
+describe("M-A5: POST /api/v1/student/bookings/[id]/payment — RPC-based stamp (T3/FZ-5)", () => {
   const PAY_REQ = (id: string) => new Request(`http://localhost/api/v1/student/bookings/${id}/payment`, { method: "POST" }) as unknown as Request;
   const PARAMS = (id: string) => ({ params: Promise.resolve({ id }) }) as never;
-  // typed client: create_payment_attempt RPC. mockSvc: (1) payment_attempts
-  // stamp update, (2) audit_logs insert. Paystack stubbed to succeed.
+  // T3/FZ-5 (migration 0129): the route now calls the stamp_payment_attempt_pending
+  // SECURITY DEFINER RPC (via serviceClientUntyped) instead of a direct
+  // service_role UPDATE on payment_attempts + a separate audit insert. The
+  // RPC handles the stamp + audit in one transaction.
+  // Flow: typed client create_payment_attempt RPC → untyped stamp_payment_attempt_pending RPC.
   const setupAttempt = () => { mockClient.rpc = vi.fn(async () => ({ data: [{ attempt_id: "pa-1", reference: "ref-1", amount_kobo: 50000, student_email: "s@x.com" }], error: null })); };
-  it("a failed payment_attempts stamp returns 500 (not 200 with auth URL)", async () => {
+  it("a failed stamp_payment_attempt_pending RPC returns 500 (not 200 with auth URL)", async () => {
     const { POST } = await import("@/app/api/v1/student/bookings/[id]/payment/route");
     setupAttempt();
-    fromSeq(mockSvc, [
-      { data: null, error: { code: "PGRST", message: "stamp leak" } },  // stamp fails
-    ]);
+    mockSvc.rpc = vi.fn(async () => ({ data: null, error: { code: "PGRST", message: "stamp leak" } }));
     const r = await POST(PAY_REQ("00000000-0000-4000-8000-000000000004"), PARAMS("00000000-0000-4000-8000-000000000004"));
     expect(r.status).toBe(500);
     const body = await jsonBody(r);
     expect(body.error!.code).toBe("internal_error");
     expect(body.error!.message).toMatch(/attempt could not be updated/);
   });
-  it("a failed audit_logs.insert returns 500 (audit not silently lost)", async () => {
-    const { POST } = await import("@/app/api/v1/student/bookings/[id]/payment/route");
-    setupAttempt();
-    fromSeq(mockSvc, [
-      { data: null, error: null },                                        // stamp ok
-      { data: null, error: { code: "PGRST", message: "audit leak" } },   // audit insert fails
-    ]);
-    const r = await POST(PAY_REQ("00000000-0000-4000-8000-000000000004"), PARAMS("00000000-0000-4000-8000-000000000004"));
-    expect(r.status).toBe(500);
-    const body = await jsonBody(r);
-    expect(body.error!.code).toBe("internal_error");
-    expect(body.error!.message).toMatch(/audit event could not be recorded/);
-  });
   it("all-success returns 200 with authorization_url (positive control)", async () => {
     const { POST } = await import("@/app/api/v1/student/bookings/[id]/payment/route");
     setupAttempt();
-    fromSeq(mockSvc, [
-      { data: null, error: null },
-      { data: null, error: null },
-    ]);
+    mockSvc.rpc = vi.fn(async () => ({ data: null, error: null })); // stamp ok
     const r = await POST(PAY_REQ("00000000-0000-4000-8000-000000000004"), PARAMS("00000000-0000-4000-8000-000000000004"));
     expect(r.status).toBe(200);
     const body = await jsonBody(r);
