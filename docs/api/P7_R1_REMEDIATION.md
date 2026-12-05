@@ -148,3 +148,106 @@ audit:
 - Original checkout preserved.
 
 See the commit message for the exact hash and verification details.
+
+---
+
+# P7-R1 Acceptance Corrections (follow-up)
+
+**Review of:** commit `b68f9a3` (P7-R1 publish)
+**Base for corrections:** `8f09511` (the feature branch had advanced 11 benign
+parallel commits — DB migrations 0117–0121, API/proxy fixes — on top of
+`b68f9a3`; none touched this scope).
+**Status:** **COMPLETE — published.** Two narrowly scoped corrections only.
+
+## What changed
+
+### F2 correction — restore response body compatibility
+
+In `src/app/api/cron/security-drift/route.ts`:
+
+- The `correlationId` JSON body field was **removed** from all three response
+  paths (401, 500, 200). The bodies now match the exact pre-P7 shapes:
+  - 401: `{ error: "Unauthorized" }`
+  - 500: the original `check_failed` envelope (status, check_failed_reason,
+    drift_issues, drift_count, payouts_enabled, stuck_notifications,
+    unallocated_bookings, rls_check_ran)
+  - 200: the original `completed` envelope.
+- `CORRELATION_ID_HEADER` (`x-correlation-id`) is **kept** on every response
+  path (401, 500, 200) as a response HEADER. The correlation id is still
+  resolved from the incoming header (or freshly generated) and bound to the
+  structured logger.
+- Status codes, authentication semantics, and security-drift check behavior
+  are unchanged. No other API response contracts were touched.
+
+### F3 correction — fixed-length constant-time comparison
+
+The length-then-`timingSafeEqual` design in `authenticate()` had a
+length-dependent early exit (`token.length !== expected.length`), so it was
+**not** fully constant-time. It was replaced with a fixed-length design:
+
+1. Reject a missing or empty configured `CRON_SECRET`.
+2. Reject a missing or empty supplied value.
+3. Derive a fixed-size 32-byte SHA-256 digest from **both** the supplied
+   value and the configured secret (`createHash("sha256")`).
+4. Compare the two equal-length (32-byte) digest buffers with
+   `crypto.timingSafeEqual`.
+
+**Why fixed-length (digest-based) and not length-guarded raw buffers:**
+`crypto.timingSafeEqual` throws on unequal-length inputs, which forces a
+length guard before it can be used on raw secrets of unknown length — and
+that length guard leaks the configured secret's *length* to a timing
+attacker. Hashing both sides to a fixed 32 bytes first eliminates the
+length-dependent branch entirely, so the comparison that decides
+authentication is fully constant-time. The SHA-256 computation itself is not
+constant-time, but its timing depends only on each input's own length (which
+the attacker controls for their own value and which is a fixed deployment
+property for the configured secret) — it reveals nothing about the secret's
+*content*. No secret, digest, or derived material is ever logged.
+`createHash` and `timingSafeEqual` are stable `node:crypto` APIs available in
+the Node.js runtime backing server route handlers and the proxy edge under
+Next.js 16.
+
+**A length-guarded raw-buffer `timingSafeEqual` is deliberately NOT described
+as fully constant-time, and is not used.**
+
+## Files changed (corrections)
+
+| File | Change |
+|---|---|
+| `src/app/api/cron/security-drift/route.ts` | F2: `correlationId` removed from all 3 JSON bodies (header kept); F3: digest-based fixed-length `timingSafeEqual` |
+| `src/__tests__/app/api/cron/security-drift.test.ts` | F2 tests assert original body shapes + header on every path; F3 tests cover all 7 required cases + no-leak |
+
+The F1 (notification-worker) fix was **not** modified — no regression was
+found. No other cron routes were touched. No shared authentication helper was
+created. No database, migration, SQL, RLS, grant, role, permission,
+dependency, or lockfile changes.
+
+## Validation (corrections)
+
+| Gate | Command | Result |
+|---|---|---|
+| Typecheck | `tsc --noEmit` | **exit 0** |
+| Lint | `eslint .` | **exit 0** |
+| Unit tests | `vitest run` | **946 passed, 33 skipped, exit 0** |
+| Production build | `next build` | **exit 0** |
+
+The 33 live integration tests remain explicitly skipped and are not
+represented as passed.
+
+### F3 test coverage (all 7 required cases)
+
+Correct secret authenticates; incorrect same-length secret rejected;
+incorrect different-length secret rejected; missing supplied secret rejected;
+empty supplied secret rejected; missing configured secret rejected; empty
+configured secret rejected; plus a no-leak test asserting no secret or digest
+material appears in any log line.
+
+## Publication (corrections)
+
+- Committed and pushed to `feature/api-programme-1a-1b-1c`.
+- Local/remote parity verified.
+- `origin/main` unchanged (`4f0b87e`).
+- Original checkout preserved.
+
+See the correction commit message for the exact hash and verification details.
+

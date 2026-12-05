@@ -32,12 +32,20 @@
  *   structured JSON in production, participates in centralized log
  *   collection, and carries a per-invocation correlation id (P7-F2). The
  *   correlation id is read from the incoming `x-correlation-id` header (or
- *   freshly generated) and echoed on every response path (401, 500, 200).
+ *   freshly generated) and echoed on every response path (401, 500, 200)
+ *   as the `x-correlation-id` RESPONSE HEADER. It is NOT added to the JSON
+ *   response bodies, whose shapes are unchanged from the pre-P7 contract.
  *
  * Authentication:
- *   The cron secret is compared with `crypto.timingSafeEqual` (P7-F3) so the
- *   comparison leaks no per-character timing information. A missing or
- *   empty configured secret never authenticates a request.
+ *   The cron secret is compared with a FIXED-LENGTH constant-time design
+ *   (P7-F3, corrected): both the supplied value and the configured secret
+ *   are SHA-256-hashed to a fixed 32-byte digest, then the two digests are
+ *   compared with `crypto.timingSafeEqual`. Because the digests are always
+ *   equal-length, the comparison has no length-dependent early exit and is
+ *   fully constant-time. (A raw-buffer `timingSafeEqual` would require a
+ *   length guard first, which leaks the secret length — so it is NOT used.)
+ *   A missing or empty configured secret never authenticates a request, and
+ *   no secret, digest, or derived material is ever logged.
  */
 import { serviceClient } from "@/lib/api/service-client";
 import { createJobLogger } from "@/lib/api/job-logger";
@@ -47,25 +55,45 @@ import {
 } from "@/lib/api/correlation";
 import { checkRlsDrift, describeRlsDrift } from "@/lib/api/rls-drift";
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
 function authenticate(request: Request): boolean {
-  // P7-F3: constant-time comparison of the cron secret. The cron secret is
-  // delivered over TLS by the Vercel cron scheduler; a timing oracle is not
-  // a practical attack vector here, but using a vetted constant-time compare
-  // removes the theoretical risk and aligns with operational hardening.
+  // P7-F3 (corrected): FIXED-LENGTH constant-time comparison.
+  // ---------------------------------------------------------------------------
+  // The previous implementation (a length check followed by `timingSafeEqual`
+  // on the raw buffers) is NOT fully constant-time: the `token.length !==
+  // expected.length` guard is a length-dependent early exit that leaks the
+  // configured secret's LENGTH to a timing attacker, and `timingSafeEqual`
+  // itself only ever runs on equal-length inputs.
   //
-  // `timingSafeEqual` requires equal-length Buffer inputs (it throws on
-  // length mismatch), so we:
-  //   - reject when no secret is configured (never authenticate by default),
-  //   - reject when no token was supplied,
-  //   - reject when the supplied token length differs from the secret length
-  //     (this length check is itself a minor timing signal, but it leaks only
-  //     the secret LENGTH — not its content — and is unavoidable because
-  //     `timingSafeEqual` cannot compare unequal-length buffers),
-  //   - otherwise compare the two equal-length buffers in constant time.
+  // This implementation removes the length-dependent branch entirely:
+  //   1. Reject a missing or empty configured secret (never authenticate by
+  //      default).
+  //   2. Reject a missing or empty supplied value.
+  //   3. Derive a fixed-size 32-byte SHA-256 digest from BOTH the supplied
+  //      value and the configured secret. Digest length is independent of the
+  //      input length, so there is no length-dependent code path.
+  //   4. Compare the two equal-length (32-byte) digest buffers with
+  //      `timingSafeEqual`. Both digests are always 32 bytes, so the compare
+  //      never short-circuits on length and runs in constant time.
+  //
+  // Why a digest and not the raw buffers? `crypto.timingSafeEqual` throws on
+  // unequal-length inputs, which forces a length guard before it can be used
+  // on raw secrets of unknown length — reintroducing the timing leak. Hashing
+  // both sides to a fixed length first eliminates that guard.
+  //
+  // The SHA-256 computation itself is not constant-time, but its timing
+  // depends only on each input's own length (which the attacker already
+  // controls for their own value, and which is a fixed deployment property
+  // for the configured secret) — it reveals nothing about the secret's
+  // *content*, and the secret-comparison step that follows is fully
+  // constant-time. No secret, digest, or derived material is ever logged.
+  //
+  // `createHash` and `timingSafeEqual` are stable `node:crypto` APIs
+  // available in the Node.js runtime that backs server route handlers and the
+  // proxy edge under Next.js 16.
   const expected = process.env.CRON_SECRET;
   if (!expected) return false;
   const header =
@@ -73,9 +101,11 @@ function authenticate(request: Request): boolean {
     request.headers.get("authorization") ||
     "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : header;
-  if (!token || token.length !== expected.length) return false;
+  if (!token) return false;
+  const suppliedDigest = createHash("sha256").update(token).digest();
+  const expectedDigest = createHash("sha256").update(expected).digest();
   try {
-    return timingSafeEqual(Buffer.from(token), Buffer.from(expected));
+    return timingSafeEqual(suppliedDigest, expectedDigest);
   } catch {
     return false;
   }
@@ -95,7 +125,7 @@ export async function GET(request: Request) {
 
   if (!authenticate(request)) {
     return NextResponse.json(
-      { error: "Unauthorized", correlationId },
+      { error: "Unauthorized" },
       { status: 401, headers: responseHeaders },
     );
   }
@@ -205,7 +235,6 @@ export async function GET(request: Request) {
         stuck_notifications: stuckNotifications,
         unallocated_bookings: unallocatedBookings,
         rls_check_ran: false,
-        correlationId,
       },
       { status: 500, headers: responseHeaders },
     );
@@ -226,7 +255,6 @@ export async function GET(request: Request) {
       stuck_notifications: stuckNotifications,
       unallocated_bookings: unallocatedBookings,
       rls_check_ran: true,
-      correlationId,
     },
     { headers: responseHeaders },
   );
