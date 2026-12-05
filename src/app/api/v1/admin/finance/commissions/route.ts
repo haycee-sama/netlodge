@@ -25,7 +25,7 @@ export function GET(request: Request) {
     const from = (page - 1) * per_page;
     const { data, count, error } = await svc
       .from("referral_attribution_snapshots")
-      .select(`id, booking_id, referrer_user_id, commission_amount_kobo, status, created_at, bookings(reference, property_id)`, { count: "exact" })
+      .select(`id, booking_id, referrer_user_id, referral_id, attributed, attribution_reason, created_at, bookings(reference, property_id)`, { count: "exact" })
       .order("created_at", { ascending: false })
       .range(from, from + per_page - 1);
     if (error) { console.error("[admin/finance/commissions] list query failed", { code: error.code, message: error.message }); return fail("internal_error", "Lookup failed"); }
