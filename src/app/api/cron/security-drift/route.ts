@@ -202,11 +202,14 @@ export async function GET(request: Request) {
     const { data: allocIds } = await svc
       .from("booking_financial_allocations").select("booking_id");
     const allocIdArray = (allocIds ?? []).map((a: any) => a.booking_id);
-    const { count, error } = await svc
+    let unallocQuery = svc
       .from("bookings")
       .select("*", { count: "exact", head: true })
-      .in("status", ["confirmed", "checked_in", "occupied"])
-      .not("id", "in", allocIdArray.length > 0 ? allocIdArray : ["00000000-0000-0000-0000-000000000000"]);
+      .in("status", ["confirmed", "checked_in", "occupied"]);
+    if (allocIdArray.length > 0) {
+      unallocQuery = unallocQuery.filter("id", "not.in", `(${allocIdArray.join(",")})`);
+    }
+    const { count, error } = await unallocQuery;
     if (error) throw error;
     unallocatedBookings = count ?? 0;
     if (unallocatedBookings > 0) {

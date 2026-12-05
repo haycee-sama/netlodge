@@ -26,10 +26,13 @@ export async function GET(request: Request) {
     .from("bookings").select("student_id")
     .in("status", ['confirmed','checked_in','occupied','pending_payment','payment_processing']);
   const activeIdArray = (activeStudentIds ?? []).map((b: any) => b.student_id).filter(Boolean);
-  const { data: candidates, error } = await svc
+  let profilesQuery = svc
     .from("profiles").select("id, email")
-    .eq("account_status", "deactivated")
-    .not("id","in", activeIdArray.length > 0 ? activeIdArray : ["00000000-0000-0000-0000-000000000000"]);
+    .eq("account_status", "deactivated");
+  if (activeIdArray.length > 0) {
+    profilesQuery = profilesQuery.filter("id", "not.in", `(${activeIdArray.join(",")})`);
+  }
+  const { data: candidates, error } = await profilesQuery;
 
   if (error) {
     logger.error("process-deletions.scan_failed", { err: error });

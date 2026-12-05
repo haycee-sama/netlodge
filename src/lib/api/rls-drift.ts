@@ -136,6 +136,7 @@ function getPool(): Pool | null {
     max: 1, // a single connection suffices for a periodic catalog read
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 5_000,
+    ssl: { rejectUnauthorized: false }, // Supabase pooler requires SSL
     // Read-only role intent is enforced at the query level (catalog SELECT
     // only); no SET ROLE is issued and no writes are possible from this
     // module. The pool reuses the connection string's configured role.

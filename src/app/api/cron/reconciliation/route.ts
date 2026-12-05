@@ -57,9 +57,12 @@ export async function GET(request: Request) {
   const { data: allocatedIds } = await svc
     .from("booking_financial_allocations").select("booking_id");
   const allocatedIdArray = (allocatedIds ?? []).map((a: any) => a.booking_id);
-  const unallocatedRes = await svc
-    .from("bookings").select("id, reference").in("status", ["confirmed","checked_in","occupied","checked_out","completed"])
-    .not("id","in", allocatedIdArray.length > 0 ? allocatedIdArray : ["00000000-0000-0000-0000-000000000000"]);
+  let unallocatedQuery = svc
+    .from("bookings").select("id, reference").in("status", ["confirmed","checked_in","occupied","checked_out","completed"]);
+  if (allocatedIdArray.length > 0) {
+    unallocatedQuery = unallocatedQuery.filter("id", "not.in", `(${allocatedIdArray.join(",")})`);
+  }
+  const unallocatedRes = await unallocatedQuery;
   if (unallocatedRes.error) {
     logger.error("reconciliation.unallocated_query_failed", { err: unallocatedRes.error });
     return NextResponse.json(
