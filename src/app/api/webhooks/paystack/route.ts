@@ -358,41 +358,53 @@ export async function POST(request: Request) {
         })
         .eq("id", attempt.id);
 
-      // ─── Auto-create a refund request (T2.5, business decision #1) ──────
-      // Previously this branch only flagged the payment for manual refund
-      // review. Per the approved T2 plan, late-success-after-cancellation
-      // now auto-creates a `pending` refund row so the refund cron /
-      // admin can execute it through the normal approve → execute →
-      // mark_processed lifecycle (migration 0127). The refund is created
-      // with requested_by = NULL (system-initiated) and the full attempt
-      // amount; finance approves + executes it via the standard path.
+      // ─── System-generated refund creation (B-0.2 — fail-closed) ─────────
+      // The previous version of this branch auto-created a `pending` refund
+      // row with `requested_by = NULL` (system-initiated). That INSERT
+      // violates `refunds.requested_by NOT NULL` (migration 0071), and even
+      // if it succeeded, the refund could not be approved: the
+      // approve_refund_request RPC (migration 0132, B-0.2) refuses to approve
+      // a refund with a NULL requester because the two-person separation
+      // (approver != requester) is vacuous when the requester is NULL, and
+      // `admin_action_approvals.requester_user_id` is itself NOT NULL (0081).
       //
-      // Idempotency: a UNIQUE partial index would be ideal, but to avoid
-      // an extra schema change we de-dup by checking for an existing
-      // pending/approved/processing refund for this booking first.
-      try {
-        const { data: existingRefund } = await usvc().from("refunds")
-          .select("id, status")
-          .eq("booking_id", attempt.booking_id)
-          .in("status", ["pending", "approved", "processing"])
-          .maybeSingle();
+      // The system-refund approval policy — human-approval vs auto-approval
+      // vs a distinct senior-finance approval, AND sentinel-system-user vs
+      // nullable requested_by — is an unresolved business decision (D-7 in
+      // the T2 Financial Blocker Remediation Design). It must NOT be silently
+      // chosen here. So this branch is FAIL-CLOSED: it does NOT create a
+      // refund row. It emits a critical audit event so finance can create
+      // the refund manually (with a real human requester) and approve it
+      // through the normal two-person path.
+      //
+      // This is non-fatal: the payment is still marked success above. The
+      // audit event below is the signal for manual intervention.
+      await svc.from("audit_logs").insert({
+        action: "refund.system_refund_blocked",
+        actor_user_id: null,
+        resource_type: "payment_attempt",
+        resource_id: attempt.id,
+        severity: "critical",
+        new_value: {
+          reference: txRef,
+          booking_id: attempt.booking_id,
+          booking_reference: bookingRow.reference,
+          amount_kobo: attempt.amount_kobo,
+          currency: attempt.currency,
+          student_id: attempt.student_id,
+          reason:
+            "Paystack reported charge.success after the booking was cancelled. " +
+            "A refund is owed but could not be auto-created: the system-refund " +
+            "approval policy is undecided (D-7). Finance must create the refund " +
+            "manually with a human requester and approve it via the two-person path.",
+          auto_refund_created: false,
+          blocked_reason: "system_refund_policy_undecided_D7",
+        },
+      });
 
-        if (!existingRefund) {
-          await usvc().from("refunds").insert({
-            booking_id: attempt.booking_id,
-            amount_kobo: attempt.amount_kobo,
-            status: "pending",
-            reason: `Auto-refund: Paystack charge.success received after booking cancellation (reference ${txRef}). System-initiated; awaiting finance approval.`,
-            requested_by: null, // system-initiated
-          });
-        }
-      } catch (e: any) {
-        // Non-fatal: the payment is still marked success. The audit log
-        // below records the failure so finance can intervene manually.
-        logger.error("webhook.auto_refund_create_failed", { err: e, booking_id: attempt.booking_id });
-      }
-
-      // Critical audit event for the late-success + auto-refund.
+      // Critical audit event for the late-success (kept for existing
+      // observability; the refund.system_refund_blocked event above is the
+      // actionable one).
       await svc.from("audit_logs").insert({
         action: "payment.late_success_after_cancellation",
         actor_user_id: null,
@@ -406,8 +418,11 @@ export async function POST(request: Request) {
           amount_kobo: attempt.amount_kobo,
           currency: attempt.currency,
           student_id: attempt.student_id,
-          reason: "Paystack reported charge.success after the booking was cancelled. A pending refund request was auto-created for finance approval.",
-          auto_refund_created: true,
+          reason:
+            "Paystack reported charge.success after the booking was cancelled. " +
+            "A refund is owed; manual refund creation is required (see the " +
+            "refund.system_refund_blocked audit event).",
+          auto_refund_created: false,
         },
       });
 

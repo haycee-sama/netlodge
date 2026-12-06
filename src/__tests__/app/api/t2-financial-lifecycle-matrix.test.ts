@@ -284,7 +284,16 @@ describe("[FZ-1] process_verified_payment → allocate_booking_finances wiring",
 
   it("late-success-after-cancellation does NOT call process_verified_payment", async () => {
     // The late-success branch must short-circuit before process_verified_payment
-    // (which would otherwise resurrect the booking). It auto-creates a refund.
+    // (which would otherwise resurrect the booking).
+    //
+    // B-0.2 (migration 0132 + webhook route change): the branch NO LONGER
+    // auto-creates a refund row. The previous version inserted a refund with
+    // requested_by = NULL, which violates refunds.requested_by NOT NULL
+    // (0071) and could not be approved (approve_refund_request refuses a
+    // NULL requester per migration 0132). The system-refund approval policy
+    // is undecided (D-7). The branch is now FAIL-CLOSED: it emits a
+    // `refund.system_refund_blocked` critical audit event and leaves refund
+    // creation to finance (manual, with a human requester).
     const { POST } = await import("@/app/api/webhooks/paystack/route");
     state.paymentAttempts["tx-late-ref"] = {
       id: "att-late", reference: "tx-late-ref", booking_id: "bk-late", status: "initialized",
@@ -304,11 +313,19 @@ describe("[FZ-1] process_verified_payment → allocate_booking_finances wiring",
     const body = await res.json();
     expect(body.status).toBe("late_success_after_cancellation");
     expect(state.rpcCalls.find((c) => c.name === "process_verified_payment")).toBeUndefined();
-    // Auto-created a pending refund (business decision #1).
-    expect(state.refunds.length).toBeGreaterThan(0);
-    expect(state.refunds[0].status).toBe("pending");
-    expect(state.refunds[0].amount_kobo).toBe(500000);
-    expect(state.refunds[0].requested_by).toBeNull();
+    // B-0.2: NO refund row is created (fail-closed).
+    expect(state.refunds.length).toBe(0);
+    // B-0.2: a refund.system_refund_blocked critical audit event is emitted.
+    const blocked = state.auditLogs.find(
+      (a: any) => a.action === "refund.system_refund_blocked" && a.severity === "critical",
+    );
+    expect(blocked).toBeDefined();
+    expect(blocked.new_value.auto_refund_created).toBe(false);
+    expect(blocked.new_value.blocked_reason).toBe("system_refund_policy_undecided_D7");
+    // The late_success_after_cancellation audit event is still emitted.
+    const lateEvt = state.auditLogs.find((a: any) => a.action === "payment.late_success_after_cancellation");
+    expect(lateEvt).toBeDefined();
+    expect(lateEvt.new_value.auto_refund_created).toBe(false);
   });
 });
 
