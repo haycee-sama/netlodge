@@ -109,3 +109,7 @@ These are tracked as open findings, not represented as fixed.
 ## Payment initiation consistency finding
 
 The student payment-initiation route already validates the booking UUID, requires the student's booking-create permission, applies mutation throttling, and delegates booking ownership/state/amount validation to `create_payment_attempt`. The amount is sourced from the immutable server-side cost snapshot, not the request body. One service-role write after Paystack initialization had its result ignored; the route could return a checkout URL even when the local payment-attempt state was not persisted. It now checks the update result and returns a retryable error rather than claiming success. Failure-recording errors are also observed without exposing provider/database details to the caller.
+
+The scheduled `/api/cron/notification-worker` copy received the same recovery, preference-lookup and suppression-completion error checks as the internal worker. The DB hardening assertion script now also asserts the two active-verification uniqueness indexes and checks for duplicate active cases; the expanded script was executed successfully against TEST after migration 0152.
+
+The current GitHub Actions run for the audit commit was pending at the time of the last check. Vercel continues to report a build-rate-limit failure, so preview-build validation remains blocked independently of source-level checks.
