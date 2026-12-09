@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     if (!caseRow || caseRow.entity_user_id !== profileId || caseRow.entity_type !== "landlord") {
       return fail("not_found", "Verification case not available");
     }
-    if (!["not_submitted", "pending", "resubmission_required"].includes(caseRow.status)) {
+    if (!["not_submitted", "rejected", "resubmission_required"].includes(caseRow.status)) {
       return fail("conflict", "Cannot add documents to a case in its current status");
     }
     if (!p.data.storage_path.startsWith(`${caseRow.id}/`)) {
