@@ -11,8 +11,9 @@ export function GET() {
     const { profileId } = await requirePermission("referrer.finance.read_own");
     const rl = await enforceRateLimit(`${profileId}:referrer:finance:ledger`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const { data, error } = await supabase.from("financial_ledger_entries").select("*")
-      .eq("actor_user_id", profileId).order("created_at", { ascending: false }).limit(50);
+    const { data, error } = await supabase.rpc("get_referrer_ledger_entries", {
+      p_limit: 50,
+    });
     if (error) return fail("internal_error", "Could not load referral ledger");
     return ok(data ?? []);
   });
