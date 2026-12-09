@@ -22,27 +22,31 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       .select(`*`)
       .eq("id", parsed.data)
       .maybeSingle();
-    if (error || !flag) return fail("not_found", "Risk flag not available");
+    if (error) return fail("internal_error", "Could not load risk flag");
+    if (!flag) return fail("not_found", "Risk flag not available");
 
-    const { data: notes } = await supabase
+    const { data: notes, error: notesError } = await supabase
       .from("risk_notes")
       .select(`id, author_id, body, visibility, created_at`)
       .eq("flag_id", parsed.data)
       .order("created_at", { ascending: true });
+    if (notesError) return fail("internal_error", "Could not load risk notes");
 
-    const { data: history } = await supabase
+    const { data: history, error: historyError } = await supabase
       .from("risk_status_history")
       .select(`id, from_status, to_status, changed_by, reason, created_at`)
       .eq("flag_id", parsed.data)
       .order("created_at", { ascending: true });
+    if (historyError) return fail("internal_error", "Could not load risk status history");
 
     const svc = serviceClient();
-    const { data: auditRows } = await svc
+    const { data: auditRows, error: auditError } = await svc
       .from("audit_logs")
       .select(`actor_user_id, new_value, created_at, severity`)
       .eq("resource_type", "risk_flag")
       .eq("resource_id", parsed.data)
       .order("created_at", { ascending: false });
+    if (auditError) return fail("internal_error", "Could not load risk audit history");
 
     return ok({
       flag,
