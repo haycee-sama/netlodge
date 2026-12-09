@@ -57,7 +57,10 @@ export async function GET(request: Request) {
 
   try {
     // Recover stalled events.
-    await svc.rpc("recover_stalled_outbox_events");
+    const { error: recoverErr } = await svc.rpc("recover_stalled_outbox_events");
+    if (recoverErr) {
+      return NextResponse.json({ error: "Recovery failed" }, { status: 500 });
+    }
 
     // Claim pending events.
     const { data: claimed, error: claimErr } = await svc.rpc("claim_outbox_events", {
@@ -132,14 +135,25 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
       return "failed";
     }
 
-    const { data: prefs } = await svc
+    const { data: prefs, error: prefsErr } = await svc
       .from("notification_preferences")
       .select("email_enabled, sms_enabled, push_enabled, prefs")
       .eq("user_id", event.recipient_id)
       .maybeSingle();
 
+    if (prefsErr) {
+      await failEvent(svc, event.id, `Notification preference lookup error: ${sanitizeError(prefsErr)}`);
+      return "failed";
+    }
+
     if (prefs && prefs.push_enabled === false) {
-      await svc.rpc("complete_outbox_event", { p_event_id: event.id });
+      const { error: suppressCompleteErr } = await svc.rpc("complete_outbox_event", {
+        p_event_id: event.id,
+      });
+      if (suppressCompleteErr) {
+        await failEvent(svc, event.id, `Suppression completion error: ${sanitizeError(suppressCompleteErr)}`);
+        return "failed";
+      }
       return "suppressed";
     }
 
