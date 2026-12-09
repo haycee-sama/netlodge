@@ -57,7 +57,9 @@ Migrations `20261209110000_agent_property_delegated_permissions.sql`, `202612091
 6. Includes structural assertions for RLS and non-role-wide grants.
 7. Removes role-wide booking coordination and makes it assignment-delegated.
 8. Replaces broad Agent write policies for property/unit facilities and images with exact delegated capabilities.
-9. Keeps official property documents owner/verification-officer only and hardens legacy Storage upload policies.\n10. Derives grantor and creation time from the authenticated owner session, and permits revocation only to owners with delegation authority.\n11. Avoids cross-user role/status probes in owner RLS; the Agent authorization helper checks the Agent’s own current role and account status at use time.
+9. Keeps official property documents owner/verification-officer only and hardens legacy Storage upload policies.
+10. Derives grantor and creation time from the authenticated owner session, and permits revocation only to owners with delegation authority.
+11. Avoids cross-user role/status probes in owner RLS; the Agent authorization helper checks the Agent’s own current role and account status at use time.
 
 ## Implemented application slices
 
