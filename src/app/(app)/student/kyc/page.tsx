@@ -247,12 +247,11 @@ export default function StudentKycPage() {
   // The student uploads documents into the draft, then clicks "Submit for
   // review" to move the case into the review queue (status: pending).
   // Requires at least one uploaded document (the RPC enforces this too).
-  const canSubmitForReview = status === "not_submitted" && !!activeCase && documents.length > 0;
   const canResubmit = status === "rejected" || status === "resubmission_required";
   const requiredDocs = requirements?.student?.required_documents ?? [];
-  // All required documents uploaded? Used to highlight the submit button.
   const allRequiredUploaded = requiredDocs.length > 0
     && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
+  const canSubmitForReview = status === "not_submitted" && !!activeCase && allRequiredUploaded;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -360,9 +359,7 @@ export default function StudentKycPage() {
             <Card className="border-primary/30 bg-primary/5"><CardContent className="space-y-3 p-6">
               <p className="text-sm font-semibold">Ready to submit?</p>
               <p className="text-xs text-muted-foreground">
-                {allRequiredUploaded
-                  ? "All required documents are uploaded. Click below to submit your case for review."
-                  : "You have uploaded at least one document. You can submit now, but to speed up review please upload all the required documents listed above."}
+                "All required documents are uploaded. Click below to submit your case for review."
               </p>
               <div className="flex items-center gap-2">
                 <Button onClick={submitForReview} disabled={submitting}>
@@ -379,7 +376,7 @@ export default function StudentKycPage() {
             <Card><CardContent className="space-y-3 p-6">
               <p className="text-sm font-semibold">Resubmit for review</p>
               <p className="text-xs text-muted-foreground">Make sure all requested documents are uploaded above. The verification officer will re-review your case.</p>
-              <Button onClick={resubmitCase} disabled={submitting || documents.length === 0}>
+              <Button onClick={resubmitCase} disabled={submitting || !allRequiredUploaded}>
                 {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden />}
                 Resubmit case
               </Button>
