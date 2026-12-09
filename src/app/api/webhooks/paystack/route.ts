@@ -134,13 +134,22 @@ export async function POST(request: Request) {
   //    status so we can detect the late-success-after-cancellation case
   //    before we call process_verified_payment (which would otherwise
   //    resurrect a cancelled booking back to 'confirmed').
-  const { data: attempt } = await svc.from("payment_attempts")
+  const { data: attempt, error: attemptError } = await svc.from("payment_attempts")
     .select(`
       id, booking_id, status, amount_kobo, currency, student_id,
       bookings ( id, status, reference )
     `)
     .eq("reference", txRef)
     .maybeSingle();
+
+  if (attemptError) {
+    await updateWebhookEvent(svc, webhookId, {
+      processing_result: "error",
+      processed_at: null,
+      last_processing_error: "Payment attempt lookup failed",
+    });
+    return NextResponse.json({ status: "retry" }, { status: 500 });
+  }
 
   if (!attempt) {
     // A webhook may race the local transaction commit. Keep the claim retryable
@@ -208,10 +217,12 @@ export async function POST(request: Request) {
         typeof lateData.requested_amount !== "number" ||
         lateData.requested_amount !== Number(attempt.amount_kobo)
       ) {
-        await svc.from("webhook_events")
-          .update({ processing_result: "verification_failed", processed_at: new Date().toISOString() })
-          .eq("id", webhookId);
-        await svc.from("audit_logs").insert({
+        const marked = await updateWebhookEvent(svc, webhookId, {
+          processing_result: "verification_failed",
+          processed_at: null,
+          last_processing_error: "Late payment provider verification or amount binding failed",
+        });
+        const { error: auditError } = await svc.from("audit_logs").insert({
           action: "payment.mismatch",
           actor_user_id: null,
           resource_type: "payment_attempt",
@@ -226,7 +237,8 @@ export async function POST(request: Request) {
             requested_amount: lateData?.requested_amount ?? null,
           },
         });
-        return NextResponse.json({ status: "verification_failed" }, { status: 200 });
+        if (!marked || auditError) return NextResponse.json({ status: "retry" }, { status: 500 });
+        return NextResponse.json({ status: "verification_failed" }, { status: 500 });
       }
 
       // Delegate all financial state changes to the same locked, amount/reference-
@@ -278,8 +290,7 @@ export async function POST(request: Request) {
       } catch {
         // Notification failure is non-critical.
       }
-
-
+      return NextResponse.json({ status: "late_success_after_cancellation" }, { status: 200 });
     }
     // ─── End late-success guard ─────────────────────────────────────────
 
