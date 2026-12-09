@@ -179,7 +179,7 @@ begin
 
   v_allowed := case v_from_status
     when 'submitted' then p_to_status in ('triaged','cancelled')
-    when 'triaged' then p_to_status in ('assigned','cancelled')
+    when 'triaged' then p_to_status in ('cancelled')
     when 'assigned' then p_to_status in ('in_progress','triaged','cancelled')
     when 'in_progress' then p_to_status in ('blocked','completed')
     when 'blocked' then p_to_status in ('in_progress','cancelled')
