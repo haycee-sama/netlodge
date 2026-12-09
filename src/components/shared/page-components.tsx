@@ -26,26 +26,26 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between",
+        "flex flex-col gap-4 border-b border-border/70 pb-6 sm:flex-row sm:items-end sm:justify-between",
         className,
       )}
     >
-      <div className="space-y-1.5">
+      <div className="min-w-0 space-y-2">
         {eyebrow && (
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+          <p className="inline-flex w-fit items-center rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
             {eyebrow}
           </p>
         )}
-        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+        <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl lg:text-[2rem]">
           {title}
         </h1>
         {description && (
-          <p className="max-w-2xl text-sm text-muted-foreground text-pretty">
+          <p className="max-w-2xl text-sm leading-6 text-muted-foreground text-pretty">
             {description}
           </p>
         )}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
