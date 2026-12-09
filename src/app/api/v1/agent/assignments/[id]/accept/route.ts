@@ -34,7 +34,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       p_resource_id: parsed.data,
       p_severity: "info",
     });
-    if (auditError) return fail("internal_error", "Assignment accepted but audit logging failed");
+    if (auditError) console.error("Assignment accepted but audit logging failed", { assignmentId: parsed.data, error: auditError.message });
     return ok({ accepted: true });
   });
 }

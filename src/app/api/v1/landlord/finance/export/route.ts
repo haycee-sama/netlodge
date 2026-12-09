@@ -15,10 +15,10 @@ export const dynamic = "force-dynamic";
 function escapeCSV(value: string): string {
   // Neutralize spreadsheet formulas before applying CSV quoting.
   const safe = /^[\\s]*[=+@-]/.test(value) || /^[\\t\\r]/.test(value)
-    ? `'${value}`
+    ? "'" + value
     : value;
-  return /[,"\\r\\n]/.test(safe)
-    ? `"${safe.replace(/"/g, '""')}"`
+  return /[,\"\\r\\n]/.test(safe)
+    ? '\"' + safe.replace(/\"/g, '\"\"') + '\"'
     : safe;
 }
 

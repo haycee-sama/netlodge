@@ -60,7 +60,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const rl = await enforceRateLimit(`${profileId}:verification:documents:post`, "mutation"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Verify case ownership
-    const { data: caseData } = await supabase
+    const { data: caseData, error: caseError } = await supabase
       .from("verification_cases")
       .select("id, status")
       .eq("id", parsed.data)

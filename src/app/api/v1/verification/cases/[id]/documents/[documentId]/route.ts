@@ -43,7 +43,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     // Delete DB metadata first (RLS: verification_documents_delete_admin — needs officer perm)
     // Use service-role for the DB deletion after ownership verification
     const svc = serviceClient();
-    const { error: dbErr } = await svc
+    const { data: deletedRows, error: dbErr } = await svc
       .from("verification_documents")
       .delete()
       .eq("id", parsedDoc.data)
@@ -73,7 +73,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const rl = await enforceRateLimit(`${profileId}:verification:document:download`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Verify case ownership
-    const { data: caseData } = await supabase
+    const { data: caseData, error: caseError } = await supabase
       .from("verification_cases")
       .select("id")
       .eq("id", parsedCase.data)
@@ -82,7 +82,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (caseError) return fail("internal_error", "Could not verify verification case");
     if (!caseData) return fail("not_found", "Resource not available");
     // Fetch document (RLS: uploaded_by = self or case owner)
-    const { data: doc } = await supabase
+    const { data: doc, error: docError } = await supabase
       .from("verification_documents")
       .select("storage_path")
       .eq("id", parsedDoc.data)
