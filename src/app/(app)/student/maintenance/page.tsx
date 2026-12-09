@@ -21,10 +21,10 @@ interface Booking {
 
 interface MaintenanceTicket {
   id: string;
-  reference: string;
-  subject: string;
+  title: string;
   status: string;
   priority: string;
+  category: string;
   created_at: string;
 }
 
@@ -33,10 +33,9 @@ interface MaintenanceTicket {
  *
  * Lets a student report a maintenance issue (e.g. plumbing, electrical,
  * structural) against a confirmed booking. Maintenance requests are filed
- * as support tickets with category='technical_issue' and a subject
- * prefixed `[MAINTENANCE]` so they can be triaged alongside refunds and
- * general enquiries. The selected booking is linked so the landlord /
- * property manager can see exactly which unit is affected.
+ * as dedicated property-scoped maintenance requests. The selected booking
+ * determines the property and unit on the server; tenant identity and resource
+ * scope are never accepted from the client.
  */
 const PRIORITIES = [
   { value: "low", label: "Low — minor, not urgent" },
@@ -56,6 +55,7 @@ export default function StudentMaintenancePage() {
   const [subject, setSubject] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [priority, setPriority] = React.useState<string>("normal");
+  const [category, setCategory] = React.useState<string>("other");
 
   React.useEffect(() => {
     (async () => {
@@ -72,16 +72,9 @@ export default function StudentMaintenancePage() {
           setBookings(eligible);
         }
 
-        // Fetch existing maintenance tickets (support tickets with a
-        // [MAINTENANCE] subject prefix). The refunds endpoint already
-        // demonstrates filtering by category; here we fetch the student's
-        // support tickets and filter client-side.
-        const tRes = await fetch("/api/v1/student/support/tickets?per_page=50", { credentials: "include", headers: { Accept: "application/json" } });
+        const tRes = await fetch("/api/v1/student/maintenance?per_page=50", { credentials: "include", headers: { Accept: "application/json" } });
         const tJson = (await tRes.json().catch(() => null)) as { data?: MaintenanceTicket[]; error?: { message?: string } } | null;
-        if (tRes.ok) {
-          const maint = (tJson?.data ?? []).filter(t => /^\[MAINTENANCE\]/i.test(t.subject));
-          setTickets(maint);
-        }
+        if (tRes.ok) setTickets(tJson?.data ?? []);
       } catch { setError("Network error"); }
       setLoading(false);
     })();
@@ -90,34 +83,30 @@ export default function StudentMaintenancePage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!bookingId) { toast.error("Select the booking affected by this issue."); return; }
-    if (subject.trim().length < 3) { toast.error("Add a short title for the issue."); return; }
+    if (subject.trim().length < 5) { toast.error("Add a title of at least five characters."); return; }
     if (description.trim().length < 10) { toast.error("Describe the issue in at least one sentence."); return; }
-    const selected = bookings.find(b => b.id === bookingId);
-    const fullSubject = `[MAINTENANCE] ${subject.trim()}`;
     setSubmitting(true);
     try {
-      const res = await fetch("/api/v1/student/support/tickets", {
+      const res = await fetch("/api/v1/student/maintenance", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
-          subject: fullSubject,
+          title: subject.trim(),
           description: description.trim(),
-          category: "technical_issue",
+          category,
           priority,
           booking_id: bookingId,
-          property_id: undefined,
         }),
       });
-      const json = (await res.json().catch(() => null)) as { data?: { reference?: string; id?: string }; error?: { message?: string } } | null;
+      const json = (await res.json().catch(() => null)) as { data?: { id?: string }; error?: { message?: string } } | null;
       if (!res.ok) { toast.error("Could not submit maintenance request", { description: json?.error?.message }); return; }
-      toast.success("Maintenance request submitted", { description: `Reference ${json?.data?.reference ?? ""}` });
+      toast.success("Maintenance request submitted", { description: "Your property team can now review the request." });
       // Reset form and refresh tickets
-      setSubject(""); setDescription(""); setPriority("normal"); setBookingId("");
-      const tRes = await fetch("/api/v1/student/support/tickets?per_page=50", { credentials: "include", headers: { Accept: "application/json" } });
+      setSubject(""); setDescription(""); setPriority("normal"); setCategory("other"); setBookingId("");
+      const tRes = await fetch("/api/v1/student/maintenance?per_page=50", { credentials: "include", headers: { Accept: "application/json" } });
       const tJson = (await tRes.json().catch(() => null)) as { data?: MaintenanceTicket[] } | null;
-      const maint = (tJson?.data ?? []).filter(t => /^\[MAINTENANCE\]/i.test(t.subject));
-      setTickets(maint);
+      setTickets(tJson?.data ?? []);
     } catch { toast.error("Network error"); }
     setSubmitting(false);
   }
@@ -163,6 +152,24 @@ export default function StudentMaintenancePage() {
               </div>
 
               <div className="space-y-2">
+                <Label htmlFor="category">Issue category</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger id="category"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="plumbing">Plumbing</SelectItem>
+                    <SelectItem value="electrical">Electrical</SelectItem>
+                    <SelectItem value="appliance">Appliance</SelectItem>
+                    <SelectItem value="structural">Structural</SelectItem>
+                    <SelectItem value="cleaning">Cleaning</SelectItem>
+                    <SelectItem value="pest_control">Pest control</SelectItem>
+                    <SelectItem value="security">Security</SelectItem>
+                    <SelectItem value="internet">Internet</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
                 <Label htmlFor="priority">Priority</Label>
                 <Select value={priority} onValueChange={setPriority}>
                   <SelectTrigger id="priority"><SelectValue /></SelectTrigger>
@@ -174,12 +181,12 @@ export default function StudentMaintenancePage() {
 
               <div className="space-y-2">
                 <Label htmlFor="description">Describe the issue</Label>
-                <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's wrong? When did it start? Any safety concerns? The more detail you give, the faster we can fix it." rows={5} maxLength={5000} />
-                <p className="text-xs text-muted-foreground">{description.length}/5000 characters</p>
+                <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's wrong? When did it start? Any safety concerns? The more detail you give, the faster we can fix it." rows={5} maxLength={8000} />
+                <p className="text-xs text-muted-foreground">{description.length}/8000 characters</p>
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">This creates a support ticket routed to the property team.</p>
+                <p className="text-xs text-muted-foreground">Your request is linked to this booking and routed to the property team.</p>
                 <Button type="submit" disabled={submitting}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Send className="mr-2 h-4 w-4" aria-hidden />}
                   Submit request
@@ -198,14 +205,14 @@ export default function StudentMaintenancePage() {
             <Card key={t.id}>
               <CardContent className="flex items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{t.subject.replace(/^\[MAINTENANCE\]\s*/i, "")}</p>
-                  <p className="text-xs text-muted-foreground">{t.reference} · {new Date(t.created_at).toLocaleDateString()}</p>
+                  <p className="truncate text-sm font-medium">{t.title}</p>
+                  <p className="text-xs text-muted-foreground">{t.category.replace(/_/g, " ")} · {new Date(t.created_at).toLocaleDateString()}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant={t.priority === "urgent" || t.priority === "high" ? "destructive" : "secondary"}>{t.priority}</Badge>
                   <Badge variant={t.status === "resolved" || t.status === "closed" ? "default" : "outline"}>{t.status.replace(/_/g, " ")}</Badge>
                   <Button asChild variant="ghost" size="sm">
-                    <Link href="/student/support"><ArrowRight className="h-4 w-4" aria-hidden /></Link>
+                    <Link href={`/student/maintenance/${t.id}`}><ArrowRight className="h-4 w-4" aria-hidden /></Link>
                   </Button>
                 </div>
               </CardContent>
