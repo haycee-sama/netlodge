@@ -339,3 +339,151 @@ FROM supabase_migrations.schema_migrations
 WHERE version IN ('0081_admin_action_approvals','0082_admin_invitations',
                   '0083_user_permissions_hardening','0084_property_constraints',
                   '0085_rls_and_grants');
+
+
+-- ============================================================================
+-- G. AGENT PROPERTY-SCOPED DELEGATION (12 tests)
+-- ============================================================================
+-- These checks protect the single-Agent-role model. They are catalog checks;
+-- positive/negative HTTP tests still require representative TEST fixtures.
+
+-- G1: Delegation ledger exists with RLS enabled and forced.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — Agent delegation ledger has forced RLS'
+            ELSE 'FAIL — Agent delegation ledger missing or RLS not forced' END AS result
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relname = 'property_agent_assignment_permissions'
+  AND c.relrowsecurity
+  AND c.relforcerowsecurity;
+
+-- G2: No separate Manager role exists.
+SELECT CASE WHEN count(*) = 0 THEN 'PASS — no Manager or property_manager role'
+            ELSE 'FAIL — legacy Manager role remains in role catalogue' END AS result
+FROM public.roles
+WHERE lower(name) IN ('manager', 'property_manager');
+
+-- G3: Agent has no role-wide grants for delegated management capabilities.
+SELECT CASE WHEN count(*) = 0 THEN 'PASS — delegated management is not globally granted to Agent'
+            ELSE 'FAIL — Agent has ' || count(*) || ' global management grants' END AS result
+FROM public.role_permissions rp
+JOIN public.roles r ON r.id = rp.role_id
+JOIN public.permissions p ON p.id = rp.permission_id
+WHERE r.name = 'agent'
+  AND p.code IN (
+    'agent.properties.update_assigned',
+    'agent.properties.media.manage_assigned',
+    'agent.units.manage_assigned',
+    'agent.maintenance.read_assigned',
+    'agent.maintenance.create_assigned',
+    'agent.maintenance.assign_assigned',
+    'agent.maintenance.update_assigned',
+    'agent.inspections.read_assigned',
+    'agent.inspections.schedule_assigned',
+    'agent.inspections.perform_assigned',
+    'agent.inspections.verify_assigned',
+    'agent.tenants.read_assigned',
+    'agent.tenants.coordinate_assigned',
+    'agent.tenants.complaints.manage_assigned',
+    'agent.bookings.coordinate_assigned',
+    'agent.team.read_assigned',
+    'agent.team.assign_tasks_assigned',
+    'agent.operations.reports.read_assigned'
+  );
+
+-- G4: Delegated authorization is SECURITY INVOKER and unavailable to anon.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — delegated authorization is invoker-only'
+            ELSE 'FAIL — delegated authorization function exposure is incorrect' END AS result
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname = 'has_agent_assignment_permission'
+  AND NOT p.prosecdef
+  AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+  AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
+
+-- G5: Permission replacement RPC is SECURITY INVOKER and unavailable to anon.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — delegated permission RPC is invoker-only'
+            ELSE 'FAIL — delegated permission RPC exposure is incorrect' END AS result
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname = 'replace_agent_assignment_permissions'
+  AND NOT p.prosecdef
+  AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+  AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
+
+-- G6: Grant history is guarded by insert and immutable-revocation triggers.
+SELECT CASE WHEN count(DISTINCT t.tgname) = 2 THEN 'PASS — grant history has both integrity triggers'
+            ELSE 'FAIL — grant history integrity trigger missing' END AS result
+FROM pg_trigger t
+WHERE t.tgrelid = 'public.property_agent_assignment_permissions'::regclass
+  AND NOT t.tgisinternal
+  AND t.tgname IN (
+    'guard_agent_assignment_permission_insert',
+    'guard_agent_assignment_permission_update'
+  );
+
+-- G7: No broad legacy assignment helper authorizes writes to property operations.
+SELECT CASE WHEN count(*) = 0 THEN 'PASS — no broad assignment helper in operational write policies'
+            ELSE 'FAIL — broad assignment helper remains in ' || count(*) || ' write policies' END AS result
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN (
+    'properties', 'units', 'property_facilities', 'property_images',
+    'unit_facilities', 'unit_images'
+  )
+  AND cmd <> 'SELECT'
+  AND concat_ws(' ', qual, with_check) ~* '(has_active_assignment|has_assignment_with_scope|can_manage_property)';
+
+-- G8: Property and unit writes require ownership, operations authority or
+-- the exact delegated permission (not assignment scope alone).
+SELECT CASE WHEN count(*) = 3 THEN 'PASS — property/unit write policies use explicit authorization'
+            ELSE 'FAIL — expected 3 property/unit write policies, found ' || count(*) END AS result
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND (
+    (tablename = 'properties' AND policyname = 'properties_update_owner_or_agent')
+    OR (tablename = 'units' AND policyname IN ('units_insert_owner_or_agent', 'units_update_owner_or_agent'))
+  )
+  AND concat_ws(' ', qual, with_check) LIKE '%has_agent_assignment_permission%';
+
+-- G9: Legacy Supabase property image buckets do not grant direct Agent writes.
+SELECT CASE WHEN count(*) = 0 THEN 'PASS — legacy storage writes remain owner-scoped'
+            ELSE 'FAIL — Agent delegation bypasses legacy storage policy' END AS result
+FROM pg_policies
+WHERE schemaname = 'storage'
+  AND tablename = 'objects'
+  AND cmd IN ('INSERT', 'UPDATE', 'DELETE')
+  AND roles::text LIKE '%authenticated%'
+  AND concat_ws(' ', qual, with_check) LIKE '%has_agent_assignment_permission%';
+
+-- G10: Booking check-in/out transactions recheck delegated authority in SQL.
+SELECT CASE WHEN count(*) = 2 THEN 'PASS — check-in/out RPCs recheck delegated authority'
+            ELSE 'FAIL — booking transaction RPC authorization is incomplete' END AS result
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN ('landlord_check_in', 'landlord_check_out')
+  AND pg_get_functiondef(p.oid) LIKE '%agent.bookings.coordinate_assigned%';
+
+-- G11: The delegation RPC does not expose financial, ownership-transfer,
+-- verification-approval or platform-administration permissions.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — delegation allowlist excludes protected authority'
+            ELSE 'FAIL — delegation allowlist contains a protected capability' END AS result
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname = 'replace_agent_assignment_permissions'
+  AND pg_get_functiondef(p.oid) !~* '(payout|refund|ownership_transfer|verification\\.approve|admin\\.)';
+
+-- G12: The update trigger permits only one-way revocation and preserves
+-- grantor, permission, assignment, id and creation timestamp.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — grant updates are immutable except revocation'
+            ELSE 'FAIL — grant history update trigger is missing or weakened' END AS result
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname = 'guard_agent_assignment_permission_update'
+  AND pg_get_functiondef(p.oid) LIKE '%OLD.revoked_at IS NOT NULL%'
+  AND pg_get_functiondef(p.oid) LIKE '%Assignment permission grants are immutable%';
