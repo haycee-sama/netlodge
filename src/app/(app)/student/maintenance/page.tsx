@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Wrench, Send, ArrowRight, Home } from "lucide-react";
+import { Loader2, AlertCircle, Wrench, Send, Home } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -211,9 +211,6 @@ export default function StudentMaintenancePage() {
                 <div className="flex items-center gap-2">
                   <Badge variant={t.priority === "urgent" || t.priority === "high" ? "destructive" : "secondary"}>{t.priority}</Badge>
                   <Badge variant={t.status === "resolved" || t.status === "closed" ? "default" : "outline"}>{t.status.replace(/_/g, " ")}</Badge>
-                  <Button asChild variant="ghost" size="sm">
-                    <Link href={`/student/maintenance/${t.id}`}><ArrowRight className="h-4 w-4" aria-hidden /></Link>
-                  </Button>
                 </div>
               </CardContent>
             </Card>
