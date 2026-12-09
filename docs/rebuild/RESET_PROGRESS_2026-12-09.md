@@ -5,54 +5,81 @@ The user explicitly approved an in-place destructive reset of `netlodge-test` (`
 
 Completed:
 - Dropped and recreated the `public` schema.
-- Deleted all 992 pre-reset rows from `auth.users`.
-- Moved the legacy `citext` and `btree_gist` extensions into the existing `extensions` schema so they survive the public-schema reset.
-- Archived the previous 126-row migration ledger at `netlodge_legacy.schema_migrations_20261209`.
-- Created a clean `supabase_migrations.schema_migrations` ledger with the `0000_reset_baseline` marker.
-- Replayed the repository migration chain `0001` through `0113` (including the 0013a/b/c files) from `rebuild/fresh-supabase-foundation`.
+- Deleted all 992 pre-reset rows from `auth.users`; current Auth user count is 0.
+- Moved `citext` and `btree_gist` into the existing `extensions` schema so they survive the public-schema reset.
+- Archived the old 126-row migration ledger at `netlodge_legacy.schema_migrations_20261209`.
+- Created a clean `supabase_migrations.schema_migrations` ledger with `0000_reset_baseline`.
+- Replayed the repository migration chain `0001` through `0113` (including 0013a/b/c).
+- Reconstructed and committed the live-only audit, booking-hold, agent-assignment, and auth/role fixes as migrations 0114–0117.
+- Consolidated the old 0118 phone-field correction and 0119 email-confirmation activation behavior into the final implementation in 0117.
+- Restored missing student, landlord, agent, and admin permission mappings in 0120–0123.
+- Added 0124 to run the formerly optional reference-data bootstrap during this rebuild.
+- Added 0125 to harden views, pin trigger-function search paths, remove a duplicate index, and tune auth RLS policy evaluation.
 
-## Current schema verification
-After replay:
+## Current database verification
 - Public base tables: 79
 - Public views: 4
 - Public routines: 113
 - Public tables with RLS enabled: 79
 - Auth users: 0
+- Profiles: 0
 
-The 79-table result matches the expected application schema footprint from the source migration chain. It does not imply that the schema is fully validated or production-ready.
+Reference catalogues after 0124:
+- Roles: 12
+- Permissions: 197
+- Role-permission mappings: 262
+- Financial accounts: 10
+- Retention policies: 8
+- Platform configuration definitions: 11
+- Notification templates: 21
+
+The geographic directory is currently empty: 0 states and 0 universities. The schema is ready, but the Nigerian states/LGAs/cities/universities/campuses dataset still needs to be supplied and seeded before property onboarding or discovery can work.
 
 ## Storage boundary
 - 13 Storage object records and 6 buckets remain.
 - The connected Supabase toolset does not expose the Storage object deletion API.
 - Storage metadata was deliberately not deleted directly in SQL because doing so would not reliably remove underlying object-store bytes and could orphan files.
-- Storage is therefore **not reset**.
+- Storage is therefore **not reset** and still requires cleanup through the supported Storage API.
 
-## Migration provenance gap
-The old live ledger contained 126 migrations. The repository source branch contains 116 migration files through `0113`. The ten live-only migrations (0114–0123) remain preserved in the archived database ledger but are not present as complete source files in the repository:
-- 0114 drop stale log_audit_event overload
-- 0115 restore hold.created audit in create_booking
-- 0116 agent assignment transition RPCs
-- 0117 assign marketplace role on verification
-- 0118 fix phone confirmation field reference
-- 0119 activate account on email confirmation
-- 0120–0123 permission assignments for student, landlord, agent, and admin
+## Migration provenance
+The original live ledger's 126 rows remain archived in `netlodge_legacy.schema_migrations_20261209`. The repository's original 116 migration files through 0113 are preserved in Git. The live-only changes were reconstructed as canonical source migrations:
+- 0114: drop stale `log_audit_event` overload
+- 0115: restore `hold.created` audit event in `create_booking`
+- 0116: atomic agent assignment accept/reject RPCs
+- 0117: role assignment after email verification, corrected `phone_confirmed_at` reference, and account activation on email confirmation
+- 0120–0123: restore missing student/landlord/agent/admin permission assignments
+- 0124: seed role/permission and platform reference catalogues
+- 0125: security-invoker views and RLS policy tuning
 
-Some archived statement text is capped at 5,000 characters, so 0114–0116 cannot be treated as complete source recovery. These changes must be reconstructed, reviewed, and checked into GitHub as new canonical migrations before declaring the rebuild complete.
+The old archived 0114–0116 SQL text was truncated in the migration ledger, so those source files were reconstructed from the preserved migration chain, schema, and design contracts rather than copied as complete original text.
 
-## Initial advisor results
-The post-replay Supabase checks still report:
-- 4 SECURITY DEFINER views
-- 1 SECURITY DEFINER function executable by anon (`get_property_review_aggregate`)
-- 6 functions with mutable search_path
-- 8 RLS auth-initplan findings
-- 12 multiple-permissive-policy findings
-- 1 duplicate index pair
+## Security and performance review
+Post-0125 Supabase advisor results no longer report:
+- SECURITY DEFINER views
+- anon-executable SECURITY DEFINER functions
+- mutable search paths on the six flagged trigger functions
+- auth RLS initplan warnings
+- the duplicate payout index
 
-These are remediation items for review; no blanket function revocations or policy changes should be made without checking intended app behavior.
+Remaining advisor warnings:
+- 64 SECURITY DEFINER RPCs executable by authenticated users. These are not blanket-revoked because many are intended business RPCs; each requires function-by-function authorization review.
+- 12 multiple-permissive-policy performance findings. These require careful consolidation without changing intended access.
+
+## Chat SDK replacement
+- Added `src/app/api/chat/route.ts` with request validation, IP-based read-tier rate limiting, bounded history, a server-side OpenAI Chat Completions adapter, timeout handling, and safe fallback responses.
+- Updated the widget to use the adapter and limit history to the latest 10 messages.
+- Added a privacy reminder not to share passwords, codes, or payment details.
+- Removed `z-ai-web-dev-sdk` from `package.json` and `bun.lock`.
+- Added `OPENAI_API_KEY` and `OPENAI_MODEL` to `.env.example`. These must be configured in Vercel for live AI responses; without them the route safely falls back to /help and /contact.
+
+## Deployment and remaining readiness
+- The Vercel status check for the latest rebuild-branch commit reported **success**.
+- No changes have been merged to `main`.
+- The live TEST database is rebuilt but not yet application-ready until the geographic directory is seeded, Storage cleanup is handled, the OpenAI environment variables are configured, and targeted integration tests are run.
 
 ## Next steps
-1. Reconstruct and commit the 0114–0123 fixes as complete, reviewed source migrations.
-2. Validate the booking, audit, role-provisioning, and permission-assignment RPC contracts.
-3. Review and remediate the current Supabase security/performance findings.
-4. Inspect the real `/api/chat` implementation and replace any active `z-ai-web-dev-sdk` use before removing the dependency.
-5. Run the Next.js typecheck/build and targeted integration tests against the rebuilt TEST schema.
+1. Seed the Nigeria geographic directory and approved university/campus catalogue.
+2. Remove the 13 remaining Storage objects through the supported Storage API, then remove/recreate buckets only if required by the final bucket policy.
+3. Configure `OPENAI_API_KEY` and `OPENAI_MODEL` in the Vercel project and verify the preview chat endpoint.
+4. Review the 64 authenticated SECURITY DEFINER RPC grants function by function and consolidate the 12 permissive-policy overlaps safely.
+5. Run targeted signup/verification, role assignment, booking, payment, audit, agent-assignment, and property-discovery tests.
