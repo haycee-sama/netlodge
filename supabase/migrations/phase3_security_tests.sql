@@ -1069,3 +1069,53 @@ SELECT CASE WHEN
   THEN 'PASS — team task timeline is append-only and written by the authorized lifecycle RPC'
   ELSE 'FAIL — team task timeline security or transition audit is incomplete'
 END AS result;
+
+
+-- G56: an inspection's assigned Agent must have current grants on that same property.
+SELECT CASE WHEN
+  (SELECT count(*) FROM pg_policies
+   WHERE schemaname='public' AND tablename='property_inspections'
+     AND policyname='property_inspections_insert_authorized'
+     AND with_check LIKE '%a.property_id = property_inspections.property_id%'
+     AND with_check LIKE '%agent.inspections.read_assigned%'
+     AND with_check LIKE '%agent.inspections.perform_assigned%'
+     AND with_check NOT LIKE '%a.property_id = a.property_id%')=1
+  THEN 'PASS — inspection assignee is bound to the inspection property'
+  ELSE 'FAIL — inspection assignee property binding is missing or tautological'
+END AS result;
+
+-- G57: a team-task assignee must have a current read grant on the task property.
+SELECT CASE WHEN
+  (SELECT count(*) FROM pg_policies
+   WHERE schemaname='public' AND tablename='property_team_tasks'
+     AND policyname='property_team_tasks_insert_authorized'
+     AND with_check LIKE '%a.property_id = property_team_tasks.property_id%'
+     AND with_check LIKE '%agent.team.read_assigned%'
+     AND with_check NOT LIKE '%a.property_id = a.property_id%')=1
+  THEN 'PASS — team-task assignee is bound to the task property'
+  ELSE 'FAIL — team-task assignee property binding is missing or tautological'
+END AS result;
+
+-- G58: tenant complaints must match the requester's booking property and booked unit.
+SELECT CASE WHEN
+  (SELECT count(*) FROM pg_policies
+   WHERE schemaname='public' AND tablename='tenant_complaints'
+     AND policyname='tenant_complaints_insert_requester'
+     AND with_check LIKE '%b.property_id = tenant_complaints.property_id%'
+     AND with_check LIKE '%b.student_id = tenant_complaints.requester_profile_id%'
+     AND with_check LIKE '%bi.unit_id = tenant_complaints.unit_id%'
+     AND with_check NOT LIKE '%b.property_id = b.property_id%')=1
+  THEN 'PASS — complaint property and unit are bound to the requester booking'
+  ELSE 'FAIL — complaint booking/property/unit binding is incomplete'
+END AS result;
+
+-- G59: maintenance requests must use a unit included in the requester's booking.
+SELECT CASE WHEN
+  (SELECT count(*) FROM pg_policies
+   WHERE schemaname='public' AND tablename='maintenance_requests'
+     AND policyname='maintenance_requests_insert_authorized'
+     AND with_check LIKE '%b.property_id = maintenance_requests.property_id%'
+     AND with_check LIKE '%bi.unit_id = maintenance_requests.unit_id%')=1
+  THEN 'PASS — maintenance request unit is bound to the booking'
+  ELSE 'FAIL — maintenance booking/unit binding is incomplete'
+END AS result;
