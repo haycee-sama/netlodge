@@ -3,8 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  Activity, AlertCircle, ArrowRight, Banknote, BadgeCheck, Building2,
-  CalendarDays, ClipboardList, LifeBuoy, RefreshCw, ShieldAlert, Users, Briefcase,
+  Activity, AlertCircle, ArrowRight, Banknote, BadgeCheck, Building2, DoorOpen,
+  CalendarDays, ClipboardList, LifeBuoy, RefreshCw, ShieldAlert, Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,17 +13,19 @@ import { WorkspaceHero } from "@/components/shared/workspace-hero";
 import { useAuth } from "@/lib/auth/auth-context";
 
 interface Overview {
-  total_users?: number;
-  total_students?: number;
-  total_landlords?: number;
-  total_agents?: number;
-  total_properties?: number;
-  published_properties?: number;
-  total_bookings?: number;
-  pending_verifications?: number;
-  pending_payouts?: number;
-  open_tickets?: number;
-  open_risk_flags?: number;
+  total_users: number;
+  total_properties: number;
+  total_bookings: number;
+  pending_verifications: number;
+  pending_payouts: number;
+  open_tickets: number;
+  open_risk_flags: number;
+  units_total: number;
+  units_available: number;
+  published_properties: number;
+  published_reviews: number;
+  hidden_reviews: number;
+  reconciliation_exceptions: number;
 }
 
 const metricCards = [
@@ -53,24 +55,58 @@ export default function AdminDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/v1/admin/overview", {
-        method: "GET",
-        credentials: "include",
-        headers: { Accept: "application/json" },
-        cache: "no-store",
+      const read = async (path: string) => {
+        const res = await fetch(path, {
+          method: "GET",
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        const json = await res.json().catch(() => null) as { data?: unknown; pagination?: { total?: number }; error?: { message?: string } } | null;
+        if (!res.ok || !json?.data) {
+          throw new Error(json?.error?.message ?? ("Could not load " + path + " (HTTP " + res.status + ")."));
+        }
+        return json;
+      };
+
+      // Compose the command centre from the domain APIs. Each endpoint enforces
+      // its own permission; missing/failed domain data fails the overview
+      // visibly instead of being represented as a fabricated zero.
+      const [adminResponse, operationsResponse, financeResponse, riskResponse] = await Promise.all([
+        read("/api/v1/admin/overview"),
+        read("/api/v1/admin/operations/overview"),
+        read("/api/v1/admin/finance/overview"),
+        read("/api/v1/admin/risk/flags?status=open&per_page=1"),
+      ]);
+
+      const admin = adminResponse.data as { users: { total: number }; verification_cases: { pending: number } };
+      const operations = operationsResponse.data as {
+        properties: Record<string, number>;
+        bookings: Record<string, number>;
+        units: { total: number; available: number };
+        reviews: { published: number; hidden: number };
+        support_tickets_open: number;
+      };
+      const finance = financeResponse.data as { metrics: { outstanding_payouts_count: number; reconciliation_exceptions_count: number } };
+      const sum = (values: Record<string, number>) => Object.values(values).reduce((total, value) => total + Number(value || 0), 0);
+
+      setData({
+        total_users: admin.users.total,
+        total_properties: sum(operations.properties),
+        total_bookings: sum(operations.bookings),
+        pending_verifications: admin.verification_cases.pending,
+        pending_payouts: finance.metrics.outstanding_payouts_count,
+        open_tickets: operations.support_tickets_open,
+        open_risk_flags: riskResponse.pagination?.total ?? 0,
+        units_total: operations.units.total,
+        units_available: operations.units.available,
+        published_properties: operations.properties.published ?? 0,
+        published_reviews: operations.reviews.published,
+        hidden_reviews: operations.reviews.hidden,
+        reconciliation_exceptions: finance.metrics.reconciliation_exceptions_count,
       });
-      const json = await res.json().catch(() => null) as { data?: Overview; error?: { message?: string } } | null;
-      if (!res.ok) {
-        setError(json?.error?.message ?? `Could not load the admin overview (HTTP ${res.status}).`);
-        setData(null);
-      } else if (!json?.data) {
-        setError("The admin overview returned an unexpected response. No metrics have been substituted.");
-        setData(null);
-      } else {
-        setData(json.data);
-      }
-    } catch {
-      setError("The admin overview could not be reached. Check your connection and try again.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The admin overview could not be reached. Check your connection and try again.");
       setData(null);
     } finally {
       setLoading(false);
@@ -173,10 +209,10 @@ export default function AdminDashboardPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             {[
-              { label: "Students", value: data?.total_students, icon: Users },
-              { label: "Landlords", value: data?.total_landlords, icon: Building2 },
-              { label: "Agents", value: data?.total_agents, icon: Briefcase },
-              { label: "Published properties", value: data?.published_properties, icon: Building2 },
+              { label: "Total units", value: data?.units_total, icon: Building2 },
+              { label: "Available units", value: data?.units_available, icon: DoorOpen },
+              { label: "Published reviews", value: data?.published_reviews, icon: BadgeCheck },
+              { label: "Reconciliation exceptions", value: data?.reconciliation_exceptions, icon: AlertCircle },
             ].map((item) => {
               const Icon = item.icon;
               return <div key={item.label} className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="h-4 w-4" />{item.label}</span><span className="font-semibold tabular-nums">{loading || typeof item.value !== "number" ? "—" : item.value.toLocaleString("en-NG")}</span></div>;
