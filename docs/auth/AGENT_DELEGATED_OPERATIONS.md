@@ -297,3 +297,6 @@ After the current-owner approval migration, the TEST suite returned **80/80 stru
 
 
 Agent booking-detail responses were further minimized: they require `agent.bookings.coordinate_assigned` and now return only previous/new status and timestamp from booking status history. Internal status-change reason/source fields are not exposed to Agents.
+
+
+The latest GitHub Actions run **#349** also completed successfully after the booking-detail response minimization: TypeScript typecheck, ESLint and Vitest unit tests all PASS.
