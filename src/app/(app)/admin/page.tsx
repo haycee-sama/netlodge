@@ -58,7 +58,7 @@ export default function AdminDashboardPage() {
   const { session } = useAuth();
   const [data, setData] = React.useState<Overview | null>(null);
   const [rootHealth, setRootHealth] = React.useState<RootHealth | null>(null);
-  const [loading, setLoading} = React.useState(true);
+  const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
   const loadOverview = React.useCallback(async () => {
