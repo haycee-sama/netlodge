@@ -29,7 +29,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const parsedId = uuidSchema.safeParse(id);
     if (!parsedId.success) return fail("invalid_uuid", "Invalid property id");
     const propertyId = parsedId.data;
-    const { profileId } = await requireActiveAssignment(propertyId);
+    const { profileId } = await requireAgentAssignmentPermission(propertyId, "agent.properties.media.manage_assigned");
     const rl = await enforceRateLimit(`${profileId}:agent:images:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     const { data } = await supabase
