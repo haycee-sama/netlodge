@@ -9,6 +9,16 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const PAYSTACK_BASE_URL = "https://api.paystack.co";
 
+/** This rollout is TEST-mode only: live secret keys are rejected. */
+export function isPaystackTestKey(secretKey: string | undefined): secretKey is string {
+  return typeof secretKey === "string" && secretKey.startsWith("sk_test_");
+}
+
+function getPaystackTestSecretKey(): string | null {
+  const secretKey = getPaystackTestSecretKey();
+  return isPaystackTestKey(secretKey) ? secretKey : null;
+}
+
 interface InitializeTxnParams {
   email: string;
   amountKobo: number;
@@ -55,9 +65,9 @@ interface VerifyTxnResponse {
 export async function initializeTransaction(
   params: InitializeTxnParams,
 ): Promise<{ success: boolean; authorizationUrl?: string; reference?: string; error?: string }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "PAYSTACK_SECRET_KEY is not configured" };
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
   }
 
   try {
@@ -67,6 +77,7 @@ export async function initializeTransaction(
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         email: params.email,
         amount: params.amountKobo, // Paystack expects amount in kobo
@@ -81,6 +92,9 @@ export async function initializeTransaction(
 
     if (!response.ok || !data.status) {
       return { success: false, error: data.message || "Paystack initialization failed" };
+    }
+    if (!data.data?.authorization_url || !data.data?.access_code || data.data.reference !== params.reference) {
+      return { success: false, error: "Paystack returned an invalid checkout reference or authorization URL" };
     }
 
     return {
@@ -103,9 +117,9 @@ export async function initializeTransaction(
 export async function verifyTransaction(
   reference: string,
 ): Promise<{ success: boolean; data?: VerifyTxnResponse["data"]; error?: string }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "PAYSTACK_SECRET_KEY is not configured" };
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
   }
 
   try {
@@ -115,12 +129,16 @@ export async function verifyTransaction(
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
     });
 
     const data: VerifyTxnResponse = await response.json();
 
     if (!response.ok || !data.status) {
       return { success: false, error: data.message || "Paystack verification failed" };
+    }
+    if (!data.data || data.data.reference !== reference) {
+      return { success: false, error: "Paystack verification reference did not match the requested reference" };
     }
 
     return { success: true, data: data.data };
@@ -159,17 +177,9 @@ export async function refundTransaction(
   refundReference?: string;
   error?: string;
 }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "PAYSTACK_SECRET_KEY is not configured" };
-  }
-
-  // Safety: refuse to call the live API if the key is not a test key.
-  if (!secretKey.startsWith("sk_test_")) {
-    return {
-      success: false,
-      error: "Refunds are only permitted in Paystack test mode (sk_test_*) in this phase. Live refunds require explicit production authorization.",
-    };
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
   }
 
   try {
@@ -185,6 +195,7 @@ export async function refundTransaction(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
     });
 
     const data = await response.json();
@@ -258,12 +269,13 @@ export interface BankListItem {
  * Used to populate the bank dropdown on the landlord's bank details form.
  */
 export async function listBanks(): Promise<{ data: BankListItem[] | null; error: string | null }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
 
   try {
     const res = await fetch(`${PAYSTACK_BASE_URL}/bank?country=nigeria&use_cursor=false`, {
       headers: { Authorization: `Bearer ${secretKey}` },
+      signal: AbortSignal.timeout(15_000),
     });
     const json = await res.json();
     if (!json.status) return { data: null, error: json.message || "Failed to list banks" };
@@ -288,8 +300,8 @@ export async function createTransferRecipient(params: {
   accountNumber: string;
   bankCode: string;
 }): Promise<{ data: CreateRecipientResult | null; error: string | null }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
 
   try {
     const res = await fetch(`${PAYSTACK_BASE_URL}/transferrecipient`, {
@@ -298,6 +310,7 @@ export async function createTransferRecipient(params: {
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         type: "nuban",
         name: params.accountName,
@@ -331,8 +344,8 @@ export async function initiateTransfer(params: {
   reference: string;
   reason?: string;
 }): Promise<{ data: { transferCode: string; status: string } | null; error: string | null }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
 
   try {
     const res = await fetch(`${PAYSTACK_BASE_URL}/transfer`, {
@@ -341,6 +354,7 @@ export async function initiateTransfer(params: {
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         source: "balance",
         amount: params.amountKobo,
@@ -377,8 +391,8 @@ export async function resolveBankAccount(params: {
   accountNumber: string;
   bankCode: string;
 }): Promise<{ data: ResolveAccountResult | null; error: string | null }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
   if (!/^\d{10}$/.test(params.accountNumber)) {
     return { data: null, error: "Account number must be exactly 10 digits" };
   }
@@ -390,6 +404,7 @@ export async function resolveBankAccount(params: {
     const res = await fetch(url, {
       method: "GET",
       headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
     });
     const json = await res.json();
     if (!json.status || !json.data) {
