@@ -951,3 +951,65 @@ SELECT CASE WHEN pg_get_functiondef(p.oid) ILIKE '%agent.maintenance.update_assi
 END AS result
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='public' AND p.proname='transition_maintenance_request';
+
+
+-- Phase 3B: inspections, tenant complaints and team task controls.
+-- G48: all Phase 3B tables force RLS and expose no direct authenticated mutation.
+SELECT CASE WHEN count(*)=5 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
+  THEN 'PASS — inspection, complaint and team-task tables force RLS'
+  ELSE 'FAIL — Phase 3B workflow tables are missing or RLS is not forced'
+END AS result
+FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='public'
+  AND c.relname IN ('property_inspections','inspection_checklist_items','tenant_complaints','tenant_complaint_updates','property_team_tasks');
+
+-- G49: authenticated users have no direct UPDATE/DELETE grants on Phase 3B tables.
+SELECT CASE WHEN count(*)=0
+  THEN 'PASS — Phase 3B workflow records cannot be directly updated or deleted'
+  ELSE 'FAIL — direct Phase 3B mutation grants exist'
+END AS result
+FROM information_schema.role_table_grants
+WHERE table_schema='public'
+  AND table_name IN ('property_inspections','inspection_checklist_items','tenant_complaints','tenant_complaint_updates','property_team_tasks')
+  AND grantee='authenticated'
+  AND privilege_type IN ('UPDATE','DELETE','TRUNCATE');
+
+-- G50: Agent inspections require the appropriate delegated capability.
+SELECT CASE WHEN count(*)=2
+  AND bool_and(
+    CASE WHEN tablename='property_inspections' AND cmd='SELECT'
+      THEN qual LIKE '%agent.inspections.read_assigned%'
+    WHEN tablename='property_inspections' AND cmd='INSERT'
+      THEN with_check LIKE '%agent.inspections.schedule_assigned%'
+    ELSE false END
+  )
+  THEN 'PASS — inspection reads and scheduling require explicit Agent capabilities'
+  ELSE 'FAIL — inspection authorization policies are incomplete'
+END AS result
+FROM pg_policies
+WHERE schemaname='public' AND tablename='property_inspections'
+  AND policyname IN ('property_inspections_select_authorized','property_inspections_insert_authorized');
+
+-- G51: complaint requester visibility and staff management are separated.
+SELECT CASE WHEN
+  (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='tenant_complaints'
+    AND policyname='tenant_complaints_select_authorized' AND qual LIKE '%requester_profile_id%' AND qual LIKE '%agent.tenants.complaints.manage_assigned%')=1
+  AND
+  (SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='tenant_complaint_updates'
+    AND policyname='tenant_complaint_updates_select_authorized' AND qual LIKE '%tenant_visible%' AND qual LIKE '%agent.tenants.complaints.manage_assigned%')=1
+  THEN 'PASS — complaint and timeline visibility is requester/staff scoped'
+  ELSE 'FAIL — complaint visibility boundaries are incomplete'
+END AS result;
+
+-- G52: Phase 3B lifecycle RPCs are pinned SECURITY DEFINER functions and are not callable by anon.
+SELECT CASE WHEN count(*)=3
+  AND bool_and(p.prosecdef
+    AND EXISTS (SELECT 1 FROM unnest(p.proconfig) cfg WHERE cfg LIKE 'search_path=%')
+    AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+    AND NOT has_function_privilege('anon',p.oid,'EXECUTE'))
+  THEN 'PASS — Phase 3B lifecycle RPCs are pinned and authenticated-only'
+  ELSE 'FAIL — Phase 3B lifecycle RPC grants or search paths are unsafe'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public'
+  AND p.proname IN ('transition_property_inspection','transition_tenant_complaint','transition_property_team_task');
