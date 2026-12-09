@@ -66,6 +66,7 @@ async function main() {
     await admin.from("user_roles").insert({ user_id: llProf.id, role_id: lr?.id, status: "active" });
     await admin.from("landlord_profiles").upsert({ user_id: llProf.id });
   }
+  const cLandlord = await signIn(llData?.user?.email ?? "", "Test1234!");
   const { data: propA } = await admin.from("properties").insert({ name: "AgentPropA", property_type: "hostel_block", status: "published" }).select().single();
   const { data: propB } = await admin.from("properties").insert({ name: "AgentPropB", property_type: "apartment_building", status: "published" }).select().single();
   await admin.from("property_ownerships").insert({ property_id: propA?.id, landlord_user_id: llProf?.id });
@@ -210,6 +211,35 @@ async function main() {
     await admin.from("properties").delete().eq("id", propDraft.id);
   } else {
     check("draft property fixture created", false);
+  }
+
+  console.log("\n=== Landlord agent invitation (atomic + role-gated) ===");
+  const { data: propInvite } = await admin.from("properties").insert({
+    name: "AgentInviteProperty", property_type: "hostel_block", status: "draft",
+  }).select().single();
+  if (propInvite?.id && llProf?.id) {
+    await admin.from("property_ownerships").insert({ property_id: propInvite.id, landlord_user_id: llProf.id });
+    const invite = await fetch(`${BASE}/api/v1/landlord/agents`, {
+      method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email], scope: "listing_agent" }),
+    });
+    const inviteBody = await invite.json().catch(() => null) as { data?: { assignment_id?: string } } | null;
+    check("landlord invites active agent → 200", invite.status === 200, `got ${invite.status}`);
+    check("duplicate pending invitation rejected → 409", (await fetch(`${BASE}/api/v1/landlord/agents`, {
+      method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email], scope: "listing_agent" }),
+    })).status === 409);
+    check("landlord cannot invite non-agent → 400", (await fetch(`${BASE}/api/v1/landlord/agents`, {
+      method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[nonAg.email], scope: "listing_agent" }),
+    })).status === 400);
+    if (inviteBody?.data?.assignment_id) {
+      const { data: row } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
+      check("invitation and audit-backed assignment created", row?.status === "pending");
+    }
+    await admin.from("properties").delete().eq("id", propInvite.id);
+  } else {
+    check("landlord invitation property fixture created", false);
   }
 
   // Cleanup

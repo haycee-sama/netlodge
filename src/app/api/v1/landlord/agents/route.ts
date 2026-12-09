@@ -70,76 +70,23 @@ export async function POST(request: Request) {
 
     if (p.data.agent_user_id === profileId) return fail("invalid_request", "Cannot assign yourself as an agent");
 
-    const svc = serviceClient();
-    const { data: targetProfile, error: targetProfileError } = await svc
-      .from("profiles")
-      .select("id, account_status")
-      .eq("id", p.data.agent_user_id)
-      .maybeSingle();
-    if (targetProfileError) return fail("internal_error", "Could not verify target agent account");
-    if (!targetProfile || targetProfile.account_status !== "active") return fail("invalid_request", "Target account must be active");
-
-    const { data: agentRole, error: agentRoleError } = await svc
-      .from("roles")
-      .select("id")
-      .eq("name", "agent")
-      .maybeSingle();
-    if (agentRoleError) return fail("internal_error", "Could not resolve agent role");
-    if (!agentRole) return fail("internal_error", "Agent role is not configured");
-
-    const now = new Date().toISOString();
-    const { data: activeAgentRole, error: activeAgentRoleError } = await svc
-      .from("user_roles")
-      .select("id")
-      .eq("user_id", p.data.agent_user_id)
-      .eq("role_id", agentRole.id)
-      .eq("status", "active")
-      .lte("assigned_at", now)
-      .is("revoked_at", null)
-      .or(`expires_at.is.null,expires_at.gt.${now}`)
-      .limit(1)
-      .maybeSingle();
-    if (activeAgentRoleError) return fail("internal_error", "Could not verify active agent role");
-    if (!activeAgentRole) return fail("invalid_request", "Target account does not have an active agent role");
-
-    // Check for existing pending/approved assignment. The unique partial index
-    // remains the final concurrency guard if two requests race.
-
-    const { data: existing, error: existingError } = await svc
-      .from("property_agent_assignments")
-      .select("id, status")
-      .eq("property_id", p.data.property_id)
-      .eq("agent_user_id", p.data.agent_user_id)
-      .in("status", ["pending", "approved"])
-      .limit(1)
-      .maybeSingle();
-    if (existingError) return fail("internal_error", "Could not check existing agent assignment");
-    if (existing) return fail("conflict", "Agent already assigned to this property");
-
-    // Create assignment (status=pending — landlord must approve)
-    const { data: assignment, error } = await svc
-      .from("property_agent_assignments")
-      .insert({
-        property_id: p.data.property_id,
-        landlord_user_id: profileId,
-        agent_user_id: p.data.agent_user_id,
-        scope: p.data.scope,
-        status: "pending",
-        starts_at: p.data.starts_at ?? new Date().toISOString().slice(0, 10),
-        expires_at: p.data.expires_at ?? null,
-      })
-      .select("id")
-      .single();
-    if (error) return fail("internal_error", "Could not create assignment");
-    const { error: auditError } = await svc.rpc("log_audit_event", {
-      p_action: "agent.assignment_created",
-      p_resource_type: "property_agent_assignment",
-      p_resource_id: assignment.id,
-      p_severity: "info",
-      p_actor_user_id: profileId,
-      p_new_value: { property_id: p.data.property_id, agent_user_id: p.data.agent_user_id, scope: p.data.scope },
-    });
-    if (auditError) return fail("internal_error", "Assignment created but audit logging failed");
-    return ok({ assignment_id: assignment.id });
+    const { data: assignmentId, error: assignmentError } = await supabase.rpc(
+      "create_property_agent_assignment",
+      {
+        p_property_id: p.data.property_id,
+        p_agent_user_id: p.data.agent_user_id,
+        p_scope: p.data.scope,
+        p_starts_at: p.data.starts_at ?? new Date().toISOString().slice(0, 10),
+        p_expires_at: p.data.expires_at ?? null,
+      },
+    );
+    if (assignmentError) {
+      if (assignmentError.code === "P0001") return fail("conflict", "Agent already has a pending or approved assignment");
+      if (assignmentError.code === "22023") return fail("invalid_request", "Target account must be an active agent");
+      if (assignmentError.code === "42501") return fail("unauthorized", "Not authorized to invite this agent");
+      return fail("internal_error", "Could not create assignment");
+    }
+    if (!assignmentId) return fail("internal_error", "Could not create assignment");
+    return ok({ assignment_id: assignmentId });
   });
 }

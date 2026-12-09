@@ -1165,6 +1165,12 @@ isOneToOne: false
             "submit_property_for_verification":
 { Args: { "p_property_id": string }; Returns: string
                            },
+            "can_invite_agent":
+{ Args: { "p_agent_user_id": string,"p_property_id": string }; Returns: boolean
+                           },
+            "create_property_agent_assignment":
+{ Args: { "p_agent_user_id": string,"p_expires_at": string | null,"p_property_id": string,"p_scope": Database["public"]["Enums"]["assignment_scope"],"p_starts_at": string }; Returns: string
+                           },
             "can_manage_property":
 { Args: { "p_property_id": string,"p_user": string }; Returns: boolean
                            },
