@@ -19,6 +19,14 @@ interface Booking {
   property?: { name: string | null } | null;
 }
 
+interface MaintenanceWorkUpdate {
+  id: string;
+  update_type: string;
+  visibility: "tenant_visible" | "internal";
+  message: string;
+  created_at: string;
+}
+
 interface MaintenanceTicket {
   id: string;
   title: string;
@@ -26,6 +34,7 @@ interface MaintenanceTicket {
   priority: string;
   category: string;
   created_at: string;
+  maintenance_work_updates?: MaintenanceWorkUpdate[];
 }
 
 /**
@@ -49,7 +58,7 @@ export default function StudentMaintenancePage() {
   const [tickets, setTickets] = React.useState<MaintenanceTicket[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [submitting, setSubmitting] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);\n  const [expandedTicket, setExpandedTicket] = React.useState<string | null>(null);
 
   const [bookingId, setBookingId] = React.useState<string>("");
   const [subject, setSubject] = React.useState("");
@@ -201,20 +210,35 @@ export default function StudentMaintenancePage() {
       {tickets.length > 0 && (
         <div className="space-y-3">
           <p className="text-sm font-semibold flex items-center gap-2"><Wrench className="h-4 w-4" aria-hidden /> Your maintenance requests</p>
-          {tickets.map(t => (
-            <Card key={t.id}>
-              <CardContent className="flex items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{t.title}</p>
-                  <p className="text-xs text-muted-foreground">{t.category.replace(/_/g, " ")} · {new Date(t.created_at).toLocaleDateString()}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant={t.priority === "urgent" || t.priority === "high" ? "destructive" : "secondary"}>{t.priority}</Badge>
-                  <Badge variant={t.status === "resolved" || t.status === "closed" ? "default" : "outline"}>{t.status.replace(/_/g, " ")}</Badge>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+          {tickets.map(t => {
+            const isExpanded = expandedTicket === t.id;
+            const updates = t.maintenance_work_updates ?? [];
+            return (
+              <Card key={t.id}>
+                <CardContent className="space-y-3 p-4">
+                  <button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={() => setExpandedTicket(isExpanded ? null : t.id)} aria-expanded={isExpanded}>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{t.title}</p>
+                      <p className="text-xs text-muted-foreground">{t.category.replace(/_/g, " ")} · {new Date(t.created_at).toLocaleDateString()}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge variant={t.priority === "urgent" || t.priority === "high" ? "destructive" : "secondary"}>{t.priority}</Badge>
+                      <Badge variant={t.status === "resolved" || t.status === "closed" ? "default" : "outline"}>{t.status.replace(/_/g, " ")}</Badge>
+                    </div>
+                  </button>
+                  {isExpanded && <section className="space-y-2 border-t pt-3">
+                    <h3 className="text-sm font-semibold">Updates from your property team</h3>
+                    {updates.length === 0 ? <p className="text-sm text-muted-foreground">No updates yet. Your property team will post progress here.</p> : <ol className="space-y-3 border-l pl-4">
+                      {updates.filter(update => update.visibility === "tenant_visible").map(update => <li key={update.id} className="space-y-1">
+                        <p className="text-xs text-muted-foreground">{update.update_type.replace(/_/g, " ")} · {new Date(update.created_at).toLocaleString()}</p>
+                        <p className="whitespace-pre-wrap text-sm">{update.message}</p>
+                      </li>)}
+                    </ol>}
+                  </section>}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>
