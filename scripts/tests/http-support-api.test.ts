@@ -38,10 +38,10 @@ async function signIn(email: string, password: string): Promise<string> {
   return Array.from(jar.entries()).map(([name, value]) => `${name}=${value}`).join("; ");
 }
 
-async function request(path: string, cookie: string | null) {
-  const headers: Record<string, string> = {};
-  if (cookie) headers.cookie = cookie;
-  const response = await fetch(`${BASE}${path}`, { headers });
+async function request(path: string, cookie: string | null, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  if (cookie) headers.set("cookie", cookie);
+  const response = await fetch(`${BASE}${path}`, { ...init, headers });
   return { status: response.status, body: await response.json().catch(() => null) };
 }
 
@@ -111,6 +111,13 @@ async function main() {
     check("support_admin can read staff queue", (await request("/api/v1/support/tickets", supportAdmin)).status === 200);
     check("support_supervisor can read staff queue", (await request("/api/v1/support/tickets", supervisor)).status === 200);
     check("student cannot read staff queue", (await request("/api/v1/support/tickets", student)).status === 403);
+    const ticketId = "00000000-0000-4000-8000-000000000001";
+    check("student cannot read staff ticket detail endpoint", (await request(`/api/v1/support/tickets/${ticketId}`, student)).status === 403);
+    check("student cannot post through staff message endpoint", (await request(`/api/v1/support/tickets/${ticketId}/messages`, student, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ content: "attempted requester message", visibility: "internal" }),
+    })).status === 403);
 
     check("support_admin can read supervisor queue", (await request("/api/v1/support/operations/queue", supportAdmin)).status === 200);
     check("support_supervisor can read supervisor queue", (await request("/api/v1/support/operations/queue", supervisor)).status === 200);
