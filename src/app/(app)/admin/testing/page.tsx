@@ -62,9 +62,7 @@ const suites: Suite[] = [
       { label: "Support overview", href: "/admin/support" },
       { label: "Ticket queue", href: "/admin/support/tickets" },
       { label: "Escalations", href: "/admin/support/escalations" },
-      { label: "Customers", href: "/admin/support/customers" },
       { label: "Reports", href: "/admin/support/reports" },
-      { label: "Knowledge base", href: "/admin/support/knowledge-base" },
     ],
     checks: [
       { id: "support-queue", title: "Queue and SLA visibility", detail: "Verify overdue, escalated and unassigned tickets reflect the authenticated support queue API." },
