@@ -1261,6 +1261,9 @@ isOneToOne: false
 "get_user_balance":
 { Args: { "p_user_id": string,"p_party_type": Database["public"]['Enums']["payout_party_type"] }; Returns: { gross_allocated_kobo: number,pending_payout_kobo: number,approved_payout_kobo: number,paid_kobo: number,available_kobo: number }[]
                            },
+"get_referrer_ledger_entries":
+{ Args: { "p_limit"?: number }; Returns: { id: string,entry_type: string,account_code: string,debit_kobo: number,credit_kobo: number,currency: string,description: string | null,created_at: string,effective_at: string,booking_id: string | null }[]
+                           },
 "request_payout":
 { Args: { "p_amount_kobo": number,"p_party_type": Database["public"]['Enums']["payout_party_type"],"p_bank_account_ref"?: string,"p_notes"?: string }; Returns: string
                            },
