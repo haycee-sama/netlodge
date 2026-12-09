@@ -1,7 +1,7 @@
 /**
  * Unit tests: src/lib/auth/authorization.ts (mocked Supabase client)
  * ===========================================================================
- * Covers the 11 authorization helpers' decision logic:
+ * Covers the authorization helpers' decision logic:
  *   - requireAuth: 401 when no session / no profile
  *   - getCurrentUser: null instead of throw on 401
  *   - requireAccountActive: 403 when suspended/deactivated/banned
