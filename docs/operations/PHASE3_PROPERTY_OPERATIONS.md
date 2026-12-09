@@ -185,7 +185,7 @@ The following section supersedes earlier statements in this document that owner/
 - Student and owner/Agent maintenance workspaces now list and upload private evidence.
 
 ### Phase 3B schema applied to TEST
-Migration `20261209150000_phase3b_inspections_complaints_team_tasks.sql` was applied to TEST. It creates:
+Migration `20261209152524_phase3b_inspections_complaints_team_tasks.sql` was applied to TEST. It creates:
 - `property_inspections` and append-only `inspection_checklist_items`.
 - `tenant_complaints` and append-only `tenant_complaint_updates`.
 - `property_team_tasks`.
