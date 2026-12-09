@@ -36,9 +36,9 @@ export default function VerificationDashboardPage() {
       {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : data ? (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Card><CardContent className="p-4 flex items-center gap-3">
+            <Card className="rounded-2xl border-border/70 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"><CardContent className="flex items-center gap-4 p-5">
               <FileText className="h-5 w-5 text-amber-500" aria-hidden />
-              <div><p className="text-2xl font-bold">{data.verification_cases.pending}</p><p className="text-xs text-muted-foreground">Pending review</p></div>
+              <div><p className="font-display text-3xl font-bold tracking-tight tabular-nums">{data.verification_cases.pending}</p><p className="text-xs text-muted-foreground">Pending review</p></div>
             </CardContent></Card>
             <Card><CardContent className="p-4 flex items-center gap-3">
               <BadgeCheck className="h-5 w-5 text-green-500" aria-hidden />
