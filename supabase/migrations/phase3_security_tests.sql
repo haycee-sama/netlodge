@@ -868,3 +868,78 @@ END AS result
 FROM pg_policies
 WHERE schemaname='public' AND tablename='maintenance_work_updates'
   AND policyname='maintenance_work_updates_select_authorized';
+
+
+-- Phase 3A.2 maintenance assignment and transition controls.
+-- G41: maintenance assignment history is forced through RLS.
+SELECT CASE WHEN count(*)=1 AND bool_and(relrowsecurity AND relforcerowsecurity)
+  THEN 'PASS — maintenance assignment history forces RLS'
+  ELSE 'FAIL — maintenance assignment history RLS is missing'
+END AS result
+FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='public' AND c.relname='maintenance_assignments';
+
+-- G42: authenticated users can read but cannot directly mutate assignment history.
+SELECT CASE WHEN
+  bool_or(privilege_type='SELECT') AND
+  count(*) FILTER (WHERE privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE'))=0
+  THEN 'PASS — assignment history is read-only to authenticated users'
+  ELSE 'FAIL — authenticated assignment history grants are unsafe'
+END AS result
+FROM information_schema.role_table_grants
+WHERE table_schema='public' AND table_name='maintenance_assignments'
+  AND grantee='authenticated';
+
+-- G43: only one active assignment may exist per maintenance request.
+SELECT CASE WHEN count(*)=1 AND bool_and(indexdef LIKE '%WHERE (unassigned_at IS NULL)%')
+  THEN 'PASS — one active maintenance assignment is enforced'
+  ELSE 'FAIL — active assignment uniqueness is missing'
+END AS result
+FROM pg_indexes
+WHERE schemaname='public' AND tablename='maintenance_assignments'
+  AND indexname='maintenance_assignments_one_active_per_request_uidx';
+
+-- G44: assignment and transition RPCs are SECURITY DEFINER with pinned search_path.
+SELECT CASE WHEN count(*)=2
+  AND bool_and(p.prosecdef AND EXISTS (
+    SELECT 1 FROM unnest(p.proconfig) cfg WHERE cfg LIKE 'search_path=%'
+  ))
+  THEN 'PASS — maintenance RPCs are definer functions with pinned search_path'
+  ELSE 'FAIL — maintenance RPC security configuration is incomplete'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public'
+  AND p.proname IN ('assign_maintenance_request','transition_maintenance_request');
+
+-- G45: maintenance RPCs are not executable by anon or PUBLIC.
+SELECT CASE WHEN count(*)=2
+  AND bool_and(
+    NOT has_function_privilege('anon',p.oid,'EXECUTE')
+    AND NOT has_function_privilege('public',p.oid,'EXECUTE')
+    AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+  )
+  THEN 'PASS — maintenance RPC execution is restricted to authenticated'
+  ELSE 'FAIL — maintenance RPC execute grants are too broad'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public'
+  AND p.proname IN ('assign_maintenance_request','transition_maintenance_request');
+
+-- G46: assignment RPC requires the exact delegated assignment capability.
+SELECT CASE WHEN pg_get_functiondef(p.oid) LIKE '%agent.maintenance.assign_assigned%'
+  AND pg_get_functiondef(p.oid) LIKE '%has_active_assignment%'
+  THEN 'PASS — assignment RPC checks delegated capability and same-property active Agent assignment'
+  ELSE 'FAIL — assignment RPC scope checks are missing'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname='assign_maintenance_request';
+
+-- G47: lifecycle RPC validates the transition graph and exact update capability.
+SELECT CASE WHEN pg_get_functiondef(p.oid) LIKE '%agent.maintenance.update_assigned%'
+  AND pg_get_functiondef(p.oid) LIKE '%Invalid maintenance status transition%'
+  AND pg_get_functiondef(p.oid) LIKE '%FOR UPDATE%'
+  THEN 'PASS — maintenance lifecycle RPC locks, authorizes and validates transitions'
+  ELSE 'FAIL — maintenance lifecycle controls are missing'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname='transition_maintenance_request';
