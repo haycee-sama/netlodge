@@ -2,6 +2,7 @@
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
+source scripts/tests/require-test-env.sh
 if [[ ! -f .env.local ]]; then
   echo "ERROR: .env.local is required. Use NetLodge TEST credentials only." >&2
   exit 2

@@ -3,6 +3,7 @@
 set -e
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
+source scripts/tests/require-test-env.sh
 
 # load env
 set -a; source .env.local; set +a
