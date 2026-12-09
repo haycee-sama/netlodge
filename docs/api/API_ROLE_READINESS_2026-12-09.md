@@ -1,0 +1,104 @@
+# NetLodge API role readiness review
+
+**Snapshot:** 2026-12-09  
+**Repository:** `haycee-sama/netlodge`  
+**Branch:** `rebuild/fresh-supabase-foundation`  
+**Scope:** API route inventory, role surfaces, current automated test assets, and first hardening changes.
+
+## 1. Current route inventory
+
+The current branch contains **192 API route handlers**. The older API-0 inventory reported 191 and is superseded by this tree-based count.
+
+| Surface | Route handlers | Purpose |
+|---|---:|---|
+| Student | 35 | Student account, discovery, bookings, payments, messaging, reviews, support |
+| Landlord | 42 | Property/unit management, agents, bookings, finance, reviews, support |
+| Agent | 24 | Assignments, managed properties, bookings, commissions, referrals, support |
+| Admin | 51 | Operations, users/roles, finance, risk, verification, configuration |
+| Support | 8 | Staff ticket queue and operations |
+| Verification | 6 | Verification officer workflows |
+| Referrer | 4 | Referrer profile and finance |
+| Current user (`me`) | 2 | Identity and effective permissions |
+| Public | 8 | Marketplace discovery and reference data |
+| Cron | 9 | Scheduled jobs |
+| Internal | 1 | Notification worker |
+| Webhooks | 1 | Paystack |
+| Chat | 1 | AI chat endpoint |
+| **Total** | **192** | |
+
+The current URL structure is intentionally role-scoped. Keep it; share domain services underneath it rather than creating parallel implementations of booking, property, payment, or support rules.
+
+## 2. Role-by-role coverage
+
+Admin subroles share the `/api/v1/admin` route surface and are separated by permission codes and database authorization. A route existing in that namespace does not mean every admin role can call it.
+
+| Role / role family | Current API surface | Existing named HTTP test | Review status |
+|---|---|---|---|
+| Student | `/api/v1/student` (35) | `http-student-api.test.ts` | Existing suite; expand cross-student IDOR, validation, rate limits and lifecycle coverage |
+| Landlord | `/api/v1/landlord` (42) | `http-landlord-api.test.ts`, `http-landlord-images.test.ts` | Existing suites; re-run against current TEST schema and verify ownership boundaries |
+| Agent | `/api/v1/agent` (24) | `http-agent-api.test.ts` | Existing suite; expand assignment scope, start/expiry/revocation and cross-property isolation |
+| Manager | No dedicated namespace | No dedicated manager suite identified | Confirm intended product permissions. Do not invent a duplicate namespace if managers are meant to use assignment-scoped landlord/agent workflows |
+| Referrer | `/api/v1/referrer` (4) | No dedicated referrer suite identified | Add own-profile, ledger, payout visibility and cross-referrer denial tests |
+| Support staff / support supervisor | `/api/v1/support` (8) | No dedicated support suite identified | Add queue, assignment, reply, reopen, attachment and privilege-separation tests |
+| Verification officer | `/api/v1/verification` (6), plus admin verification endpoints | `http-verification-api.test.ts` | Existing suite; verify review/reject permissions, entity scoping and prohibited approval paths |
+| Finance admin | Shared admin finance routes | `http-finance-api.test.ts`, `http-financial-integrity.test.ts` | Existing suites; add maker-checker, self-approval, ledger immutability and idempotency cases |
+| Risk admin | Shared admin risk routes | No dedicated risk suite identified | Add risk-flag read/update/disposition and separation-of-duties tests |
+| Operations admin | Shared admin operations routes | Admin/role-management suites | Add explicit allow/deny matrix for operations-only permissions |
+| Super admin | Shared admin routes | `http-role-mgmt.test.ts` | Existing role-management coverage; add full privilege matrix and sensitive-action audit assertions |
+| Root admin | Shared admin routes | `http-role-mgmt.test.ts` | Existing root assignment/revocation coverage; verify MFA and last-root protections after current migrations |
+
+**Role principle:** frontend role labels and route prefixes are not authorization. Every operation must be authorized by the server-side permission/relationship checks and by RLS/RPC constraints in PostgreSQL. The request must never supply the acting profile ID, role, permission, resource ownership or financial state.
+
+## 3. Existing test assets
+
+The branch contains:
+
+- 7 Vitest test files under `src/__tests__` / `src/lib/**/__tests__`.
+- 24 custom live HTTP/integration test scripts under `scripts/tests/`.
+- Role-oriented suites for student, landlord, agent, admin, verification and finance, plus booking, payments, role management, public discovery, concurrency and security regression.
+
+The previous API-1A report recorded 165 unit tests passing and live integration results of 292 assertions passing, 74 failing and 9 suites crashing. Those are **historical results from the earlier environment**, not proof that the current rebuilt TEST database and current branch pass. Re-run the suites against isolated, freshly provisioned TEST identities and fixtures before release.
+
+## 4. Hardening changes in this review
+
+1. **Response correlation IDs:** success, created, no-content and error responses now carry `x-correlation-id`. Error responses retain the same ID in `error.correlationId`. The response JSON success shape remains unchanged.
+2. **Agent assignment window:** dashboard aggregation now treats an assignment as active only when it is approved, not revoked, started, and not expired. Invalid timestamps fail closed. Pure-function tests cover these boundaries.
+3. **CSP nonce:** the Next.js 16 proxy now inserts the generated nonce into `script-src` and removes `unsafe-inline` from that directive. `unsafe-eval` and inline styles remain and need a separate compatibility/security review.
+4. **Supabase SSR cache headers:** proxy cookie refresh now forwards the cache-protection headers returned by Supabase.
+5. **Session verification in proxy:** uses `auth.getClaims()` to verify the access-token claims. This is a session-refresh/optimistic page gate only; it does not replace route-level authorization or database RLS.
+
+## 5. Outstanding API work
+
+### P0 — prove role isolation
+- Provision isolated users for every role and admin subrole.
+- Build a role × endpoint × expected status matrix.
+- Test anonymous (401), inactive account (403), wrong role/permission (403), wrong owner/tenant (404), and valid access.
+- Test body-supplied actor IDs and role/permission spoofing.
+- Test cross-student, cross-landlord, cross-agent, cross-referrer, cross-ticket and cross-verification-case access.
+- Exercise all 47 remaining authenticated SECURITY DEFINER signatures through realistic user flows where reachable.
+
+### P1 — close consistency gaps
+- Re-inventory all 192 handlers for query/body/path validation.
+- Confirm rate limiting on every authenticated read and mutation; use IP-based controls for public routes.
+- Audit every service-role client call site and maintain an explicit allowlist.
+- Standardize response headers, pagination metadata and error mapping without breaking existing clients.
+- Ensure database errors are not silently converted into successful empty dashboards.
+
+### P2 — shared domain services and contracts
+- Extract shared booking, property, payment, verification and support service functions while preserving role-scoped projections.
+- Add idempotency to eligible non-financial mutations; preserve database-native idempotency for payments and financial operations.
+- Generate and validate an OpenAPI 3.1 specification from route schemas.
+- Document each permission code, role assignment and response contract.
+
+## 6. Validation gate
+
+This review and the committed changes have **not yet been run through typecheck, lint, unit tests, live HTTP integration tests or a production build in this session**. No production readiness claim is made.
+
+Release gate:
+- Typecheck and lint pass.
+- All unit tests pass.
+- Role-based HTTP suites pass against the current TEST database.
+- No unresolved cross-tenant/IDOR or privilege-escalation findings.
+- Migration + database regression assertions pass.
+- Production build and deployment checks pass.
+- Backup restoration is verified before production data is introduced.
