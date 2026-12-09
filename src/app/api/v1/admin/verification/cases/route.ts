@@ -1,6 +1,6 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePermission } from "@/lib/auth/authorization";
+import { requirePermissionAnyOf } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
 
@@ -16,7 +16,12 @@ const querySchema = z.object({
 /** GET /api/v1/admin/verification/cases — review queue. */
 export function GET(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("verification.students.read");
+    const { profileId } = await requirePermissionAnyOf(
+      "verification.students.read",
+      "verification.landlords.read",
+      "verification.agents.read",
+      "verification.properties.read",
+    );
     const rl = await enforceRateLimit(`${profileId}:admin:verif:cases:get`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!parsed.success) return fail("validation_failed", "Invalid verification queue filters", { details: parsed.error.issues });
