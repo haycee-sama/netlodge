@@ -34,22 +34,24 @@ async function main() {
   console.log("=== Phase 5.4 Verification API HTTP Tests ===\n");
   const ts = Date.now();
   const users: { email: string; pw: string; id: string }[] = [];
-  for (const n of ["verA", "verB", "nonver"]) {
+  for (const n of ["verA", "verB", "nonver", "officer"]) {
     const e = `${n}_${ts}@test.netlodge`;
     const { data, error } = await admin.auth.admin.createUser({ email: e, password: "Test1234!", email_confirm: true });
     if (error) { console.log(`FAIL create ${n}: ${error.message}`); process.exit(1); }
     users.push({ email: e, pw: "Test1234!", id: data.user.id });
   }
-  const [vA, vB, nonV] = users;
-  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["student", "landlord"]);
+  const [vA, vB, nonV, officer] = users;
+  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["student", "landlord", "verification_officer"]);
   const studentRoleId = roles?.find((r) => r.name === "student")?.id;
+  const officerRoleId = roles?.find((r) => r.name === "verification_officer")?.id;
   for (const u of users) {
     const { data: p } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
     if (p) {
       await admin.from("profiles").update({ account_status: "active" }).eq("id", p.id);
       if (u !== nonV) {
-        await admin.from("user_roles").insert({ user_id: p.id, role_id: studentRoleId, status: "active" });
-        await admin.from("student_profiles").upsert({ user_id: p.id });
+        const roleId = u === officer ? officerRoleId : studentRoleId;
+        await admin.from("user_roles").insert({ user_id: p.id, role_id: roleId, status: "active" });
+        if (u !== officer) await admin.from("student_profiles").upsert({ user_id: p.id });
       }
     }
   }
@@ -57,12 +59,15 @@ async function main() {
   const cA = await signIn(vA.email, vA.pw);
   const cB = await signIn(vB.email, vB.pw);
   const cN = await signIn(nonV.email, nonV.pw);
+  const cO = await signIn(officer.email, officer.pw);
 
   console.log("=== Authentication ===");
   check("unauthenticated GET verification → 401", (await req("GET", "/api/v1/verification", null)).status === 401);
   check("authenticated non-student GET verification → 200", (await req("GET", "/api/v1/verification", cN)).status === 200);
   check("student A GET verification → 200", (await req("GET", "/api/v1/verification", cA)).status === 200);
   check("student A GET requirements → 200", (await req("GET", "/api/v1/verification/requirements", cA)).status === 200);
+  check("verification officer GET review queue → 200", (await req("GET", "/api/v1/admin/verification/cases", cO)).status === 200);
+  check("student cannot access officer review queue → 403", (await req("GET", "/api/v1/admin/verification/cases", cA)).status === 403);
 
   console.log("\n=== Case submission ===");
   const rSubmit = await req("POST", "/api/v1/verification/cases", cA, { entity_type: "student" });
