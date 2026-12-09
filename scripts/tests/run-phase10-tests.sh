@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run the Phase 10 review-domain hardening test against a local Next.js dev server.
 set -e
-cd /home/z/my-project/netlodge
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_ROOT"
 
 # load env
 set -a; source .env.local; set +a
