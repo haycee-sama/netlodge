@@ -468,6 +468,17 @@ BEGIN
     NULL;
   END;
 
+  -- Public review aggregate is intentionally narrow and runs with caller privileges.
+  IF (SELECT prosecdef FROM pg_proc WHERE oid = 'public.get_public_review_aggregate(uuid)'::regprocedure)
+     OR NOT has_function_privilege('anon', 'public.get_public_review_aggregate(uuid)'::regprocedure, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.get_public_review_aggregate(uuid)'::regprocedure, 'EXECUTE')
+     OR NOT EXISTS (
+       SELECT 1 FROM supabase_migrations.schema_migrations
+       WHERE version = '20261209074214' AND name = 'public_review_aggregate_rpc'
+     ) THEN
+    RAISE EXCEPTION 'FAIL: public review aggregate is not invoker-only or migration is missing';
+  END IF;
+
   RAISE NOTICE 'PASS: NetLodge database hardening assertions completed';
 END;
 $$;
