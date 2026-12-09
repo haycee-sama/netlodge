@@ -13,20 +13,14 @@ interface Assignment {
   property_name: string | null;
   property_type: string | null;
   property_status: string | null;
-  scope: string;
   status: string;
   starts_at: string;
   expires_at: string | null;
   approved_at: string | null;
   revoked_at: string | null;
   created_at: string;
+  delegated_permissions: string[];
 }
-
-const SCOPE_LABELS: Record<string, string> = {
-  listing_agent: "Listing Agent",
-  property_manager: "Property Manager",
-  full_authorized_manager: "Full Authorized Manager",
-};
 
 function fmtDate(d: string | null): string {
   if (!d) return "—";
@@ -77,7 +71,7 @@ export default function AgentAssignmentsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader eyebrow="Assignments" title="Your assignments" description="Properties you are authorized to manage or have been invited to." />
+      <PageHeader eyebrow="Assignments" title="Your assignments" description="Properties you are assigned to and the operational capabilities delegated to you." />
       {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> :
        assignments.length === 0 ? <EmptyState icon={<Briefcase className="h-5 w-5" aria-hidden />} title="No assignments" description="When a landlord assigns you to a property, it will appear here." /> :
        <div className="space-y-3">
