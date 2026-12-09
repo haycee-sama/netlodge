@@ -86,19 +86,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const { createClient } = await import("@/lib/supabase/client");
         const supabase = createClient();
-        const { data } = supabase.auth.onAuthStateChange(async (event, authSession) => {
+        const { data } = supabase.auth.onAuthStateChange((event, authSession) => {
           if (event === "SIGNED_OUT") {
             setSession(null);
-          } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-            if (authSession?.user) {
+            return;
+          }
+
+          // Do not await Supabase auth methods inside onAuthStateChange.
+          // Supabase holds an internal auth lock while invoking this callback;
+          // calling getUser() here can wait on that same lock and leave the
+          // workspace loading state unresolved after a reload.
+          if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && authSession?.user) {
+            void Promise.resolve().then(async () => {
               try {
                 const { getCurrentSession } = await import("@/lib/supabase/auth-service");
-                const s = await getCurrentSession();
-                if (s) setSession({ ...s, authenticated: true });
+                const refreshed = await getCurrentSession();
+                if (refreshed) setSession({ ...refreshed, authenticated: true });
               } catch {
-                // ignore
+                // Keep the last known session on transient refresh errors.
               }
-            }
+            });
           }
         });
         unsubscribe = data.subscription.unsubscribe;
