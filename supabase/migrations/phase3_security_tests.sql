@@ -489,13 +489,12 @@ WHERE n.nspname = 'public'
   AND pg_get_functiondef(p.oid) LIKE '%Assignment permission grants are immutable%';
 
 
--- G13: Current-owner assignment guard is a narrowly scoped SECURITY DEFINER
--- predicate, unavailable to anon and executable by authenticated callers.
-SELECT CASE WHEN count(*) = 1 THEN 'PASS — current-owner guard has restricted execution'
-            ELSE 'FAIL — current-owner guard execution privileges are incorrect' END AS result
+-- G13: Current-owner assignment guard lives in the non-exposed private schema.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — private current-owner guard has restricted execution'
+            ELSE 'FAIL — private current-owner guard execution privileges are incorrect' END AS result
 FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
-WHERE n.nspname = 'public'
+WHERE n.nspname = 'private'
   AND p.proname = 'agent_assignment_is_current'
   AND p.prosecdef
   AND p.proconfig IS NOT NULL
@@ -509,7 +508,7 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS — delegated authority is bound to cur
             ELSE 'FAIL — ownership-change guard does not bind grantor to ownership' END AS result
 FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
-WHERE n.nspname = 'public'
+WHERE n.nspname = 'private'
   AND p.proname = 'agent_assignment_is_current'
   AND pg_get_functiondef(p.oid) LIKE '%JOIN public.property_ownerships po%'
   AND pg_get_functiondef(p.oid) LIKE '%po.landlord_user_id = a.landlord_user_id%'
