@@ -17,7 +17,14 @@ type RequestItem = {
   created_at: string; updated_at: string; maintenance_work_updates?: WorkUpdate[];
 };
 
-const NEXT_STATUSES = ["triaged", "in_progress", "blocked", "completed", "closed", "cancelled"];
+const NEXT_STATUSES: Record<string, string[]> = {
+  submitted: ["triaged", "cancelled"],
+  triaged: ["cancelled"], // "assigned" is performed only through the assignment RPC.
+  assigned: ["in_progress", "triaged", "cancelled"],
+  in_progress: ["blocked", "completed"],
+  blocked: ["in_progress", "cancelled"],
+  completed: ["closed", "in_progress"], // Reopening is an explicit audited transition.
+};
 
 export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
   const [items, setItems] = React.useState<RequestItem[]>([]);
@@ -46,7 +53,8 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
 
   async function transition(item: RequestItem) {
     const message = (messages[item.id] ?? "").trim();
-    const status = statuses[item.id] ?? "triaged";
+    const allowedStatuses = NEXT_STATUSES[item.status] ?? [];
+    const status = statuses[item.id] && allowedStatuses.includes(statuses[item.id]) ? statuses[item.id] : (allowedStatuses[0] ?? "triaged");
     if (message.length < 1) { toast.error("Add a work update before changing the status."); return; }
     setSaving(item.id);
     try {
@@ -103,9 +111,9 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
                   </li>)}
                 </ol>}
               </section>
-              {!["closed", "cancelled"].includes(item.status) && <section className="space-y-3 rounded-lg bg-muted/40 p-3">
+              {(NEXT_STATUSES[item.status]?.length ?? 0) > 0 && <section className="space-y-3 rounded-lg bg-muted/40 p-3">
                 <h3 className="text-sm font-semibold">Add work update</h3>
-                <label className="block space-y-1 text-sm"><span>New status</span><select className="h-9 w-full rounded-md border bg-background px-3" value={statuses[item.id] ?? "triaged"} onChange={event => setStatuses(current => ({ ...current, [item.id]: event.target.value }))}>{NEXT_STATUSES.map(status => <option key={status} value={status}>{status.replace(/_/g, " ")}</option>)}</select></label>
+                <label className="block space-y-1 text-sm"><span>New status</span><select className="h-9 w-full rounded-md border bg-background px-3" value={statuses[item.id] && (NEXT_STATUSES[item.status] ?? []).includes(statuses[item.id]) ? statuses[item.id] : ((NEXT_STATUSES[item.status] ?? [])[0] ?? "")} onChange={event => setStatuses(current => ({ ...current, [item.id]: event.target.value }))}>{(NEXT_STATUSES[item.status] ?? []).map(status => <option key={status} value={status}>{status.replace(/_/g, " ")}</option>)}</select></label>
                 <label className="block space-y-1 text-sm"><span>Visibility</span><select className="h-9 w-full rounded-md border bg-background px-3" value={visibility[item.id] ?? "tenant_visible"} onChange={event => setVisibility(current => ({ ...current, [item.id]: event.target.value as Visibility }))}><option value="tenant_visible">Visible to tenant</option><option value="internal">Internal team note</option></select></label>
                 <Textarea value={messages[item.id] ?? ""} onChange={event => setMessages(current => ({ ...current, [item.id]: event.target.value }))} maxLength={4000} placeholder="Record the action taken, findings, or next step…" rows={3} />
                 <div className="flex justify-end"><Button size="sm" onClick={() => void transition(item)} disabled={saving === item.id || !(messages[item.id] ?? "").trim()}>{saving === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Send className="mr-2 h-4 w-4" aria-hidden />}Save update</Button></div>
