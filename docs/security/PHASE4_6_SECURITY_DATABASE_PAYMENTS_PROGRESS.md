@@ -72,3 +72,12 @@ Phases 4–6 are **in progress**, not complete. CI run #468 passed on the curren
 - Corrected the admin refund queue GET endpoint to require finance.refunds.read rather than the stronger finance.refunds.approve permission.
 - Restored the account deletion request route using the authenticated session client, RLS-protected own-row reads and actor-derived request/cancel RPCs. The workflow is request/review only; no retention period or automatic deletion is assumed.
 - The TEST migration ledger and repository now map 207/207 standard migration versions exactly. Rollback and regression SQL files are separate artifacts.
+
+
+## Paystack TEST-only boundary and provider input hardening
+
+- Checkout initialization, transaction verification, refund, transfer-recipient creation, transfer initiation, bank listing and account resolution now require a `sk_test_*` key. Live keys are rejected before any provider request.
+- Paystack network calls use a 15-second timeout. Checkout initialization verifies the returned reference equals the requested reference; transaction verification rejects a provider reference mismatch.
+- Refund and transfer amounts must be positive safe integers. In particular, explicitly passing zero to the refund helper no longer silently omits the amount and accidentally requests a full refund.
+- Webhook signatures must be exactly 128 hexadecimal characters before timing-safe HMAC comparison.
+- Added unit regressions for live-key rejection, invalid amount rejection and malformed HMAC suffixes. These are awaiting the current CI run.
