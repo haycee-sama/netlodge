@@ -99,8 +99,8 @@ A focused review of `POST /api/v1/landlord/verification-cases` found that the ro
 - Committed the matching migration file at `supabase/migrations/20261209080627_enforce_single_active_verification_case.sql`.
 
 Additional route-level observations still requiring follow-up:
-- The landlord and agent property-submission routes update property status and create the verification case in separate statements. A case-insert failure can leave the property in `pending_verification` without a case. These should be converted to one database transaction/RPC (or implement a tested conditional rollback) before sign-off.
-- The landlord verification-case POST still performs the case insert and `landlord_profiles.verification_status` update as separate statements; this is another transactional consistency gap.
+- The landlord and agent property-submission routes update property status and create the verification case in separate statements, with compensating status rollback if case creation fails. This is safer than returning false success, but it is not a single database transaction; prefer a transactional RPC when the submission workflow is next refactored. The current rollback is conditional on the property still being `pending_verification`.
+- The landlord verification-case POST still performs the case insert and `landlord_profiles.verification_status` update as separate statements. The profile-status update result is not yet checked; make this transactional or handle the failure explicitly.
 - The student avatar route uses service-role Storage upload only after session/account validation, mutation throttling, and server-generated `{profileId}/{uuid}.{ext}` paths. It does not yet verify file magic bytes, so MIME/header spoofing remains a validation hardening item.
 - The student `notifications/read-all` route is owner-scoped and mutation-throttled, but uses the `student.notifications.read_own` permission for an update. Review whether a dedicated mark-read/manage-own permission is warranted; the current row scope is still constrained to the caller.
 
