@@ -314,7 +314,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-20 items-center border-b border-sidebar-border/80 px-6">
+      <div className="flex h-20 items-center border-b border-sidebar-border/70 bg-gradient-to-r from-sidebar to-sidebar/80 px-6">
         <Link href="/" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Logo />
           <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] text-sidebar-foreground/45">Property operations</span>
@@ -338,9 +338,9 @@ export function RoleShell({ role, children }: RoleShellProps) {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      "group flex min-h-10 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-150",
+                      "group flex min-h-11 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[13px] font-semibold transition-all duration-200",
                       active
-                        ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+                        ? "border-sidebar-primary/15 bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_8px_20px_-14px_rgba(0,0,0,.55)]"
                         : "text-sidebar-foreground/75 hover:bg-sidebar-accent/80 hover:text-sidebar-accent-foreground",
                     )}
                   >
@@ -382,7 +382,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 overflow-x-hidden border-b border-border bg-background/85 px-4 backdrop-blur-lg sm:px-6">
+        <header className="sticky top-0 z-30 flex h-[4.5rem] items-center gap-3 overflow-x-hidden border-b border-border/70 bg-background/95 px-4 shadow-[0_8px_28px_-26px_rgba(8,38,31,.5)] backdrop-blur-xl sm:px-6">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden shrink-0" aria-label={t("shell.openMenu")}>
@@ -458,7 +458,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
             </DropdownMenu>
           </div>
         </header>
-        <main id="main" className="min-w-0 flex-1 overflow-x-hidden bg-[radial-gradient(ellipse_at_top_right,var(--muted),transparent_38%)] px-4 py-7 sm:px-6 lg:px-9">
+        <main id="main" className="min-w-0 flex-1 overflow-x-hidden bg-[radial-gradient(ellipse_at_top_right,var(--muted),transparent_42%)] px-4 py-7 sm:px-6 sm:py-8 lg:px-9">
           {children}
         </main>
       </div>
