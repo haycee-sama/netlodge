@@ -1,6 +1,6 @@
 /** GET /api/v1/landlord/overview — comprehensive landlord dashboard data. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
@@ -15,89 +15,109 @@ export function GET() {
     const svc = serviceClient();
 
     // Ownership
-    const { data: ownerships } = await supabase
+    const { data: ownerships, error: ownershipError } = await supabase
       .from("property_ownerships").select("property_id").eq("landlord_user_id", profileId);
+    if (ownershipError) return fail("internal_error", "Could not load landlord property ownerships");
     const propIds = (ownerships ?? []).map(o => o.property_id);
 
     let published = 0, draft = 0, pendingVerification = 0, unpublished = 0;
     let unitCount = 0;
     let recentBookings: { id: string; reference: string; status: string; check_in_date: string; student_id: string }[] = [];
+    let bookingCounts = { total: 0, active: 0, completed: 0, pending: 0 };
 
     if (propIds.length > 0) {
-      const { data: props } = await supabase
+      const { data: props, error: propsError } = await supabase
         .from("properties").select("id, status").in("id", propIds);
+      if (propsError) return fail("internal_error", "Could not load landlord properties");
       for (const p of props ?? []) {
         if (p.status === "published") published++;
         else if (p.status === "draft") draft++;
         else if (p.status === "pending_verification") pendingVerification++;
         else unpublished++;
       }
-      const { count: uc } = await supabase
+      const { count: uc, error: unitsError } = await supabase
         .from("units").select("*", { count: "exact", head: true }).in("property_id", propIds);
+      if (unitsError) return fail("internal_error", "Could not load landlord units");
       unitCount = uc ?? 0;
 
       // Bookings on owned properties
-      const { data: bookings } = await svc
+      const { data: bookings, error: bookingsError } = await svc
         .from("bookings")
         .select("id, reference, status, check_in_date, student_id")
         .in("property_id", propIds)
         .order("created_at", { ascending: false })
         .limit(10);
+      if (bookingsError) return fail("internal_error", "Could not load landlord bookings");
       recentBookings = bookings ?? [];
+
+      const [total, active, completed, pending] = await Promise.all([
+        svc.from("bookings").select("*", { count: "exact", head: true }).in("property_id", propIds),
+        svc.from("bookings").select("*", { count: "exact", head: true }).in("property_id", propIds).in("status", ["confirmed", "checked_in", "occupied"]),
+        svc.from("bookings").select("*", { count: "exact", head: true }).in("property_id", propIds).in("status", ["completed", "checked_out"]),
+        svc.from("bookings").select("*", { count: "exact", head: true }).in("property_id", propIds).in("status", ["pending_payment", "payment_processing"]),
+      ]);
+      if (total.error || active.error || completed.error || pending.error) {
+        return fail("internal_error", "Could not calculate landlord booking metrics");
+      }
+      bookingCounts = {
+        total: total.count ?? 0,
+        active: active.count ?? 0,
+        completed: completed.count ?? 0,
+        pending: pending.count ?? 0,
+      };
     }
 
-    // Booking status counts
-    const bookingStatuses = recentBookings.map(b => b.status);
-    const bookingCounts = {
-      total: recentBookings.length,
-      active: bookingStatuses.filter(s => ["confirmed", "checked_in", "occupied"].includes(s)).length,
-      completed: bookingStatuses.filter(s => ["completed", "checked_out"].includes(s)).length,
-      pending: bookingStatuses.filter(s => ["pending_payment", "payment_processing"].includes(s)).length,
-    };
-
     // Conversations count
-    const { count: convCount } = await supabase
+    const { count: convCount, error: conversationsError } = await supabase
       .from("conversations").select("*", { count: "exact", head: true }).eq("landlord_id", profileId);
+    if (conversationsError) return fail("internal_error", "Could not load landlord conversations");
 
     // Reviews count (on owned properties)
     let reviewCount = 0;
     if (propIds.length > 0) {
-      const { count: rc } = await svc
+      const { count: rc, error: reviewsError } = await svc
         .from("reviews").select("*", { count: "exact", head: true })
         .in("property_id", propIds).eq("status", "published");
+      if (reviewsError) return fail("internal_error", "Could not load landlord reviews");
       reviewCount = rc ?? 0;
     }
 
     // Payout requests
-    const { count: pendingPayouts } = await svc
+    const { count: pendingPayouts, error: payoutsError } = await svc
       .from("payout_requests").select("*", { count: "exact", head: true })
       .eq("request_user_id", profileId).eq("status", "pending");
+    if (payoutsError) return fail("internal_error", "Could not load landlord payout requests");
 
     // Unread notifications
-    const { count: unreadNotifs } = await supabase
+    const { count: unreadNotifs, error: notificationsError } = await supabase
       .from("notifications").select("*", { count: "exact", head: true })
       .eq("user_id", profileId).is("read_at", null);
+    if (notificationsError) return fail("internal_error", "Could not load landlord notifications");
 
     // Support tickets
-    const { count: ticketCount } = await supabase
+    const { count: ticketCount, error: ticketsError } = await supabase
       .from("support_tickets").select("*", { count: "exact", head: true })
       .eq("requester_id", profileId);
+    if (ticketsError) return fail("internal_error", "Could not load landlord support tickets");
 
     // Agent assignments on owned properties
     let agentCount = 0;
     if (propIds.length > 0) {
-      const { count: ac } = await svc
+      const { count: ac, error: assignmentsError } = await svc
         .from("property_agent_assignments").select("*", { count: "exact", head: true })
         .in("property_id", propIds).eq("status", "approved");
+      if (assignmentsError) return fail("internal_error", "Could not load landlord agent assignments");
       agentCount = ac ?? 0;
     }
 
     // Landlord profile
-    const { data: lp } = await supabase
+    const { data: lp, error: landlordProfileError } = await supabase
       .from("landlord_profiles").select("verification_status, verified_at, payouts_enabled").eq("user_id", profileId).maybeSingle();
+    if (landlordProfileError) return fail("internal_error", "Could not load landlord verification profile");
 
     // Finance: available balance
-    const { data: balanceData } = await svc.rpc("get_user_balance", { p_user_id: profileId, p_party_type: "landlord" });
+    const { data: balanceData, error: balanceError } = await svc.rpc("get_user_balance", { p_user_id: profileId, p_party_type: "landlord" });
+    if (balanceError) return fail("internal_error", "Could not load landlord balance");
 
     return ok({
       properties: {
