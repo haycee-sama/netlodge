@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ArrowUpRight, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Card,
@@ -16,37 +17,22 @@ interface PageHeaderProps {
   className?: string;
 }
 
-export function PageHeader({
-  title,
-  description,
-  eyebrow,
-  actions,
-  className,
-}: PageHeaderProps) {
+export function PageHeader({ title, description, eyebrow, actions, className }: PageHeaderProps) {
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-4 border-b border-border/70 pb-6 sm:flex-row sm:items-end sm:justify-between",
-        className,
-      )}
-    >
-      <div className="min-w-0 space-y-2">
-        {eyebrow && (
-          <p className="inline-flex w-fit items-center rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl lg:text-[2rem]">
-          {title}
-        </h1>
-        {description && (
-          <p className="max-w-2xl text-sm leading-6 text-muted-foreground text-pretty">
-            {description}
-          </p>
-        )}
+    <section className={cn("relative isolate overflow-hidden rounded-[1.55rem] border border-emerald-950/10 bg-[radial-gradient(ellipse_at_88%_12%,rgba(225,177,94,.24),transparent_28%),linear-gradient(118deg,#102b27_0%,#17483c_52%,#1d3b34_100%)] px-5 py-7 text-white shadow-[0_18px_50px_-30px_rgba(8,38,31,.65)] sm:px-8 sm:py-8", className)}>
+      <div aria-hidden className="pointer-events-none absolute -right-20 -top-28 h-64 w-64 rounded-full border border-white/10" />
+      <div aria-hidden className="pointer-events-none absolute bottom-0 right-1/3 h-24 w-40 rounded-full bg-amber-300/10 blur-3xl" />
+      <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="max-w-2xl space-y-3">
+          {eyebrow ? <p className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.18em] text-emerald-50"><Sparkles className="h-3.5 w-3.5 text-amber-200" aria-hidden />{eyebrow}</p> : null}
+          <div className="space-y-2">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-4xl">{title}</h1>
+            {description ? <p className="max-w-2xl text-sm leading-6 text-emerald-50/75 sm:text-base">{description}</p> : null}
+          </div>
+        </div>
+        {actions ? <div className="relative flex shrink-0 flex-wrap items-center gap-2 [&_a]:border-white/20 [&_a]:bg-white [&_a]:text-emerald-950 [&_a:hover]:bg-emerald-50 [&_button]:border-white/20">{actions}<ArrowUpRight className="hidden h-4 w-4 text-amber-200 sm:block" aria-hidden /></div> : null}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
-    </div>
+    </section>
   );
 }
 
