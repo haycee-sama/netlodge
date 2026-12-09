@@ -1,7 +1,7 @@
 /** POST /api/v1/student/documents — register an uploaded student verification document. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
 
@@ -10,7 +10,6 @@ export const dynamic = "force-dynamic";
 const docSchema = z.object({
   verification_case_id: z.string().uuid(),
   evidence_type: z.enum(["identity", "address", "student_id"]),
-  storage_path: z.string().uuid().transform((v) => v), // replaced below by the case-scoped path schema
   file_name: z.string().min(1).max(255),
   content_type: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
   size_bytes: z.number().int().positive().max(10 * 1024 * 1024),
@@ -20,7 +19,7 @@ const docSchema = z.object({
 
 export async function POST(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("student.verification.submit");
     const rl = await enforceRateLimit(`${profileId}:student:doc:upload`, "mutation");
     if (rl) return rl;
     const body = await request.json().catch(() => null);
@@ -45,16 +44,26 @@ export async function POST(request: Request) {
       return fail("validation_failed", "Storage path does not match this verification case");
     }
 
-    // Service role is used only to verify the private object exists. Metadata
-    // insertion remains user-scoped so verification_documents RLS is applied.
-    if (!p.data.storage_path.startsWith(`${caseRow.id}/`)) return fail("validation_failed", "Storage path must be inside this verification case");
+    // Use the caller-scoped Storage client: the bucket policy binds uploads
+    // to this exact case folder and verifies object ownership.
     const fileName = p.data.storage_path.slice(caseRow.id.length + 1);
     const { data: objects, error: storageError } = await supabase.storage
       .from("verification-evidence")
       .list(caseRow.id, { limit: 100 });
     if (storageError) return fail("internal_error", "Could not verify uploaded document");
-    if (!objects?.some((object) => object.name === fileName)) {
-      return fail("not_found", "Uploaded document not found");
+    const uploadedObject = objects?.find((object) => object.name === fileName);
+    if (!uploadedObject) return fail("not_found", "Uploaded document not found");
+    const metadata = uploadedObject.metadata as Record<string, unknown> | null;
+    if (typeof metadata?.mimetype === "string" && metadata.mimetype !== p.data.content_type) {
+      return fail("validation_failed", "Content type does not match uploaded document");
+    }
+    const storedSize = Number(metadata?.size ?? metadata?.contentLength);
+    if (Number.isFinite(storedSize) && storedSize > 0 && storedSize !== p.data.size_bytes) {
+      return fail("validation_failed", "File size does not match uploaded document");
+    }
+    const originalName = metadata?.originalName ?? metadata?.original_name;
+    if (typeof originalName === "string" && originalName !== p.data.file_name) {
+      return fail("validation_failed", "File name does not match uploaded document");
     }
 
     const { data, error } = await supabase
