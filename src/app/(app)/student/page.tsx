@@ -2,11 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Calendar, Home, MessageSquare, Star, Bell, Heart, LifeBuoy, CreditCard, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { AlertCircle, Calendar, MessageSquare, Star, Bell, Heart, CreditCard, ArrowUpRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/shared/page-components";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
@@ -156,14 +155,3 @@ function StatCard({ icon, label, value, href }: { icon: React.ReactNode; label: 
   return href ? <Link href={href} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</Link> : content;
 }
 
-function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
-  return (
-    <Link href={href}>
-      <Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
-        <CardContent className="flex items-center gap-3 p-4 text-sm font-semibold">
-          {icon} {label}
-        </CardContent>
-      </Card>
-    </Link>
-  );
-}
