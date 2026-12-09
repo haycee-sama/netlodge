@@ -82,6 +82,16 @@ async function main() {
   check("student A GET own case → 200", (await req("GET", `/api/v1/verification/cases/${caseId}`, cA)).status === 200);
   // IDOR: student B tries student A's case
   check("student B CANNOT see student A's case → 404", (await req("GET", `/api/v1/verification/cases/${caseId}`, cB)).status === 404);
+  const { data: profileB } = await admin.from("profiles").select("id").eq("auth_user_id", vB.id).single();
+  const directClientB = createClient(URL, ANON, { auth: { persistSession: false } });
+  await directClientB.auth.signInWithPassword({ email: vB.email, password: vB.pw });
+  const { error: crossCaseInsertError } = await directClientB.from("verification_documents").insert({
+    verification_case_id: caseId,
+    evidence_type: "identity",
+    storage_path: `${caseId}/${crypto.randomUUID()}`,
+    uploaded_by: profileB?.id,
+  });
+  check("student B cannot forge document metadata for student A's case via PostgREST", !!crossCaseInsertError);
 
   console.log("\n=== Documents ===");
   // Upload auth
