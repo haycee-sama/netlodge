@@ -101,7 +101,10 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
     finally {setChecklistSaving(null);}
   }
   function updateChecklistDraft(inspectionId:string, patch:Partial<{area:string;item:string;condition:string;notes:string}>) {
-    setChecklistDrafts(current=>({...current,[inspectionId]:{area:"",item:"",condition:"not_checked",notes:"",...current[inspectionId],...patch}}));
+    setChecklistDrafts(current=>{
+      const base=current[inspectionId] ?? {area:"",item:"",condition:"not_checked",notes:""};
+      return {...current,[inspectionId]:Object.assign({},base,patch)};
+    });
   }
 
   async function transition(item:Operation) {
