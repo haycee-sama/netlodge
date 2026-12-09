@@ -822,15 +822,19 @@ WHERE schemaname='public' AND tablename='maintenance_requests'
   AND policyname='maintenance_requests_insert_authorized';
 
 -- G38: Agent maintenance access is checked through explicit delegated codes.
-SELECT CASE WHEN count(*) = 2
+SELECT CASE WHEN count(*) = 4
   AND bool_and(
-    (tablename='maintenance_requests'
-      AND qual LIKE '%agent.maintenance.read_assigned%'
-      AND with_check LIKE '%agent.maintenance.create_assigned%')
-    OR
-    (tablename='maintenance_work_updates'
-      AND qual LIKE '%agent.maintenance.read_assigned%'
-      AND with_check LIKE '%agent.maintenance.update_assigned%')
+    CASE
+      WHEN tablename='maintenance_requests' AND cmd='SELECT'
+        THEN qual LIKE '%agent.maintenance.read_assigned%'
+      WHEN tablename='maintenance_requests' AND cmd='INSERT'
+        THEN with_check LIKE '%agent.maintenance.create_assigned%'
+      WHEN tablename='maintenance_work_updates' AND cmd='SELECT'
+        THEN qual LIKE '%agent.maintenance.read_assigned%'
+      WHEN tablename='maintenance_work_updates' AND cmd='INSERT'
+        THEN with_check LIKE '%agent.maintenance.update_assigned%'
+      ELSE false
+    END
   )
   THEN 'PASS — maintenance access uses exact delegated capabilities'
   ELSE 'FAIL — maintenance access is missing exact capability checks'
