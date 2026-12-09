@@ -57,7 +57,7 @@ export async function GET(
         hold_expires_at, created_at, updated_at, cancelled_at,
         properties!inner ( id, name, slug, address ),
         booking_items ( id, unit_id, unit_name_snapshot, unit_type_snapshot ),
-        booking_status_history ( previous_status, new_status, changed_at, reason, source )
+        booking_status_history ( previous_status, new_status, changed_at )
       `)
       .eq("id", parsed.data)
       .maybeSingle();
@@ -66,7 +66,7 @@ export async function GET(
     if (!data) return fail("not_found", "Resource not available");
 
     // Agent responses omit tenant identity, check-in/out history, and all
-    // price/fee/referral breakdowns. Agents receive operational booking data only.
+    // price/fee/referral breakdowns. Agents receive only the minimum booking status history needed for operations.
     return ok(data);
   });
 }
