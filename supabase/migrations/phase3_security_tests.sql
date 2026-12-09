@@ -1028,3 +1028,22 @@ SELECT CASE WHEN count(*)=1 AND bool_and(c.relrowsecurity AND c.relforcerowsecur
 END AS result
 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
 WHERE n.nspname='public' AND c.relname='maintenance_attachments';
+
+
+-- G54: attachment cap is database-enforced under concurrent inserts, not only checked in the API.
+SELECT CASE WHEN count(*)=1
+  AND bool_and(t.tgname='maintenance_attachment_limit_guard' AND NOT t.tgisinternal)
+  AND EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='private' AND p.proname='enforce_maintenance_attachment_limit'
+      AND p.prosecdef
+      AND EXISTS (SELECT 1 FROM unnest(p.proconfig) cfg WHERE cfg LIKE 'search_path=%')
+      AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE')
+      AND NOT has_function_privilege('anon',p.oid,'EXECUTE')
+  )
+  THEN 'PASS — attachment cap uses a private pinned trigger guard'
+  ELSE 'FAIL — attachment cap is not protected by a private trigger guard'
+END AS result
+FROM pg_trigger t
+WHERE t.tgrelid='public.maintenance_attachments'::regclass
+  AND t.tgname='maintenance_attachment_limit_guard';
