@@ -125,7 +125,7 @@ Further function-by-function review found additional defects that were not visib
 - Student and agent conversation creation now requires the appropriate role and messaging permission, active accounts, published properties, and valid counterparties. Partial unique indexes make conversation creation race-safe.
 - Ownership transfer now checks the target landlord directly within the authorized RPC, prevents duplicate owner rows, validates transfer shares, and preserves the primary-owner flag on full transfer.
 
-A fresh-install sequencing defect was also found: migrations 0120–0123 attempted to populate role-permission mappings before migration 0124 created the roles and permission catalogues, so those earlier statements were no-ops on a fresh database. Migration 0134 re-applies those grants after seeding and completes the verification-officer permission set. Current mappings include 24 agent permissions, 24 student permissions, and 19 verification-officer permissions.
+A fresh-install sequencing defect was also found: migrations 0120–0123 attempted to populate role-permission mappings before migration 0124 created the roles and permission catalogues, so those earlier statements were no-ops on a fresh database. Migration 0134 re-applies those grants after seeding and completes the verification-officer permission set. Current mappings include 24 agent permissions, 24 student permissions, and 11 verification-officer permissions. Migration 0137 explicitly removes approval/student-case grants from verification_officer; approvals remain with privileged admin roles while the officer role retains only its baseline read/review/reject scope.
 
 The regression assertion file was updated and rerun successfully after migration 0135. The active migration ledger now contains 136 entries and ends at `0135_harden_verification_case_rls`.
 
@@ -138,3 +138,10 @@ The next review pass aligned SECURITY DEFINER messaging and review RPCs with the
 - `send_message` now derives the participant's role from the conversation and requires `student.messaging.send`, `landlord.messaging.send`, or `agent.messaging.send` as appropriate, in addition to participant/assignment checks.
 
 The regression assertions now verify these grants and checks. They were rerun successfully after migration 0136. The active migration ledger contains 137 entries and ends at `0136_enforce_review_and_message_permissions`.
+
+
+## Least-privilege verification role correction (migration 0137)
+
+A second review of the seed role matrix showed that `verification_officer` was not intended to receive blanket approval rights. Migration 0137 removes those extra grants and preserves the original narrower scope: read/review/reject for agent, landlord and property verification, plus decision-audit and document-request permissions. Student-case access and approval authority remain with privileged admin roles. The RLS policy and SECURITY DEFINER RPCs are entity-specific, so a reject permission cannot be used to approve a case.
+
+The regression assertions were updated to verify that the verification-officer role does not receive approval or student-case grants and were rerun successfully.
