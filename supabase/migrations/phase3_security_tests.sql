@@ -603,3 +603,31 @@ JOIN pg_namespace n ON n.oid=c.relnamespace
 LEFT JOIN pg_policies p ON p.schemaname='public' AND p.tablename='retention_policies'
 WHERE n.nspname='public' AND c.relname='retention_policies'
 GROUP BY c.relrowsecurity;
+
+
+-- G21: Effective delegated capability projection is SECURITY INVOKER and
+-- returns only grants whose grantor remains a current property owner.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — effective grant projection is invoker-only and ownership-filtered'
+            ELSE 'FAIL — effective grant projection is exposed or unsafe' END AS result
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public'
+  AND p.proname='get_effective_agent_assignment_permissions'
+  AND pg_get_function_identity_arguments(p.oid)='p_assignment_ids uuid[]'
+  AND NOT p.prosecdef
+  AND NOT has_function_privilege('anon',p.oid,'EXECUTE')
+  AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+  AND pg_get_functiondef(p.oid) LIKE '%private.agent_assignment_is_current%';
+
+-- G22: The grantor ownership predicate is reusable by owner-facing projections,
+-- while the Agent permission predicate itself still binds the assignment to
+-- the authenticated Agent.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — Agent identity remains enforced by the invoker permission predicate'
+            ELSE 'FAIL — Agent identity binding was weakened' END AS result
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public'
+  AND p.proname='has_agent_assignment_permission'
+  AND NOT p.prosecdef
+  AND pg_get_functiondef(p.oid) LIKE '%a.agent_user_id = public.self_profile_id()%'
+  AND pg_get_functiondef(p.oid) LIKE '%private.agent_assignment_is_current(a.id, a.property_id, ap.granted_by)%';
