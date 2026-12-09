@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 
 interface AgentAssignment {
@@ -217,14 +218,14 @@ export default function LandlordStaffPage() {
     }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading your Agents" />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
         eyebrow="Staff"
         title="Agent assignments"
-        description="Assign Agents to properties, then delegate only the operational capabilities they need."
+        description="Assign Agents and manage their property access."
         actions={<Button size="sm" onClick={() => setCreateOpen(true)} disabled={properties.length === 0}><Plus className="mr-2 h-4 w-4" aria-hidden /> Assign agent</Button>}
       />
 
@@ -235,7 +236,7 @@ export default function LandlordStaffPage() {
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
       ) : assignments.length === 0 ? (
-        <EmptyState icon={<Users className="h-5 w-5" aria-hidden />} title="No agents assigned" description="Assign an Agent to a property. You can grant specific operational capabilities after the assignment is approved." />
+        <EmptyState icon={<Users className="h-5 w-5" aria-hidden />} title="No agents assigned" description="Assign an Agent to give them access to a property." />
       ) : (
         <div className="space-y-3">
           {assignments.map(a => {
