@@ -15,6 +15,14 @@ const querySchema = z.object({
   unassigned_only: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
   page: z.coerce.number().int().min(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).default(20),
+}).superRefine((query, ctx) => {
+  if (query.assigned_only && query.unassigned_only) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["unassigned_only"],
+      message: "assigned_only and unassigned_only cannot both be true",
+    });
+  }
 });
 
 export function GET(request: Request) {
