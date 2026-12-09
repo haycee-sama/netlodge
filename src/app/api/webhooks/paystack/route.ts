@@ -18,7 +18,7 @@
  *         the booking to 'confirmed' only if all checks pass.
  *   8. For 'charge.failed':
  *      a. Call record_payment_failure RPC.
- *   9. Return 200 OK (Paystack expects 200 to stop retrying).
+ *   9. Return 200 only after the event outcome is durably finalized.
  *
  * Security:
  *   - The signature is verified using timing-safe comparison.
@@ -26,12 +26,13 @@
  *     against Paystack's server-side verify endpoint.
  *   - The amount is verified against the immutable booking_cost_breakdowns
  *     snapshot inside the process_verified_payment RPC.
- *   - Idempotency: webhook_events has UNIQUE(event_type, reference). Duplicate
- *     deliveries are recorded as 'duplicate' and not re-processed.
+ *   - Idempotency: an atomic five-minute claim lease serializes deliveries.
+ *     Completed duplicates are acknowledged; in-flight/abandoned deliveries
+ *     remain retryable until the lease can be recovered.
  *   - The process_verified_payment RPC is granted to service_role ONLY — no
  *     student/landlord/agent can call it.
  */
-import { verifyTransaction, verifyWebhookSignature } from "@/lib/paystack/server";
+import { isPaystackTestKey, verifyTransaction, verifyWebhookSignature } from "@/lib/paystack/server";
 import { serviceClient } from "@/lib/api/service-client";
 import { NextResponse } from "next/server";
 
@@ -69,32 +70,32 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "payload_too_large" }, { status: 413 });
   }
 
-  // 2. Get the signature header.
+  // 2. Require a configured TEST secret before accepting any webhook.
+  const secret = process.env.PAYSTACK_SECRET_KEY || "";
+  if (!isPaystackTestKey(secret)) {
+    return NextResponse.json({ status: "error", reason: "TEST secret key required" }, { status: 500 });
+  }
+
+  // 3. Get the signature header.
   const signature = request.headers.get("x-paystack-signature") || "";
   if (!signature) {
-    // No signature — reject. But return 200 so Paystack doesn't retry
-    // (a malicious actor without the secret can't forge a valid signature,
-    // and we don't want Paystack to keep retrying invalid deliveries).
-    return NextResponse.json({ status: "ignored", reason: "no signature" }, { status: 200 });
+    // Return non-2xx so a legitimate delivery is not silently discarded if
+    // an intermediary strips the signature header.
+    return NextResponse.json({ status: "unauthorized", reason: "missing signature" }, { status: 401 });
   }
 
-  // 3. Verify the signature using the Paystack secret key.
-  const secret = process.env.PAYSTACK_SECRET_KEY || "";
-  if (!secret) {
-    return NextResponse.json({ status: "error", reason: "server misconfigured" }, { status: 500 });
-  }
-
+  // 4. Verify the signature using the Paystack TEST secret key.
   const signatureValid = verifyWebhookSignature(rawBody, signature, secret);
   if (!signatureValid) {
-    return NextResponse.json({ status: "ignored", reason: "invalid signature" }, { status: 200 });
+    return NextResponse.json({ status: "unauthorized", reason: "invalid signature" }, { status: 401 });
   }
 
-  // 4. Parse the verified payload.
+  // 5. Parse the verified payload.
   let payload: any;
   try {
     payload = JSON.parse(rawBody);
   } catch {
-    return NextResponse.json({ status: "ignored", reason: "invalid JSON" }, { status: 200 });
+    return NextResponse.json({ status: "invalid_payload" }, { status: 400 });
   }
 
   const eventType: string = payload?.event || "";
@@ -112,7 +113,7 @@ export async function POST(request: Request) {
 
   const svc = serviceClient();
 
-  // 5. Atomically claim this event. The database lease prevents concurrent
+  // 6. Atomically claim this event. The database lease prevents concurrent
   // deliveries from processing the same reference simultaneously, while an
   // abandoned/error claim can be retried after the five-minute lease expires.
   const { data: claimRows, error: claimError } = await (svc as any).rpc(
@@ -153,7 +154,7 @@ export async function POST(request: Request) {
   }
   const webhookId: string = claim.event_id;
 
-  // 6. Look up the payment attempt by reference, joined with the booking
+  // 7. Look up the payment attempt by reference, joined with the booking
   //    status so we can detect the late-success-after-cancellation case
   //    before we call process_verified_payment (which would otherwise
   //    resurrect a cancelled booking back to 'confirmed').
@@ -201,7 +202,7 @@ export async function POST(request: Request) {
     .eq("id", webhookId);
   if (linkError) return NextResponse.json({ status: "error" }, { status: 500 });
 
-  // 7. Process the event.
+  // 8. Process the event.
   if (eventType === "charge.success") {
     // If the attempt is already 'success', no-op (idempotency).
     if (attempt.status === "success") {
@@ -217,13 +218,10 @@ export async function POST(request: Request) {
     // sent a successful charge), we MUST NOT resurrect the booking back to
     // 'confirmed'. The student's intent was to cancel.
     //
-    // Instead: mark the payment attempt as 'success' (the money really was
-    // charged — we owe the student a refund), flag the booking for manual
-    // refund review via a critical audit event, and short-circuit before
-    // calling process_verified_payment.
+    // Instead: independently verify the charge, then use the locked payment
+    // RPC to record late-payment reconciliation without confirming the booking.
     //
-    // The support team manually issues a refund via Paystack's dashboard
-    // or via the admin refunds panel.
+    // Any refund remains subject to the approved admin refund workflow.
     const bookingRow: any = attempt.bookings;
     if (bookingRow && bookingRow.status === "cancelled") {
       // A valid webhook HMAC proves origin, not settlement. Independently
@@ -471,9 +469,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: failedMarked ? "failed" : "retry" }, { status: failedMarked ? 200 : 500 });
   }
 
-  // Unhandled event type — acknowledge so Paystack doesn't retry.
-  await svc.from("webhook_events")
-    .update({ processing_result: "ignored", processed_at: new Date().toISOString() })
-    .eq("id", webhookId);
   return NextResponse.json({ status: "ignored" }, { status: 200 });
 }
