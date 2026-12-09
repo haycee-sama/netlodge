@@ -9,6 +9,7 @@ import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
+import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 import type { Database, Json } from "@/lib/supabase/database.types";
 
@@ -108,7 +109,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   return withErrorHandling(async () => {
-    const { id: assignmentId } = await params;
+    const { id } = await params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) return fail("validation_failed", "Invalid assignment ID");
+    const assignmentId = parsedId.data;
     const { profileId } = await requirePermission("landlord.agents.read_assigned");
     const rl = await enforceRateLimit(`${profileId}:landlord:agent-permissions:get`, "read");
     if (rl) return rl;
@@ -126,7 +130,10 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> },
 ) {
   return withErrorHandling(async () => {
-    const { id: assignmentId } = await params;
+    const { id } = await params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) return fail("validation_failed", "Invalid assignment ID");
+    const assignmentId = parsedId.data;
     const { profileId } = await requirePermission("landlord.agents.authorize");
     const rl = await enforceRateLimit(`${profileId}:landlord:agent-permissions:update`, "mutation");
     if (rl) return rl;
