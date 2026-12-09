@@ -202,3 +202,17 @@ Remaining 52 advisor warnings still need a final dependency-by-dependency decisi
 ## Individual RPC review matrix
 
 The 52 advisor warning signatures have now been individually inventoried and classified in [SECURITY_DEFINER_RPC_REVIEW_2026-12-09.md](SECURITY_DEFINER_RPC_REVIEW_2026-12-09.md). The report separates intentional authenticated RPCs and RLS helpers from functions hardened in migrations 0139–0145. It records why each signature remains exposed or what change was applied. The 52 warnings remain open in the advisor until a separate decision is made for each exposed API surface; the goal is safe access, not an artificial zero-warning count.
+
+
+## Reducing unnecessary SECURITY DEFINER exposure (migrations 0146–0149)
+
+The next pass found five warning signatures that did not need elevated execution:
+
+- **0146 — `get_active_config_value`:** read-only and authenticated already has SELECT access with RLS restricting config versions to active rows; the explicit non-secret key allowlist remains. Converted to `SECURITY INVOKER`.
+- **0147 — `is_account_active`:** the authenticated caller can read their own profile, and administrators with `admin.users.read_all` can read other profiles. Removed the broader property-management cross-profile lookup and converted to `SECURITY INVOKER`.
+- **0148 — `can_manage_property`:** wrapper only delegates to the scoped ownership and assignment helpers; it does not need its own elevated execution. Converted to `SECURITY INVOKER`.
+- **0149 — `has_active_assignment` and `has_assignment_with_scope`:** assignment-table SELECT RLS already exposes only the caller's own agent/landlord assignment rows. Converted both to `SECURITY INVOKER`.
+
+The regression suite now verifies that these five functions are not SECURITY DEFINER, retain authenticated EXECUTE where needed by RLS/app code, and that config/account-status reads run under the authenticated database role. The suite passed.
+
+The migration ledger now contains **150 entries** and ends at `0149_make_assignment_helpers_security_invoker`. The advisor warning count has dropped from **52 to 47**. The remaining 47 signatures are still under review; they are not being blanket-revoked because many need definer rights for atomic writes, private table access, or RLS helper behavior.
