@@ -195,7 +195,7 @@ Observed authenticated TEST results:
 
 The full structural suite now returns **72/72 PASS**, plus both targeted retention controls PASS. These authenticated SQL scenarios are database/RLS tests, not end-to-end HTTP tests through Next.js.
 
-TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. At that point the rollout had thirteen mismatches; the complete current total is seventeen, and all require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
+TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. At that point the rollout had thirteen mismatches; the complete current total is eighteen, and all require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
 
 The synthetic TEST fixtures are intentionally retained for continued authorization testing; they are not production users or production data.
 
@@ -223,6 +223,7 @@ The following remote versions were recorded by the Supabase migration tool when 
 | `20261209121410` | `20261209143000_require_current_owner_grant_for_agent_access.sql` |
 | `20261209121638` | `20261209144500_hide_revoked_agent_grants_from_agent_reads.sql` |
 | `20261209121802` | `20261209145000_qualify_revocation_column_in_agent_grant_read_policy.sql` |
+| `20261209122456` | `20261209145500_allow_current_owner_to_approve_agent_assignments.sql` |
 
 Reconciliation must be performed in a checked-out copy of this branch after verifying the local/remote migration list. For each pair, mark the remote recorded version reverted and the matching local filename timestamp applied using `supabase migration repair`. Do this only after verifying the corresponding schema effect is already present. Do not run the repository's ordinary apply-all migration script against this already-migrated database; it would see the different local timestamps as missing migrations and attempt to re-execute them.
 
@@ -248,7 +249,7 @@ Migration `20261209141500_deprecate_legacy_manager_assignment_scopes.sql` now:
 
 TEST authenticated verification confirmed that requesting `property_manager` scope fails with SQLSTATE 22023, while an active listing Agent can still submit an assigned draft property for verification (submission only; no approval authority).
 
-The full structural suite now returns **74/74 PASS**, plus the two targeted retention controls PASS. TEST records this migration as version `20261209120618`, while the repository filename is `20261209141500_deprecate_legacy_manager_assignment_scopes.sql`. The Agent rollout therefore has **seventeen** migration-ledger filename/version mismatches to reconcile.
+The full structural suite now returns **74/74 PASS**, plus the two targeted retention controls PASS. TEST records this migration as version `20261209120618`, while the repository filename is `20261209141500_deprecate_legacy_manager_assignment_scopes.sql`. The Agent rollout therefore has **eighteen** migration-ledger filename/version mismatches to reconcile.
 
 
 ## Current-owner grant required for Agent read access
@@ -268,7 +269,7 @@ Authenticated TEST results:
 - Removing all active current-owner grants made `has_active_assignment` return false; re-granting the required capabilities restored it.
 - The Agent's booking-coordination check returned false when only property-update and maintenance-read capabilities were delegated.
 
-The three migrations are recorded on TEST as `20261209121410`, `20261209121638` and `20261209121802` respectively. The Agent rollout now has **seventeen** remote/local migration-version mismatches.
+The three migrations are recorded on TEST as `20261209121410`, `20261209121638` and `20261209121802` respectively. The Agent rollout now has **eighteen** remote/local migration-version mismatches.
 
 
 ### Latest code CI result
@@ -279,3 +280,12 @@ GitHub Actions run **#341** completed successfully on the latest application cod
 - Vitest unit tests: PASS
 
 The database structural suite is separate from GitHub Actions and was executed directly against TEST: **79/79 PASS**, with both targeted retention controls also PASS. Vercel preview remains quota-blocked and deferred to the deployment phase.
+
+
+## Current-owner approval of pending Agent assignments
+
+The owner/co-owner audit found that the approval RPC still required `landlord_user_id = v_actor`, even though revocation and permission management had been updated to recognize current property ownership. Migration `20261209145500_allow_current_owner_to_approve_agent_assignments.sql` now allows any current owner with `landlord.agents.authorize` to approve a pending assignment for that property. The RPC validates the target account through the private active-Agent predicate and records the actual approving owner in `approved_by` and the audit log.
+
+Authenticated TEST scenario: the original owner created a pending assignment, then transferred the property to the co-owner. The co-owner successfully approved the pending assignment. This confirms current-owner authority is consistent across assignment approval, permission management and revocation.
+
+TEST records the migration as `20261209122456`; the repository filename is `20261209145500_allow_current_owner_to_approve_agent_assignments.sql`. The rollout now has **eighteen** migration-ledger version mismatches.
