@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Activity, AlertCircle, ArrowRight, Banknote, BadgeCheck, Building2,
-  CalendarDays, ClipboardList, LifeBuoy, RefreshCw, ShieldAlert, Users,
+  CalendarDays, ClipboardList, LifeBuoy, RefreshCw, ShieldAlert, Users, Briefcase,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -170,7 +170,7 @@ export default function AdminDashboardPage() {
             {[
               { label: "Students", value: data?.total_students ?? 0, icon: Users },
               { label: "Landlords", value: data?.total_landlords ?? 0, icon: Building2 },
-              { label: "Agents", value: data?.total_agents ?? 0, icon: BriefcaseBusinessIcon },
+              { label: "Agents", value: data?.total_agents ?? 0, icon: Briefcase },
               { label: "Published properties", value: data?.published_properties ?? 0, icon: Building2 },
             ].map((item) => {
               const Icon = item.icon;
@@ -188,6 +188,3 @@ export default function AdminDashboardPage() {
   );
 }
 
-function BriefcaseBusinessIcon({ className }: { className?: string }) {
-  return <Building2 className={className} />;
-}
