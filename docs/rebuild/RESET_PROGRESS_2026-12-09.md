@@ -66,11 +66,11 @@ Remaining advisor warnings:
 - 12 multiple-permissive-policy performance findings. These require careful consolidation without changing intended access.
 
 ## Chat SDK replacement
-- Added `src/app/api/chat/route.ts` with request validation, IP-based read-tier rate limiting, bounded history, a server-side OpenAI Chat Completions adapter, timeout handling, and safe fallback responses.
+- Added `src/app/api/chat/route.ts` with request validation, IP-based read-tier rate limiting, bounded history, a server-side OpenAI Responses API adapter, timeout handling, and safe fallback responses.
 - Updated the widget to use the adapter and limit history to the latest 10 messages.
 - Added a privacy reminder not to share passwords, codes, or payment details.
 - Removed `z-ai-web-dev-sdk` from `package.json` and `bun.lock`.
-- Added `OPENAI_API_KEY` and `OPENAI_MODEL` to `.env.example`. These must be configured in Vercel for live AI responses; without them the route safely falls back to /help and /contact.
+- Added `OPENAI_API_KEY` and optional `OPENAI_MODEL` to `.env.example`; the model defaults to `gpt-6-luna`. Configure the API key in Vercel for live AI responses; without it the route safely falls back to /help and /contact.
 
 ## Deployment and remaining readiness
 - The Vercel status check for the latest rebuild-branch commit reported **success**.
