@@ -109,3 +109,23 @@ Important limitation: the connected SQL tool does not provide an authenticated H
 
 - Added G34–G40 to `supabase/migrations/phase3_security_tests.sql`; all seven maintenance structural/security assertions passed against TEST (forced RLS, no anon grants, no direct UPDATE/DELETE, booking/property-bound tenant intake, exact Agent capabilities, composite unit/property FK, and tenant/internal timeline separation).
 - GitHub Actions run #357 passed TypeScript, ESLint and unit tests on the prior Phase 3A documentation/migration commit. Run #359, triggered by the added G34–G40 assertions, was still in progress at the latest check.
+
+## Phase 3A.2 — maintenance assignment and lifecycle
+
+Applied to TEST as migration version `20261209130847`, with repository migration file `20261209130847_phase3a_maintenance_assignment_transitions.sql`.
+
+Added:
+- `maintenance_assignments`: append-only assignment history with one active assignee per request.
+- `assign_maintenance_request`: owner or Agent with `agent.maintenance.assign_assigned` can assign only an Agent with a current approved assignment on the same property. Reassignment closes the previous active assignment and writes a staff-only timeline event.
+- `transition_maintenance_request`: row-locks the request, checks owner or `agent.maintenance.update_assigned`, validates the allowed state graph, updates status and writes a timeline event atomically.
+- Both RPCs are SECURITY DEFINER with pinned search_path; EXECUTE is revoked from PUBLIC/anon and granted only to authenticated. Explicit auth/profile and property capability checks occur inside each RPC.
+- Assignment history table has FORCE RLS; authenticated users can SELECT only, and only owners / Agents with maintenance read capability can read it. No direct INSERT/UPDATE/DELETE is granted.
+
+State graph is explicit: submitted → triaged/cancelled; triaged → cancelled or assigned only through the assignment RPC; assigned → in_progress/triaged/cancelled; in_progress → blocked/completed; blocked → in_progress/cancelled; completed → closed/in_progress (audited reopen). Closed and cancelled are terminal.
+
+Verification:
+- G41–G47 were added to the security suite. G41–G46 passed on first run; G47's case-sensitive source-text assertion was corrected to case-insensitive matching and then passed.
+- Structural verification confirms the TEST ledger version, pinned function search_path, restricted execute grants, forced RLS, and no direct authenticated assignment-history mutation.
+- The existing synthetic Agent assignment fixtures do not currently have effective delegated maintenance grants, so a positive end-to-end authorized Agent assignment/transition scenario has not yet been demonstrated. The connected SQL tool is not an authenticated HTTP client. This is not a substitute for Phase 2's required authenticated HTTP tests.
+
+No maintenance API route or updated frontend workflow has been shipped yet. Those remain the next delivery layer; inspection, complaints and team-task schema work is not started.
