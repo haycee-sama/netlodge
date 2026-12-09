@@ -9,23 +9,41 @@ import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePropertyOwnership } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
+import { uuidSchema } from "@/lib/api/validation";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ propertyId: string; unitId: string }> }) {
   return withErrorHandling(async () => {
-    const { propertyId, unitId } = await params;
+    const { propertyId: rawPropertyId, unitId: rawUnitId } = await params;
+    const propertyParsed = uuidSchema.safeParse(rawPropertyId);
+    const unitParsed = uuidSchema.safeParse(rawUnitId);
+    if (!propertyParsed.success || !unitParsed.success) {
+      return fail("invalid_uuid", "Invalid property or unit id");
+    }
+    const propertyId = propertyParsed.data;
+    const unitId = unitParsed.data;
     const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:unit:occupants`, "read"); if (rl) return rl;
 
     const supabase = await createTypedClient();
 
-    // Find bookings for this unit that are currently active — use the typed
-    // client for RLS scoping, but only select columns that exist on the
-    // bookings table (no profiles join since the FK isn't in the type defs).
+    // Verify the nested unit belongs to the property in the route before
+    // using the service client for related booking-item/profile lookups.
+    const { data: unit, error: unitError } = await supabase
+      .from("units")
+      .select("id")
+      .eq("id", unitId)
+      .eq("property_id", propertyId)
+      .maybeSingle();
+    if (unitError) return fail("internal_error", "Could not verify unit");
+    if (!unit) return fail("not_found", "Resource not available");
+
+    // Keep the owner-scoped booking query constrained to this exact property.
     const { data: bookings, error } = await supabase
       .from("bookings")
       .select("id, reference, status, check_in_date, check_out_date, student_id")
+      .eq("property_id", propertyId)
       .in("status", ["checked_in", "occupied"])
       .order("check_in_date", { ascending: false });
 
