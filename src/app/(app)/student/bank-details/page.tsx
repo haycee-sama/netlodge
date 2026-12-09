@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Wallet, Banknote, Info, ArrowRight, Building2, Hash } from "lucide-react";
+import { Loader2, AlertCircle, Wallet, Banknote, ArrowRight, Building2, Hash } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -96,17 +96,7 @@ export default function StudentBankDetailsPage() {
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
       )}
 
-      <Card className="border-primary/30 bg-primary/5">
-        <CardContent className="flex items-start gap-3 p-6">
-          <Info className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-          <div className="space-y-1">
-            <p className="text-sm font-medium">How bank details work for students</p>
-            <p className="text-sm text-muted-foreground">
-              NetLodge does not store a standing bank account on your profile. When you request a refund, you provide the destination bank account details inside the refund request. The finance team verifies the account before initiating the transfer. This keeps your banking information scoped to each refund and reviewed individually.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+
 
       {refundsPending.length > 0 && (
         <Card className="border-amber-500/30 bg-amber-500/5">
@@ -196,8 +186,8 @@ export default function StudentBankDetailsPage() {
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <Wallet className="mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
             <p className="text-sm font-medium">No bank details on file</p>
-            <p className="mt-1 text-xs text-muted-foreground max-w-sm">
-              You have not requested a refund yet, or your refund requests do not yet include bank details. When you request a refund, include your 10-digit NUBAN account number, bank name, and account name in the description.
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+              Add your bank details when submitting a refund request.
             </p>
             <Button asChild variant="outline" size="sm" className="mt-4">
               <Link href="/student/refunds">Request a refund <ArrowRight className="ml-2 h-4 w-4" aria-hidden /></Link>
@@ -206,17 +196,7 @@ export default function StudentBankDetailsPage() {
         </Card>
       )}
 
-      <Card>
-        <CardContent className="p-6 space-y-2">
-          <p className="text-sm font-medium">Need to update a refund destination?</p>
-          <p className="text-xs text-muted-foreground">
-            Open the refund ticket and add a follow-up message with the correct bank details, or contact support. Bank details cannot be edited after a refund has been processed.
-          </p>
-          <Button asChild variant="link" size="sm" className="h-auto p-0">
-            <Link href="/student/support">Contact support</Link>
-          </Button>
-        </CardContent>
-      </Card>
+
     </div>
   );
 }
