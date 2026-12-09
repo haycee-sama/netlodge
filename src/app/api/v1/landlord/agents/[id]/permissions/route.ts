@@ -98,23 +98,12 @@ async function getOwnedActiveAssignment(
 
 async function readActivePermissionCodes(assignmentId: string) {
   const supabase = await createTypedClient();
-  const { data: grants, error } = await supabase
-    .from("property_agent_assignment_permissions")
-    .select("permission_id")
-    .eq("assignment_id", assignmentId)
-    .is("revoked_at", null);
+  const { data, error } = await supabase.rpc("get_effective_agent_assignment_permissions", {
+    p_assignment_ids: [assignmentId],
+  });
 
-  if (error) throw new Error("Could not load delegated permissions");
-  const ids = (grants ?? []).map((grant) => grant.permission_id);
-  if (ids.length === 0) return [];
-
-  const { data: permissions, error: permissionsError } = await supabase
-    .from("permissions")
-    .select("code")
-    .in("id", ids);
-
-  if (permissionsError) throw new Error("Could not load delegated permission catalogue");
-  return (permissions ?? []).map((permission) => permission.code);
+  if (error) throw new Error("Could not load effective delegated permissions");
+  return (data ?? []).map((grant) => grant.permission_code);
 }
 
 export async function GET(
