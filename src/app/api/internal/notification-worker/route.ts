@@ -4,8 +4,8 @@
  * Phase 9.1 §5. Claims pending outbox events, delivers them through the
  * in-app notifications table, and records success/failure.
  *
- * Authentication: protected by a server-side secret (WORKER_SECRET env var,
- * falling back to SUPABASE_SECRET_KEY for dev convenience). The secret is
+ * Authentication: protected by a server-side secret (dedicated WORKER_SECRET env var.
+ * The Supabase service credential is never accepted as an HTTP secret). The secret is
  * NEVER exposed to browsers; the worker is invoked only by a scheduled
  * function (Vercel Cron) or an internal operator.
  *
