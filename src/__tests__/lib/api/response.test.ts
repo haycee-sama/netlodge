@@ -34,6 +34,9 @@ describe("ok() — success response", () => {
     const body = await assertOk(res, 200);
     expect(body.data).toEqual({ id: 1, name: "test" });
     expect(body).not.toHaveProperty("meta");
+    expect(res.headers.get("x-correlation-id")).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
   });
 
   it("returns 200 with { data, meta } when meta is provided", async () => {
@@ -41,6 +44,7 @@ describe("ok() — success response", () => {
     const body = await assertOk(res, 200);
     expect(body.data).toEqual([1, 2, 3]);
     expect(body.meta).toEqual({ page: 1, perPage: 20, total: 3 });
+    expect(res.headers.get("x-correlation-id")).toBeTruthy();
   });
 
   it("sets content-type application/json", async () => {
@@ -54,6 +58,7 @@ describe("created() — 201 response", () => {
     const res = created({ id: "new-1" });
     const body = await assertCreated(res);
     expect(body.data).toEqual({ id: "new-1" });
+    expect(res.headers.get("x-correlation-id")).toBeTruthy();
   });
 });
 
@@ -61,6 +66,7 @@ describe("noContent() — 204 response", () => {
   it("returns 204 with empty body", async () => {
     const res = noContent();
     await assertNoContent(res);
+    expect(res.headers.get("x-correlation-id")).toBeTruthy();
   });
 });
 
@@ -84,6 +90,9 @@ describe("fail() — error response contract", () => {
     const res = fail(API_ERROR_CODES.INTERNAL, "boom");
     const { body } = await (await import("../../helpers/assertions")).parseResponse(res);
     assertHasCorrelationId((body as import("../../helpers/assertions").ApiErrorBody).error);
+    expect(res.headers.get("x-correlation-id")).toBe(
+      (body as import("../../helpers/assertions").ApiErrorBody).error.correlationId,
+    );
   });
 
   it("includes optional details when provided", async () => {
