@@ -234,3 +234,26 @@ Latest branch commit checked: `6ec407e6149b21294123a6b5668e7bd7b71082cc`. GitHub
 - Updated `scripts/audit/db_hardening_assertions.sql`; it passed against TEST after migration 0150.
 - Supabase security advisor remains at 47 authenticated SECURITY DEFINER warnings; this migration introduced no additional warning.
 - No production release, merge to main, or latest-commit Vercel deployment has been confirmed.
+
+
+## API route hardening follow-up (2026-12-09)
+
+The continuing route audit and fixes are tracked in `docs/api/API_ROUTE_HARDENING_AUDIT_2026-12-09.md`. Additional TEST database migration `20261209074214_public_review_aggregate_rpc.sql` (migration 0151) was applied and committed. It adds a narrowly scoped SECURITY INVOKER aggregate for published reviews; it does not bypass review RLS.
+
+Current read-only database observations:
+- Public tables without RLS: 0.
+- Four public views use `security_invoker=true`.
+- SECURITY DEFINER functions executable by anon: 0.
+- Authenticated-executable SECURITY DEFINER signatures: 47, still requiring function-by-function review.
+- Retention catalogue entries currently have `action=archive` and no approved retention period. The retention cron therefore no longer deletes notifications/outbox data using hard-coded ages; it only expires eligible booking holds through `expire_holds_batch()`.
+
+API changes in this follow-up:
+- Scope-specific agent assignment checks now use `has_assignment_with_scope()`.
+- Public anonymous GET routes now have fail-closed IP-based read throttling.
+- Cron routes share constant-time secret verification.
+- Several list endpoints now reject invalid filters and surface DB errors.
+- Invalid PostgREST subquery filters and dead catalog-query code were removed from cron scans.
+- The unused saved-searches cron placeholder was removed; the commission cron is diagnostic-only and no longer scheduled.
+- The live HTTP runners are portable and `bun run test:integration` now invokes the aggregate runner. It remains unexecuted until TEST credentials and fixtures are provisioned.
+
+No production merge or deployment was performed. Do not promote until the latest CI run, DB hardening assertions, full role/tenant HTTP suites, service-role call-site review and remaining SECURITY DEFINER review pass.
