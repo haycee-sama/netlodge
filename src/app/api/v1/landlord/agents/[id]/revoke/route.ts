@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const supabase = await createTypedClient();
     const { data: revokedId, error } = await supabase.rpc("revoke_property_agent_assignment", {
       p_assignment_id: parsed.data,
-      p_reason: p.data.reason ?? null,
+      ...(p.data.reason !== undefined ? { p_reason: p.data.reason } : {}),
     });
     if (error) {
       if (error.code === "P0001") return fail("conflict", "Assignment is already revoked or is not available to this landlord");
