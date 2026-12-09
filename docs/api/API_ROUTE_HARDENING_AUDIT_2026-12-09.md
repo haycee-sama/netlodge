@@ -88,3 +88,20 @@ The public review aggregate migration is additive. No destructive reset, branch 
 - **CI / preview:** commit `0fcbd3b6b921708f65013d8bbb59a53fbd9c1589` has GitHub Actions run `48257313259` in progress at the time of this update. The Vercel check currently reports `build-rate-limit` failure; no successful preview build is claimed.
 
 No destructive database operation, production merge, production deployment, or database migration was performed in this pass.
+
+## Verification submission consistency finding
+
+A focused review of `POST /api/v1/landlord/verification-cases` found that the route ignored errors from its active-case lookup. With no database uniqueness constraint, two concurrent requests could both observe no active case and create duplicates. The route now fails closed when the lookup errors and maps unique-constraint conflicts to HTTP conflict.
+
+- Applied TEST migration `20261209080627_enforce_single_active_verification_case`.
+- Added partial unique indexes for one active non-property verification case per `(entity_type, entity_user_id)`, and one active property verification case per `entity_property_id`. Closed/historical cases are unaffected.
+- Verified both indexes exist in TEST and confirmed there were no pre-existing duplicate active cases before applying the migration.
+- Committed the matching migration file at `supabase/migrations/20261209080627_enforce_single_active_verification_case.sql`.
+
+Additional route-level observations still requiring follow-up:
+- The landlord and agent property-submission routes update property status and create the verification case in separate statements. A case-insert failure can leave the property in `pending_verification` without a case. These should be converted to one database transaction/RPC (or implement a tested conditional rollback) before sign-off.
+- The landlord verification-case POST still performs the case insert and `landlord_profiles.verification_status` update as separate statements; this is another transactional consistency gap.
+- The student avatar route uses service-role Storage upload only after session/account validation, mutation throttling, and server-generated `{profileId}/{uuid}.{ext}` paths. It does not yet verify file magic bytes, so MIME/header spoofing remains a validation hardening item.
+- The student `notifications/read-all` route is owner-scoped and mutation-throttled, but uses the `student.notifications.read_own` permission for an update. Review whether a dedicated mark-read/manage-own permission is warranted; the current row scope is still constrained to the caller.
+
+These are tracked as open findings, not represented as fixed.
