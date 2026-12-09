@@ -6,8 +6,9 @@
  * agent's assignment has expired or been revoked, RLS hides the booking
  * (returns 404 — concealed, no leak).
  *
- * The agent CANNOT cancel, check in, check out, or modify this booking.
- * No POST/PUT/PATCH/DELETE handlers exist on this route.
+ * This GET route is read-only. Separate check-in/check-out POST endpoints are
+ * available only when agent.bookings.coordinate_assigned is delegated for
+ * this booking's property. Agents cannot cancel or financially modify bookings.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
