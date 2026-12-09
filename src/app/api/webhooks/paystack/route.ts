@@ -84,45 +84,30 @@ export async function POST(request: Request) {
 
   const svc = serviceClient();
 
-  // 5. Record the webhook event (idempotent).
-  //    If a row with the same (event_type, reference) already exists, this
-  //    insert will fail with a unique violation — we catch it and treat the
-  //    delivery as a duplicate.
-  let webhookId: string = "";
-  let isDuplicate = false;
-  try {
-    const { data: wh, error: whErr } = await svc.from("webhook_events").insert({
-      event_type: eventType,
-      reference: txRef,
-      raw_payload: payload,
-      signature_valid: true,
-    }).select("id").single();
-    if (whErr) {
-      if (whErr.code === "23505") {
-        // Unique violation — duplicate delivery.
-        isDuplicate = true;
-      } else {
-        throw whErr;
-      }
-    } else {
-      webhookId = wh.id;
-    }
-  } catch (e: any) {
-    // If it's a unique violation, treat as duplicate.
-    if (e?.code === "23505" || /duplicate/i.test(e?.message || "")) {
-      isDuplicate = true;
-    } else {
-      console.error("webhook insert error:", e?.message);
-      return NextResponse.json({ status: "error" }, { status: 500 });
-    }
+  // 5. Atomically claim this event. The database lease prevents concurrent
+  // deliveries from processing the same reference simultaneously, while an
+  // abandoned/error claim can be retried after the five-minute lease expires.
+  const { data: claimRows, error: claimError } = await (svc as any).rpc(
+    "claim_paystack_webhook",
+    {
+      p_event_type: eventType,
+      p_reference: txRef,
+      p_raw_payload: payload,
+    },
+  );
+  if (claimError) {
+    console.error("webhook claim failed", { code: claimError.code });
+    return NextResponse.json({ status: "error" }, { status: 500 });
   }
 
-  if (isDuplicate) {
-    // Never mutate the original event row on duplicate delivery. In
-    // particular, do not overwrite a previously completed "success" or
-    // "failed" result with "duplicate"; that would erase the audit outcome.
-    return NextResponse.json({ status: "duplicate" }, { status: 200 });
+  const claim = Array.isArray(claimRows) ? claimRows[0] : claimRows;
+  if (!claim?.event_id) {
+    return NextResponse.json({ status: "error" }, { status: 500 });
   }
+  if (!claim.claimed) {
+    return NextResponse.json({ status: "duplicate_or_processing" }, { status: 200 });
+  }
+  const webhookId: string = claim.event_id;
 
   // 6. Look up the payment attempt by reference, joined with the booking
   //    status so we can detect the late-success-after-cancellation case
@@ -406,13 +391,23 @@ export async function POST(request: Request) {
   }
 
   if (eventType === "charge.failed") {
-    await svc.rpc("record_payment_failure", {
+    const { error: failureError } = await svc.rpc("record_payment_failure", {
       p_attempt_id: attempt.id,
       p_failure_reason: "Paystack reported charge.failed",
       p_provider_data: payload?.data as any,
     });
+    if (failureError) {
+      await svc.from("webhook_events")
+        .update({
+          processing_result: "error",
+          processed_at: null,
+          last_processing_error: failureError.message.slice(0, 1000),
+        })
+        .eq("id", webhookId);
+      return NextResponse.json({ status: "error" }, { status: 500 });
+    }
     await svc.from("webhook_events")
-      .update({ processing_result: "failed", processed_at: new Date().toISOString() })
+      .update({ processing_result: "failed", processed_at: new Date().toISOString(), last_processing_error: null })
       .eq("id", webhookId);
     return NextResponse.json({ status: "failed" }, { status: 200 });
   }
