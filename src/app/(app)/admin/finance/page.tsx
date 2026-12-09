@@ -105,7 +105,7 @@ export default function FinanceDashboardPage() {
             <h2 className="text-lg font-semibold">Account balances</h2>
             <div className="space-y-2">
               {data.accounts.map(a => (
-                <Card key={a.account_code}>
+                <Card key={a.account_code} className="rounded-xl border-border/70 shadow-sm">
                   <CardContent className="flex items-center justify-between p-3">
                     <div>
                       <p className="text-sm font-medium">{a.account_code} — {ACCOUNT_NAMES[a.account_code] ?? "Unknown"}</p>
@@ -125,13 +125,13 @@ export default function FinanceDashboardPage() {
 
 function MetricCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <Card><CardContent className="p-3 space-y-1">
+    <Card className="h-full overflow-hidden rounded-2xl border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md"><CardContent className="space-y-3 p-5">
       <div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div>
-      <p className="text-lg font-bold">{value}</p>
+      <p className="font-display text-xl font-bold tracking-tight tabular-nums sm:text-2xl">{value}</p>
     </CardContent></Card>
   );
 }
 
 function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
-  return <Link href={href}><Card className="transition-colors hover:bg-muted/40"><CardContent className="flex items-center gap-2 p-3 text-sm font-medium">{icon} {label}</CardContent></Card></Link>;
+  return <Link href={href}><Card className="h-full rounded-2xl border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md"><CardContent className="flex items-center gap-2 p-3 text-sm font-medium">{icon} {label}</CardContent></Card></Link>;
 }
