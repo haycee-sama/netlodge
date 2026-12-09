@@ -6,7 +6,7 @@
  * documented in API_DATABASE_DEPENDENCY_MAP.md — they do NOT invent roles or
  * permissions.
  *
- * Roles (from bootstrap): student, landlord, manager, agent,
+ * Roles (from bootstrap): student, landlord, agent,
  *   verification_officer, support_staff, finance_admin, risk_admin,
  *   super_admin, root_admin, support_supervisor.
  *
