@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
-const bodySchema = z.object({ status: z.enum(["in_progress","blocked","completed","cancelled"]) }).strict();
+const bodySchema = z.object({ status: z.enum(["in_progress","blocked","completed","cancelled"]), message: z.string().trim().min(1).max(2000) }).strict();
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
@@ -23,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!parsed.success) return fail("validation_failed", "Validation failed", { details: parsed.error.issues });
     const supabase = (await createTypedClient()) as unknown as SupabaseClient;
     const { error } = await supabase.rpc("transition_property_team_task", {
-      p_task_id: parsedId.data, p_to_status: parsed.data.status,
+      p_task_id: parsedId.data, p_to_status: parsed.data.status, p_message: parsed.data.message,
     });
     if (error) {
       if (error.code === "42501") return fail("unauthorized", "Team task operation is not authorized");
