@@ -53,7 +53,10 @@ Migrations `20261209110000_agent_property_delegated_permissions.sql`, `202612091
 3. Adds a SECURITY INVOKER helper that checks identity, active account, Agent role, approved assignment dates, and the exact delegated permission.
 4. Removes the two broad mutation permissions from the global Agent role mapping.
 5. Replaces broad assignment-scope authorization for property and unit writes with exact delegated permissions.
-6. Includes structural assertions for RLS and non-role-wide grants.\n7. Removes role-wide booking coordination and makes it assignment-delegated.\n8. Replaces broad Agent write policies for property/unit facilities and images with exact delegated capabilities.\n9. Keeps official property documents owner/verification-officer only and hardens legacy Storage upload policies.
+6. Includes structural assertions for RLS and non-role-wide grants.
+7. Removes role-wide booking coordination and makes it assignment-delegated.
+8. Replaces broad Agent write policies for property/unit facilities and images with exact delegated capabilities.
+9. Keeps official property documents owner/verification-officer only and hardens legacy Storage upload policies.
 
 ## Implemented application slices
 
