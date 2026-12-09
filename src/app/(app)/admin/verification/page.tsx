@@ -1,10 +1,10 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, BadgeCheck, FileText } from "lucide-react";
+import { AlertCircle, BadgeCheck, FileText } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { AdminPageHeader as PageHeader } from "@/components/admin/admin-page-components";
+import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
 
 interface Data {
   users: { total: number; active: number };
@@ -28,7 +28,7 @@ export default function VerificationDashboardPage() {
     })();
   }, []);
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <AdminPageLoading title="Verification workspace" description="Loading identity and property verification cases." />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
