@@ -228,18 +228,18 @@ export function RoleShell({ role, children }: RoleShellProps) {
   // Determine the notifications route for the bell icon — admin roles all
   // have a per-role notifications page under their admin namespace.
   const notificationsHref =
-    role === "verification_officer"
+    activeRole === "verification_officer"
       ? "/admin/verification/notifications"
-      : role === "support_staff"
+      : activeRole === "support_staff"
         ? "/admin/support/notifications"
-        : role === "finance_admin"
+        : activeRole === "finance_admin"
           ? "/admin/finance/notifications"
-          : role === "super_admin"
+          : activeRole === "super_admin"
             ? "/admin/notifications"
             : `/${role}/notifications`;
 
   const profileHref =
-    role === "verification_officer"
+    activeRole === "verification_officer"
       ? "/admin/verification/profile"
       : role === "support_staff"
         ? "/admin/support/profile"
@@ -250,7 +250,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
             : `/${role}/profile`;
 
   const settingsHref =
-    role === "verification_officer"
+    activeRole === "verification_officer"
       ? "/admin/verification/settings"
       : role === "support_staff"
         ? "/admin/support/settings"
@@ -311,16 +311,17 @@ export function RoleShell({ role, children }: RoleShellProps) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center border-b border-sidebar-border px-5">
-        <Link href="/" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <div className="flex h-20 items-center border-b border-sidebar-border/80 px-6">
+        <Link href="/" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Logo />
+          <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] text-sidebar-foreground/45">Property operations</span>
         </Link>
       </div>
-      <nav className="flex-1 space-y-4 overflow-y-auto p-3" aria-label={t("shell.mainNav")}>
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5" aria-label={t("shell.mainNav")}>
         {groups.map((group, gi) => (
           <div key={gi} className="space-y-0.5">
             {group.label && (
-              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+              <p className="px-3 pb-2 pt-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sidebar-foreground/40">
                 {group.tKey ? t(group.tKey) : group.label}
               </p>
             )}
@@ -334,10 +335,10 @@ export function RoleShell({ role, children }: RoleShellProps) {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      "group flex min-h-10 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-150",
                       active
-                        ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                        ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+                        : "text-sidebar-foreground/75 hover:bg-sidebar-accent/80 hover:text-sidebar-accent-foreground",
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
@@ -349,7 +350,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
           </div>
         ))}
       </nav>
-      <div className="border-t border-sidebar-border p-3">
+      <div className="border-t border-sidebar-border/80 p-4">
         <Link
           href="/"
           className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -364,7 +365,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
   return (
     <div className="flex min-h-screen bg-background">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-border bg-sidebar lg:block">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-sidebar-border/80 bg-sidebar shadow-[8px_0_30px_-28px_rgba(0,0,0,0.3)] lg:block">
         {sidebar}
       </aside>
 
@@ -454,7 +455,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
             </DropdownMenu>
           </div>
         </header>
-        <main id="main" className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
+        <main id="main" className="min-w-0 flex-1 overflow-x-hidden bg-[radial-gradient(ellipse_at_top_right,var(--muted),transparent_38%)] px-4 py-7 sm:px-6 lg:px-9">
           {children}
         </main>
       </div>
