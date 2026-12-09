@@ -5054,6 +5054,13 @@ export type Database = {
         }
         Returns: undefined
       }
+      replace_agent_assignment_permissions: {
+        Args: { p_assignment_id: string; p_permission_codes?: string[] }
+        Returns: {
+          granted_at: string
+          permission_code: string
+        }[]
+      }
       report_review: {
         Args: { p_reason: string; p_review_id: string }
         Returns: string
