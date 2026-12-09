@@ -37,6 +37,7 @@ export default function StudentPaymentsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [receiptLoadingId, setReceiptLoadingId] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
     (async () => {
@@ -53,7 +54,7 @@ export default function StudentPaymentsPage() {
       }
       setLoading(false);
     })();
-  }, [t]);
+  }, [t, reloadKey]);
 
   async function downloadReceipt(payment: PaymentWithBooking) {
     setReceiptLoadingId(payment.id);
@@ -113,8 +114,9 @@ export default function StudentPaymentsPage() {
 
       {error ? (
         <Card>
-          <CardContent className="p-6 text-sm text-destructive flex items-center gap-2">
-            <AlertCircle className="h-4 w-4" aria-hidden /> {error}
+          <CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center">
+            <span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span>
+            <Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button>
           </CardContent>
         </Card>
       ) : payments.length === 0 ? (
