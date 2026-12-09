@@ -151,6 +151,12 @@ async function main() {
     scope: "listing_agent", status: "pending",
     starts_at: new Date().toISOString().split("T")[0],
   }).select("id").single();
+  const { data: pendingExpired } = await admin.from("property_agent_assignments").insert({
+    property_id: propA?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date(Date.now() - 60 * 86400000).toISOString().split("T")[0],
+    expires_at: new Date(Date.now() - 1 * 86400000).toISOString().split("T")[0],
+  }).select("id").single();
   const { data: pendingNonAgent } = await admin.from("property_agent_assignments").insert({
     property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[nonAg.email],
     scope: "listing_agent", status: "pending",
@@ -167,6 +173,9 @@ async function main() {
     const { data: acceptedRow } = await admin.from("property_agent_assignments").select("status").eq("id", pendingA.id).single();
     check("acceptance changes pending row to approved", acceptedRow?.status === "approved");
     check("second acceptance is rejected → 409", (await req("POST", `/api/v1/agent/assignments/${pendingA.id}/accept`, cA)).status === 409);
+    if (pendingExpired?.id) {
+      check("expired pending invitation cannot be accepted → 409", (await req("POST", `/api/v1/agent/assignments/${pendingExpired.id}/accept`, cA)).status === 409);
+    }
   } else {
     check("pending agent assignment fixture created", false);
   }
