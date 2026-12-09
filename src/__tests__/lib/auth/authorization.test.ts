@@ -10,7 +10,7 @@
  *   - checkPermission: boolean (no throw)
  *   - requirePropertyOwnership: 404 (concealed) when not owner
  *   - requirePropertyOwnership: 404 (concealed) when not owner
- *   - requireActiveAssignment: 403 when no assignment; scope hierarchy
+ *   - requireActiveAssignment: 403 when no active assignment
  *   - requireRole: 403 when role not held
  *   - requireMfa: 403 when MFA not enrolled
  *   - requireMfaForRootAdminTarget: MFA only for root_admin
@@ -32,7 +32,6 @@ import {
   requirePermission,
   requirePermissionAnyOf,
   checkPermission,
-  requirePropertyOwnership,
   requirePropertyOwnership,
   requireActiveAssignment,
   requireRole,
@@ -276,7 +275,7 @@ describe("requirePropertyOwnership — relationship-based ABAC", () => {
   });
 });
 
-describe("requirePropertyOwnership — owner OR active assignment", () => {
+describe("requirePropertyOwnership — owner-only landlord access", () => {
   it("resolves for the property owner", async () => {
     const user = activeLandlord();
     applyUserToClient(mockClient, user, { ownsPropertyIds: ["prop-1"] });
@@ -284,24 +283,23 @@ describe("requirePropertyOwnership — owner OR active assignment", () => {
     expect(result.profileId).toBe(user.profileId);
   });
 
-  it("resolves for an agent with an active assignment", async () => {
+  it("denies an Agent even when the Agent has an active property assignment", async () => {
     const user = activeAgent();
-    applyUserToClient(mockClient, user, { activeAssignmentPropertyIds: ["prop-1"] });
-    // can_manage_property should return true for assigned agents.
-    // We need to set canManagePropertyIds to include prop-1.
     applyUserToClient(mockClient, user, {
       activeAssignmentPropertyIds: ["prop-1"],
       canManagePropertyIds: ["prop-1"],
     });
-    const result = await requirePropertyOwnership("prop-1");
-    expect(result.profileId).toBe(user.profileId);
+    const err = await requirePropertyOwnership("prop-1").catch((e) => e);
+    expect(err).toBeInstanceOf(AuthError);
+    expect(err.status).toBe(404);
+    expect(err.message).toBe("Resource not available");
   });
 
-  it("throws AuthError(404) for a user with neither ownership nor assignment", async () => {
+  it("denies a user with neither ownership nor assignment", async () => {
     const user = activeStudent();
     applyUserToClient(mockClient, user);
     const err = await requirePropertyOwnership("prop-1").catch((e) => e);
-    expect(err.status).toBe(404); // concealed
+    expect(err.status).toBe(404);
   });
 });
 
