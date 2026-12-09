@@ -132,9 +132,43 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations
-    WHERE name = '0131_harden_messaging_review_and_audit_rpcs'
+    WHERE name = '0135_harden_verification_case_rls'
   ) THEN
     RAISE EXCEPTION 'FAIL: latest hardening migration missing from migration ledger';
+  END IF;
+
+  IF to_regclass('public.conversations_student_landlord_unique_idx') IS NULL THEN
+    RAISE EXCEPTION 'FAIL: unique student-landlord conversation index missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name = 'agent' AND p.code = 'agent.assignments.read_own'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: agent assignment permission mapping missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name = 'verification_officer'
+      AND p.code = 'verification.students.approve'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: verification officer approval permission mapping missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'public.verification_cases'::regclass
+      AND tgname = 'verification_cases_identity_immutable'
+      AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'FAIL: verification case identity immutability trigger missing';
   END IF;
 
   -- Exercise the runtime config allowlist using a transaction-local JWT role.
