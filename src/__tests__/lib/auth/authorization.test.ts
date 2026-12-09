@@ -34,6 +34,7 @@ import {
   checkPermission,
   requirePropertyOwnership,
   requireActiveAssignment,
+  requireAgentAssignmentPermission,
   requireRole,
   requireMfa,
   requireMfaForRootAdminTarget,
@@ -358,6 +359,40 @@ describe("requireActiveAssignment — agent assignment enforcement", () => {
   });
 });
 
+describe("requireAgentAssignmentPermission — explicit property delegation", () => {
+  it("allows an Agent only when the exact capability is delegated for the assigned property", async () => {
+    const user = activeAgent();
+    applyUserToClient(mockClient, user, {
+      activeAssignmentPropertyIds: ["prop-1"],
+      delegatedPermissions: { "prop-1": ["agent.units.manage_assigned"] },
+    });
+    const result = await requireAgentAssignmentPermission("prop-1", "agent.units.manage_assigned");
+    expect(result.profileId).toBe(user.profileId);
+  });
+
+  it("denies a capability that was not delegated", async () => {
+    const user = activeAgent();
+    applyUserToClient(mockClient, user, {
+      activeAssignmentPropertyIds: ["prop-1"],
+      delegatedPermissions: { "prop-1": ["agent.properties.update_assigned"] },
+    });
+    await expect(
+      requireAgentAssignmentPermission("prop-1", "agent.units.manage_assigned"),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("denies use of a capability on another property", async () => {
+    const user = activeAgent();
+    applyUserToClient(mockClient, user, {
+      activeAssignmentPropertyIds: ["prop-1"],
+      delegatedPermissions: { "prop-1": ["agent.units.manage_assigned"] },
+    });
+    await expect(
+      requireAgentAssignmentPermission("prop-2", "agent.units.manage_assigned"),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
 describe("requireRole — coarse role gating", () => {
   it("resolves when the user holds the role", async () => {
     const user = activeStudent();
@@ -464,8 +499,7 @@ describe("Authorization contract invariants", () => {
     expect(requirePermissionAnyOf.length).toBe(0); // variadic permissionCodes
     expect(checkPermission.length).toBe(1); // permissionCode only
     expect(requirePropertyOwnership.length).toBe(1); // propertyId only
-    expect(requirePropertyOwnership.length).toBe(1); // propertyId only
-    expect(requireActiveAssignment.length).toBe(2); // propertyId + optional minScope
+    expect(requireActiveAssignment.length).toBe(1); // propertyId only
     expect(requireRole.length).toBe(1); // roleName only
     expect(requireMfa.length).toBe(0);
     expect(requireMfaForRootAdminTarget.length).toBe(1); // targetRoleName only
