@@ -216,3 +216,8 @@ The next pass found five warning signatures that did not need elevated execution
 The regression suite now verifies that these five functions are not SECURITY DEFINER, retain authenticated EXECUTE where needed by RLS/app code, and that config/account-status reads run under the authenticated database role. The suite passed.
 
 The migration ledger now contains **150 entries** and ends at `0149_make_assignment_helpers_security_invoker`. The advisor warning count has dropped from **52 to 47**. The remaining 47 signatures are still under review; they are not being blanket-revoked because many need definer rights for atomic writes, private table access, or RLS helper behavior.
+
+
+## Build status
+
+Latest branch commit checked: `6ec407e6149b21294123a6b5668e7bd7b71082cc`. GitHub reports the Vercel check as **pending**, and the corresponding Vercel deployment is **queued**. No successful build is being claimed yet, and nothing has been merged to `main`.
