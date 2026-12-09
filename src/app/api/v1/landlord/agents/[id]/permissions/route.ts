@@ -181,7 +181,7 @@ export async function PUT(
     // public audit RPC intentionally disallows user-originated permission events.
     if (added.length || removed.length) {
       const audit = serviceClient() as unknown as AuditRpcClient;
-      const events = [];
+      const events: Array<PromiseLike<AuditRpcResult>> = [];
       if (added.length) {
         events.push(audit.rpc("log_audit_event", {
           p_action: "permission.granted",
