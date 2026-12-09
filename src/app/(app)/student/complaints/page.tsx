@@ -1,0 +1,87 @@
+"use client";
+
+import * as React from "react";
+import { AlertCircle, Loader2, MessageSquareWarning, RefreshCw, Send } from "lucide-react";
+import { toast } from "sonner";
+import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
+type Booking = { id:string; reference:string; status:string; check_in_date:string; check_out_date:string; property?:{name:string}|null; unit?:{unit_name_snapshot?:string}|null };
+type Complaint = { id:string; subject:string; description:string; category:string; priority:string; status:string; created_at:string; tenant_complaint_updates?:Array<{id:string;visibility:string;message:string;created_at:string}> };
+const eligible = ["confirmed","checked_in","occupied","checked_out","completed"];
+
+export default function StudentComplaintsPage() {
+  const [bookings,setBookings]=React.useState<Booking[]>([]);
+  const [complaints,setComplaints]=React.useState<Complaint[]>([]);
+  const [bookingId,setBookingId]=React.useState("");
+  const [category,setCategory]=React.useState("other");
+  const [priority,setPriority]=React.useState("normal");
+  const [subject,setSubject]=React.useState("");
+  const [description,setDescription]=React.useState("");
+  const [loading,setLoading]=React.useState(true);
+  const [saving,setSaving]=React.useState(false);
+  const [error,setError]=React.useState<string|null>(null);
+  const [expanded,setExpanded]=React.useState<string|null>(null);
+
+  const load=React.useCallback(async()=>{
+    setLoading(true);setError(null);
+    try{
+      const [bookingResponse,complaintResponse]=await Promise.all([
+        fetch("/api/v1/student/bookings?per_page=50",{credentials:"include",headers:{Accept:"application/json"}}),
+        fetch("/api/v1/student/complaints?per_page=50",{credentials:"include",headers:{Accept:"application/json"}}),
+      ]);
+      const [bookingJson,complaintJson]=await Promise.all([
+        bookingResponse.json().catch(()=>null) as Promise<{data?:Booking[];error?:{message?:string}}|null>,
+        complaintResponse.json().catch(()=>null) as Promise<{data?:Complaint[];error?:{message?:string}}|null>,
+      ]);
+      if(!bookingResponse.ok) throw new Error(bookingJson?.error?.message??"Could not load bookings");
+      if(!complaintResponse.ok) throw new Error(complaintJson?.error?.message??"Could not load complaints");
+      setBookings((bookingJson?.data??[]).filter(b=>eligible.includes(b.status)));
+      setComplaints(complaintJson?.data??[]);
+    }catch(cause){setError(cause instanceof Error?cause.message:"Could not load complaints");}
+    finally{setLoading(false);}
+  },[]);
+  React.useEffect(()=>{void load();},[load]);
+
+  async function submit(event:React.FormEvent){
+    event.preventDefault();
+    if(!bookingId){toast.error("Choose the booking related to this complaint.");return;}
+    setSaving(true);
+    try{
+      const response=await fetch("/api/v1/student/complaints",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({booking_id:bookingId,category,priority,subject,description})});
+      const json=await response.json().catch(()=>null) as {error?:{message?:string}}|null;
+      if(!response.ok) throw new Error(json?.error?.message??"Could not submit complaint");
+      toast.success("Complaint submitted");
+      setSubject("");setDescription("");setPriority("normal");setCategory("other");await load();
+    }catch(cause){toast.error(cause instanceof Error?cause.message:"Could not submit complaint");}
+    finally{setSaving(false);}
+  }
+
+  if(loading)return <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin" aria-hidden/></div>;
+  return <div className="mx-auto max-w-4xl space-y-6">
+    <PageHeader eyebrow="Student support" title="Complaints" description="Raise a concern about a property or your stay and follow the response from the property team." actions={<Button size="sm" variant="outline" onClick={()=>void load()}><RefreshCw className="mr-2 h-4 w-4" aria-hidden/>Refresh</Button>}/>
+    {error&&<Card><CardContent className="flex items-center gap-2 p-4 text-sm text-destructive"><AlertCircle className="h-4 w-4" aria-hidden/>{error}</CardContent></Card>}
+    <Card><CardContent className="p-4 sm:p-5"><form onSubmit={submit} className="space-y-3">
+      <h2 className="font-semibold">Submit a complaint</h2>
+      <label className="block space-y-1 text-sm"><span>Related booking</span><select required className="h-10 w-full rounded-md border bg-background px-3" value={bookingId} onChange={e=>setBookingId(e.target.value)}><option value="">Choose a booking</option>{bookings.map(b=><option key={b.id} value={b.id}>{b.reference} · {b.property?.name??"Property"} · {b.status.replace(/_/g," ")}</option>)}</select></label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block space-y-1 text-sm"><span>Category</span><select className="h-10 w-full rounded-md border bg-background px-3" value={category} onChange={e=>setCategory(e.target.value)}>{["noise","cleanliness","safety","utilities","staff_conduct","billing_query","neighbor_dispute","other"].map(v=><option key={v} value={v}>{v.replace(/_/g," ")}</option>)}</select></label>
+        <label className="block space-y-1 text-sm"><span>Priority</span><select className="h-10 w-full rounded-md border bg-background px-3" value={priority} onChange={e=>setPriority(e.target.value)}>{["low","normal","high","urgent"].map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+      </div>
+      <label className="block space-y-1 text-sm"><span>Subject</span><Input required minLength={5} maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Briefly describe the concern"/></label>
+      <label className="block space-y-1 text-sm"><span>Details</span><Textarea required minLength={10} maxLength={8000} rows={4} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Provide the details the property team needs to investigate…"/></label>
+      <div className="flex justify-end"><Button type="submit" size="sm" disabled={saving||!bookingId}>{saving?<Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden/>:<Send className="mr-2 h-4 w-4" aria-hidden/>}Submit complaint</Button></div>
+    </form></CardContent></Card>
+    {complaints.length===0?<EmptyState icon={<MessageSquareWarning className="h-5 w-5" aria-hidden/>} title="No complaints submitted" description="Your submitted concerns and responses will appear here."/>:<div className="space-y-3">{complaints.map(c=><Card key={c.id}><CardContent className="space-y-3 p-4">
+      <button type="button" className="flex w-full items-start justify-between gap-3 text-left" onClick={()=>setExpanded(expanded===c.id?null:c.id)} aria-expanded={expanded===c.id}>
+        <div className="min-w-0 space-y-1"><h3 className="font-medium">{c.subject}</h3><p className="text-xs text-muted-foreground">{c.category.replace(/_/g," ")} · {new Date(c.created_at).toLocaleString()}</p></div>
+        <div className="flex shrink-0 gap-2"><Badge variant={c.priority==="urgent"||c.priority==="high"?"destructive":"secondary"}>{c.priority}</Badge><Badge variant={["resolved","closed","rejected"].includes(c.status)?"default":"outline"}>{c.status}</Badge></div>
+      </button>
+      {expanded===c.id&&<div className="space-y-3 border-t pt-3"><p className="whitespace-pre-wrap text-sm">{c.description}</p><h4 className="text-sm font-semibold">Property team response</h4>{(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").length===0?<p className="text-sm text-muted-foreground">No response has been posted yet.</p>:(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").map(u=><div key={u.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{new Date(u.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{u.message}</p></div>)}</div>}
+    </CardContent></Card>)}</div>}
+  </div>;
+}
