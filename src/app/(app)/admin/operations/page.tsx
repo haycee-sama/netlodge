@@ -50,7 +50,7 @@ export default function OperationsDashboardPage() {
             <Stat icon={<Star className="h-4 w-4" />} label="Published reviews" value={data.reviews.published} />
             <Stat icon={<LifeBuoy className="h-4 w-4" />} label="Open tickets" value={data.support_tickets_open} />
           </div>
-          <Card><CardContent className="p-4">
+          <Card className="rounded-2xl border-border/70 shadow-sm"><CardContent className="p-5">
             <p className="text-sm font-semibold mb-2">Properties by status</p>
             {Object.entries(data.properties).map(([k,v]) => <div key={k} className="flex justify-between text-sm"><span className="text-muted-foreground">{k.replace(/_/g," ")}</span><span>{v}</span></div>)}
           </CardContent></Card>
@@ -64,5 +64,5 @@ export default function OperationsDashboardPage() {
   );
 }
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
-  return <Card><CardContent className="p-3 space-y-1"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="text-xl font-bold">{value}</p></CardContent></Card>;
+  return <Card className="h-full rounded-2xl border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md"><CardContent className="space-y-3 p-5"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="font-display text-2xl font-bold tracking-tight tabular-nums">{value.toLocaleString("en-NG")}</p></CardContent></Card>;
 }
