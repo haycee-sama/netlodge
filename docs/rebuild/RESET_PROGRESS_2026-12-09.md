@@ -197,3 +197,8 @@ The next review pass found two additional workflow issues:
 The regression assertion suite passed after migration 0145. The TEST migration ledger now contains **146 entries** and ends at `0145_harden_invitation_revocation_and_verification_resubmission`.
 
 Remaining 52 advisor warnings still need a final dependency-by-dependency decision. Functions such as RLS helpers and user-facing business RPCs remain intentionally callable by authenticated users; the warning itself is not proof of an exploit. The audit is checking the actual authorization boundary, API call sites, and RLS dependencies before any further grants are changed.
+
+
+## Individual RPC review matrix
+
+The 52 advisor warning signatures have now been individually inventoried and classified in [SECURITY_DEFINER_RPC_REVIEW_2026-12-09.md](SECURITY_DEFINER_RPC_REVIEW_2026-12-09.md). The report separates intentional authenticated RPCs and RLS helpers from functions hardened in migrations 0139–0145. It records why each signature remains exposed or what change was applied. The 52 warnings remain open in the advisor until a separate decision is made for each exposed API surface; the goal is safe access, not an artificial zero-warning count.
