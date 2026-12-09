@@ -199,14 +199,25 @@ WHERE n.nspname='public' AND p.prosecdef
   AND (p.proconfig IS NULL
        OR NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) s WHERE s LIKE 'search_path=%'));
 
--- C8: No SD function uses dynamic SQL
-SELECT CASE WHEN count(*) = 0 THEN 'PASS — no SD function uses dynamic SQL'
-            ELSE 'FAIL — ' || count(*) || ' SD functions use dynamic SQL: ' ||
-                 string_agg(p.proname, ', ') END AS result
-FROM pg_proc p
-JOIN pg_namespace n ON n.oid=p.pronamespace
-WHERE n.nspname='public' AND p.prosecdef
-  AND pg_get_functiondef(p.oid) ~* '\mEXECUTE\s'::text;
+-- C8: The only reviewed SECURITY DEFINER dynamic-SQL exception is the
+-- retention dry-run. Its table/predicate inputs are writable only by
+-- service_role and its function rejects malformed identifiers/comments.
+WITH dynamic_sd AS (
+  SELECT p.proname, pg_get_functiondef(p.oid) AS definition
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid=p.pronamespace
+  WHERE n.nspname='public' AND p.prosecdef
+    AND pg_get_functiondef(p.oid) ~* '\\mEXECUTE\\s'::text
+)
+SELECT CASE
+  WHEN count(*) = 1
+   AND bool_and(proname = 'run_retention_dry_run'
+     AND definition LIKE '%r.target_table !~%'
+     AND definition LIKE '%r.eligibility_predicate ~%')
+  THEN 'PASS — only the reviewed, service-role-configured retention dry-run uses dynamic SQL'
+  ELSE 'FAIL — unexpected SECURITY DEFINER dynamic SQL: ' || COALESCE(string_agg(proname, ', '), 'none')
+END AS result
+FROM dynamic_sd;
 
 -- ============================================================================
 -- D. FINANCIAL AND ADMINISTRATIVE ISOLATION (8 tests)
@@ -577,3 +588,18 @@ WHERE n.nspname = 'public'
   AND NOT p.prosecdef
   AND pg_get_functiondef(p.oid) LIKE '%po.landlord_user_id = ap.granted_by%'
   AND pg_get_functiondef(p.oid) NOT LIKE '%a.landlord_user_id = v_actor%';
+
+
+-- C9: Retention policy configuration is writable only by service_role.
+SELECT CASE
+  WHEN c.relrowsecurity
+   AND count(*) FILTER (WHERE p.cmd IN ('INSERT','UPDATE','DELETE')) = 2
+   AND bool_and(p.roles::text = '{service_role}') FILTER (WHERE p.cmd IN ('INSERT','UPDATE'))
+  THEN 'PASS — retention policy inputs are service-role managed'
+  ELSE 'FAIL — retention policy configuration is not restricted to service_role'
+END AS result
+FROM pg_class c
+JOIN pg_namespace n ON n.oid=c.relnamespace
+LEFT JOIN pg_policies p ON p.schemaname='public' AND p.tablename='retention_policies'
+WHERE n.nspname='public' AND c.relname='retention_policies'
+GROUP BY c.relrowsecurity;
