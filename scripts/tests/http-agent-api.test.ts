@@ -254,6 +254,14 @@ async function main() {
     if (inviteBody?.data?.assignment_id) {
       const { data: row } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
       check("invitation and audit-backed assignment created", row?.status === "pending");
+      const approved = await req("POST", `/api/v1/landlord/agents/${inviteBody.data.assignment_id}/approve`, cLandlord);
+      check("landlord approves pending assignment → 200", approved.status === 200, `got ${approved.status}`);
+      const { data: approvedRow } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
+      check("approval transitions invitation to approved", approvedRow?.status === "approved");
+      const revoked = await req("POST", `/api/v1/landlord/agents/${inviteBody.data.assignment_id}/revoke`, cLandlord, { reason: "Test revocation" });
+      check("landlord revokes approved assignment → 200", revoked.status === 200, `got ${revoked.status}`);
+      const { data: revokedRow } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
+      check("revocation transitions assignment to revoked", revokedRow?.status === "revoked");
     }
     await admin.from("properties").delete().eq("id", propInvite.id);
   } else {

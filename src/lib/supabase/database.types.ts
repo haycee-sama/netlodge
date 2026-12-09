@@ -1168,6 +1168,12 @@ isOneToOne: false
             "submit_property_for_verification":
 { Args: { "p_property_id": string }; Returns: string
                            },
+            "approve_property_agent_assignment":
+{ Args: { "p_assignment_id": string }; Returns: string
+                           },
+            "revoke_property_agent_assignment":
+{ Args: { "p_assignment_id": string,"p_reason"?: string | null }; Returns: string
+                           },
             "can_invite_agent":
 { Args: { "p_agent_user_id": string,"p_property_id": string }; Returns: boolean
                            },
