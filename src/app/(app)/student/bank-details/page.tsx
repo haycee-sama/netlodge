@@ -80,7 +80,7 @@ export default function StudentBankDetailsPage() {
     })();
   }, []);
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading bank details" />;
 
   // Surface ALL refunds that contain a bank-account hint, newest first
   // (the API already returns newest-first). Previously the page only showed
