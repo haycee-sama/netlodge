@@ -62,6 +62,14 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  IF TG_OP = 'INSERT' THEN
+    INSERT INTO public.audit_logs
+      (action, actor_user_id, resource_type, resource_id, severity, new_value)
+    VALUES
+      ('verification.case_created', NEW.entity_user_id, 'verification_case', NEW.id, 'info',
+       jsonb_build_object('entity_type', NEW.entity_type, 'status', NEW.status::text));
+  END IF;
+
   IF NEW.entity_type = 'student' THEN
     UPDATE public.student_profiles
     SET verification_status = NEW.status,
