@@ -109,23 +109,36 @@ export async function POST(
     if (!initResult.success) {
       // Record the failure via service-role.
       const svc = serviceClient();
-      await svc.rpc("record_payment_failure", {
+      const { error: recordFailureError } = await svc.rpc("record_payment_failure", {
         p_attempt_id: attemptId,
         p_failure_reason: initResult.error || "Paystack initialization failed",
       });
-      return fail("internal_error", initResult.error || "Paystack initialization failed");
+      if (recordFailureError) {
+        console.error("[payment] Failed to persist Paystack initialization failure");
+      }
+      return fail("internal_error", "Paystack payment initialization failed");
     }
 
     // 3. Update the attempt with the authorization URL + status='pending'.
     const svc = serviceClient();
-    await svc.from("payment_attempts")
+    const { data: updatedAttempt, error: attemptUpdateError } = await svc
+      .from("payment_attempts")
       .update({
         status: "pending",
         paystack_authorization_url: initResult.authorizationUrl,
         paystack_access_code: undefined,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", attemptId);
+      .eq("id", attemptId)
+      .select("id")
+      .maybeSingle();
+
+    if (attemptUpdateError || !updatedAttempt) {
+      // The provider may have initialized the transaction, but the local
+      // attempt must be persisted before the client is sent to checkout.
+      // A retry reuses the same idempotent attempt/reference.
+      return fail("internal_error", "Could not persist payment initialization; please retry");
+    }
 
     // 4. Audit the initialization.
     await svc.from("audit_logs").insert({
