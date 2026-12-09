@@ -23,6 +23,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { User } from "@supabase/supabase-js";
+import type { AgentDelegatedPermission } from "@/lib/types";
 
 export type AuthErrorCode = 401 | 403 | 404 | 400 | 500;
 
@@ -201,42 +202,49 @@ export async function requirePropertyManagement(
 }
 
 /**
- * Require that the current user has an active agent assignment to the property.
- * Checks approved + within validity period (not expired/revoked) via the SQL
- * has_active_assignment() helper. Optionally checks that the assignment scope
- * meets a minimum level:
- *   - "listing_agent" can only do listing work (photos, details)
- *   - "property_manager" can also manage units and availability
- *   - "full_authorized_manager" can do everything
- * The scope hierarchy is: listing_agent < property_manager < full_authorized_manager
+ * Require an active, approved, in-date assignment to this exact property.
+ * Assignment scope labels are retained for historical compatibility only;
+ * mutation authority is checked with requireAgentAssignmentPermission().
  */
 export async function requireActiveAssignment(
   propertyId: string,
-  minScope?: "listing_agent" | "property_manager" | "full_authorized_manager",
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
-  // Use the database scope-aware predicate when a minimum scope is required.
-  // This evaluates status + validity window + scope in one authoritative query;
-  // do not fetch the latest approved row separately, because it may be expired
-  // while a different, narrower assignment is the one currently active.
-  const { data: hasAssignment, error } = minScope
-    ? await supabase.rpc("has_assignment_with_scope", {
-        p_user: profileId,
-        p_property_id: propertyId,
-        p_required_scope: minScope,
-      })
-    : await supabase.rpc("has_active_assignment", {
-        p_user: profileId,
-        p_property_id: propertyId,
-      });
+  const { data: hasAssignment, error } = await supabase.rpc("has_active_assignment", {
+    p_user: profileId,
+    p_property_id: propertyId,
+  });
   if (error) {
     throw new AuthError(500, "Could not verify property assignment");
   }
   if (!hasAssignment) {
-    throw new AuthError(403, minScope
-      ? `Active assignment with ${minScope} scope is required`
-      : "No active assignment for this property");
+    throw new AuthError(403, "No active assignment for this property");
+  }
+  return { user, profileId };
+}
+
+/**
+ * Require an explicitly delegated operational capability for the current
+ * Agent on one exact property. The database helper rechecks account status,
+ * Agent role, assignment status/date window and the assignment permission.
+ */
+export async function requireAgentAssignmentPermission(
+  propertyId: string,
+  permissionCode: AgentDelegatedPermission,
+): Promise<AuthenticatedUser> {
+  const { user, profileId } = await requireAccountActive();
+  const supabase = await createClient();
+  const { data: allowed, error } = await supabase.rpc("has_agent_assignment_permission", {
+    p_user: profileId,
+    p_property_id: propertyId,
+    p_permission_code: permissionCode,
+  });
+  if (error) {
+    throw new AuthError(500, "Could not verify delegated property permission");
+  }
+  if (!allowed) {
+    throw new AuthError(403, "Required property permission has not been delegated");
   }
   return { user, profileId };
 }
