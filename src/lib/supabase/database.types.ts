@@ -1384,6 +1384,9 @@ isOneToOne: false
 "approve_verification_case_atomic":
 { Args: { "p_case_id": string,"p_decision_notes"?: string }; Returns: void
                            },
+"decide_verification_case_atomic":
+{ Args: { "p_case_id": string,"p_decision": Database["public"]["Enums"]["verification_decision"],"p_decision_notes"?: string }; Returns: Database["public"]["Enums"]["verification_status"]
+                           },
 "get_property_review_aggregate":
 { Args: { "p_property_id": string }; Returns: { avg_rating: number, review_count: number }[]
                            },
