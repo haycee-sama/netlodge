@@ -64,3 +64,11 @@ This work continues after the Agent/property-operations implementation. It does 
 ## Current completion status
 
 Phases 4–6 are **in progress**, not complete. CI run #468 passed on the current PR head. TEST database assertions G60–G62 passed, the webhook claim concurrency/idempotency check passed under `service_role`, and the account-deletion request/cancel flow passed under an authenticated JWT in a rolled-back TEST transaction. Full Next.js authenticated HTTP suites, clean-install validation, Paystack TEST checkout with valid provider credentials, and the leaked-password setting remain outstanding. No production deployment or live-money transaction has occurred.
+
+
+## Additional Phase 4–5 findings
+
+- Reviewed the cron authenticator: it requires a configured secret and uses a timing-safe comparison. Mutating endpoints use fail-closed rate limiting; read endpoints follow the documented fail-open policy unless explicitly configured otherwise.
+- Corrected the admin refund queue GET endpoint to require finance.refunds.read rather than the stronger finance.refunds.approve permission.
+- Restored the account deletion request route using the authenticated session client, RLS-protected own-row reads and actor-derived request/cancel RPCs. The workflow is request/review only; no retention period or automatic deletion is assumed.
+- The TEST migration ledger and repository now map 207/207 standard migration versions exactly. Rollback and regression SQL files are separate artifacts.
