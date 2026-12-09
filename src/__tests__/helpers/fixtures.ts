@@ -136,7 +136,8 @@ export function applyUserToClient(
     canManagePropertyIds?: string[];
     /** Property ids with an active agent assignment. */
     activeAssignmentPropertyIds?: string[];
-    assignmentScopes?: Record<string, "listing_agent" | "property_manager" | "full_authorized_manager">;\n    delegatedPermissions?: Record<string, string[]>;
+    assignmentScopes?: Record<string, "listing_agent" | "property_manager" | "full_authorized_manager">;
+    delegatedPermissions?: Record<string, string[]>;
   } = {},
 ) {
   const rpcConfig: Record<string, { data: unknown; error: null }> = {
