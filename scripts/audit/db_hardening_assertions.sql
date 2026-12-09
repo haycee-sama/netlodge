@@ -468,6 +468,19 @@ BEGIN
     NULL;
   END;
 
+  -- Applicant verification uploads must be scoped to the exact case-id folder.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND policyname = 'verification_evidence_insert_applicant_or_officer'
+      AND with_check LIKE '%verification_cases%'
+      AND with_check LIKE '%foldername%'
+      AND with_check LIKE '%verification.documents.request%'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: verification evidence upload policy is not scoped to the owned case folder';
+  END IF;
+
   -- Public review aggregate is intentionally narrow and runs with caller privileges.
   IF (SELECT prosecdef FROM pg_proc WHERE oid = 'public.get_public_review_aggregate(uuid)'::regprocedure)
      OR NOT has_function_privilege('anon', 'public.get_public_review_aggregate(uuid)'::regprocedure, 'EXECUTE')
