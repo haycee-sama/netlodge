@@ -158,3 +158,8 @@ Together: unit tests on every PR (fast, sandbox-safe), integration tests on a sc
 ---
 
 *This environment is documented and safe. The sandbox-safe layer is verified working. The live integration layer is BLOCKED in this sandbox pending `.env.local` provisioning.*
+
+
+## 6. TEST integration runner follow-up (2026-12-09)
+
+The branch now includes `scripts/tests/run-all-http-tests.sh`, and `bun run test:integration` invokes it. It discovers and runs all `scripts/tests/run-*.sh` suites sequentially, requiring `.env.local` and TEST credentials. The 22 runner scripts now derive the repository root from their own location instead of using the original hard-coded workstation path. The aggregate runner has not yet been executed against the TEST project; its success must not be inferred from unit CI.
