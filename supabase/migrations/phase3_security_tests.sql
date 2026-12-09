@@ -513,8 +513,8 @@ WHERE n.nspname = 'private'
   AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
   AND has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
--- G14: An Agent's assignment is current only while its original grantor
--- remains in property_ownerships for the same property.
+-- G14: A delegated grant is current only while its grantor remains a
+-- current owner of the same property.
 SELECT CASE WHEN count(*) = 1 THEN 'PASS — delegated authority is bound to current ownership'
             ELSE 'FAIL — ownership-change guard does not bind grantor to ownership' END AS result
 FROM pg_proc p
@@ -523,7 +523,7 @@ WHERE n.nspname = 'private'
   AND p.proname = 'agent_assignment_is_current'
   AND pg_get_functiondef(p.oid) LIKE '%JOIN public.property_ownerships po%'
   AND pg_get_functiondef(p.oid) LIKE '%po.landlord_user_id = p_grantor_user_id%'
-  AND pg_get_functiondef(p.oid) LIKE '%a.agent_user_id = public.self_profile_id()%';
+  AND pg_get_functiondef(p.oid) LIKE '%a.property_id = p_property_id%';
 
 -- G15: The SECURITY INVOKER permission predicate calls the current-owner guard.
 SELECT CASE WHEN count(*) = 1 THEN 'PASS — delegated permission checks include current ownership'
