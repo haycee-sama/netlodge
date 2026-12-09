@@ -41,15 +41,22 @@ export function GET(request: Request) {
       : { data: [], error: null };
     if (grantsResult.error) return fail("internal_error", "Could not load delegated permissions");
 
-    const permissionIds = [...new Set((grantsResult.data ?? []).map((grant) => grant.permission_id))];
+    const grantRows = (grantsResult.data ?? []) as Array<{
+      assignment_id: string;
+      permission_id: string;
+    }>;
+    const permissionIds = [...new Set(grantRows.map((grant) => grant.permission_id))];
     const permissionsResult = permissionIds.length
       ? await supabase.from("permissions").select("id, code").in("id", permissionIds)
       : { data: [], error: null };
     if (permissionsResult.error) return fail("internal_error", "Could not load permission catalogue");
 
-    const codeById = new Map((permissionsResult.data ?? []).map((permission) => [permission.id, permission.code]));
+    const permissionRows = (permissionsResult.data ?? []) as Array<{ id: string; code: string }>;
+    const codeById = new Map<string, string>(
+      permissionRows.map((permission): [string, string] => [permission.id, permission.code]),
+    );
     const permissionsByAssignment = new Map<string, string[]>();
-    for (const grant of grantsResult.data ?? []) {
+    for (const grant of grantRows) {
       const code = codeById.get(grant.permission_id);
       if (!code) continue;
       const current = permissionsByAssignment.get(grant.assignment_id) ?? [];
