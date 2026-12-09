@@ -93,7 +93,16 @@ export default function LandlordDashboardPage() {
           </div>
 
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Listing health</p><h2 className="mt-1 font-display text-xl font-semibold tracking-tight">Property status</h2></div><Button asChild size="sm" variant="ghost"><Link href="/landlord/properties">Manage listings</Link></Button></div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Card className="border-border/70 bg-muted/20 shadow-none"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Draft listings</p><p className="mt-2 font-display text-2xl font-semibold tabular-nums">{data.properties.draft}</p><p className="mt-1 text-xs text-muted-foreground">Need more details before publishing</p></CardContent></Card>
+              <Card className="border-border/70 bg-muted/20 shadow-none"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Pending verification</p><p className="mt-2 font-display text-2xl font-semibold tabular-nums">{data.properties.pending_verification}</p><p className="mt-1 text-xs text-muted-foreground">Awaiting platform review</p></CardContent></Card>
+              <Card className="border-border/70 bg-muted/20 shadow-none"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Unpublished</p><p className="mt-2 font-display text-2xl font-semibold tabular-nums">{data.properties.unpublished}</p><p className="mt-1 text-xs text-muted-foreground">Not currently visible to students</p></CardContent></Card>
+            </div>
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Recent bookings</h2>
               <Button asChild variant="ghost" size="sm"><Link href="/landlord/bookings">View all</Link></Button>
             </div>
