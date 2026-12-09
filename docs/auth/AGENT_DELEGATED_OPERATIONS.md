@@ -142,3 +142,9 @@ This is recorded as a narrowly reviewed exception, not as a blanket claim that d
 ## Latest structural regression run
 
 The full structural SQL suite was rerun against TEST after the current-owner migration and reviewed dynamic-SQL exception update: **67/67 assertions PASS**. This includes the baseline access-control assertions, Agent delegated capability checks, co-owner visibility and grant replacement, private helper exposure, and the retention dynamic-SQL exception controls. These are database catalog/policy/function-definition checks, not authenticated HTTP integration tests.
+
+
+The effective-permission projection migration `20261209133000_effective_agent_permission_projection.sql` is recorded on TEST as version `20261209111907` with name `effective_agent_permission_projection`. This is the eleventh filename/version mismatch in the Agent-delegation rollout. It provides a SECURITY INVOKER projection that filters out grants whose grantor is no longer a current property owner, so owner and Agent APIs do not display stale grants as effective capabilities.
+
+
+After adding the effective-permission projection and its regression assertions, the full TEST structural suite now returns **69/69 PASS**. The latest critical Supabase issue check reports zero critical findings. Authenticated HTTP integration tests and migration-ledger repair remain outstanding.
