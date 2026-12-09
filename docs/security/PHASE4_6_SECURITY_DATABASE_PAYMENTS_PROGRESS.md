@@ -173,3 +173,15 @@ Phases 4–6 are **in progress**, not complete. CI run #468 passed on the curren
 - Full Paystack TEST provider checkout/webhook/refund integration still requires valid TEST provider credentials.
 - Supabase leaked-password protection is still disabled; the connected Supabase management actions do not expose this Auth configuration setting.
 - A current Vercel preview is still constrained by the daily free deployment quota; no production deployment is in scope.
+
+
+## Verification update — full clean replay and administrator break-glass guard
+
+- GitHub Actions **run #539 passed in full** on the current application branch: TypeScript, ESLint, unit tests, production build, fresh local Supabase database start, full migration replay and local migration-ledger verification.
+- The fresh replay includes all 216 executable migration files, including the numeric 001301–001303 replacements and the latest account-status protection migration.
+- TEST currently has 216 ledger rows. 213 version/name pairs match directly; the remaining three are the historical 0013a/b/c ledger aliases documented in supabase/legacy-migrations/README.md. The original aliases were not deleted or rewritten in the remote ledger.
+- Added a break-glass guard to the atomic account-status RPC: only root_admin can change the status of a root_admin or super_admin account. A super_admin remains able to manage ordinary accounts but cannot suspend/deactivate another root/super administrator.
+- Rollback-only TEST SQL checks passed: super_admin changing a root_admin was denied with no profile/history side effects; root_admin changing a super_admin succeeded and wrote one history row and one audit event. Both transactions rolled back.
+- Current TEST database inventory: 91/91 public base tables RLS-enabled; 113/113 SECURITY DEFINER functions have pinned search_path; 62 authenticated-executable, 51 service/owner-only, zero anon-executable; 207/207 public foreign keys indexed; zero API-role CREATE grants on public schema; 17 FORCE RLS tables; zero critical Supabase security findings.
+- Supabase warning-level advisor results are limited to the disabled leaked-password protection setting and the generic authenticated-SECURITY-DEFINER warning for 62 intentionally exposed, caller-bound RPCs. All 62 derive caller identity from auth.uid()/self_profile_id(); their individual permission, active-account, ownership or self-scope checks are retained. No blanket revocation was applied.
+- No production database, Auth configuration, deployment or live Paystack transaction was changed.
