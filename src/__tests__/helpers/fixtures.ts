@@ -169,7 +169,8 @@ export function applyUserToClient(
     ...(opts.canManagePropertyIds ?? []),
   ]);
   const assigns = new Set(opts.activeAssignmentPropertyIds ?? []);
-  const assignmentScopes = opts.assignmentScopes ?? {};\n  const delegatedPermissions = opts.delegatedPermissions ?? {};
+  const assignmentScopes = opts.assignmentScopes ?? {};
+  const delegatedPermissions = opts.delegatedPermissions ?? {};
   const scopeRank = { listing_agent: 1, property_manager: 2, full_authorized_manager: 3 } as const;
 
   client.rpc.mockImplementation(async (name: string, args?: Record<string, unknown>) => {
@@ -188,6 +189,16 @@ export function applyUserToClient(
         return { data: manages.has(args?.p_property_id as string), error: null };
       case "has_active_assignment":
         return { data: assigns.has(args?.p_property_id as string), error: null };
+      case "has_agent_assignment_permission": {
+        const propertyId = args?.p_property_id as string;
+        const permissionCode = args?.p_permission_code as string;
+        return {
+          data: roles.has("agent")
+            && assigns.has(propertyId)
+            && (delegatedPermissions[propertyId] ?? []).includes(permissionCode),
+          error: null,
+        };
+      }
       case "has_assignment_with_scope": {
         const propertyId = args?.p_property_id as string;
         const assignedScope = assignmentScopes[propertyId] ?? "listing_agent";
