@@ -32,7 +32,24 @@ export async function GET(
     if (rl) return rl;
 
     const supabase = await createTypedClient();
-    // RLS hides bookings whose property the agent is not actively assigned to.
+    // Resolve only the property scope first; booking detail is returned only
+    // when the owner delegated the booking-coordination capability.
+    const { data: bookingScope, error: scopeError } = await supabase
+      .from("bookings")
+      .select("property_id")
+      .eq("id", parsed.data)
+      .maybeSingle();
+    if (scopeError) return fail("internal_error", "Lookup failed");
+    if (!bookingScope) return fail("not_found", "Resource not available");
+
+    const { data: canCoordinate, error: permissionError } = await supabase.rpc("has_agent_assignment_permission", {
+      p_user: profileId,
+      p_property_id: bookingScope.property_id,
+      p_permission_code: "agent.bookings.coordinate_assigned",
+    });
+    if (permissionError) return fail("internal_error", "Could not verify booking permission");
+    if (!canCoordinate) return fail("not_found", "Resource not available");
+
     const { data, error } = await supabase
       .from("bookings")
       .select(`
