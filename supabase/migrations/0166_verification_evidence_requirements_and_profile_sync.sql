@@ -188,15 +188,6 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.verification_cases_insert_self()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  RETURN NEW;
-END;
-$$;
-
 DROP POLICY IF EXISTS verification_cases_insert_self ON public.verification_cases;
 CREATE POLICY verification_cases_insert_self
 ON public.verification_cases
