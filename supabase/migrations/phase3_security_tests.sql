@@ -675,3 +675,26 @@ END AS result
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='private' AND p.proname='agent_profile_is_active_agent'
   AND pg_get_function_identity_arguments(p.oid)='p_agent_profile_id uuid';
+
+
+-- G26: New assignments are listing_agent only; management is capability-grant based.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(pg_get_functiondef(p.oid) LIKE '%p_scope IS DISTINCT FROM%'
+               AND pg_get_functiondef(p.oid) LIKE '%Only listing_agent assignments are supported%')
+  THEN 'PASS — assignment RPC rejects legacy Manager scopes'
+  ELSE 'FAIL — assignment RPC still accepts Manager-style scopes'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname='create_property_agent_assignment'
+  AND pg_get_function_identity_arguments(p.oid)='p_property_id uuid, p_agent_user_id uuid, p_scope assignment_scope, p_starts_at date, p_expires_at date';
+
+-- G27: Verification submission no longer relies on legacy assignment-scope hierarchy.
+SELECT CASE WHEN to_regprocedure('public.has_assignment_with_scope(uuid,uuid,assignment_scope)') IS NULL
+  AND count(*) = 1
+  AND bool_and(pg_get_functiondef(p.oid) LIKE '%public.has_active_assignment(v_actor, p_property_id)%')
+  THEN 'PASS — verification submission uses active Agent assignment, not Manager scope'
+  ELSE 'FAIL — legacy assignment-scope authorization remains'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname='submit_property_for_verification'
+  AND pg_get_function_identity_arguments(p.oid)='p_property_id uuid';
