@@ -1,24 +1,30 @@
 /** GET /api/v1/support/tickets — staff ticket queue with filtering. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { z } from "zod";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
 export const dynamic = "force-dynamic";
+
+const querySchema = z.object({
+  status: z.enum(["open", "assigned", "in_progress", "waiting_for_user", "escalated", "resolved", "closed", "reopened"]).optional(),
+  priority: z.enum(["low", "normal", "high", "urgent"]).optional(),
+  category: z.enum(["account_access", "property_listing", "booking_reservation", "payment_enquiry", "refund_enquiry", "verification", "safety_urgent", "technical_issue", "general_enquiry"]).optional(),
+  assigned_only: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  unassigned_only: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(100).default(20),
+});
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("support.tickets.read");
     const rl = await enforceRateLimit(`${profileId}:support:queue`, "read"); if (rl) return rl;
 
-    const url = new URL(request.url);
-    const status = url.searchParams.get("status");
-    const priority = url.searchParams.get("priority");
-    const category = url.searchParams.get("category");
-    const assigned_only = url.searchParams.get("assigned_only") === "true";
-    const unassigned_only = url.searchParams.get("unassigned_only") === "true";
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
-    const perPage = Math.min(100, Math.max(1, Number(url.searchParams.get("per_page") ?? "20")));
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid support queue filters", { details: parsed.error.issues });
+    const { status, priority, category, assigned_only, unassigned_only, page, per_page: perPage } = parsed.data;
 
     const supabase = await createTypedClient();
     let query = supabase
@@ -30,24 +36,9 @@ export function GET(request: Request) {
       .order("created_at", { ascending: false })
       .range((page - 1) * perPage, page * perPage - 1);
 
-    if (status) {
-      const validStatuses = ["open", "assigned", "in_progress", "waiting_for_user", "escalated", "resolved", "closed", "reopened"];
-      if (validStatuses.includes(status)) {
-        query = query.eq("status", status as "open" | "assigned" | "in_progress" | "waiting_for_user" | "escalated" | "resolved" | "closed" | "reopened");
-      }
-    }
-    if (priority) {
-      const validPriorities = ["low", "normal", "high", "urgent"];
-      if (validPriorities.includes(priority)) {
-        query = query.eq("priority", priority as "low" | "normal" | "high" | "urgent");
-      }
-    }
-    if (category) {
-      const validCategories = ["account_access", "property_listing", "booking_reservation", "payment_enquiry", "refund_enquiry", "verification", "safety_urgent", "technical_issue", "general_enquiry"];
-      if (validCategories.includes(category)) {
-        query = query.eq("category", category as "account_access" | "property_listing" | "booking_reservation" | "payment_enquiry" | "refund_enquiry" | "verification" | "safety_urgent" | "technical_issue" | "general_enquiry");
-      }
-    }
+    if (status) query = query.eq("status", status);
+    if (priority) query = query.eq("priority", priority);
+    if (category) query = query.eq("category", category);
     if (assigned_only) {
       query = query.eq("assigned_to", profileId);
     }
@@ -56,7 +47,7 @@ export function GET(request: Request) {
     }
 
     const { data, count, error } = await query;
-    if (error) return ok([], { pagination: { page, perPage, total: 0 } });
+    if (error) return fail("internal_error", "Could not load support ticket queue");
     return ok(data ?? [], { pagination: { page, perPage, total: count ?? 0 } });
   });
 }
