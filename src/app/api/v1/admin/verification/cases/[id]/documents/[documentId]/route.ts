@@ -18,12 +18,13 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const rl = await enforceRateLimit(`${profileId}:admin:verif:doc:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Verify document belongs to the case
-    const { data: doc } = await supabase
+    const { data: doc, error: docError } = await supabase
       .from("verification_documents")
       .select("storage_path, evidence_type, created_at")
       .eq("id", parsedDoc.data)
       .eq("verification_case_id", parsedCase.data)
       .maybeSingle();
+    if (docError) return fail("internal_error", "Could not load verification document");
     if (!doc) return fail("not_found", "Document not found");
     // Generate short-lived signed download URL (60 seconds)
     const svc = serviceClient();
