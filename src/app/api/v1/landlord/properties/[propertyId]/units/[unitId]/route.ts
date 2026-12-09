@@ -1,6 +1,6 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePropertyManagement } from "@/lib/auth/authorization";
+import { requirePropertyOwnership } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
 
@@ -20,7 +20,7 @@ const updateUnitSchema = z.object({
 export async function GET(_request: Request, { params }: { params: Promise<{ propertyId: string; unitId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
-    const { profileId } = await requirePropertyManagement(propertyId);
+    const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:unit:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     const { data } = await supabase
@@ -38,7 +38,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
 export async function PATCH(request: Request, { params }: { params: Promise<{ propertyId: string; unitId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
-    const { profileId } = await requirePropertyManagement(propertyId);
+    const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:unit:patch`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
