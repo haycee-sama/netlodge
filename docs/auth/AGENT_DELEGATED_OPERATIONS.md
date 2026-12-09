@@ -289,3 +289,8 @@ The owner/co-owner audit found that the approval RPC still required `landlord_us
 Authenticated TEST scenario: the original owner created a pending assignment, then transferred the property to the co-owner. The co-owner successfully approved the pending assignment. This confirms current-owner authority is consistent across assignment approval, permission management and revocation.
 
 TEST records the migration as `20261209122456`; the repository filename is `20261209145500_allow_current_owner_to_approve_agent_assignments.sql`. The rollout now has **eighteen** migration-ledger version mismatches.
+
+
+### Latest database regression run
+
+After the current-owner approval migration, the TEST suite returned **80/80 structural assertions PASS**, with both retention dynamic-SQL controls PASS. The authenticated co-owner approval fixture also confirmed that the current owner became `approved_by` for an assignment originally created by the previous owner.
