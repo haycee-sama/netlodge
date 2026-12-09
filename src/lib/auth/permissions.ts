@@ -482,6 +482,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
     case "super_admin":
       return [{ items: [
         { href: "/admin", label: "Dashboard", icon: "LayoutDashboard" },
+        { href: "/admin/testing", label: "Test centre", icon: "Activity" },
         { href: "/admin/users", label: "Users", icon: "Users" },
         { href: "/admin/roles", label: "Roles", icon: "KeyRound" },
         { href: "/admin/audit-logs", label: "Audit logs", icon: "ScrollText" },
