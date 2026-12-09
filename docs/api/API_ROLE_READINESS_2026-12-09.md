@@ -53,7 +53,7 @@ Admin subroles share the `/api/v1/admin` route surface and are separated by perm
 
 The branch contains:
 
-- 7 Vitest test files under `src/__tests__` / `src/lib/**/__tests__`.
+- 8 Vitest test files under `src/__tests__` / `src/lib/**/__tests__` (including new assignment-window tests).
 - 24 custom live HTTP/integration test scripts under `scripts/tests/`.
 - Role-oriented suites for student, landlord, agent, admin, verification and finance, plus booking, payments, role management, public discovery, concurrency and security regression.
 
@@ -66,6 +66,8 @@ The previous API-1A report recorded 165 unit tests passing and live integration 
 3. **CSP nonce:** the Next.js 16 proxy now inserts the generated nonce into `script-src` and removes `unsafe-inline` from that directive. `unsafe-eval` and inline styles remain and need a separate compatibility/security review.
 4. **Supabase SSR cache headers:** proxy cookie refresh now forwards the cache-protection headers returned by Supabase.
 5. **Session verification in proxy:** uses `auth.getClaims()` to verify the access-token claims. This is a session-refresh/optimistic page gate only; it does not replace route-level authorization or database RLS.
+6. **Support queue:** query filters and pagination are Zod-validated; contradictory assigned/unassigned filters are rejected; database failures return a structured 500 instead of a misleading empty queue.
+7. **Referrer finance overview:** balance RPC failures return a structured 500 instead of reporting a false zero balance.
 
 ## 5. Outstanding API work
 
@@ -92,7 +94,7 @@ The previous API-1A report recorded 165 unit tests passing and live integration 
 
 ## 6. Validation gate
 
-This review and the committed changes have **not yet been run through typecheck, lint, unit tests, live HTTP integration tests or a production build in this session**. No production readiness claim is made.
+A GitHub Actions run for commit `06757ee4fd36779a5a5e74b22b6cead0f92bf3d2` completed with typecheck and unit tests passing. Additional support/referrer route changes were committed after that run; a new run is queued/in progress for the latest commit. Live HTTP integration tests, lint and a production build have not yet been verified for the latest code. No production readiness claim is made.
 
 Release gate:
 - Typecheck and lint pass.
