@@ -134,3 +134,42 @@ Phases 4–6 are **in progress**, not complete. CI run #468 passed on the curren
 - Current database inventory: 91/91 public base tables have RLS; 112/112 SECURITY DEFINER functions have pinned search paths; 61 are executable by authenticated, 51 are service/owner-only, and zero are executable by anon. Supabase critical security findings: zero.
 - Anonymous table SELECT grants are limited to public reference catalogues, published properties/units/media/reviews and public role/permission catalogue data; their RLS policies were inspected and constrain marketplace content to published rows.
 - GitHub Actions run #507 is pending on the latest branch head and includes the new clean local migration replay job. Its result must be inspected before claiming clean-install validation.
+
+
+## Latest follow-up — API privilege separation and clean-install recovery
+
+### Migration replay findings
+- The first local Supabase CLI replay reached the baseline and failed because Supabase CLI pre-creates `supabase_migrations.schema_migrations` without the optional `tags` column. The baseline now inserts only the portable `version`, `name` and `statements` columns.
+- The same replay exposed three non-numeric legacy versions (`0013a`, `0013b`, `0013c`) that the CLI skipped. Their original SQL blobs are preserved under `supabase/legacy-migrations/`; executable copies now use numeric versions `001301`, `001302`, `001303` in the correct position before `0014`.
+- TEST still has the historical `0013a/b/c` ledger entries. No ledger repair was performed. A controlled repair is required before any linked `db push`; replaying the numeric replacements directly against the existing TEST schema would duplicate policies.
+- The clean replay workflow is rerunning on the normalized filenames. Run #522 passed application TypeScript/lint/unit/build but failed the migration job at the baseline; run #525 was superseded before replay. Run #526 is the current clean-replay attempt.
+
+### Additional API and financial authorization fixes
+- Admin account-status changes now use `admin_change_user_status`, a session-authorized SECURITY DEFINER RPC that derives the actor from `auth.uid()`, locks the target profile, validates `admin.users.manage`, prevents self-status changes, and atomically updates the profile, appends status history and writes the audit event. The API no longer performs three separate service-role writes.
+- TEST transaction tests passed for both branches: a non-admin caller was denied with no status/history side effects; a temporary root-admin fixture successfully deactivated a target and produced exactly one history and one `account.deactivated` audit row. Both tests rolled back.
+- Fixed payout authority separation: finance_admin now has `finance.payouts.read` only; root_admin/super_admin hold `finance.payouts.approve`. Payout list API/RLS use the read permission; approve/reject routes and their SECURITY DEFINER RPCs require the approval permission. The combined legacy `finance.payout.review` has no remaining role grants and is marked deprecated.
+- A rollback-only TEST permission test proved finance_admin's old `finance.payout.review` grant cannot approve a payout, while its read permission remains available.
+- Admin finance ledger query validation/database failures now return explicit errors instead of a successful empty result.
+- Inspected high-risk service-role paths for payout/refund approvals, transaction detail, verification document signing, user-status changes, deletion scans and reconciliation. The sensitive read/mutation routes have explicit permission/session/cron gates before service-role operations.
+
+### Additional Paystack webhook protections
+- Webhook ingress now requires a TEST secret key; live or missing keys fail closed.
+- Missing or invalid signatures return 401 so legitimate deliveries are not silently acknowledged if a signature is stripped or a secret is misconfigured. Invalid signed JSON returns 400.
+- Added route unit tests for live/missing key, missing/invalid signature, oversized payload and unsupported signed event; these run in the normal unit suite.
+- Existing claim lease, retryable duplicate, provider verification and amount/reference binding behavior remains in place.
+
+### Latest TEST database checks
+- Public schema CREATE is revoked from anon, authenticated and service_role; required schema USAGE remains.
+- Public FK coverage: 207/207 indexed.
+- Public base tables: 91/91 RLS enabled.
+- SECURITY DEFINER functions: 113 total; 62 authenticated-executable, 51 service/owner-only; zero anon-executable; all 113 have pinned search_path.
+- Supabase critical security findings: zero.
+- No production schema, production Auth setting, production deployment or live-money operation was changed.
+
+### Remaining gates
+- Wait for run #526 and fix any further clean-replay failures until the local database can apply every migration.
+- Resolve the three TEST legacy ledger aliases through an explicit, reviewed migration-repair plan before any linked push.
+- Authenticated Next.js HTTP integration suites still require a populated TEST fixture and local TEST runtime.
+- Full Paystack TEST provider checkout/webhook/refund integration still requires valid TEST provider credentials.
+- Supabase leaked-password protection is still disabled; the connected Supabase management actions do not expose this Auth configuration setting.
+- A current Vercel preview is still constrained by the daily free deployment quota; no production deployment is in scope.
