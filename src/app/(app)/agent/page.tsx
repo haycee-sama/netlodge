@@ -89,7 +89,7 @@ export default function AgentDashboardPage() {
   );
 }
 function Stat({ icon, label, value, href }: { icon: React.ReactNode; label: string; value: number; href?: string }) {
-  const c = <Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><CardContent className="p-4 space-y-2"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="text-xl font-bold">{value}</p></CardContent></Card>;
+  const c = <Card className="h-full rounded-2xl border-border/70 bg-card/95 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg"><CardContent className="p-4 space-y-2"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="text-xl font-bold">{value}</p></CardContent></Card>;
   return href ? <Link href={href}>{c}</Link> : c;
 }
 function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
