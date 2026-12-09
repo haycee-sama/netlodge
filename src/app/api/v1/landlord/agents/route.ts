@@ -15,8 +15,9 @@ export function GET() {
     const rl = await enforceRateLimit(`${profileId}:landlord:agents:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Get owned property IDs
-    const { data: ownerships } = await supabase
+    const { data: ownerships, error: ownershipError } = await supabase
       .from("property_ownerships").select("property_id").eq("landlord_user_id", profileId);
+    if (ownershipError) return fail("internal_error", "Could not load owned properties");
     const propIds = (ownerships ?? []).map(o => o.property_id);
     if (propIds.length === 0) return ok([]);
 
@@ -29,7 +30,7 @@ export function GET() {
         agent_profile:profiles!property_agent_assignments_agent_user_id_fkey(first_name, last_name, email)`)
       .in("property_id", propIds)
       .order("created_at", { ascending: false });
-    if (error) return ok([]);
+    if (error) return fail("internal_error", "Could not load agent assignments");
     return ok(data ?? []);
   });
 }
@@ -53,18 +54,21 @@ export async function POST(request: Request) {
 
     const supabase = await createTypedClient();
     // Verify the landlord owns this property
-    const { data: owns } = await supabase.rpc("owns_property", { p_user: profileId, p_property_id: p.data.property_id });
+    const { data: owns, error: ownershipCheckError } = await supabase.rpc("owns_property", { p_user: profileId, p_property_id: p.data.property_id });
+    if (ownershipCheckError) return fail("internal_error", "Could not verify property ownership");
     if (!owns) return fail("not_found", "Property not available");
 
     // Check for existing active assignment
     const svc = serviceClient();
-    const { data: existing } = await svc
+    const { data: existing, error: existingError } = await svc
       .from("property_agent_assignments")
       .select("id, status")
       .eq("property_id", p.data.property_id)
       .eq("agent_user_id", p.data.agent_user_id)
-      .eq("status", "approved")
+      .in("status", ["pending", "approved"])
+      .limit(1)
       .maybeSingle();
+    if (existingError) return fail("internal_error", "Could not check existing agent assignment");
     if (existing) return fail("conflict", "Agent already assigned to this property");
 
     // Create assignment (status=pending — landlord must approve)
