@@ -136,7 +136,7 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [session?.role]);
+  }, [session]);
 
   React.useEffect(() => { void loadOverview(); }, [loadOverview]);
 
