@@ -14,10 +14,15 @@
  * refundTransaction, listBanks, etc.) are tested via integration tests
  * (BLOCKED in this sandbox — see API_PHASE_1A_KNOWN_GAPS.md).
  */
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { createHmac } from "node:crypto";
 import {
   verifyWebhookSignature,
+  isPaystackTestKey,
+  initializeTransaction,
+  verifyTransaction,
+  refundTransaction,
+  initiateTransfer,
   namesMatch,
   classifyPaymentMethod,
   calculatePaystackFee,
@@ -264,5 +269,54 @@ describe("fee calculation — kobo integer invariant", () => {
       const r = calculatePaystackFee(amt, "card-local");
       expect(Number.isInteger(r.feeKobo), `fee for ${amt} kobo must be integer, got ${r.feeKobo}`).toBe(true);
     }
+  });
+});
+
+
+describe("Paystack TEST-mode enforcement", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("recognizes test keys and rejects live or missing keys", () => {
+    expect(isPaystackTestKey("sk_test_example")).toBe(true);
+    expect(isPaystackTestKey("sk_live_example")).toBe(false);
+    expect(isPaystackTestKey(undefined)).toBe(false);
+    expect(isPaystackTestKey("")).toBe(false);
+  });
+
+  it("blocks checkout initialization when a live key is configured", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_live_not_a_real_key");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await initializeTransaction({
+      email: "test@example.invalid",
+      amountKobo: 100_000,
+      reference: "NETLODGE-TEST-REF",
+      callbackUrl: "https://example.invalid/callback",
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("TEST secret key");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("blocks verification, refunds and transfers when a live key is configured", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_live_not_a_real_key");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const verification = await verifyTransaction("NETLODGE-TEST-REF");
+    const refund = await refundTransaction("NETLODGE-TEST-REF");
+    const transfer = await initiateTransfer({
+      amountKobo: 100_000,
+      recipientCode: "RCP_TEST",
+      reference: "NETLODGE-PAYOUT-TEST",
+    });
+
+    expect(verification.success).toBe(false);
+    expect(refund.success).toBe(false);
+    expect(transfer.data).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
