@@ -22,6 +22,27 @@ interface Assignment {
   delegated_permissions: string[];
 }
 
+const DELEGATED_PERMISSION_LABELS: Record<string, string> = {
+  "agent.properties.update_assigned": "Edit property details",
+  "agent.properties.media.manage_assigned": "Manage property media",
+  "agent.units.manage_assigned": "Manage units",
+  "agent.maintenance.read_assigned": "View maintenance",
+  "agent.maintenance.create_assigned": "Create maintenance requests",
+  "agent.maintenance.assign_assigned": "Assign maintenance work",
+  "agent.maintenance.update_assigned": "Update maintenance work",
+  "agent.inspections.read_assigned": "View inspections",
+  "agent.inspections.schedule_assigned": "Schedule inspections",
+  "agent.inspections.perform_assigned": "Perform inspections",
+  "agent.inspections.verify_assigned": "Verify inspection completion",
+  "agent.tenants.read_assigned": "View tenant coordination details",
+  "agent.tenants.coordinate_assigned": "Coordinate tenants",
+  "agent.tenants.complaints.manage_assigned": "Manage tenant complaints",
+  "agent.bookings.coordinate_assigned": "Coordinate bookings",
+  "agent.team.read_assigned": "View assigned Agents",
+  "agent.team.assign_tasks_assigned": "Assign operational tasks",
+  "agent.operations.reports.read_assigned": "View operations reports",
+};
+
 function fmtDate(d: string | null): string {
   if (!d) return "—";
   return new Date(d).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" });
@@ -81,6 +102,7 @@ export default function AgentAssignmentsPage() {
                <div className="min-w-0 flex-1 space-y-0.5">
                  <p className="text-sm font-medium">{a.property_name ?? "Unknown property"}</p>
                  <p className="text-xs text-muted-foreground">{a.delegated_permissions.length} delegated capabilities &middot; Since {fmtDate(a.starts_at)}</p>
+                 <p className="text-xs text-muted-foreground">{a.delegated_permissions.length ? a.delegated_permissions.map((code) => DELEGATED_PERMISSION_LABELS[code] ?? code).join(" · ") : "Standard Agent access only"}</p>
                  {a.expires_at && <p className="text-xs text-muted-foreground">Expires: {fmtDate(a.expires_at)}</p>}
                </div>
                <div className="flex items-center gap-2">
