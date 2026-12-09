@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { formatNgn, formatDateTime } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -68,13 +69,7 @@ export default function StudentPaymentsPage() {
     setReceiptLoadingId(null);
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden />
-      </div>
-    );
-  }
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading payments" />;
 
   const successfulCount = payments.filter((p) => p.status === "success" || p.status === "successful").length;
   const totalPaidKobo = payments
