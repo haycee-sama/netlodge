@@ -34,21 +34,23 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       if (be || !booking) return fail("not_found", "Transaction not available");
       // Get ledger entries for this booking
       const svc = serviceClient();
-      const { data: ledgerEntries } = await svc
+      const { data: ledgerEntries, error: ledgerError } = await svc
         .from("financial_ledger_entries")
         .select(`*`)
         .eq("booking_id", parsed.data)
         .order("created_at", { ascending: true });
+      if (ledgerError) return fail("internal_error", "Could not load booking ledger entries");
       return ok({ type: "booking", booking, ledger_entries: ledgerEntries ?? [] });
     }
 
     // Get ledger entries linked to this payment attempt
     const svc = serviceClient();
-    const { data: ledgerEntries } = await svc
+    const { data: ledgerEntries, error: ledgerError } = await svc
       .from("financial_ledger_entries")
       .select(`*`)
       .eq("payment_attempt_id", parsed.data)
       .order("created_at", { ascending: true });
+    if (ledgerError) return fail("internal_error", "Could not load payment ledger entries");
 
     return ok({
       type: "payment",
