@@ -66,19 +66,18 @@ export async function POST(request: Request) {
   }
 
   const apiKey = process.env.OPENAI_API_KEY;
-  const model = process.env.OPENAI_MODEL;
+  const model = process.env.OPENAI_MODEL || "gpt-6-luna";
   if (!apiKey || !model) {
     return NextResponse.json({ response: supportFallback() }, { status: 503 });
   }
 
-  const messages = [
-    { role: "system", content: SYSTEM_PROMPT },
+  const input = [
     ...parsed.data.history,
     { role: "user", content: parsed.data.message },
   ];
 
   try {
-    const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+    const upstream = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -86,9 +85,9 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         model,
-        messages,
-        temperature: 0.3,
-        max_completion_tokens: 500,
+        instructions: SYSTEM_PROMPT,
+        input,
+        max_output_tokens: 500,
       }),
       signal: AbortSignal.timeout(20_000),
     });
@@ -98,9 +97,18 @@ export async function POST(request: Request) {
     }
 
     const payload = (await upstream.json()) as {
-      choices?: Array<{ message?: { content?: string | null } }>;
+      output?: Array<{
+        type?: string;
+        content?: Array<{ type?: string; text?: string }>;
+      }>;
     };
-    const answer = payload.choices?.[0]?.message?.content?.trim() ?? "";
+    const answer = (payload.output ?? [])
+      .filter((item) => item.type === "message")
+      .flatMap((item) => item.content ?? [])
+      .filter((item) => item.type === "output_text")
+      .map((item) => item.text ?? "")
+      .join("\\n")
+      .trim();
 
     if (!answer) {
       return NextResponse.json({ response: supportFallback() }, { status: 502 });
