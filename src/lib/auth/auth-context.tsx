@@ -96,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Supabase holds an internal auth lock while invoking this callback;
           // calling getUser() here can wait on that same lock and leave the
           // workspace loading state unresolved after a reload.
-          if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && authSession?.user) {
+          if (event === "SIGNED_IN" && authSession?.user) {
             void Promise.resolve().then(async () => {
               try {
                 const { getCurrentSession } = await import("@/lib/supabase/auth-service");
