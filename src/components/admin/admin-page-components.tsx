@@ -2,7 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, ChevronRight, Info, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Card, CardContent } from "@/components/ui/card";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
 interface Breadcrumb { label: string; href?: string }
 interface AdminPageHeaderProps {
@@ -54,7 +54,7 @@ export function DetailLayout({ children, sidebar, className }: { children: React
   return <div className={cn("grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]", className)}><div className="min-w-0 space-y-6">{children}</div><aside className="min-w-0 space-y-4">{sidebar}</aside></div>;
 }
 
-/** Shared, accessible loading surface for privileged pages. */
-export function AdminPageLoading({ title, description }: { title: string; description: string }) {
-  return <div className="mx-auto max-w-7xl space-y-7" aria-busy="true"><AdminPageHeader eyebrow="Workspace" title={title} description={description} /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0,1,2,3].map((item) => <Card key={item} className="overflow-hidden"><CardContent className="space-y-4 p-5"><div className="h-3 w-24 animate-pulse rounded bg-muted" /><div className="h-8 w-20 animate-pulse rounded bg-muted" /><div className="h-3 w-32 animate-pulse rounded bg-muted" /></CardContent></Card>)}</div><div className="grid gap-4 lg:grid-cols-2">{[0,1].map((item) => <Card key={item}><CardContent className="h-48 animate-pulse bg-gradient-to-br from-muted/80 to-muted/20" /></Card>)}</div></div>;
+/** Shared branded loading surface for privileged pages. */
+export function AdminPageLoading({ title }: { title: string; description?: string }) {
+  return <WorkspaceLoadingScreen fullPage={false} message={`Loading ${title.toLowerCase()}`} />;
 }
