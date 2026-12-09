@@ -294,3 +294,6 @@ TEST records the migration as `20261209122456`; the repository filename is `2026
 ### Latest database regression run
 
 After the current-owner approval migration, the TEST suite returned **80/80 structural assertions PASS**, with both retention dynamic-SQL controls PASS. The authenticated co-owner approval fixture also confirmed that the current owner became `approved_by` for an assignment originally created by the previous owner.
+
+
+Agent booking-detail responses were further minimized: they require `agent.bookings.coordinate_assigned` and now return only previous/new status and timestamp from booking status history. Internal status-change reason/source fields are not exposed to Agents.
