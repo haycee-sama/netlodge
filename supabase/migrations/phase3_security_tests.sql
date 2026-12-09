@@ -691,8 +691,9 @@ WHERE n.nspname='public' AND p.proname='create_property_agent_assignment'
 -- G27: Verification submission no longer relies on legacy assignment-scope hierarchy.
 SELECT CASE WHEN to_regprocedure('public.has_assignment_with_scope(uuid,uuid,assignment_scope)') IS NULL
   AND count(*) = 1
-  AND bool_and(pg_get_functiondef(p.oid) LIKE '%public.has_active_assignment(v_actor, p_property_id)%')
-  THEN 'PASS — verification submission uses active Agent assignment, not Manager scope'
+  AND bool_and(pg_get_functiondef(p.oid) LIKE '%public.has_agent_assignment_permission%'
+    AND pg_get_functiondef(p.oid) LIKE '%agent.properties.update_assigned%')
+  THEN 'PASS — verification submission uses explicit property-update delegation, not Manager scope'
   ELSE 'FAIL — legacy assignment-scope authorization remains'
 END AS result
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -746,3 +747,15 @@ END AS result
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='public' AND p.proname='submit_property_for_verification'
   AND pg_get_function_identity_arguments(p.oid)='p_property_id uuid';
+
+
+-- G32: Agents may read only active, current-owner grants, never revoked history.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(qual LIKE '%revoked_at IS NULL%'
+    AND qual LIKE '%private.agent_assignment_is_current%')
+  THEN 'PASS — revoked grant history is hidden from Agents'
+  ELSE 'FAIL — Agent can inspect revoked or stale grant rows'
+END AS result
+FROM pg_policies
+WHERE schemaname='public' AND tablename='property_agent_assignment_permissions'
+  AND policyname='agent_assignment_permissions_select_participants';
