@@ -6,7 +6,7 @@
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePropertyManagement, requirePermission } from "@/lib/auth/authorization";
+import { requirePropertyOwnership, requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 
@@ -18,7 +18,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pr
     const parsedId = uuidSchema.safeParse(propertyId);
     if (!parsedId.success) return fail("invalid_uuid", "Invalid property id");
 
-    const { profileId } = await requirePropertyManagement(parsedId.data);
+    const { profileId } = await requirePropertyOwnership(parsedId.data);
     await requirePermission("landlord.properties.submit_verification");
     const rl = await enforceRateLimit(`${profileId}:landlord:property:submit`, "mutation");
     if (rl) return rl;
