@@ -774,3 +774,93 @@ END AS result
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='public' AND p.proname='approve_property_agent_assignment'
   AND pg_get_function_identity_arguments(p.oid)='p_assignment_id uuid';
+
+
+-- Phase 3A maintenance foundation assertions.
+-- G34: Maintenance intake and timeline are forced through RLS.
+SELECT CASE WHEN count(*) = 2
+  AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
+  THEN 'PASS — maintenance tables enforce RLS'
+  ELSE 'FAIL — maintenance tables are missing or RLS is not forced'
+END AS result
+FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='public'
+  AND c.relname IN ('maintenance_requests','maintenance_work_updates');
+
+-- G35: Authenticated users cannot mutate or delete maintenance rows directly.
+SELECT CASE WHEN count(*) = 0
+  THEN 'PASS — no direct maintenance UPDATE/DELETE grants'
+  ELSE 'FAIL — direct maintenance mutation grants exist'
+END AS result
+FROM information_schema.role_table_grants
+WHERE table_schema='public'
+  AND table_name IN ('maintenance_requests','maintenance_work_updates')
+  AND grantee='authenticated'
+  AND privilege_type IN ('UPDATE','DELETE','TRUNCATE');
+
+-- G36: Anonymous users have no privileges on maintenance data.
+SELECT CASE WHEN count(*) = 0
+  THEN 'PASS — anon has no maintenance table grants'
+  ELSE 'FAIL — anon has maintenance table grants'
+END AS result
+FROM information_schema.role_table_grants
+WHERE table_schema='public'
+  AND table_name IN ('maintenance_requests','maintenance_work_updates')
+  AND grantee='anon';
+
+-- G37: Tenant request insertion is bound to the authenticated requester,
+-- a real booking, and the same property.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(with_check LIKE '%b.student_id = maintenance_requests.requester_profile_id%'
+    AND with_check LIKE '%b.property_id = maintenance_requests.property_id%'
+    AND with_check LIKE '%b.id = maintenance_requests.booking_id%')
+  THEN 'PASS — maintenance tenant intake is booking and property bound'
+  ELSE 'FAIL — maintenance tenant intake is not bound to booking/property'
+END AS result
+FROM pg_policies
+WHERE schemaname='public' AND tablename='maintenance_requests'
+  AND policyname='maintenance_requests_insert_authorized';
+
+-- G38: Agent maintenance access is checked through explicit delegated codes.
+SELECT CASE WHEN count(*) = 2
+  AND bool_and(
+    (tablename='maintenance_requests'
+      AND qual LIKE '%agent.maintenance.read_assigned%'
+      AND with_check LIKE '%agent.maintenance.create_assigned%')
+    OR
+    (tablename='maintenance_work_updates'
+      AND qual LIKE '%agent.maintenance.read_assigned%'
+      AND with_check LIKE '%agent.maintenance.update_assigned%')
+  )
+  THEN 'PASS — maintenance access uses exact delegated capabilities'
+  ELSE 'FAIL — maintenance access is missing exact capability checks'
+END AS result
+FROM pg_policies
+WHERE schemaname='public'
+  AND (
+    (tablename='maintenance_requests' AND policyname IN ('maintenance_requests_select_authorized','maintenance_requests_insert_authorized'))
+    OR
+    (tablename='maintenance_work_updates' AND policyname IN ('maintenance_work_updates_select_authorized','maintenance_work_updates_insert_staff'))
+  );
+
+-- G39: Unit references are constrained to the same property.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(pg_get_constraintdef(oid) LIKE 'FOREIGN KEY (unit_id, property_id) REFERENCES units(id, property_id)%')
+  THEN 'PASS — maintenance unit/property relationship is composite-FK enforced'
+  ELSE 'FAIL — maintenance unit/property relationship is not enforced'
+END AS result
+FROM pg_constraint
+WHERE conrelid='public.maintenance_requests'::regclass
+  AND conname='maintenance_request_unit_property_fk';
+
+-- G40: Tenant-visible and internal work updates are explicitly separated.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(qual LIKE '%tenant_visible%'
+    AND qual LIKE '%owns_property%'
+    AND qual LIKE '%agent.maintenance.read_assigned%')
+  THEN 'PASS — maintenance timeline visibility is tenant/staff scoped'
+  ELSE 'FAIL — maintenance timeline visibility is not safely separated'
+END AS result
+FROM pg_policies
+WHERE schemaname='public' AND tablename='maintenance_work_updates'
+  AND policyname='maintenance_work_updates_select_authorized';
