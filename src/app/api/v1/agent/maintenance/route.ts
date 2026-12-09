@@ -19,6 +19,62 @@ const querySchema = z.object({
   per_page: z.coerce.number().int().min(1).max(50).default(25),
 }).strict();
 
+
+const createSchema = z.object({
+  property_id: uuidSchema,
+  unit_id: uuidSchema.nullable().optional(),
+  category: z.enum(["plumbing","electrical","appliance","structural","cleaning","pest_control","security","internet","other"]),
+  priority: z.enum(["low","normal","high","urgent"]).default("normal"),
+  title: z.string().trim().min(5).max(160),
+  description: z.string().trim().min(10).max(8000),
+  requested_access_start: z.string().datetime().nullable().optional(),
+  requested_access_end: z.string().datetime().nullable().optional(),
+}).strict();
+
+export async function POST(request: Request) {
+  return withErrorHandling(async () => {
+    const { profileId } = await requireRole("agent");
+    const rl = await enforceRateLimit(`${profileId}:agent:maintenance:create`, "mutation");
+    if (rl) return rl;
+
+    const body = await request.json().catch(() => null);
+    if (!body) return fail("invalid_request", "Invalid JSON body");
+    const parsed = createSchema.safeParse(body);
+    if (!parsed.success) {
+      return fail("validation_failed", "Invalid maintenance request", { details: parsed.error.issues });
+    }
+    if (
+      parsed.data.requested_access_start &&
+      parsed.data.requested_access_end &&
+      new Date(parsed.data.requested_access_end) <= new Date(parsed.data.requested_access_start)
+    ) {
+      return fail("validation_failed", "Requested access end must be after its start");
+    }
+
+    const supabase = (await createTypedClient()) as unknown as SupabaseClient;
+    const { data, error } = await supabase.from("maintenance_requests").insert({
+      property_id: parsed.data.property_id,
+      unit_id: parsed.data.unit_id ?? null,
+      booking_id: null,
+      requester_profile_id: profileId,
+      created_by: profileId,
+      category: parsed.data.category,
+      priority: parsed.data.priority,
+      title: parsed.data.title,
+      description: parsed.data.description,
+      requested_access_start: parsed.data.requested_access_start ?? null,
+      requested_access_end: parsed.data.requested_access_end ?? null,
+    }).select("id,property_id,unit_id,category,priority,title,description,status,created_at").single();
+
+    if (error) {
+      if (error.code === "42501") return fail("unauthorized", "You do not have maintenance-create access for this property");
+      if (error.code === "23503" || error.code === "23514") return fail("validation_failed", "Property or unit is invalid");
+      return fail("internal_error", "Could not create maintenance request");
+    }
+    return ok(data);
+  });
+}
+
 export function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requireRole("agent");
