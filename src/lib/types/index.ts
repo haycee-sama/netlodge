@@ -153,6 +153,7 @@ export type AgentDelegatedPermission =
   | "agent.bookings.coordinate_assigned"
   | "agent.team.read_assigned"
   | "agent.team.assign_tasks_assigned"
+  | "agent.team.update_assigned"
   | "agent.operations.reports.read_assigned";
 
 /* ------------------------------------------------------ Verification */
