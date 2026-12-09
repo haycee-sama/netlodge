@@ -29,15 +29,6 @@ import { Redis } from "@upstash/redis";
 
 type LimitTier = "mutation" | "read";
 
-/** Resolve a stable client IP for anonymous endpoint throttling. */
-export function getClientIp(request: Request): string {
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp.slice(0, 64);
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  const firstForwardedIp = forwardedFor?.split(",")[0]?.trim();
-  return firstForwardedIp ? firstForwardedIp.slice(0, 64) : "unknown";
-}
-
 let _mutationLimiter: Ratelimit | null = null;
 let _readLimiter: Ratelimit | null = null;
 let _redis: Redis | null = null;
@@ -75,12 +66,6 @@ function getReadLimiter(): Ratelimit | null {
     analytics: false,
   });
   return _readLimiter;
-}
-
-export interface RateLimitResult {
-  allowed: boolean;
-  remaining: number;
-  resetAt: number; // epoch ms
 }
 
 /**
