@@ -52,11 +52,15 @@ export function GET() {
       .in("status", ["confirmed", "checked_in", "occupied", "checked_out", "completed"]);
     if (confirmedBookingsError) return fail("internal_error", "Could not load confirmed booking metrics");
     const bookingIds = (confirmedBookings ?? []).map((booking: { id: string }) => booking.id);
-    const { data: bookings, error: bookingCostsError } = await svc
-      .from("booking_cost_breakdowns")
-      .select("total_kobo")
-      .in("booking_id", bookingIds);
-    if (bookingCostsError) return fail("internal_error", "Could not load booking cost metrics");
+    let bookings: { total_kobo: number | null }[] = [];
+    if (bookingIds.length > 0) {
+      const { data: bookingCostRows, error: bookingCostsError } = await svc
+        .from("booking_cost_breakdowns")
+        .select("total_kobo")
+        .in("booking_id", bookingIds);
+      if (bookingCostsError) return fail("internal_error", "Could not load booking cost metrics");
+      bookings = bookingCostRows ?? [];
+    }
     const grossBookingValue = (bookings ?? []).reduce((s, b) => s + Number(b.total_kobo), 0);
 
     // Cash received (successful payments)
