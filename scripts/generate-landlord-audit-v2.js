@@ -280,7 +280,7 @@ function section4C() {
   out.push(bulletLead("src/app/api/v1/landlord/properties/[propertyId]/units/route.ts", "\u2014 GET + POST (name, unit_type, capacity 1-20, rent_kobo, caution_fee_kobo, legal_fee_kobo, available_from; status auto-set to available)."));
   out.push(bulletLead("src/app/api/v1/landlord/properties/[propertyId]/units/[unitId]/route.ts", "\u2014 GET + PATCH (allowlist includes status: available|held|maintenance|off_market)."));
   out.push(bulletLead("src/app/api/v1/landlord/properties/[propertyId]/units/[unitId]/images/route.ts", "+ /register/route.ts + /[imageId]/route.ts \u2014 full Cloudinary image lifecycle (max 30/unit)."));
-  out.push(bulletLead("Authorization:", "requirePropertyManagement(propertyId) checks can_manage_property() SQL helper \u2014 returns true only if owns_property OR has_active_assignment (status=approved AND within validity window)."));
+  out.push(bulletLead("Authorization:", "requirePropertyOwnership(propertyId) checks can_manage_property() SQL helper \u2014 returns true only if owns_property OR has_active_assignment (status=approved AND within validity window)."));
   out.push(bulletLead("Migration 0004", "\u2014 units table (rent_kobo, caution_fee_kobo, legal_fee_kobo, capacity, status, unit_type). unit_facilities and unit_images tables."));
   out.push(h2("4.C.2 What Is Missing"));
   out.push(bullet("No /landlord/properties/[id]/units page \u2014 no list view for units under a property."));
@@ -462,7 +462,7 @@ function section17C() {
   out.push(h1("12. Section 17.C \u2014 Landlord API Endpoints", { pageBreakBefore: true }));
   out.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: "Status: ", size: 22, bold: true }), statusRun("Done"), new TextRun({ text: "  (33 routes \u2014 exceeds the 17-endpoint blueprint; 1 bug D-1)", size: 22, color: P.secondary })] }));
   out.push(h2("17.C.1 Overview"));
-  out.push(body("The landlord API surface is Done. 33 routes under src/app/api/v1/landlord/ exceed the blueprint's 17 conceptual endpoints. The authorization model is exemplary: requireAuth for overview, requireAccountActive for profile/verification/support, requirePermission(code) for everything else, requirePropertyManagement(propertyId) for every property-scoped route. Identity is always derived from self_profile_id() \u2014 never from a body field. Every route calls enforceRateLimit. Every state-changing route either calls a SECURITY DEFINER RPC that re-verifies identity + permission + ownership inside the transaction, or uses a strict Zod allowlist + requirePropertyManagement."));
+  out.push(body("The landlord API surface is Done. 33 routes under src/app/api/v1/landlord/ exceed the blueprint's 17 conceptual endpoints. The authorization model is exemplary: requireAuth for overview, requireAccountActive for profile/verification/support, requirePermission(code) for everything else, requirePropertyOwnership(propertyId) for every property-scoped route. Identity is always derived from self_profile_id() \u2014 never from a body field. Every route calls enforceRateLimit. Every state-changing route either calls a SECURITY DEFINER RPC that re-verifies identity + permission + ownership inside the transaction, or uses a strict Zod allowlist + requirePropertyOwnership."));
   out.push(h2("17.C.2 Full Route Inventory (33 routes)"));
   out.push(makeTable(
     ["Route", "Methods", "Authorization", "Status"],
@@ -472,16 +472,16 @@ function section17C() {
       ["/landlord/verification-status", "GET", "requireAccountActive", sc("Done")],
       ["/landlord/documents", "POST", "requireAccountActive + case-ownership", sc("Done")],
       ["/landlord/properties", "GET, POST", "landlord.properties.read_own / .create", sc("Done")],
-      ["/landlord/properties/[id]", "GET, PATCH", "requirePropertyManagement", sc("Done")],
-      ["/landlord/properties/[id]/facilities", "GET, POST, DELETE", "requirePropertyManagement", sc("Done")],
-      ["/landlord/properties/[id]/images", "GET, POST", "requirePropertyManagement", sc("Done")],
-      ["/landlord/properties/[id]/images/register", "POST", "requirePropertyManagement", sc("Done")],
-      ["/landlord/properties/[id]/images/[imageId]", "PATCH, DELETE", "requirePropertyManagement", sc("Done")],
-      ["/landlord/properties/[id]/units", "GET, POST", "requirePropertyManagement", sc("Done")],
-      ["/landlord/properties/[id]/units/[unitId]", "GET, PATCH", "requirePropertyManagement", sc("Done")],
-      ["/landlord/properties/[id]/units/[unitId]/images", "GET, POST", "requirePropertyManagement", sc("Done")],
-      ["/landlord/.../units/[unitId]/images/register", "POST", "requirePropertyManagement", sc("Done")],
-      ["/landlord/.../units/[unitId]/images/[imageId]", "PATCH, DELETE", "requirePropertyManagement", sc("Done")],
+      ["/landlord/properties/[id]", "GET, PATCH", "requirePropertyOwnership", sc("Done")],
+      ["/landlord/properties/[id]/facilities", "GET, POST, DELETE", "requirePropertyOwnership", sc("Done")],
+      ["/landlord/properties/[id]/images", "GET, POST", "requirePropertyOwnership", sc("Done")],
+      ["/landlord/properties/[id]/images/register", "POST", "requirePropertyOwnership", sc("Done")],
+      ["/landlord/properties/[id]/images/[imageId]", "PATCH, DELETE", "requirePropertyOwnership", sc("Done")],
+      ["/landlord/properties/[id]/units", "GET, POST", "requirePropertyOwnership", sc("Done")],
+      ["/landlord/properties/[id]/units/[unitId]", "GET, PATCH", "requirePropertyOwnership", sc("Done")],
+      ["/landlord/properties/[id]/units/[unitId]/images", "GET, POST", "requirePropertyOwnership", sc("Done")],
+      ["/landlord/.../units/[unitId]/images/register", "POST", "requirePropertyOwnership", sc("Done")],
+      ["/landlord/.../units/[unitId]/images/[imageId]", "PATCH, DELETE", "requirePropertyOwnership", sc("Done")],
       ["/landlord/bookings", "GET", "landlord.bookings.read_managed", sc("Done")],
       ["/landlord/bookings/[id]", "GET", "landlord.bookings.read_managed", sc("Done")],
       ["/landlord/bookings/[id]/check-in", "POST", "landlord.bookings.checkin", sc("Done")],
@@ -545,7 +545,7 @@ function crossCutting() {
   out.push(new Paragraph({ spacing: { after: 200 }, children: [] }));
   out.push(h2("13.2 Positive Highlights"));
   out.push(body("Despite the UI gaps, several aspects of this codebase are genuinely exemplary:"));
-  out.push(bulletLead("Authorization architecture:", "src/lib/auth/authorization.ts (296 lines) provides typed server-only helpers \u2014 requireAuth, requireAccountActive, requirePermission, requirePropertyOwnership, requirePropertyManagement, requireActiveAssignment, requireRole. Every landlord route uses these. Identity always from self_profile_id()."));
+  out.push(bulletLead("Authorization architecture:", "src/lib/auth/authorization.ts (296 lines) provides typed server-only helpers \u2014 requireAuth, requireAccountActive, requirePermission, requirePropertyOwnership, requirePropertyOwnership, requireActiveAssignment, requireRole. Every landlord route uses these. Identity always from self_profile_id()."));
   out.push(bulletLead("Transactional property creation:", "create_property_with_ownership RPC (0024) is SECURITY DEFINER, fixed search_path, derives landlord from self_profile_id(), verifies has_permission, forces status='draft', audits. Atomic \u2014 no orphaned rows."));
   out.push(bulletLead("Cloudinary image management:", "signed uploads with server-controlled public_id, server-side asset verification, file-type/size validation, max-image caps, duplicate prevention, cover-image lifecycle, reliable deletion via pending_deletion flag. 17/17 HTTP tests pass."));
   out.push(bulletLead("Maker-checker on payouts:", "enforced at the RPC level \u2014 approve_payout_request raises 'Cannot approve your own payout request' even if a landlord obtained finance.payout.review permission."));
