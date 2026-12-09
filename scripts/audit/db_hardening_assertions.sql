@@ -132,7 +132,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations
-    WHERE name = '0136_enforce_review_and_message_permissions'
+    WHERE name = '0137_restore_least_privilege_verification_grants'
   ) THEN
     RAISE EXCEPTION 'FAIL: latest hardening migration missing from migration ledger';
   END IF;
@@ -157,9 +157,27 @@ BEGIN
     JOIN public.role_permissions rp ON rp.role_id = r.id
     JOIN public.permissions p ON p.id = rp.permission_id
     WHERE r.name = 'verification_officer'
-      AND p.code = 'verification.students.approve'
+      AND p.code = 'verification.agents.reject'
   ) THEN
-    RAISE EXCEPTION 'FAIL: verification officer approval permission mapping missing';
+    RAISE EXCEPTION 'FAIL: verification officer rejection permission mapping missing';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name = 'verification_officer'
+      AND p.code IN (
+        'verification.students.read',
+        'verification.students.approve',
+        'verification.students.reject',
+        'verification.landlords.approve',
+        'verification.agents.approve',
+        'verification.properties.approve'
+      )
+  ) THEN
+    RAISE EXCEPTION 'FAIL: verification officer has an unintended privileged grant';
   END IF;
 
   IF NOT EXISTS (
