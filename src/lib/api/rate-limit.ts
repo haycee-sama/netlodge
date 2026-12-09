@@ -113,7 +113,7 @@ export async function enforceRateLimit(
   }
 
   try {
-    const { success, remaining, reset } = await limiter.limit(key);
+    const { success, reset } = await limiter.limit(key);
     if (!success) {
       const retryAfter = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
       return NextResponse.json(
