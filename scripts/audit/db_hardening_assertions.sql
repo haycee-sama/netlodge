@@ -86,6 +86,16 @@ BEGIN
   IF NOT has_function_privilege('authenticated', 'public.get_active_config_value(text)'::regprocedure, 'EXECUTE') THEN
     RAISE EXCEPTION 'FAIL: authenticated runtime config reader grant missing';
   END IF;
+
+  IF has_function_privilege('authenticated',
+       'public.log_security_event(public.security_event_category,text,public.security_event_outcome,public.audit_severity,uuid,text,text,uuid,inet,text,uuid,jsonb)'::regprocedure,
+       'EXECUTE')
+     OR NOT has_function_privilege('service_role',
+       'public.log_security_event(public.security_event_category,text,public.security_event_outcome,public.audit_severity,uuid,text,text,uuid,inet,text,uuid,jsonb)'::regprocedure,
+       'EXECUTE')
+  THEN
+    RAISE EXCEPTION 'FAIL: security event ingestion is not service-role-only';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_policy
     WHERE polrelid = 'netlodge_internal._migrations'::regclass
@@ -132,7 +142,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations
-    WHERE name = '0137_restore_least_privilege_verification_grants'
+    WHERE name = '0138_restrict_security_event_ingestion'
   ) THEN
     RAISE EXCEPTION 'FAIL: latest hardening migration missing from migration ledger';
   END IF;
