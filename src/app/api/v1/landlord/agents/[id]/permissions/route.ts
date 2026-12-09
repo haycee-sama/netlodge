@@ -15,6 +15,11 @@ import type { Database, Json } from "@/lib/supabase/database.types";
 
 export const dynamic = "force-dynamic";
 
+type AuditRpcResult = {
+  data: string | null;
+  error: { message: string } | null;
+};
+
 type AuditRpcClient = {
   rpc: (
     name: "log_audit_event",
@@ -26,7 +31,7 @@ type AuditRpcClient = {
       p_severity: Database["public"]["Enums"]["audit_severity"];
       p_metadata: Json;
     },
-  ) => PromiseLike<{ data: string | null; error: { message: string } | null }>;
+  ) => PromiseLike<AuditRpcResult>;
 };
 
 const DELEGATABLE_PERMISSIONS = [
