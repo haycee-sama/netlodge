@@ -53,6 +53,7 @@
  * column captures the failure reason for ops review.
  */
 import { serviceClient } from "@/lib/api/service-client";
+import { authenticateWorkerRequest } from "@/lib/api/worker-auth";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -65,18 +66,8 @@ const MAX_BATCH_SIZE = 50;
 const DEFAULT_LEASE_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
 
-function authenticate(request: Request): boolean {
-  const authHeader = request.headers.get("x-worker-secret");
-  if (!authHeader) return false;
-  const expected = process.env.WORKER_SECRET || process.env.SUPABASE_SECRET_KEY || "";
-  if (!expected) return false;
-  // Constant-time-ish comparison: compare lengths first, then equality.
-  if (authHeader.length !== expected.length) return false;
-  return authHeader === expected;
-}
-
 export async function POST(request: Request) {
-  if (!authenticate(request)) {
+  if (!authenticateWorkerRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -140,7 +131,7 @@ export async function POST(request: Request) {
  * recipient identifiers, payloads, or secrets.
  */
 export async function GET(request: Request) {
-  if (!authenticate(request)) {
+  if (!authenticateWorkerRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const svc = serviceClient();
