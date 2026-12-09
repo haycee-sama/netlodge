@@ -1,8 +1,7 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePermission } from "@/lib/auth/authorization";
+import { requireAuth } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
@@ -14,26 +13,36 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid case id");
-    const { profileId } = await requirePermission("verification.students.approve");
-    const rl = await enforceRateLimit(`${profileId}:admin:verif:approve`, "mutation"); if (rl) return rl;
+
+    // The database RPC performs entity-specific permission checks, locks the
+    // case, writes the decision/profile/audit records and commits atomically.
+    const { profileId } = await requireAuth();
+    const rl = await enforceRateLimit(\`\${profileId}:admin:verif:approved\`, "mutation");
+    if (rl) return rl;
+
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
     const parsedBody = decisionSchema.safeParse(body);
-    if (!parsedBody.success) return fail("validation_failed", "Reason required", { details: parsedBody.error.issues });
-    const supabase = await createTypedClient();
-    const { data: caseData } = await supabase.from("verification_cases").select("id, entity_user_id, status, entity_type").eq("id", parsed.data).maybeSingle();
-    if (!caseData) return fail("not_found", "Case not found");
-    if (caseData.entity_user_id === profileId) return fail("unauthorized", "Cannot review your own case");
-    if (!["pending", "under_review"].includes(caseData.status)) return fail("conflict", `Case status is '${caseData.status}'`);
-    const svc = serviceClient();
-    const { error: decErr } = await svc.from("verification_decisions").insert({ verification_case_id: parsed.data, decision: "approved", decided_by: profileId, reason: parsedBody.data.reason, decided_at: new Date().toISOString() });
-    if (decErr) { if (decErr.code === "23505") return fail("conflict", "Decision already exists"); return fail("internal_error", "Decision failed"); }
-    await svc.from("verification_cases").update({ status: "approved", reviewed_by: profileId, reviewed_at: new Date().toISOString(), decision_notes: parsedBody.data.reason }).eq("id", parsed.data);
-    if (caseData.entity_user_id && caseData.entity_type !== "property") {
-      const tbl = caseData.entity_type === "student" ? "student_profiles" : caseData.entity_type === "landlord" ? "landlord_profiles" : "agent_profiles";
-      await svc.from(tbl).update({ verification_status: "approved", verified_at: new Date().toISOString() }).eq("user_id", caseData.entity_user_id);
+    if (!parsedBody.success) {
+      return fail("validation_failed", "Reason required", { details: parsedBody.error.issues });
     }
-    await svc.rpc("log_audit_event", { p_action: "verification.approved", p_resource_type: "verification_case", p_resource_id: parsed.data, p_severity: "info", p_actor_user_id: profileId });
-    return ok({ decided: true, decision: "approved", status: "approved" });
+
+    const supabase = await createTypedClient();
+    const { data, error } = await supabase.rpc("decide_verification_case_atomic", {
+      p_case_id: parsed.data,
+      p_decision: "approved",
+      p_decision_notes: parsedBody.data.reason,
+    });
+
+    if (error) {
+      if (error.code === "42501") return fail("missing_permission", "You are not authorized to decide this case");
+      if (error.code === "P0002") return fail("not_found", "Case not found");
+      if (error.code === "55006" || error.code === "23505") {
+        return fail("conflict", "Case is no longer in a reviewable state");
+      }
+      return fail("internal_error", "Verification decision failed");
+    }
+
+    return ok({ decided: true, decision: "approved", status: data ?? "approved" });
   });
 }
