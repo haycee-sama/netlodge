@@ -6,7 +6,7 @@
  * grants privileges.
  *
  * Role taxonomy:
- *  - Marketplace roles: student, landlord, manager, agent
+ *  - Marketplace roles: student, landlord, agent
  *  - Administrative roles: verification_officer, support_staff, finance_admin,
  *    super_admin
  *
@@ -16,7 +16,7 @@
  * audit logging — those guards live in the production adapter, not here.
  */
 
-import type { UserRole, ManagerPermission } from "@/lib/types";
+import type { AgentDelegatedPermission, UserRole } from "@/lib/types";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
 
 export type Action =
@@ -135,17 +135,6 @@ const LANDLORD_ACTIONS: Action[] = [
   "finance:view_own",
   "support:view_own",
   "staff:manage",
-];
-
-const MANAGER_ACTIONS: Action[] = [
-  "property:edit_assigned",
-  "room:create",
-  "room:bulk_edit",
-  "room:price_override",
-  "floor:manage",
-  "booking:view_assigned",
-  "availability:manage",
-  "inspection:record",
 ];
 
 const AGENT_ACTIONS: Action[] = [
@@ -277,7 +266,6 @@ const SUPER_ADMIN_ACTIONS: Action[] = [
 const ROLE_ACTIONS: Record<UserRole, Action[]> = {
   student: STUDENT_ACTIONS,
   landlord: LANDLORD_ACTIONS,
-  manager: MANAGER_ACTIONS,
   agent: AGENT_ACTIONS,
   verification_officer: VERIFICATION_OFFICER_ACTIONS,
   support_staff: SUPPORT_STAFF_ACTIONS,
@@ -301,13 +289,6 @@ export function can(role: UserRole | undefined, action: Action): boolean {
   return allowed ? allowed.includes(action) : false;
 }
 
-export function managerHasPermission(
-  permissions: ManagerPermission[],
-  permission: ManagerPermission,
-): boolean {
-  return permissions.includes(permission);
-}
-
 /* ------------------------------------------------------------------ Routes */
 
 /** Home route for a given role, used after sign-in.
@@ -319,8 +300,6 @@ export function homeRouteForRole(role: UserRole): string {
   switch (role) {
     case "landlord":
       return "/landlord";
-    case "manager":
-      return "/manager";
     case "agent":
       return "/agent";
     case "verification_officer":
@@ -449,18 +428,6 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/landlord/profile", label: "Profile", icon: "User", tKey: "nav.landlord.profile" },
         { href: "/landlord/settings", label: "Settings", icon: "Settings", tKey: "nav.landlord.settings" },
       ]}];
-    case "manager":
-      return [{ items: [
-        { href: "/manager", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.manager.dashboard" },
-        { href: "/manager/properties", label: "Properties", icon: "Building2", tKey: "nav.manager.properties" },
-        { href: "/manager/rooms", label: "Rooms", icon: "DoorOpen", tKey: "nav.manager.rooms" },
-        { href: "/manager/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.manager.bookings" },
-        { href: "/manager/availability", label: "Availability", icon: "CalendarDays", tKey: "nav.manager.availability" },
-        { href: "/manager/inspections", label: "Inspections", icon: "ClipboardCheck", tKey: "nav.manager.inspections" },
-        { href: "/manager/notifications", label: "Notifications", icon: "Bell", tKey: "nav.manager.notifications" },
-        { href: "/manager/profile", label: "Profile", icon: "User", tKey: "nav.manager.profile" },
-        { href: "/manager/settings", label: "Settings", icon: "Settings", tKey: "nav.manager.settings" },
-      ]}];
     case "agent":
       return [{ items: [
         { href: "/agent", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.agent.dashboard" },
@@ -542,4 +509,15 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
     default:
       return [];
   }
+}
+
+/**
+ * Assignment-scoped operational capabilities for an Agent. These values are
+ * supplied by the server for the selected property; they are not role grants.
+ */
+export function agentHasDelegatedPermission(
+  permissions: readonly AgentDelegatedPermission[],
+  permission: AgentDelegatedPermission,
+): boolean {
+  return permissions.includes(permission);
 }
