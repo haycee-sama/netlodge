@@ -20,20 +20,26 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const svc = serviceClient();
 
     // Get the assignment and verify ownership
-    const { data: assignment } = await svc
+    const { data: assignment, error: assignmentError } = await svc
       .from("property_agent_assignments")
       .select("property_id, landlord_user_id, status")
       .eq("id", parsed.data)
       .maybeSingle();
+    if (assignmentError) return fail("internal_error", "Could not load assignment");
     if (!assignment) return fail("not_found", "Assignment not found");
     if (assignment.landlord_user_id !== profileId) return fail("unauthorized", "Not your assignment");
     if (assignment.status !== "pending") return fail("conflict", "Assignment is not pending");
 
-    const { error } = await svc
+    const { data: approved, error: approvalError } = await svc
       .from("property_agent_assignments")
       .update({ status: "approved", approved_at: new Date().toISOString(), approved_by: profileId })
-      .eq("id", parsed.data);
-    if (error) return fail("internal_error", "Could not approve assignment");
+      .eq("id", parsed.data)
+      .eq("landlord_user_id", profileId)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (approvalError) return fail("internal_error", "Could not approve assignment");
+    if (!approved) return fail("conflict", "Assignment changed before approval");
     return ok({ approved: true });
   });
 }
