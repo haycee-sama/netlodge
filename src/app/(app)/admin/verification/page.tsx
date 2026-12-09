@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
 
 interface Data {
-  users: { total: number; active: number };
   verification_cases: { pending: number; approved: number; rejected: number };
 }
 
@@ -17,15 +16,31 @@ export default function VerificationDashboardPage() {
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
-    (async () => {
+    let active = true;
+    void (async () => {
       try {
-        const res = await fetch("/api/v1/admin/overview", { credentials: "include", headers: { Accept: "application/json" } });
-        const json = (await res.json().catch(() => null)) as { data?: Data; error?: { message?: string } } | null;
-        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setData(json?.data ?? null);
-      } catch { setError("Network error"); }
-      setLoading(false);
+        // This endpoint is authorized by verification-specific permissions.
+        // The general admin overview requires admin.users.read_all and must
+        // not be used as a shortcut by verification officers.
+        const statuses = ["pending", "approved", "rejected"] as const;
+        const responses = await Promise.all(statuses.map(async (status) => {
+          const res = await fetch(`/api/v1/admin/verification/cases?status=${status}&per_page=1`, {
+            credentials: "include",
+            headers: { Accept: "application/json" },
+            cache: "no-store",
+          });
+          const json = await res.json().catch(() => null) as { pagination?: { total?: number }; error?: { message?: string } } | null;
+          if (!res.ok) throw new Error(json?.error?.message ?? `Could not load ${status} verification metrics (HTTP ${res.status}).`);
+          return json?.pagination?.total ?? 0;
+        }));
+        if (active) setData({ verification_cases: { pending: responses[0], approved: responses[1], rejected: responses[2] } });
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load verification metrics.");
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
+    return () => { active = false; };
   }, []);
 
   if (loading) return <AdminPageLoading title="Verification workspace" description="Loading identity and property verification cases." />;
