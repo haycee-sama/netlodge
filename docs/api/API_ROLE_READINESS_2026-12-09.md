@@ -7,7 +7,7 @@
 
 ## 1. Current route inventory
 
-The current branch contains **192 API route handlers**. The older API-0 inventory reported 191 and is superseded by this tree-based count.
+The current branch contains **191 API route handlers**. The older API-0 inventory reported 191 and is superseded by this tree-based count.
 
 | Surface | Route handlers | Purpose |
 |---|---:|---|
@@ -20,11 +20,11 @@ The current branch contains **192 API route handlers**. The older API-0 inventor
 | Referrer | 4 | Referrer profile and finance |
 | Current user (`me`) | 2 | Identity and effective permissions |
 | Public | 8 | Marketplace discovery and reference data |
-| Cron | 9 | Scheduled jobs |
+| Cron | 8 | Scheduled jobs |
 | Internal | 1 | Notification worker |
 | Webhooks | 1 | Paystack |
 | Chat | 1 | AI chat endpoint |
-| **Total** | **192** | |
+| **Total** | **191** | |
 
 The current URL structure is intentionally role-scoped. Keep it; share domain services underneath it rather than creating parallel implementations of booking, property, payment, or support rules.
 
@@ -89,7 +89,7 @@ The previous API-1A report recorded 165 unit tests passing and live integration 
 - Exercise all 47 remaining authenticated SECURITY DEFINER signatures through realistic user flows where reachable.
 
 ### P1 — close consistency gaps
-- Re-inventory all 192 handlers for query/body/path validation.
+- Re-inventory all 191 handlers for query/body/path validation.
 - Confirm rate limiting on every authenticated read and mutation; use IP-based controls for public routes.
 - Audit every service-role client call site and maintain an explicit allowlist.
 - Standardize response headers, pagination metadata and error mapping without breaking existing clients.
@@ -113,3 +113,19 @@ Release gate:
 - Migration + database regression assertions pass.
 - Production build and deployment checks pass.
 - Backup restoration is verified before production data is introduced.
+
+
+## Audit follow-up — 2026-12-09
+
+The route hardening follow-up is documented in [API_ROUTE_HARDENING_AUDIT_2026-12-09.md](API_ROUTE_HARDENING_AUDIT_2026-12-09.md). Since this readiness snapshot was first written:
+
+- The unused saved-searches cron placeholder was removed; the current branch route count is 191 and the remaining scheduled cron count is 8.
+- Public anonymous reads now use IP-keyed fail-closed rate limits.
+- Cron routes use a shared constant-time secret verifier.
+- Assignment scope checks now delegate to the scope-aware database predicate.
+- Admin user, landlord property and agent unit list endpoints reject invalid filters and surface database failures.
+- Public review aggregates are computed in PostgreSQL through an RLS-preserving SECURITY INVOKER RPC.
+- The retention job no longer deletes notification/outbox records without approved retention policies.
+- The integration-test command now invokes the aggregate live TEST runner; it has not yet been run against provisioned TEST identities.
+
+This does not close the outstanding route-by-route review, 47 authenticated SECURITY DEFINER reviews, service-role call-site review, or live cross-role HTTP tests. Production promotion remains blocked.
