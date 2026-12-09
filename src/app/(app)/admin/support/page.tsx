@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { AdminPageHeader as PageHeader } from "@/components/admin/admin-page-components";
 
 interface QueueItem { id?: string }
-interface QueueResponse { overdue?: QueueItem[]; escalated?: QueueItem[]; unassigned?: QueueItem[] }
+interface QueueResponse { overdue?: QueueItem[]; escalated?: QueueItem[]; unassigned?: QueueItem[]; counts?: { overdue?: number; escalated?: number; unassigned?: number } }
 
 export default function AdminSupportDashboardPage() {
   const [loading, setLoading] = React.useState(true);
@@ -23,7 +23,11 @@ export default function AdminSupportDashboardPage() {
       const json = await res.json().catch(() => null) as { data?: QueueResponse; error?: { message?: string } } | null;
       if (!res.ok) throw new Error(json?.error?.message ?? `Could not load the support queue (HTTP ${res.status}).`);
       if (!json?.data) throw new Error("The support queue returned an unexpected response.");
-      setStats({ escalated: json.data.escalated?.length ?? 0, unassigned: json.data.unassigned?.length ?? 0, overdue: json.data.overdue?.length ?? 0 });
+      setStats({
+        escalated: json.data.counts?.escalated ?? json.data.escalated?.length ?? 0,
+        unassigned: json.data.counts?.unassigned ?? json.data.unassigned?.length ?? 0,
+        overdue: json.data.counts?.overdue ?? json.data.overdue?.length ?? 0,
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The support queue could not be reached.");
     } finally { setLoading(false); }
