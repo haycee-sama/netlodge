@@ -80,7 +80,7 @@ export default function AgentAssignmentsPage() {
              <CardContent className="flex items-center justify-between gap-3 p-4">
                <div className="min-w-0 flex-1 space-y-0.5">
                  <p className="text-sm font-medium">{a.property_name ?? "Unknown property"}</p>
-                 <p className="text-xs text-muted-foreground">{SCOPE_LABELS[a.scope] ?? a.scope.replace(/_/g, " ")} &middot; Since {fmtDate(a.starts_at)}</p>
+                 <p className="text-xs text-muted-foreground">{a.delegated_permissions.length} delegated capabilities &middot; Since {fmtDate(a.starts_at)}</p>
                  {a.expires_at && <p className="text-xs text-muted-foreground">Expires: {fmtDate(a.expires_at)}</p>}
                </div>
                <div className="flex items-center gap-2">
