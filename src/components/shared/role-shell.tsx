@@ -228,40 +228,22 @@ export function RoleShell({ role, children }: RoleShellProps) {
   const nav = roleNavItems(activeRole);
   const roleLabel = formatRoleLabel(activeRole);
 
-  // Determine the notifications route for the bell icon — admin roles all
-  // have a per-role notifications page under their admin namespace.
-  const notificationsHref =
-    activeRole === "verification_officer"
-      ? "/admin/verification/notifications"
-      : activeRole === "support_staff" || activeRole === "support_supervisor"
-        ? "/admin/support/notifications"
-        : activeRole === "finance_admin"
-          ? "/admin/finance/notifications"
-          : activeRole === "super_admin" || activeRole === "root_admin"
-            ? "/admin/notifications"
-            : `/${activeRole}/notifications`;
+  // All administrative subroles use the same personal account surfaces.
+  // Those pages are session-scoped: profile/preferences read the signed-in
+  // identity, and notifications are filtered by auth.uid() under RLS. Keeping
+  // these destinations shared avoids links to role-specific pages that do
+  // not exist and does not grant platform configuration privileges.
+  const notificationsHref = ADMIN_ROLES.includes(activeRole)
+    ? "/admin/notifications"
+    : `/${activeRole}/notifications`;
 
-  const profileHref =
-    activeRole === "verification_officer"
-      ? "/admin/verification/profile"
-      : activeRole === "support_staff" || activeRole === "support_supervisor"
-        ? "/admin/support/profile"
-        : activeRole === "finance_admin"
-          ? "/admin/finance/profile"
-          : activeRole === "super_admin" || activeRole === "root_admin"
-            ? "/admin/profile"
-            : `/${activeRole}/profile`;
+  const profileHref = ADMIN_ROLES.includes(activeRole)
+    ? "/admin/profile"
+    : `/${activeRole}/profile`;
 
-  const settingsHref =
-    activeRole === "verification_officer"
-      ? "/admin/verification/settings"
-      : activeRole === "support_staff" || activeRole === "support_supervisor"
-        ? "/admin/support/settings"
-        : activeRole === "finance_admin"
-          ? "/admin/finance/settings"
-          : activeRole === "super_admin" || activeRole === "root_admin"
-            ? "/admin/settings"
-            : `/${activeRole}/settings`;
+  const settingsHref = ADMIN_ROLES.includes(activeRole)
+    ? "/admin/settings"
+    : `/${activeRole}/settings`;
 
   async function handleSignOut() {
     if (signingOut) return;
