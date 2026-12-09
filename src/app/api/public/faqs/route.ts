@@ -1,5 +1,6 @@
 /** GET /api/public/faqs — public frequently asked questions. */
 import { withErrorHandling, ok } from "@/lib/api/response";
+import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ const FAQS = [
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
+    const rateLimit = await enforceRateLimit(`public:${getClientIp(request)}:faqs:list`, "read", { failClosed: true });
+    if (rateLimit) return rateLimit;
     const url = new URL(request.url);
     const category = url.searchParams.get("category");
     const faqs = category ? FAQS.filter(f => f.category === category) : FAQS;
