@@ -136,7 +136,6 @@ export function applyUserToClient(
     canManagePropertyIds?: string[];
     /** Property ids with an active agent assignment. */
     activeAssignmentPropertyIds?: string[];
-    assignmentScopes?: Record<string, "listing_agent" | "property_manager" | "full_authorized_manager">;
     delegatedPermissions?: Record<string, string[]>;
   } = {},
 ) {
@@ -156,7 +155,6 @@ export function applyUserToClient(
     owns_property: { data: false, error: null },
     can_manage_property: { data: false, error: null },
     has_active_assignment: { data: false, error: null },
-    has_assignment_with_scope: { data: false, error: null },
     has_verified_mfa: { data: user.mfaEnrolled, error: null },
   };
   Object.assign(client.__rpcConfig, rpcConfig);
@@ -170,9 +168,7 @@ export function applyUserToClient(
     ...(opts.canManagePropertyIds ?? []),
   ]);
   const assigns = new Set(opts.activeAssignmentPropertyIds ?? []);
-  const assignmentScopes = opts.assignmentScopes ?? {};
   const delegatedPermissions = opts.delegatedPermissions ?? {};
-  const scopeRank = { listing_agent: 1, property_manager: 2, full_authorized_manager: 3 } as const;
 
   client.rpc.mockImplementation(async (name: string, args?: Record<string, unknown>) => {
     switch (name) {
@@ -197,15 +193,6 @@ export function applyUserToClient(
           data: roles.has("agent")
             && assigns.has(propertyId)
             && (delegatedPermissions[propertyId] ?? []).includes(permissionCode),
-          error: null,
-        };
-      }
-      case "has_assignment_with_scope": {
-        const propertyId = args?.p_property_id as string;
-        const assignedScope = assignmentScopes[propertyId] ?? "listing_agent";
-        const requiredScope = args?.p_required_scope as keyof typeof scopeRank;
-        return {
-          data: assigns.has(propertyId) && scopeRank[assignedScope] >= (scopeRank[requiredScope] ?? Infinity),
           error: null,
         };
       }
