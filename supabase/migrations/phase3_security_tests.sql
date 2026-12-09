@@ -649,3 +649,29 @@ WHERE n.nspname='public'
     (p.proname='replace_agent_assignment_permissions'
       AND pg_get_functiondef(p.oid) NOT LIKE '%public.has_role(a.agent_user_id%')
   );
+
+
+-- G24: Permission replacement serializes through an advisory lock and does not
+-- require broad UPDATE rights on the assignment table.
+SELECT CASE WHEN count(*) = 1
+  AND NOT has_table_privilege('authenticated','public.property_agent_assignments','UPDATE')
+  AND pg_get_functiondef(p.oid) LIKE '%pg_advisory_xact_lock%'
+  AND pg_get_functiondef(p.oid) NOT LIKE '%FOR UPDATE%'
+  THEN 'PASS — permission replacement works without assignment UPDATE privilege'
+  ELSE 'FAIL — permission replacement depends on broad assignment UPDATE privilege'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname='replace_agent_assignment_permissions'
+  AND pg_get_function_identity_arguments(p.oid)='p_assignment_id uuid, p_permission_codes text[]';
+
+-- G25: Active-Agent target validation is a private, non-anon-callable helper.
+SELECT CASE WHEN count(*) = 1
+  AND NOT has_function_privilege('anon',p.oid,'EXECUTE')
+  AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+  AND p.prosecdef
+  THEN 'PASS — target Agent predicate is private and narrowly executable'
+  ELSE 'FAIL — target Agent predicate is missing or overexposed'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='private' AND p.proname='agent_profile_is_active_agent'
+  AND pg_get_function_identity_arguments(p.oid)='p_agent_profile_id uuid';
