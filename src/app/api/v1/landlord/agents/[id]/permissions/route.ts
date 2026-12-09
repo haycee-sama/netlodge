@@ -78,6 +78,15 @@ async function getOwnedActiveAssignment(
   if (error) throw new Error("Could not verify agent assignment");
   if (!data) return null;
 
+  // A historical assignment must not remain manageable by a former owner
+  // after the property's ownership has changed.
+  const { data: stillOwnsProperty, error: ownershipError } = await supabase.rpc("owns_property", {
+    p_user: profileId,
+    p_property_id: data.property_id,
+  });
+  if (ownershipError) throw new Error("Could not verify current property ownership");
+  if (!stillOwnsProperty) return null;
+
   const today = new Date().toISOString().slice(0, 10);
   if (
     data.status !== "approved" ||
