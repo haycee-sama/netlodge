@@ -41,7 +41,7 @@ export default function RiskDashboardPage() {
       {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Card><CardContent className="p-4 flex items-center gap-3"><Flag className="h-5 w-5 text-amber-500" aria-hidden /><div><p className="text-2xl font-bold">{counts.open}</p><p className="text-xs text-muted-foreground">Open flags</p></div></CardContent></Card>
+            <Card className="rounded-2xl border-border/70 shadow-sm"><CardContent className="flex items-center gap-4 p-5"><Flag className="h-5 w-5 text-amber-500" aria-hidden /><div><p className="font-display text-3xl font-bold tracking-tight tabular-nums">{counts.open}</p><p className="text-xs text-muted-foreground">Open flags</p></div></CardContent></Card>
             <Card><CardContent className="p-4 flex items-center gap-3"><ArrowUpCircle className="h-5 w-5 text-red-500" aria-hidden /><div><p className="text-2xl font-bold">{counts.escalated}</p><p className="text-xs text-muted-foreground">Escalated</p></div></CardContent></Card>
             <Card><CardContent className="p-4 flex items-center gap-3"><AlertTriangle className="h-5 w-5 text-destructive" aria-hidden /><div><p className="text-2xl font-bold">{counts.critical}</p><p className="text-xs text-muted-foreground">Critical severity</p></div></CardContent></Card>
           </div>
@@ -60,8 +60,8 @@ export default function RiskDashboardPage() {
           {flags.length === 0 ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">No risk flags match this filter.</CardContent></Card> : (
             <div className="space-y-3">
               {flags.map(f => (
-                <Card key={f.id}>
-                  <CardContent className="flex items-center justify-between gap-3 p-4">
+                <Card key={f.id} className="rounded-2xl border-border/70 shadow-sm transition-all hover:border-primary/25 hover:shadow-md">
+                  <CardContent className="flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium">{f.reference}</span>
