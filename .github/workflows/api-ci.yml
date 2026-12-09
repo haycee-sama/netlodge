@@ -24,6 +24,35 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate TEST-only integration runners
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/tests/require-test-env.sh
+          for runner in scripts/tests/run-*.sh; do
+            bash -n "$runner"
+            if ! grep -Fq 'source scripts/tests/require-test-env.sh' "$runner"; then
+              echo "Missing TEST-only guard: $runner" >&2
+              exit 1
+            fi
+          done
+          cleanup() { rm -f .env.local; }
+          trap cleanup EXIT
+          cat > .env.local <<'EOF'
+          NEXT_PUBLIC_SUPABASE_URL=https://production-project.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=fake-publishable-key
+          SUPABASE_SECRET_KEY=fake-secret-key
+          EOF
+          if bash -c 'source scripts/tests/require-test-env.sh'; then
+            echo "Guard incorrectly accepted a non-TEST Supabase URL." >&2
+            exit 1
+          fi
+          cat > .env.local <<'EOF'
+          NEXT_PUBLIC_SUPABASE_URL=https://mmepornkpjfuvsmbzrlg.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=fake-test-publishable-key
+          SUPABASE_SECRET_KEY=fake-test-secret-key
+          EOF
+          bash -c 'source scripts/tests/require-test-env.sh'
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
         with:
