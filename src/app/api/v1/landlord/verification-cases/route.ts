@@ -48,13 +48,17 @@ export function POST() {
     const supabase = await createTypedClient();
 
     // Check for an existing active case
-    const { data: active } = await supabase
+    const { data: active, error: activeLookupError } = await supabase
       .from("verification_cases")
       .select("id, status")
       .eq("entity_user_id", profileId)
       .eq("entity_type", "landlord")
       .in("status", ["pending", "under_review", "resubmission_required"])
       .maybeSingle();
+
+    if (activeLookupError) {
+      return fail("internal_error", "Could not verify existing verification case");
+    }
 
     if (active) {
       return fail("conflict", `You already have an active verification case (status: ${active.status}). Wait for it to be reviewed before creating a new one.`);
@@ -73,6 +77,9 @@ export function POST() {
       .select("id, status, submitted_at")
       .single();
 
+    if (error?.code === "23505") {
+      return fail("conflict", "An active verification case already exists for this account.");
+    }
     if (error || !newCase) return fail("internal_error", "Could not create verification case");
 
     // Update landlord_profiles.verification_status to 'pending'
