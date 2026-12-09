@@ -228,37 +228,37 @@ export function RoleShell({ role, children }: RoleShellProps) {
   // Determine the notifications route for the bell icon — admin roles all
   // have a per-role notifications page under their admin namespace.
   const notificationsHref =
-    activeRole === "verification_officer"
+    role === "verification_officer"
       ? "/admin/verification/notifications"
-      : activeRole === "support_staff"
+      : role === "support_staff"
         ? "/admin/support/notifications"
-        : activeRole === "finance_admin"
+        : role === "finance_admin"
           ? "/admin/finance/notifications"
-          : activeRole === "super_admin"
+          : role === "super_admin"
             ? "/admin/notifications"
-            : `/${activeRole}/notifications`;
+            : `/${role}/notifications`;
 
   const profileHref =
-    activeRole === "verification_officer"
+    role === "verification_officer"
       ? "/admin/verification/profile"
-      : activeRole === "support_staff"
+      : role === "support_staff"
         ? "/admin/support/profile"
-        : activeRole === "finance_admin"
+        : role === "finance_admin"
           ? "/admin/finance/profile"
-          : activeRole === "super_admin"
+          : role === "super_admin"
             ? "/admin/profile"
-            : `/${activeRole}/profile`;
+            : `/${role}/profile`;
 
   const settingsHref =
-    activeRole === "verification_officer"
+    role === "verification_officer"
       ? "/admin/verification/settings"
-      : activeRole === "support_staff"
+      : role === "support_staff"
         ? "/admin/support/settings"
-        : activeRole === "finance_admin"
+        : role === "finance_admin"
           ? "/admin/finance/settings"
-          : activeRole === "super_admin"
+          : role === "super_admin"
             ? "/admin/settings"
-            : `/${activeRole}/settings`;
+            : `/${role}/settings`;
 
   async function handleSignOut() {
     if (signingOut) return;
