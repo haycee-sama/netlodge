@@ -1160,3 +1160,31 @@ SELECT CASE WHEN
   THEN 'PASS — webhook claims have a recovery lease and service-role-only execution'
   ELSE 'FAIL — webhook claim recovery or grants are unsafe'
 END AS result;
+
+
+-- G63: account deletion requests expose own-row reads only; all writes go through guarded RPCs.
+SELECT CASE WHEN
+  EXISTS (SELECT 1 FROM pg_class WHERE oid='public.account_deletion_requests'::regclass
+          AND relrowsecurity AND relforcerowsecurity)
+  AND has_table_privilege('authenticated','public.account_deletion_requests','SELECT')
+  AND NOT has_table_privilege('authenticated','public.account_deletion_requests','INSERT')
+  AND NOT has_table_privilege('authenticated','public.account_deletion_requests','UPDATE')
+  AND NOT has_table_privilege('authenticated','public.account_deletion_requests','DELETE')
+  AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
+              AND tablename='account_deletion_requests'
+              AND policyname='account_deletion_requests_select_own')
+  THEN 'PASS — account deletion table is FORCE-RLS and session writes are RPC-only'
+  ELSE 'FAIL — account deletion table grants or RLS are too broad'
+END AS result;
+
+-- G64: avatar uploads/deletes are owner-folder scoped; route must not use service_role.
+SELECT CASE WHEN
+  EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
+          AND policyname='avatars_insert_owner' AND cmd='INSERT')
+  AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
+          AND policyname='avatars_delete_owner' AND cmd='DELETE')
+  AND EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects'
+          AND policyname='avatars_update_owner' AND cmd='UPDATE')
+  THEN 'PASS — avatar storage has owner-folder mutation policies'
+  ELSE 'FAIL — avatar storage owner policies are missing'
+END AS result;
