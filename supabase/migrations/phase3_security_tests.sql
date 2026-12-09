@@ -534,3 +534,10 @@ WHERE n.nspname = 'public'
   AND p.proname = 'revoke_property_agent_assignment'
   AND pg_get_functiondef(p.oid) LIKE '%owns_property(v_actor, property_id)%'
   AND pg_get_functiondef(p.oid) NOT LIKE '%landlord_user_id = v_actor%';
+
+
+-- G17: The SECURITY DEFINER current-owner predicate is not exposed in public.
+SELECT CASE WHEN to_regprocedure('public.agent_assignment_is_current(uuid,uuid)') IS NULL
+                 AND to_regprocedure('private.agent_assignment_is_current(uuid,uuid)') IS NOT NULL
+            THEN 'PASS — current-owner predicate is private-schema only'
+            ELSE 'FAIL — current-owner predicate is exposed in public' END AS result;
