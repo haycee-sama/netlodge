@@ -26,14 +26,16 @@ export async function GET(request: Request) {
 
   // 2. Clean up old delivered notification_outbox entries (older than 30 days)
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: oldOutbox } = await svc
+  const { data: oldOutbox, error: outboxError } = await svc
     .from("notification_outbox").delete().eq("status","delivered").lt("delivered_at", cutoff).select("id");
+  if (outboxError) return NextResponse.json({ error: "Could not clean delivered notification events" }, { status: 500 });
   results.old_outbox_cleaned = oldOutbox?.length ?? 0;
 
   // 3. Clean up old read notifications (older than 90 days)
   const notifCutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: oldNotifs } = await svc
+  const { data: oldNotifs, error: notificationsError } = await svc
     .from("notifications").delete().not("read_at","is",null).lt("read_at", notifCutoff).select("id");
+  if (notificationsError) return NextResponse.json({ error: "Could not clean old notifications" }, { status: 500 });
   results.old_notifications_cleaned = oldNotifs?.length ?? 0;
 
   return NextResponse.json({ status: "completed", ...results });
