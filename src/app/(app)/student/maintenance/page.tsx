@@ -27,6 +27,8 @@ interface MaintenanceWorkUpdate {
   created_at: string;
 }
 
+interface MaintenanceAttachment { id:string; original_filename:string; size_bytes:number; signed_url:string; created_at:string; }
+
 interface MaintenanceTicket {
   id: string;
   title: string;
@@ -60,6 +62,9 @@ export default function StudentMaintenancePage() {
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [expandedTicket, setExpandedTicket] = React.useState<string | null>(null);
+  const [attachments, setAttachments] = React.useState<Record<string, MaintenanceAttachment[]>>({});
+  const [selectedFiles, setSelectedFiles] = React.useState<Record<string, File | null>>({});
+  const [uploading, setUploading] = React.useState<string | null>(null);
 
   const [bookingId, setBookingId] = React.useState<string>("");
   const [subject, setSubject] = React.useState("");
