@@ -92,3 +92,28 @@ This is a source/permission/RLS review, not a complete penetration test. TEST cu
 - The advisor still reports 52 authenticated-executable SECURITY DEFINER warnings. These are pending policy decisions, not automatically vulnerabilities.
 - `scripts/audit/db_hardening_assertions.sql` passed after migration 0145.
 - End-to-end role tests with seeded Auth users, ownership/assignment records, bookings, tickets and verification documents remain required before production readiness.
+
+
+## Follow-up review — nine additional TEST signatures (2026-12-09)
+
+The TEST advisor now reports 61 authenticated-executable public SECURITY DEFINER signatures. The original 52 signatures above were already reviewed. The nine additional signatures introduced by the maintenance/property-operations and account-deletion work were separately inspected against their live TEST definitions:
+
+| RPC signature | Decision | Review result |
+|---|---|---|
+| `assign_maintenance_request(uuid,uuid,text)` | Retain | Caller must be authenticated; owner path passes `owns_property` (active account/current ownership); Agent path requires `agent.maintenance.assign_assigned`; target must be an active Agent with current same-property maintenance read and update grants; request row is locked and state constrained; assignment history and work update are written atomically. |
+| `can_register_verification_document(uuid,text,uuid)` | Retain helper | Requires authenticated role, actor/uploader identity match, active account, strict case-id/object-path binding, caller-owned verification case in an allowed state, and an existing object in the private verification bucket. |
+| `create_property_agent_assignment(uuid,uuid,assignment_scope,date,date)` | Retain | Requires active caller, `landlord.agents.invite`, current property ownership, a distinct active Agent, `listing_agent` scope only, valid dates, and an advisory lock preventing duplicate active/pending assignments. |
+| `transition_maintenance_request(uuid,text,text,text)` | Retain | Locks the request; owner or exact-property Agent update capability required; validates input and explicit state graph; status change and append-only timeline write occur in one transaction. |
+| `transition_property_inspection(uuid,text,text)` | Retain | Locks inspection; owner or exact-property `agent.inspections.perform_assigned` required; validates state graph and outcome length. Both authorization paths enforce active accounts through ownership/delegation helpers. |
+| `transition_property_team_task(uuid,text,text)` | Hardened in 20261209172302 | Agent must be the assigned Agent and hold `agent.team.update_assigned`; the read-only `agent.team.read_assigned` capability no longer authorizes mutation. Owner path requires current ownership. Row lock, state graph and append-only task history retained. |
+| `transition_tenant_complaint(uuid,text,text,text)` | Retain | Locks complaint; owner or exact-property `agent.tenants.complaints.manage_assigned` required; validates input, visibility and allowed state transitions; appends timeline in the same transaction. |
+| `request_account_deletion(text)` | Retain — newly restored | Authenticated active account only; derives actor from `auth.uid()`/`self_profile_id()`; bounded reason; unique open request per user; audit event; direct table mutation is not granted. |
+| `cancel_account_deletion(text)` | Retain — newly restored | Authenticated active account only; derives actor from session; bounded cancellation note; only the caller's pending request can be cancelled; direct table mutation is not granted. |
+
+### Updated disposition
+
+- 52 original signatures plus 9 additional signatures have now been inspected: 61 total authenticated-executable public SECURITY DEFINER signatures.
+- The nine additions all have pinned search paths and explicit caller/resource checks. One real authorization gap was found in team-task transitions and fixed with the new separate update capability.
+- No blanket revoke was applied. These functions are intentionally used by authenticated API/RLS workflows; the Supabase warning is therefore a visibility warning that still requires the documented per-function controls, not an instruction to disable the application.
+- TEST structural assertions G60–G62 pass for the new team-task permission, payment RPC binding and webhook-claim grants. The authenticated account-deletion request/cancel flow passed inside a transaction that was rolled back.
+- Remaining validation is HTTP integration and clean-install testing. The Supabase leaked-password protection setting remains disabled and requires a project Auth configuration change that is not exposed by the connected database tooling.
