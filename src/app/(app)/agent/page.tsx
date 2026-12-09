@@ -61,6 +61,11 @@ export default function AgentDashboardPage() {
             <Stat icon={<Briefcase className="h-4 w-4" />} label="Active assignments" value={data.assignments.active} href="/agent/assignments" />
             <Stat icon={<Calendar className="h-4 w-4" />} label="Bookings" value={data.stats.bookings} href="/agent/bookings" />
           </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Card className="border-border/70 bg-muted/20 shadow-none"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Pending assignments</p><p className="mt-2 font-display text-2xl font-semibold tabular-nums">{data.assignments.pending}</p><p className="mt-1 text-xs text-muted-foreground">Awaiting your response</p></CardContent></Card>
+            <Card className="border-border/70 bg-muted/20 shadow-none"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Expired assignments</p><p className="mt-2 font-display text-2xl font-semibold tabular-nums">{data.assignments.expired}</p><p className="mt-1 text-xs text-muted-foreground">No longer grant access</p></CardContent></Card>
+            <Card className="border-border/70 bg-muted/20 shadow-none"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Revoked assignments</p><p className="mt-2 font-display text-2xl font-semibold tabular-nums">{data.assignments.revoked}</p><p className="mt-1 text-xs text-muted-foreground">Access withdrawn by owner</p></CardContent></Card>
+          </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat icon={<MessageSquare className="h-4 w-4" />} label="Messages" value={data.stats.conversations_count} href="/agent/messages" />
             <Stat icon={<Star className="h-4 w-4" />} label="Reviews" value={data.stats.reviews_count} />
