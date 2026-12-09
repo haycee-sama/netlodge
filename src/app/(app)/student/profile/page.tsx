@@ -45,6 +45,7 @@ export default function StudentProfilePage() {
   const [universities, setUniversities] = React.useState<University[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
 
@@ -62,6 +63,9 @@ export default function StudentProfilePage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
     (async () => {
       try {
         const [profRes, unisRes] = await Promise.all([
@@ -69,6 +73,7 @@ export default function StudentProfilePage() {
           fetch("/api/public/universities", { credentials: "include", headers: { Accept: "application/json" } }),
         ]);
         const profJson = (await profRes.json().catch(() => null)) as { data?: ProfileResponse; error?: { message?: string } } | null;
+        if (!active) return;
         if (!profRes.ok) {
           setError(profJson?.error?.message ?? `HTTP ${profRes.status}`);
         } else if (profJson?.data) {
@@ -94,10 +99,11 @@ export default function StudentProfilePage() {
           const unisJson = (await unisRes.json().catch(() => null)) as { data?: University[] } | null;
           if (unisJson?.data) setUniversities(unisJson.data);
         }
-      } catch { setError("Network error"); }
-      setLoading(false);
+      } catch { if (active) setError("Network error"); }
+      finally { if (active) setLoading(false); }
     })();
-  }, []);
+    return () => { active = false; };
+  }, [reloadKey]);
 
   async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -188,7 +194,7 @@ export default function StudentProfilePage() {
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader eyebrow="Profile" title="Your profile" description="Manage your account information and academic details." />
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : profile ? (
         <>
           {/* Account summary + avatar */}
