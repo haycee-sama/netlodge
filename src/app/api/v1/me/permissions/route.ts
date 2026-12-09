@@ -40,6 +40,7 @@ export function GET() {
       .from("permissions")
       .select("id, code")
       .in("id", permIds.length ? permIds : ["00000000-0000-0000-0000-000000000000"]);
+    if (permissionsError) return fail("internal_error", "Could not load permission catalogue");
     return ok({
       roles: (roleRows ?? []).map((r) => ({
         name: r.name,
