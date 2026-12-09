@@ -129,6 +129,26 @@ FOR INSERT TO authenticated WITH CHECK (
     public.owns_property(public.self_profile_id(), property_id)
     OR public.has_agent_assignment_permission(public.self_profile_id(), property_id, 'agent.inspections.schedule_assigned')
   )
+  AND (
+    assigned_agent_profile_id IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM public.property_agent_assignments a
+      JOIN public.property_agent_assignment_permissions ap ON ap.assignment_id = a.id
+      JOIN public.permissions p ON p.id = ap.permission_id
+      WHERE a.agent_user_id = assigned_agent_profile_id
+        AND a.property_id = property_id
+        AND a.status = 'approved'
+        AND a.starts_at <= current_date
+        AND (a.expires_at IS NULL OR a.expires_at >= current_date)
+        AND ap.revoked_at IS NULL
+        AND p.code IN ('agent.inspections.read_assigned','agent.inspections.perform_assigned')
+        AND private.agent_profile_is_active_agent(assigned_agent_profile_id)
+        AND private.agent_assignment_is_current(a.id, a.property_id, ap.granted_by)
+      GROUP BY a.id
+      HAVING count(DISTINCT p.code) = 2
+    )
+  )
 );
 CREATE POLICY inspection_checklist_select_authorized ON public.inspection_checklist_items
 FOR SELECT TO authenticated USING (
