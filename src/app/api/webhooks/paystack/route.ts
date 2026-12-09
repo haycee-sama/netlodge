@@ -38,8 +38,16 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  // 1. Read the raw body.
+  // 1. Bound request size before parsing or persisting provider payloads.
+  const MAX_WEBHOOK_BYTES = 256 * 1024;
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json({ status: "payload_too_large" }, { status: 413 });
+  }
   const rawBody = await request.text();
+  if (new TextEncoder().encode(rawBody).byteLength > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json({ status: "payload_too_large" }, { status: 413 });
+  }
 
   // 2. Get the signature header.
   const signature = request.headers.get("x-paystack-signature") || "";
@@ -227,7 +235,7 @@ export async function POST(request: Request) {
 
       // Critical audit event for manual refund review.
       await svc.from("audit_logs").insert({
-        action: "payment.late_success_after_cancellation",
+        action: "payment.late_success",
         actor_user_id: null,
         resource_type: "payment_attempt",
         resource_id: attempt.id,
@@ -401,7 +409,6 @@ export async function POST(request: Request) {
         .update({
           processing_result: "error",
           processed_at: null,
-          last_processing_error: failureError.message.slice(0, 1000),
         })
         .eq("id", webhookId);
       return NextResponse.json({ status: "error" }, { status: 500 });
