@@ -350,18 +350,36 @@ export async function requireStorageUploadAuthorization(
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
-  // Verify the user can manage THIS specific property.
-  const { data: canManage } = await supabase.rpc("can_manage_property", {
+  // Property documents are ownership-only. Verification evidence uses its
+  // dedicated applicant/officer flow and must never pass through this helper.
+  const { data: owns, error: ownershipError } = await supabase.rpc("owns_property", {
     p_user: profileId,
     p_property_id: propertyId,
   });
-  if (!canManage) {
-    throw new AuthError(404, "Resource not available");
+  if (ownershipError) throw new AuthError(500, "Could not verify property ownership");
+
+  if (bucket === "verification-evidence") {
+    throw new AuthError(403, "Use the dedicated verification evidence upload flow");
   }
-  // Bucket-specific: property-documents and verification-evidence require
-  // additional checks enforced by their storage policies (owner=auth.uid() +
-  // officer/applicant). The server-side upload-URL generation is the point
-  // where the specific property-id binding is enforced.
+
+  if (bucket === "property-documents") {
+    if (!owns) throw new AuthError(404, "Resource not available");
+    return { user, profileId };
+  }
+
+  if (!owns) {
+    const { data: delegated, error: delegationError } = await supabase.rpc(
+      "has_agent_assignment_permission",
+      {
+        p_user: profileId,
+        p_property_id: propertyId,
+        p_permission_code: "agent.properties.media.manage_assigned",
+      },
+    );
+    if (delegationError) throw new AuthError(500, "Could not verify delegated media permission");
+    if (!delegated) throw new AuthError(404, "Resource not available");
+  }
+
   return { user, profileId };
 }
 
