@@ -13,7 +13,7 @@
     "test:unit:watch": "vitest",
     "test:unit:ui": "vitest --ui",
     "test:unit:coverage": "vitest run --coverage",
-    "test:integration": "echo '[integration] HTTP integration tests live in scripts/tests/*.test.ts (run via scripts/tests/run-*.sh against a live Next.js server + TEST Supabase). See docs/api/API_PHASE_1A_TEST_ENVIRONMENT.md.' && exit 0",
+    "test:integration": "bash scripts/tests/run-all-http-tests.sh",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report",
