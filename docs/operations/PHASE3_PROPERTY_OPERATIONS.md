@@ -106,3 +106,6 @@ Verified on TEST:
 - Unit/property consistency is enforced by a composite foreign key.
 
 Important limitation: the connected SQL tool does not provide an authenticated HTTP session. No live API route, tenant/Agent UI, authenticated HTTP test, workflow transition RPC, assignment/technician model, or attachment registration has been delivered yet. Maintenance status is currently immutable to authenticated clients by design until audited transition RPCs are implemented. No Phase 2 completion claim is made.
+
+- Added G34–G40 to `supabase/migrations/phase3_security_tests.sql`; all seven maintenance structural/security assertions passed against TEST (forced RLS, no anon grants, no direct UPDATE/DELETE, booking/property-bound tenant intake, exact Agent capabilities, composite unit/property FK, and tenant/internal timeline separation).
+- GitHub Actions run #357 passed TypeScript, ESLint and unit tests on the prior Phase 3A documentation/migration commit. Run #359, triggered by the added G34–G40 assertions, was still in progress at the latest check.
