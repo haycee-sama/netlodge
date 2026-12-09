@@ -698,3 +698,51 @@ END AS result
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='public' AND p.proname='submit_property_for_verification'
   AND pg_get_function_identity_arguments(p.oid)='p_property_id uuid';
+
+
+-- G28: Active assignment access requires at least one effective grant from a
+-- current owner; it is not merely an approved assignment row.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(NOT p.prosecdef
+    AND pg_get_functiondef(p.oid) LIKE '%private.agent_assignment_has_current_grant%')
+  THEN 'PASS — active Agent assignment reads require a current-owner grant'
+  ELSE 'FAIL — stale approved assignments still authorize Agent reads'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname='has_active_assignment'
+  AND pg_get_function_identity_arguments(p.oid)='p_user uuid, p_property_id uuid';
+
+-- G29: Agent assignment visibility is current-grant scoped; former landlords
+-- do not retain access merely because they created the assignment.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(qual LIKE '%private.agent_assignment_has_current_grant%'
+    AND qual LIKE '%owns_property%'
+    AND qual NOT LIKE '%landlord_user_id = self_profile_id()%')
+  THEN 'PASS — assignment RLS hides stale assignments from Agents and former owners'
+  ELSE 'FAIL — assignment RLS retains historical participant access'
+END AS result
+FROM pg_policies
+WHERE schemaname='public' AND tablename='property_agent_assignments'
+  AND policyname='assignments_select_landlord_or_agent';
+
+-- G30: Agent permission history is visible only for grants from current owners.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(qual LIKE '%private.agent_assignment_is_current%'
+    AND qual LIKE '%owns_property%')
+  THEN 'PASS — Agent grant-history reads are current-grant scoped'
+  ELSE 'FAIL — Agent can read stale permission history'
+END AS result
+FROM pg_policies
+WHERE schemaname='public' AND tablename='property_agent_assignment_permissions'
+  AND policyname='agent_assignment_permissions_select_participants';
+
+-- G31: Property verification submission requires explicit property-update delegation.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(pg_get_functiondef(p.oid) LIKE '%has_agent_assignment_permission%'
+    AND pg_get_functiondef(p.oid) LIKE '%agent.properties.update_assigned%')
+  THEN 'PASS — Agent verification submission requires delegated property-update authority'
+  ELSE 'FAIL — verification submission bypasses delegated capability checks'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname='submit_property_for_verification'
+  AND pg_get_function_identity_arguments(p.oid)='p_property_id uuid';
