@@ -99,7 +99,7 @@ export function SearchPageContent() {
   const [neighbourhoods, setNeighbourhoods] = React.useState<any[]>([]);
 
   React.useEffect(() => {
-    fetchUniversities().then((res) => { if (res.data) setUniversities(res.data); });
+    fetchUniversities().then((res) => { if (res.data) setUniversities(res.data); }).catch(() => undefined);
   }, []);
 
   const availableNeighbourhoods = React.useMemo(
@@ -113,7 +113,7 @@ export function SearchPageContent() {
   React.useEffect(() => {
     fetchNeighbourhoods(universityId || undefined).then((res) => {
       if (res.data) setNeighbourhoods(res.data);
-    });
+    }).catch(() => undefined);
   }, [universityId]);
 
   // Re-run search when filters change (debounced via effect).
@@ -143,6 +143,7 @@ export function SearchPageContent() {
     const qs = params.toString();
     router.replace(`/search${qs ? `?${qs}` : ""}`, { scroll: false });
 
+    let active = true;
     setLoading(true);
     setSearchError(null);
     const t = setTimeout(() => {
@@ -158,17 +159,19 @@ export function SearchPageContent() {
         page: 1,
         pageSize: 50,
       }).then((res) => {
+        if (!active) return;
         if (res.error) throw new Error(res.error);
         setResults(res.data?.items ?? []);
         setTotal(res.data?.total ?? 0);
         setFacets(null); // facets are not currently exposed by the live search API.
       }).catch((cause: unknown) => {
+        if (!active) return;
         setResults([]);
         setTotal(0);
         setSearchError(cause instanceof Error ? cause.message : "Search is temporarily unavailable. Please try again.");
-      }).finally(() => setLoading(false));
+      }).finally(() => { if (active) setLoading(false); });
     }, 180);
-    return () => clearTimeout(t);
+    return () => { active = false; clearTimeout(t); };
   }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy, refreshToken]);
 
   function toggleArray<T>(arr: T[], v: T): T[] {
