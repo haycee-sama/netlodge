@@ -187,3 +187,6 @@ All 14 business rules are preserved at both DB and API layers.
 ---
 
 *Full schema surface: `scripts/audit/api0_schema_surface.json`*
+
+
+> **Historical snapshot notice (2026-12-09):** This dependency map was generated on 2026-11-26. It is retained as audit history, not as the current route/schema inventory. The current follow-up audit is `API_ROUTE_HARDENING_AUDIT_2026-12-09.md`. In particular, the saved-searches placeholder was removed, commission cron processing remains diagnostic-only and unscheduled, and the public review aggregate now uses `get_public_review_aggregate(uuid)`. Re-run the dependency extractor against the current branch before using counts or declaring an API/database dependency complete.
