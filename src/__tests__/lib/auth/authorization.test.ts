@@ -9,7 +9,7 @@
  *   - requirePermissionAnyOf: success if ANY held; 403 if NONE
  *   - checkPermission: boolean (no throw)
  *   - requirePropertyOwnership: 404 (concealed) when not owner
- *   - requirePropertyManagement: 404 (concealed) when not owner/agent
+ *   - requirePropertyOwnership: 404 (concealed) when not owner
  *   - requireActiveAssignment: 403 when no assignment; scope hierarchy
  *   - requireRole: 403 when role not held
  *   - requireMfa: 403 when MFA not enrolled
@@ -33,7 +33,7 @@ import {
   requirePermissionAnyOf,
   checkPermission,
   requirePropertyOwnership,
-  requirePropertyManagement,
+  requirePropertyOwnership,
   requireActiveAssignment,
   requireRole,
   requireMfa,
@@ -276,11 +276,11 @@ describe("requirePropertyOwnership — relationship-based ABAC", () => {
   });
 });
 
-describe("requirePropertyManagement — owner OR active assignment", () => {
+describe("requirePropertyOwnership — owner OR active assignment", () => {
   it("resolves for the property owner", async () => {
     const user = activeLandlord();
     applyUserToClient(mockClient, user, { ownsPropertyIds: ["prop-1"] });
-    const result = await requirePropertyManagement("prop-1");
+    const result = await requirePropertyOwnership("prop-1");
     expect(result.profileId).toBe(user.profileId);
   });
 
@@ -293,14 +293,14 @@ describe("requirePropertyManagement — owner OR active assignment", () => {
       activeAssignmentPropertyIds: ["prop-1"],
       canManagePropertyIds: ["prop-1"],
     });
-    const result = await requirePropertyManagement("prop-1");
+    const result = await requirePropertyOwnership("prop-1");
     expect(result.profileId).toBe(user.profileId);
   });
 
   it("throws AuthError(404) for a user with neither ownership nor assignment", async () => {
     const user = activeStudent();
     applyUserToClient(mockClient, user);
-    const err = await requirePropertyManagement("prop-1").catch((e) => e);
+    const err = await requirePropertyOwnership("prop-1").catch((e) => e);
     expect(err.status).toBe(404); // concealed
   });
 });
@@ -466,7 +466,7 @@ describe("Authorization contract invariants", () => {
     expect(requirePermissionAnyOf.length).toBe(0); // variadic permissionCodes
     expect(checkPermission.length).toBe(1); // permissionCode only
     expect(requirePropertyOwnership.length).toBe(1); // propertyId only
-    expect(requirePropertyManagement.length).toBe(1); // propertyId only
+    expect(requirePropertyOwnership.length).toBe(1); // propertyId only
     expect(requireActiveAssignment.length).toBe(2); // propertyId + optional minScope
     expect(requireRole.length).toBe(1); // roleName only
     expect(requireMfa.length).toBe(0);
