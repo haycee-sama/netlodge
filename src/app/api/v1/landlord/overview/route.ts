@@ -4,6 +4,7 @@ import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
+import { isActiveAgentAssignment } from "@/lib/api/assignment";
 
 export const dynamic = "force-dynamic";
 
@@ -103,11 +104,14 @@ export function GET() {
     // Agent assignments on owned properties
     let agentCount = 0;
     if (propIds.length > 0) {
-      const { count: ac, error: assignmentsError } = await svc
-        .from("property_agent_assignments").select("*", { count: "exact", head: true })
-        .in("property_id", propIds).eq("status", "approved");
+      const { data: assignments, error: assignmentsError } = await svc
+        .from("property_agent_assignments")
+        .select("status, starts_at, expires_at, revoked_at")
+        .in("property_id", propIds);
       if (assignmentsError) return fail("internal_error", "Could not load landlord agent assignments");
-      agentCount = ac ?? 0;
+      agentCount = (assignments ?? []).filter((assignment) =>
+        isActiveAgentAssignment(assignment, Date.now()),
+      ).length;
     }
 
     // Landlord profile
