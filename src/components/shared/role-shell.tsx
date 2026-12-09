@@ -236,29 +236,29 @@ export function RoleShell({ role, children }: RoleShellProps) {
           ? "/admin/finance/notifications"
           : activeRole === "super_admin"
             ? "/admin/notifications"
-            : `/${role}/notifications`;
+            : `/${activeRole}/notifications`;
 
   const profileHref =
-    role === "verification_officer"
+    activeRole === "verification_officer"
       ? "/admin/verification/profile"
-      : role === "support_staff"
+      : activeRole === "support_staff"
         ? "/admin/support/profile"
-        : role === "finance_admin"
+        : activeRole === "finance_admin"
           ? "/admin/finance/profile"
-          : role === "super_admin"
+          : activeRole === "super_admin"
             ? "/admin/profile"
-            : `/${role}/profile`;
+            : `/${activeRole}/profile`;
 
   const settingsHref =
-    role === "verification_officer"
+    activeRole === "verification_officer"
       ? "/admin/verification/settings"
-      : role === "support_staff"
+      : activeRole === "support_staff"
         ? "/admin/support/settings"
-        : role === "finance_admin"
+        : activeRole === "finance_admin"
           ? "/admin/finance/settings"
-          : role === "super_admin"
+          : activeRole === "super_admin"
             ? "/admin/settings"
-            : `/${role}/settings`;
+            : `/${activeRole}/settings`;
 
   async function handleSignOut() {
     if (signingOut) return;
