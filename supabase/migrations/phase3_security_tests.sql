@@ -511,7 +511,7 @@ JOIN pg_namespace n ON n.oid = p.pronamespace
 WHERE n.nspname = 'private'
   AND p.proname = 'agent_assignment_is_current'
   AND pg_get_functiondef(p.oid) LIKE '%JOIN public.property_ownerships po%'
-  AND pg_get_functiondef(p.oid) LIKE '%po.landlord_user_id = a.landlord_user_id%'
+  AND pg_get_functiondef(p.oid) LIKE '%po.landlord_user_id = p_grantor_user_id%'
   AND pg_get_functiondef(p.oid) LIKE '%a.agent_user_id = public.self_profile_id()%';
 
 -- G15: The SECURITY INVOKER permission predicate calls the current-owner guard.
@@ -538,6 +538,42 @@ WHERE n.nspname = 'public'
 
 -- G17: The SECURITY DEFINER current-owner predicate is not exposed in public.
 SELECT CASE WHEN to_regprocedure('public.agent_assignment_is_current(uuid,uuid)') IS NULL
-                 AND to_regprocedure('private.agent_assignment_is_current(uuid,uuid)') IS NOT NULL
+                 AND to_regprocedure('private.agent_assignment_is_current(uuid,uuid,uuid)') IS NOT NULL
+                 AND to_regprocedure('private.agent_assignment_is_current(uuid,uuid)') IS NULL
             THEN 'PASS — current-owner predicate is private-schema only'
             ELSE 'FAIL — current-owner predicate is exposed in public' END AS result;
+
+
+-- G18: Assignment visibility includes current co-owners, not just the original grantor.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — current co-owners can inspect Agent assignments'
+            ELSE 'FAIL — assignment visibility is still tied to historical grantor' END AS result
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename = 'property_agent_assignments'
+  AND policyname = 'assignments_select_landlord_or_agent'
+  AND qual LIKE '%owns_property%';
+
+-- G19: All grant-history read/write policies authorize current owners.
+SELECT CASE WHEN count(*) = 3 THEN 'PASS — grant history is manageable by current authorized owners'
+            ELSE 'FAIL — grant history policies do not consistently use current ownership' END AS result
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename = 'property_agent_assignment_permissions'
+  AND policyname IN (
+    'agent_assignment_permissions_select_participants',
+    'agent_assignment_permissions_insert_owner',
+    'agent_assignment_permissions_revoke_owner'
+  )
+  AND (COALESCE(qual, '') LIKE '%owns_property%'
+       OR COALESCE(with_check, '') LIKE '%owns_property%');
+
+-- G20: Atomic replacement revokes grants from former owners and supports re-grant.
+SELECT CASE WHEN count(*) = 1 THEN 'PASS — replacement RPC revalidates grantor ownership'
+            ELSE 'FAIL — replacement RPC still binds authority to historical landlord' END AS result
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname = 'replace_agent_assignment_permissions'
+  AND NOT p.prosecdef
+  AND pg_get_functiondef(p.oid) LIKE '%po.landlord_user_id = ap.granted_by%'
+  AND pg_get_functiondef(p.oid) NOT LIKE '%a.landlord_user_id = v_actor%';
