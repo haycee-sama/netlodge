@@ -97,21 +97,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ response: supportFallback() }, { status: 502 });
     }
 
-    const payload: unknown = await upstream.json();
-    const answer =
-      payload &&
-      typeof payload === "object" &&
-      "choices" in payload &&
-      Array.isArray(payload.choices) &&
-      payload.choices[0] &&
-      typeof payload.choices[0] === "object" &&
-      "message" in payload.choices[0] &&
-      payload.choices[0].message &&
-      typeof payload.choices[0].message === "object" &&
-      "content" in payload.choices[0].message &&
-      typeof payload.choices[0].message.content === "string"
-        ? payload.choices[0].message.content.trim()
-        : "";
+    const payload = (await upstream.json()) as {
+      choices?: Array<{ message?: { content?: string | null } }>;
+    };
+    const answer = payload.choices?.[0]?.message?.content?.trim() ?? "";
 
     if (!answer) {
       return NextResponse.json({ response: supportFallback() }, { status: 502 });
