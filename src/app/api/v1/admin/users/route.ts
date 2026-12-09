@@ -10,7 +10,7 @@ const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   per_page: z.coerce.number().int().min(1).max(50).default(20),
   search: z.string().trim().max(100).refine(
-    (value) => ![",", "(", ")", "%", "*", "\\\\", '"'].some((character) => value.includes(character)),
+    (value) => ![",", "(", ")", "%", "*", String.fromCharCode(92), '"'].some((character) => value.includes(character)),
     "Search contains unsupported characters",
   ).optional(),
   account_status: z.enum(["pending_verification", "active", "suspended", "deactivated", "banned"]).optional(),
