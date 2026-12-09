@@ -659,7 +659,9 @@ where r.name = 'finance_admin'
     'finance.dashboard.read',
     'finance.transactions.reconcile',
     'finance.refunds.read', 'finance.refunds.review', 'finance.refunds.initiate',
-    'finance.payouts.read', 'finance.payouts.prepare',
+    'finance.payouts.read',
+    'finance.payouts.approve',
+    'finance.payouts.approve', 'finance.payouts.prepare',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     'finance.settings.manage_authorized'
