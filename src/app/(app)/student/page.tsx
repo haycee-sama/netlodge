@@ -6,7 +6,8 @@ import { Loader2, AlertCircle, Calendar, Home, MessageSquare, Star, Bell, Heart,
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { EmptyState } from "@/components/shared/page-components";
+import { WorkspaceHero } from "@/components/shared/workspace-hero";
 
 interface Overview {
   profile: { name: string | null; email: string | null; account_status: string | null; email_verified: boolean };
@@ -50,8 +51,8 @@ export default function StudentDashboardPage() {
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader eyebrow="Dashboard" title="Student dashboard" description="Your accommodation overview at a glance." />
+    <div className="mx-auto max-w-7xl space-y-8">
+      <WorkspaceHero eyebrow="Student workspace" title="Your next stay, in one place" description="Keep track of bookings, payments and the details that make a place feel like home." action={<Link href="/search" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Explore stays</Link>} />
 
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
