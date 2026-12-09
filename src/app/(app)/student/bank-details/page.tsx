@@ -5,7 +5,7 @@ import { AlertCircle, Wallet, Banknote, ArrowRight, Building2, Hash } from "luci
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { PageHeader } from "@/components/shared/page-components";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { formatRelativeTime } from "@/lib/utils/format";
 
