@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -e
-cd /home/z/my-project/netlodge
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_ROOT"
 set -a; source .env.local; set +a
 python3 scripts/db/seed_public_discovery.py > /dev/null 2>&1 || true
 npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
