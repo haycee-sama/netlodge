@@ -331,21 +331,21 @@ export async function requireStorageUploadAuthorization(
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
-  // Property documents are ownership-only. Verification evidence uses its
-  // dedicated applicant/officer flow and must never pass through this helper.
+  // Legacy Supabase Storage property buckets are owner-only. Agents use the
+  // Cloudinary signing/registration APIs, which enforce their exact delegated
+  // media capability and bind the upload to the assigned property.
+  if (bucket === "verification-evidence") {
+    throw new AuthError(403, "Use the dedicated verification evidence upload flow");
+  }
+
   const { data: owns, error: ownershipError } = await supabase.rpc("owns_property", {
     p_user: profileId,
     p_property_id: propertyId,
   });
   if (ownershipError) throw new AuthError(500, "Could not verify property ownership");
+  if (!owns) throw new AuthError(404, "Resource not available");
 
-  if (bucket === "verification-evidence") {
-    throw new AuthError(403, "Use the dedicated verification evidence upload flow");
-  }
-
-  if (bucket === "property-documents") {
-    if (!owns) throw new AuthError(404, "Resource not available");
-    return { user, profileId };
+  return { user, profileId };
   }
 
   if (!owns) {
