@@ -1119,3 +1119,18 @@ SELECT CASE WHEN
   THEN 'PASS — maintenance request unit is bound to the booking'
   ELSE 'FAIL — maintenance booking/unit binding is incomplete'
 END AS result;
+
+
+-- G60: reading team tasks must not authorize status transitions.
+SELECT CASE WHEN
+  EXISTS (SELECT 1 FROM public.permissions WHERE code='agent.team.update_assigned')
+  AND pg_get_functiondef('public.transition_property_team_task(uuid,text,text)'::regprocedure)
+      ILIKE '%agent.team.update_assigned%'
+  AND pg_get_functiondef('public.transition_property_team_task(uuid,text,text)'::regprocedure)
+      NOT ILIKE '%agent.team.read_assigned%'
+  AND pg_get_functiondef('public.replace_agent_assignment_permissions(uuid,text[])'::regprocedure)
+      ILIKE '%agent.team.update_assigned%'
+  AND NOT has_function_privilege('anon','public.transition_property_team_task(uuid,text,text)','EXECUTE')
+  THEN 'PASS — team task mutation requires a separately delegated update capability'
+  ELSE 'FAIL — read-only team task permission can still authorize mutation'
+END AS result;
