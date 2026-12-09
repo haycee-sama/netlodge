@@ -163,7 +163,7 @@ export async function PUT(
     });
 
     if (error) {
-      if (error.code === "42501") return fail("forbidden", "You cannot delegate permissions for this assignment");
+      if (error.code === "42501") return fail("unauthorized", "You cannot delegate permissions for this assignment");
       if (error.code === "22023") return fail("validation_failed", "One or more permissions cannot be delegated");
       console.error("Agent delegated-permission update failed", {
         assignmentId,
