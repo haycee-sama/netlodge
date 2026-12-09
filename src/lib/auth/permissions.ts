@@ -479,13 +479,25 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/admin/verification/queue", label: "Review queue", icon: "ListChecks", tKey: "nav.verificationOfficer.reviewQueue" },
       ]}];
     case "support_staff":
-    case "support_supervisor":
       return [{ items: [
         { href: "/admin/support", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
         { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket", tKey: "nav.supportStaff.tickets" },
         { href: "/admin/support/escalations", label: "Escalations", icon: "ArrowUpCircle", tKey: "nav.supportStaff.escalations" },
         { href: "/admin/support/reports", label: "Reports", icon: "BarChart3", tKey: "nav.supportStaff.reports" },
       ]}];
+    case "support_supervisor":
+      return [
+        { label: "Support oversight", items: [
+          { href: "/admin/support", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
+          { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket", tKey: "nav.supportStaff.tickets" },
+          { href: "/admin/support/escalations", label: "Escalations", icon: "ArrowUpCircle", tKey: "nav.supportStaff.escalations" },
+          { href: "/admin/support/reports", label: "Reports", icon: "BarChart3", tKey: "nav.supportStaff.reports" },
+        ]},
+        { label: "Security oversight", items: [
+          { href: "/admin/risk/flags", label: "Risk signals", icon: "Flag" },
+          { href: "/admin/audit-logs", label: "Security audit", icon: "ScrollText" },
+        ]},
+      ];
     case "operations_admin":
       return [{ items: [
         { href: "/admin/operations", label: "Dashboard", icon: "LayoutDashboard" },
