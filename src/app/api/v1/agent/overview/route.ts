@@ -1,7 +1,7 @@
 /** GET /api/v1/agent/overview — comprehensive agent dashboard data. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { isActiveAgentAssignment } from "@/lib/api/assignment";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
@@ -15,20 +15,22 @@ export function GET() {
     const supabase = await createTypedClient();
     const svc = serviceClient();
 
-    const { data: assignments } = await supabase
+    const { data: assignments, error: assignmentsError } = await supabase
       .from("property_agent_assignments")
       .select("id, status, property_id, scope, starts_at, expires_at, revoked_at")
       .eq("agent_user_id", profileId);
+    if (assignmentsError) return fail("internal_error", "Could not load agent assignments");
     const all = assignments ?? [];
     const now = Date.now();
     const active = all.filter((a) => isActiveAgentAssignment(a, now));
     const activePropertyIds = new Set(active.map((a) => a.property_id));
 
-    const { data: agentProfile } = await supabase
+    const { data: agentProfile, error: agentProfileError } = await supabase
       .from("agent_profiles")
       .select("verification_status, verified_at, professional_title, agency_name")
       .eq("user_id", profileId)
       .maybeSingle();
+    if (agentProfileError) return fail("internal_error", "Could not load agent profile");
 
     let unitCount = 0;
     let bookingCount = 0;
@@ -39,21 +41,27 @@ export function GET() {
 
     if (activePropertyIds.size > 0) {
       const propArr = Array.from(activePropertyIds);
-      const { count: uc } = await supabase.from("units").select("*", { count: "exact", head: true }).in("property_id", propArr);
+      const { count: uc, error: unitsError } = await supabase.from("units").select("*", { count: "exact", head: true }).in("property_id", propArr);
+      if (unitsError) return fail("internal_error", "Could not load assigned units");
       unitCount = uc ?? 0;
-      const { count: bc } = await svc.from("bookings").select("*", { count: "exact", head: true }).in("property_id", propArr);
+      const { count: bc, error: bookingsError } = await svc.from("bookings").select("*", { count: "exact", head: true }).in("property_id", propArr);
+      if (bookingsError) return fail("internal_error", "Could not load assigned bookings");
       bookingCount = bc ?? 0;
-      const { count: rc } = await svc.from("reviews").select("*", { count: "exact", head: true }).in("property_id", propArr).eq("status", "published");
+      const { count: rc, error: reviewsError } = await svc.from("reviews").select("*", { count: "exact", head: true }).in("property_id", propArr).eq("status", "published");
+      if (reviewsError) return fail("internal_error", "Could not load assigned reviews");
       reviewCount = rc ?? 0;
     }
 
-    const { count: cc } = await supabase.from("conversations").select("*", { count: "exact", head: true }).eq("agent_id", profileId);
+    const { count: cc, error: conversationsError } = await supabase.from("conversations").select("*", { count: "exact", head: true }).eq("agent_id", profileId);
+    if (conversationsError) return fail("internal_error", "Could not load agent conversations");
     convCount = cc ?? 0;
 
-    const { count: nc } = await supabase.from("notifications").select("*", { count: "exact", head: true }).eq("user_id", profileId).is("read_at", null);
+    const { count: nc, error: notificationsError } = await supabase.from("notifications").select("*", { count: "exact", head: true }).eq("user_id", profileId).is("read_at", null);
+    if (notificationsError) return fail("internal_error", "Could not load agent notifications");
     unreadNotifs = nc ?? 0;
 
-    const { count: tc } = await supabase.from("support_tickets").select("*", { count: "exact", head: true }).eq("requester_id", profileId);
+    const { count: tc, error: ticketsError } = await supabase.from("support_tickets").select("*", { count: "exact", head: true }).eq("requester_id", profileId);
+    if (ticketsError) return fail("internal_error", "Could not load agent support tickets");
     ticketCount = tc ?? 0;
 
     return ok({
