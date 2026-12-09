@@ -7,6 +7,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireActiveAssignment, requireAgentAssignmentPermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,10 @@ const updateSchema = z.object({
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
-    const { id: propertyId } = await params;
+    const { id } = await params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) return fail("invalid_uuid", "Invalid property id");
+    const propertyId = parsedId.data;
     const { profileId } = await requireActiveAssignment(propertyId);
     const rl = await enforceRateLimit(`${profileId}:agent:property:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
@@ -37,7 +41,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
-    const { id: propertyId } = await params;
+    const { id } = await params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) return fail("invalid_uuid", "Invalid property id");
+    const propertyId = parsedId.data;
     const { profileId } = await requireAgentAssignmentPermission(propertyId, "agent.properties.update_assigned");
     const rl = await enforceRateLimit(`${profileId}:agent:property:patch`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
