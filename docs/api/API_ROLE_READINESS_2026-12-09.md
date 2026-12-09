@@ -41,9 +41,9 @@ Admin subroles share the `/api/v1/admin` route surface and are separated by perm
 | Referrer capability (not a standalone DB role) | `/api/v1/referrer` (4) | No dedicated referrer suite identified | `referrer.finance.*` permissions are granted to marketplace roles; add own-attribution, ledger, payout visibility and cross-user denial tests |
 | Support staff / support supervisor | `/api/v1/support` (8) | `http-support-api.test.ts` (new; not yet run) | Staff queue now requires `support.tickets.manage_all` rather than the user-facing `support.tickets.read`; suite checks support_admin/supervisor access, student denial and invalid filters. Expand assignment, reply, reopen and attachment tests |
 | Verification officer | `/api/v1/verification` (6), plus admin verification endpoints | `http-verification-api.test.ts` (expanded with officer queue access/student denial) | Queue now accepts any of the entity-specific read permissions; RLS must continue to filter cases by entity type. Re-run and verify review/reject and prohibited approval paths |
-| Finance admin | Shared admin finance routes | `http-finance-api.test.ts`, `http-financial-integrity.test.ts` | Existing suites; add maker-checker, self-approval, ledger immutability and idempotency cases |
-| Risk admin | Shared admin risk routes | No dedicated risk suite identified | Add risk-flag read/update/disposition and separation-of-duties tests |
-| Operations admin | Shared admin operations routes | Admin/role-management suites | Add explicit allow/deny matrix for operations-only permissions |
+| Finance admin | Shared admin finance routes | `http-finance-api.test.ts`, `http-financial-integrity.test.ts`, `http-admin-role-boundaries.test.ts` (new; not yet run) | Existing suites plus delegated-role boundary checks; retain maker-checker, self-approval, ledger immutability and idempotency tests |
+| Risk admin | Shared admin risk routes | `http-admin-role-boundaries.test.ts` (new; not yet run) | Tests risk-flag access and denies operations/finance/super-admin-only routes; expand risk case lifecycle and disposition tests |
+| Operations admin | Shared admin operations routes | `http-admin-role-boundaries.test.ts` (new; not yet run) | Tests operations overview access and denies risk/finance/super-admin-only routes |
 | Super admin | Shared admin routes | `http-role-mgmt.test.ts` | Existing role-management coverage; add full privilege matrix and sensitive-action audit assertions |
 | Root admin | Shared admin routes | `http-role-mgmt.test.ts` | Existing root assignment/revocation coverage; verify MFA and last-root protections after current migrations |
 
@@ -54,7 +54,7 @@ Admin subroles share the `/api/v1/admin` route surface and are separated by perm
 The branch contains:
 
 - 9 Vitest test files under `src/__tests__` / `src/lib/**/__tests__` (including assignment-window and role-affordance tests).
-- 25 custom live HTTP/integration test scripts under `scripts/tests/` (including a new support role-boundary suite).
+- 26 custom live HTTP/integration test scripts under `scripts/tests/` (including new support and admin-subrole boundary suites).
 - Role-oriented suites for student, landlord, agent, admin, verification and finance, plus booking, payments, role management, public discovery, concurrency and security regression.
 
 The previous API-1A report recorded 165 unit tests passing and live integration results of 292 assertions passing, 74 failing and 9 suites crashing. Those are **historical results from the earlier environment**, not proof that the current rebuilt TEST database and current branch pass. Re-run the suites against isolated, freshly provisioned TEST identities and fixtures before release.
@@ -71,6 +71,11 @@ The previous API-1A report recorded 165 unit tests passing and live integration 
 8. **Role affordances:** the frontend action map now reflects the database's least-privilege grants: verification officers cannot see approval controls; operations and risk admins no longer inherit super-admin controls; support staff no longer receive unsupported verification/knowledge-base actions; support supervisors receive only their additional risk-review affordances.
 9. **Staff queue boundary:** the support queue endpoint now requires `support.tickets.manage_all`; ordinary marketplace users with `support.tickets.read` can no longer enter the staff queue.
 10. **List endpoint correctness:** agent assignment, verification review queue, payout list and admin role catalogue endpoints now return structured validation/database errors instead of false empty-success responses.
+11. **Student dashboard boundary:** dashboard access now requires `student.bookings.read_own` (and therefore an active account) rather than any authenticated session; its dependent query failures are no longer hidden.
+12. **Landlord dashboard accuracy:** booking totals are computed across all owned-property bookings, not only the latest ten; ownership, booking, payout, review, notification and balance query errors fail visibly.
+13. **Agent/admin dashboards:** assignment, profile, activity and admin metric query failures now fail visibly rather than returning incomplete zero-valued dashboards.
+14. **Finance exception scans:** removed unsupported PostgREST subquery filters from payment-exception and reconciliation endpoints. They now compare bounded result sets and return scan limits; query errors return structured 500 responses.
+15. **Finance lists:** refund and transaction filters are validated; commission, refund and transaction query failures no longer return empty-success responses. Landlord/referrer balance and ledger endpoints also surface query failures.
 
 ## 5. Outstanding API work
 
@@ -97,7 +102,7 @@ The previous API-1A report recorded 165 unit tests passing and live integration 
 
 ## 6. Validation gate
 
-A GitHub Actions run for commit `06757ee4fd36779a5a5e74b22b6cead0f92bf3d2` completed with typecheck and unit tests passing. Additional support/referrer route and role-affordance changes were committed after that run; a new run is queued/in progress for the latest commit. Live HTTP integration tests, lint and a production build have not yet been verified for the latest code. No production readiness claim is made.
+GitHub Actions run `48246730555` for commit `8362bc7892db636ae1efb83edfd542fb1f15db60` completed successfully with typecheck and unit tests passing. The admin-subrole integration suite was added after that run; a new CI run is queued for the latest commit. Live HTTP integration scripts, lint and a production build have not yet been verified against the latest code. No production readiness claim is made.
 
 Release gate:
 - Typecheck and lint pass.
