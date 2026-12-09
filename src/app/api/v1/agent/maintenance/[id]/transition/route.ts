@@ -9,6 +9,7 @@ import { requireRole } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export async function POST(
     const parsed = bodySchema.safeParse(body);
     if (!parsed.success) return fail("validation_failed", "Validation failed", { details: parsed.error.issues });
 
-    const supabase = await createTypedClient();
+    const supabase = (await createTypedClient()) as unknown as SupabaseClient;
     const { error } = await supabase.rpc("transition_maintenance_request", {
       p_request_id: requestId.data,
       p_to_status: parsed.data.status,
