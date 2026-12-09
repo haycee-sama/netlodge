@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 
 interface PropertyRow {
@@ -103,7 +104,7 @@ export default function LandlordPropertiesPage() {
     setCreating(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading properties" />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
