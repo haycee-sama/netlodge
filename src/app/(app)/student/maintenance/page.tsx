@@ -95,6 +95,26 @@ export default function StudentMaintenancePage() {
     })();
   }, []);
 
+  async function loadAttachments(requestId: string) {
+    const response = await fetch("/api/v1/student/maintenance/" + requestId + "/attachments", { credentials: "include", headers: { Accept: "application/json" } });
+    const json = await response.json().catch(() => null) as { data?: MaintenanceAttachment[] } | null;
+    if (response.ok) setAttachments(current => ({ ...current, [requestId]: json?.data ?? [] }));
+  }
+
+  async function uploadAttachment(requestId: string) {
+    const file = selectedFiles[requestId];
+    if (!file) { toast.error("Choose a file first."); return; }
+    const form = new FormData(); form.append("file", file); setUploading(requestId);
+    try {
+      const response = await fetch("/api/v1/student/maintenance/" + requestId + "/attachments", { method: "POST", credentials: "include", body: form });
+      const json = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not upload attachment");
+      toast.success("Attachment uploaded");
+      setSelectedFiles(current => ({ ...current, [requestId]: null }));
+      await loadAttachments(requestId);
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Could not upload attachment"); }
+    finally { setUploading(null); }
+  }
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!bookingId) { toast.error("Select the booking affected by this issue."); return; }
