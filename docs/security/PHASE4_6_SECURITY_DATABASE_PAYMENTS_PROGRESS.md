@@ -80,7 +80,7 @@ Phases 4–6 are **in progress**, not complete. CI run #468 passed on the curren
 - Paystack network calls use a 15-second timeout. Checkout initialization verifies the returned reference equals the requested reference; transaction verification rejects a provider reference mismatch.
 - Refund and transfer amounts must be positive safe integers. In particular, explicitly passing zero to the refund helper no longer silently omits the amount and accidentally requests a full refund.
 - Webhook signatures must be exactly 128 hexadecimal characters before timing-safe HMAC comparison.
-- Added unit regressions for live-key rejection, invalid amount rejection and malformed HMAC suffixes. These are awaiting the current CI run.
+- Added unit regressions for live-key rejection, invalid amount rejection and malformed HMAC suffixes. These passed in GitHub Actions run #499.
 
 
 ## Final follow-up — webhook write reliability and API least privilege
@@ -108,3 +108,12 @@ Phases 4–6 are **in progress**, not complete. CI run #468 passed on the curren
 ### Scope boundary — account deletion
 - The restored student endpoint supports authenticated request, own-request status read and cancellation of a pending request. The table and RPCs do not delete the profile or other user data.
 - An admin review/decision API and an approved retention/deletion scheduler are not implemented. The `reviewed_*` and `scheduled_deletion_at` columns are reserved for a future policy-backed workflow; no deletion SLA or automatic deletion is claimed.
+
+
+## Latest completion snapshot
+
+- GitHub Actions run #499 passed TypeScript, ESLint, unit tests and production build on code head `b5bd285`; subsequent `f87aada` is documentation-only.
+- Fully processed webhook duplicates receive 200; in-flight or abandoned claims without `processed_at` receive 503, preserving provider retries until the five-minute claim lease can be reclaimed.
+- Latest-head preview remains blocked by Vercel's `api-deployments-free-per-day` 100/day limit. The newest available READY preview is older than the webhook and Agent overview scope fixes.
+- TEST migration mapping: 208/208. Structural assertions G60–G65 passed. The TEST catalog has 61/61 authenticated-executable SECURITY DEFINER functions with pinned search paths, zero anon-executable SECURITY DEFINER functions, and zero public base tables without RLS.
+- Remaining external gates: authenticated HTTP tests on populated fixtures, clean-install migration replay, Paystack TEST provider credentials/integration, leaked-password protection configuration, and a fresh Vercel preview after quota reset.
