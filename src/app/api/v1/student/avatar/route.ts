@@ -113,7 +113,7 @@ export function POST(request: Request) {
       }
     }
 
-    await svc.rpc("log_audit_event", {
+    await typed.rpc("log_audit_event", {
       p_action: "user.avatar_update",
       p_resource_type: "profile",
       p_resource_id: profileId,
