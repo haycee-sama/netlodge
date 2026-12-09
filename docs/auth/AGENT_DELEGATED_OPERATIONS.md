@@ -47,7 +47,7 @@ The grant allowlist excludes all ownership, ownership-transfer, payout, bank-acc
 
 ## Implemented database and application slices
 
-Migrations `20261209110000_agent_property_delegated_permissions.sql`, `20261209111500_agent_assignment_permission_sync_rpc.sql`, , `20261209113000_close_legacy_agent_write_paths.sql`, and `20261209114500_fix_storage_path_binding_for_owner_uploads.sql`, `20261209120000_harden_agent_permission_grant_history.sql`, and `20261209121500_fix_owner_delegation_cross_user_checks.sql`:
+Migrations `20261209110000_agent_property_delegated_permissions.sql`, `20261209111500_agent_assignment_permission_sync_rpc.sql`, `20261209113000_close_legacy_agent_write_paths.sql`, `20261209114500_fix_storage_path_binding_for_owner_uploads.sql`, `20261209120000_harden_agent_permission_grant_history.sql`, and `20261209121500_fix_owner_delegation_cross_user_checks.sql`:
 
 1. Adds the assignment-scoped permission grant/revocation table.
 2. Enables and forces RLS; exposes only participant reads and owner-authorized grants/revocations.
