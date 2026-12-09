@@ -221,3 +221,16 @@ The migration ledger now contains **150 entries** and ends at `0149_make_assignm
 ## Build status
 
 Latest branch commit checked: `6ec407e6149b21294123a6b5668e7bd7b71082cc`. GitHub reports the Vercel check as **pending**, and the corresponding Vercel deployment is **queued**. No successful build is being claimed yet, and nothing has been merged to `main`.
+
+
+## API role hardening update — 2026-12-09
+
+- Current repository tree contains 192 API route handlers across student, landlord, agent, admin, support, verification, referrer-capability, current-user, public, cron, internal, webhook and chat surfaces.
+- Added API CI on the rebuild branch: TypeScript typecheck and Vitest unit tests passed on commit `d88bea0c329c29db25c4bc9667cfda67b6c15a99` (run `48247812842`).
+- Added/expanded role integration suites for support requesters/staff, verification officers and admin subroles. These live HTTP scripts have not yet been executed against TEST.
+- Fixed role-scoped authorization, response correlation headers, agent assignment windows, support queue filtering, list-query validation, dashboard query error handling, and financial reconciliation scans.
+- Corrected landlord dashboard booking totals to count all owned-property bookings rather than only the latest ten.
+- **Critical support RLS issue fixed:** student, landlord and agent previously inherited staff-wide `support.tickets.read`, which was used by ticket RLS policies and privileged ticket RPCs. Migration `20261209065407_separate_requester_and_staff_ticket_read_permissions` is applied to TEST and committed under `supabase/migrations/20261209065407_separate_requester_and_staff_ticket_read_permissions.sql`. Requester roles now receive `support.tickets.read_own`; staff-wide read remains with support/admin roles. Ticket RLS continues to scope requesters by requester/assignment identity, and internal messages remain protected by `support.tickets.internal_notes`.
+- Updated `scripts/audit/db_hardening_assertions.sql`; it passed against TEST after migration 0150.
+- Supabase security advisor remains at 47 authenticated SECURITY DEFINER warnings; this migration introduced no additional warning.
+- No production release, merge to main, or latest-commit Vercel deployment has been confirmed.
