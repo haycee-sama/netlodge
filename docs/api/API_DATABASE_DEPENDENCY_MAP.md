@@ -1,8 +1,10 @@
 # API_DATABASE_DEPENDENCY_MAP
 
 **Phase:** API-0
-**Date:** 2026-11-26
-**Source:** `scripts/audit/api0_schema_surface.json` (derived from 116 forward migration files, read-only) + `scripts/audit/api0_endpoint_inventory.json`
+**Date:** 2026-11-26 (historical snapshot; not current schema sign-off)
+**Source at snapshot:** `scripts/audit/api0_schema_surface.json` (derived from 116 forward migration files, read-only) + `scripts/audit/api0_endpoint_inventory.json`
+
+> **Staleness warning (2026-12-09):** This document and both API-0 JSON inventories are historical artifacts. The current `rebuild/fresh-supabase-foundation` branch contains 195 SQL files under `supabase/migrations/`, including migration, test, and utility SQL. Regenerate the schema surface and route inventory before using these counts to plan schema changes, drop database objects, or declare an endpoint unused.
 
 ## Executive summary
 
