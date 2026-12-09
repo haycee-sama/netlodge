@@ -85,7 +85,7 @@ This is a source/permission/RLS review, not a complete penetration test. TEST cu
 
 ## Current disposition
 
-- 15 issue groups were fixed through migrations 0139–0145.
+- 16 issue groups were fixed through migrations 0139–0145.
 - No blanket authenticated revokes were used. RLS helpers and user-facing business RPCs remain callable where the app or RLS requires them.
 - Zero public SECURITY DEFINER functions are executable by `anon`.
 - Zero public SECURITY DEFINER functions have an unpinned search path.
