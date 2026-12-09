@@ -177,9 +177,7 @@ export default function AdminTestingPage() {
 
   async function switchAccount() {
     const result = await signOut();
-    if (result.success) {
-      router.replace("/login");
-    } else {
+    if (!result.success) {
       setPreflight("failed");
       setPreflightMessage(result.error ?? "Could not sign out. Your current session is still active.");
     }
