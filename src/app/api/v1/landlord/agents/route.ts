@@ -94,6 +94,7 @@ export async function POST(request: Request) {
       .eq("user_id", p.data.agent_user_id)
       .eq("role_id", agentRole.id)
       .eq("status", "active")
+      .lte("assigned_at", now)
       .is("revoked_at", null)
       .or(`expires_at.is.null,expires_at.gt.${now}`)
       .limit(1)
