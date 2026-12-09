@@ -118,7 +118,11 @@ export default function LandlordDashboardPage() {
             <QuickLink href="/landlord/bookings" icon={<Calendar className="h-4 w-4" aria-hidden />} label="Bookings" />
             <QuickLink href="/landlord/messages" icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" />
             <QuickLink href="/landlord/support" icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" />
-            <QuickLink href="/landlord/assignments" icon={<Users className="h-4 w-4" aria-hidden />} label="Agent access" />
+            <QuickLink href="/landlord/staff" icon={<Users className="h-4 w-4" aria-hidden />} label="Agent access" />
+            <QuickLink href="/landlord/maintenance" icon={<Building2 className="h-4 w-4" aria-hidden />} label="Maintenance" />
+            <QuickLink href="/landlord/inspections" icon={<ShieldCheck className="h-4 w-4" aria-hidden />} label="Inspections" />
+            <QuickLink href="/landlord/complaints" icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Complaints" />
+            <QuickLink href="/landlord/team-tasks" icon={<Users className="h-4 w-4" aria-hidden />} label="Team tasks" />
           </div></section>
         </>
       ) : null}
