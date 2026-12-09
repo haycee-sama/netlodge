@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Refuse to run integration/regression fixtures unless they target the dedicated
 # NetLodge TEST Supabase project. This guard is intentionally exact-match.
-set -euo pipefail
+# This file is sourced; do not change the caller's errexit/nounset settings.
 
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 cd "$REPO_ROOT"
