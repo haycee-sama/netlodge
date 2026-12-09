@@ -158,6 +158,11 @@ async function main() {
     starts_at: new Date(Date.now() - 60 * 86400000).toISOString().split("T")[0],
     expires_at: new Date(Date.now() - 1 * 86400000).toISOString().split("T")[0],
   }).select("id").single();
+  const { data: pendingReject } = await admin.from("property_agent_assignments").insert({
+    property_id: propA?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agB.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date().toISOString().split("T")[0],
+  }).select("id").single();
   const { data: pendingNonAgent } = await admin.from("property_agent_assignments").insert({
     property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[nonAg.email],
     scope: "listing_agent", status: "pending",
@@ -180,7 +185,15 @@ async function main() {
   } else {
     check("pending agent assignment fixture created", false);
   }
+  if (pendingReject?.id) {
+    const rejected = await req("POST", `/api/v1/agent/assignments/${pendingReject.id}/reject`, cB, { reason: "Declining this invitation" });
+    check("invited agent rejects pending assignment → 200", rejected.status === 200, `got ${rejected.status}`);
+    const { data: rejectedRow } = await admin.from("property_agent_assignments").select("status").eq("id", pendingReject.id).single();
+    check("rejection transitions invitation to rejected", rejectedRow?.status === "rejected");
+    check("repeat rejection is rejected → 409", (await req("POST", `/api/v1/agent/assignments/${pendingReject.id}/reject`, cB, { reason: "Retry" })).status === 409);
+  }
   if (pendingNonAgent?.id) {
+    check("non-agent cannot reject an invitation → 403", (await req("POST", `/api/v1/agent/assignments/${pendingNonAgent.id}/reject`, cN, { reason: "No" })).status === 403);
     check("non-agent cannot accept an invitation → 403", (await req("POST", `/api/v1/agent/assignments/${pendingNonAgent.id}/accept`, cN)).status === 403);
   }
   if (pendingSuspended?.id) {

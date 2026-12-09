@@ -1162,6 +1162,9 @@ isOneToOne: false
             "accept_assignment":
 { Args: { "p_assignment_id": string }; Returns: string
                            },
+            "reject_assignment":
+{ Args: { "p_assignment_id": string,"p_reason": string }; Returns: string
+                           },
             "submit_property_for_verification":
 { Args: { "p_property_id": string }; Returns: string
                            },
