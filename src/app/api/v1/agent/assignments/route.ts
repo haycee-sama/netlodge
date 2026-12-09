@@ -32,36 +32,19 @@ export function GET(request: Request) {
     if (error) return fail("internal_error", "Could not load agent assignments");
 
     const assignmentIds = (data ?? []).map((assignment) => assignment.id);
-    const grantsResult = assignmentIds.length
-      ? await supabase
-          .from("property_agent_assignment_permissions")
-          .select("assignment_id, permission_id")
-          .in("assignment_id", assignmentIds)
-          .is("revoked_at", null)
-      : { data: [], error: null };
-    if (grantsResult.error) return fail("internal_error", "Could not load delegated permissions");
-
-    const grantRows = (grantsResult.data ?? []) as Array<{
-      assignment_id: string;
-      permission_id: string;
-    }>;
-    const permissionIds = [...new Set(grantRows.map((grant) => grant.permission_id))];
-    const permissionsResult = permissionIds.length
-      ? await supabase.from("permissions").select("id, code").in("id", permissionIds)
-      : { data: [], error: null };
-    if (permissionsResult.error) return fail("internal_error", "Could not load permission catalogue");
-
-    const permissionRows = (permissionsResult.data ?? []) as Array<{ id: string; code: string }>;
-    const codeById = new Map<string, string>(
-      permissionRows.map((permission): [string, string] => [permission.id, permission.code]),
-    );
     const permissionsByAssignment = new Map<string, string[]>();
-    for (const grant of grantRows) {
-      const code = codeById.get(grant.permission_id);
-      if (!code) continue;
-      const current = permissionsByAssignment.get(grant.assignment_id) ?? [];
-      current.push(code);
-      permissionsByAssignment.set(grant.assignment_id, current);
+
+    if (assignmentIds.length > 0) {
+      const grantsResult = await supabase.rpc("get_effective_agent_assignment_permissions", {
+        p_assignment_ids: assignmentIds,
+      });
+      if (grantsResult.error) return fail("internal_error", "Could not load effective delegated permissions");
+
+      for (const grant of grantsResult.data ?? []) {
+        const current = permissionsByAssignment.get(grant.assignment_id) ?? [];
+        current.push(grant.permission_code);
+        permissionsByAssignment.set(grant.assignment_id, current);
+      }
     }
 
     return ok(
