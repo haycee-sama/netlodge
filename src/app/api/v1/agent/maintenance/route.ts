@@ -32,7 +32,6 @@ export function GET(request: Request) {
     let query = supabase
       .from("maintenance_requests")
       .select("id, property_id, unit_id, booking_id, requester_profile_id, category, priority, title, description, status, requested_access_start, requested_access_end, created_at, updated_at")
-      .order("priority", { ascending: false })
       .order("created_at", { ascending: true })
       .limit(parsed.data.per_page);
 
