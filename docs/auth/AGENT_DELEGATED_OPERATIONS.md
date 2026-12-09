@@ -163,3 +163,13 @@ CI now includes an ESLint step alongside typecheck and unit tests. The latest co
 ## Deferred infrastructure blocker
 
 Vercel preview deployment is explicitly non-blocking for this phase. The account's daily deployment quota prevented preview creation; this will carry forward to the deployment/production-readiness phase. It does not justify merging unverified code, and it does not prevent local/static/API/database verification from continuing.
+
+
+### Latest-head CI result
+
+GitHub Actions run **#321** for commit `858952a76df6a6a5749e109a1cc6f823e201349f` completed successfully:
+- TypeScript typecheck: PASS
+- ESLint: PASS
+- Vitest unit tests: PASS
+
+The Vercel status check remains failed only because the account reached its daily preview deployment quota. This is tracked as a deferred deployment-phase task, not a source-code CI failure.
