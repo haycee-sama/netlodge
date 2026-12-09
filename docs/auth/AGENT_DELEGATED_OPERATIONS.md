@@ -102,3 +102,13 @@ The live TEST schema contains the expected delegation table, policies, triggers,
 **Do not run `supabase db push` or reapply these seven files until the ledger is reconciled.** The safe next step is to compare each migration's intended effects against the live catalog and source history, then repair the TEST migration ledger with the Supabase migration-repair workflow (or restore repository filenames to the verified applied versions). Do not update migration history with ad hoc SQL. Production must be reconciled independently and has not been checked here.
 
 The current-owner guard migration was subsequently applied to TEST through the Supabase migration tool. TEST recorded it as version `20261209105723` with name `agent_assignment_current_owner_guard`, while the repository file is currently `20261209124500_agent_assignment_current_owner_guard.sql`. This is another version-prefix mismatch; keep the file's later chronological position and reconcile the TEST ledger with the supported migration-repair workflow before a future `db push`.
+
+The ownership-change guard was tightened further to keep its narrow `SECURITY DEFINER` predicate out of the exposed API schema. It now lives in Supabase's non-exposed `private` schema, while `public.has_agent_assignment_permission` remains `SECURITY INVOKER`. The TEST security advisor returned to 54 existing authenticated-`SECURITY DEFINER` warnings after this move.
+
+Additional TEST migration-ledger mappings:
+| TEST recorded version | TEST migration name | Current repository file |
+| --- | --- | --- |
+| `20261209105723` | `agent_assignment_current_owner_guard` | `20261209124500_agent_assignment_current_owner_guard.sql` |
+| `20261209105903` | `move_current_owner_guard_to_private_schema` | `20261209130000_move_current_owner_guard_to_private_schema.sql` |
+
+Both new migrations are applied to TEST only. Their version prefixes also need the same supported migration-ledger reconciliation before a future `db push`.
