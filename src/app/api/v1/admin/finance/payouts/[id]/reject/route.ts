@@ -15,7 +15,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid payout id");
-    const { profileId } = await requirePermission("finance.payout.review");
+    const { profileId } = await requirePermission("finance.payouts.approve");
     const rl = await enforceRateLimit(`${profileId}:admin:payout:reject`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
