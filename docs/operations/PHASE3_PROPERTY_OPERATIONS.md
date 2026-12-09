@@ -220,3 +220,5 @@ Transactional lifecycle RPCs:
 - Review and close remaining service-role, RPC and SECURITY DEFINER findings. Latest Supabase security advisor currently reports 59 authenticated SECURITY DEFINER warnings and leaked-password protection disabled. The count includes the new transactional workflow RPCs; do not blanket-revoke required RPC execution without moving their authorization boundary safely.
 - Reconcile the existing TEST migration-ledger filename/version mismatches with supported Supabase CLI `migration repair`. The connected Supabase tools can apply SQL migrations but do not expose the CLI repair operation. No manual ledger edits or ordinary `db push` will be used to bypass this.
 - Production build must pass before the PR can leave draft. No production database changes or production deployment have been made.
+
+- Added TEST migration `20261209153942_enforce_maintenance_attachment_limit.sql`. A private SECURITY DEFINER trigger helper locks the parent maintenance request and enforces the ten-file cap atomically under concurrent uploads. G54 passed; the helper has a pinned search_path and no authenticated/anon EXECUTE grant.
