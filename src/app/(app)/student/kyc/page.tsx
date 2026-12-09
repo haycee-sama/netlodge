@@ -242,7 +242,7 @@ export default function StudentKycPage() {
 
   const status = activeCase?.status ?? "not_submitted";
   const canStartCase = status === "not_submitted" && !activeCase;
-  const canUpload = status === "not_submitted" || status === "pending" || status === "resubmission_required";
+  const canUpload = status === "not_submitted" || status === "rejected" || status === "resubmission_required";
   // Two-step flow: a case created via POST is in `not_submitted` (draft).
   // The student uploads documents into the draft, then clicks "Submit for
   // review" to move the case into the review queue (status: pending).
