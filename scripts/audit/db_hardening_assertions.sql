@@ -89,6 +89,25 @@ BEGIN
     RAISE EXCEPTION 'FAIL: authenticated runtime config reader grant missing';
   END IF;
 
+  -- Read-only helpers and wrappers that do not need elevated table access
+  -- must execute as invoker rather than adding avoidable advisor warnings.
+  IF (SELECT prosecdef FROM pg_proc WHERE oid = 'public.get_active_config_value(text)'::regprocedure)
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.is_account_active(uuid)'::regprocedure)
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.can_manage_property(uuid,uuid)'::regprocedure)
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.has_active_assignment(uuid,uuid)'::regprocedure)
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.has_assignment_with_scope(uuid,uuid,public.assignment_scope)'::regprocedure)
+  THEN
+    RAISE EXCEPTION 'FAIL: a read-only authorization/config helper still runs SECURITY DEFINER';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.is_account_active(uuid)'::regprocedure, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.can_manage_property(uuid,uuid)'::regprocedure, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.has_active_assignment(uuid,uuid)'::regprocedure, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.has_assignment_with_scope(uuid,uuid,public.assignment_scope)'::regprocedure, 'EXECUTE')
+  THEN
+    RAISE EXCEPTION 'FAIL: invoker helper grants required by RLS are missing';
+  END IF;
+
   IF has_function_privilege('authenticated',
        'public.log_security_event(public.security_event_category,text,public.security_event_outcome,public.audit_severity,uuid,text,text,uuid,inet,text,uuid,jsonb)'::regprocedure,
        'EXECUTE')
@@ -159,6 +178,14 @@ BEGIN
     SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0144_validate_payout_rpc_inputs'
   ) OR NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0145_harden_invitation_revocation_and_verification_resubmission'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0146_make_active_config_reader_security_invoker'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0147_make_account_status_reader_security_invoker'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0148_make_property_management_wrapper_security_invoker'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0149_make_assignment_helpers_security_invoker'
   ) THEN
     RAISE EXCEPTION 'FAIL: latest authorization hardening migrations missing from migration ledger';
   END IF;
@@ -390,3 +417,24 @@ BEGIN
   RAISE NOTICE 'PASS: NetLodge database hardening assertions completed';
 END;
 $$;
+
+
+-- Verify that the invoker readers operate under authenticated privileges and
+-- RLS rather than relying on SECURITY DEFINER elevation.
+BEGIN;
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.role = 'authenticated';
+DO $$
+BEGIN
+  IF public.get_active_config_value('booking.hold_duration_minutes') IS NULL THEN
+    RAISE EXCEPTION 'FAIL: authenticated role cannot read active booking config';
+  END IF;
+  IF public.is_account_active(gen_random_uuid()) IS NOT FALSE THEN
+    RAISE EXCEPTION 'FAIL: unknown profile unexpectedly considered active';
+  END IF;
+  IF public.can_manage_property(NULL, NULL) IS NOT FALSE THEN
+    RAISE EXCEPTION 'FAIL: null property identity unexpectedly authorized';
+  END IF;
+END;
+$$;
+ROLLBACK;
