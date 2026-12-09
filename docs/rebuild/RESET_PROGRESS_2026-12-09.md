@@ -150,3 +150,21 @@ The regression assertions were updated to verify that the verification-officer r
 ## Server-only security-event ingestion (migration 0138)
 
 Repository search found no application-client callers for `log_security_event`; it is an internal ingestion function. Migration 0138 revokes `PUBLIC`, `anon`, and `authenticated` execution and grants it only to `service_role`. User-originated audit events continue through `log_audit_event`, which derives the actor from the authenticated session and restricts user-callable event types. The regression assertion suite was updated and passed after 0138.
+
+
+## Function-by-function SECURITY DEFINER review (migrations 0139–0141)
+
+The next RPC review pass identified and fixed three authorization/correctness defects, plus one validation defect:
+
+- **0139 — permission revocation semantics:** `has_permission` now ignores direct user-permission rows after `revoked_at` is set. Previously, the helper considered `granted = true` even when that row had been revoked, so revocation could leave a direct grant effective. Explicit denials are also active only while `revoked_at IS NULL`.
+- **0139 — admin invitation acceptance:** `accept_admin_invitation` previously called `assign_role` with the invitee as both actor and target, while `assign_role` correctly rejects self-assignment. Acceptance now performs the invitation-specific role insert inside the locked, authenticated invitation workflow, preserves the inviter in `assigned_by`, verifies invitee email, pending status and expiry, and retains the verified-MFA gate for `root_admin`.
+- **0139/0140 — invitation input validation:** a NULL expiry interval is rejected. Migration 0140 replaces an over-escaped email regex with a slash-free literal-dot pattern so the SQL string and regex parser agree.
+- **0141 — booking hold integrity:** `create_booking` now reads `booking.hold_duration_minutes` inside the database boundary and uses that trusted value. The legacy `p_hold_minutes` argument remains for caller compatibility but is no longer trusted. An idempotency key now requires a bounded key and a 64-character SHA-256 request hash.
+- **0141 — payout self-review:** `reject_payout_request` now blocks a requester from rejecting their own payout, matching the existing approval guard.
+- **0141 — support ticket transitions:** staff-driven `reopened` transitions now require `support.tickets.update`; requester self-reopen remains limited to their own resolved/closed ticket.
+
+The read-only hardening assertion suite was extended and executed successfully after 0141. It checks the revoked-permission filters, invitation acceptance boundary, invitation input validation, database-controlled booking hold, idempotency hash requirement, payout self-review guard and staff reopen permission.
+
+The active migration ledger now contains **142 entries** and ends at `0141_harden_booking_hold_and_ticket_payout_rpcs`.
+
+The Supabase advisor still reports **52 authenticated-executable SECURITY DEFINER warnings**. These changes harden function behavior but do not remove the warnings indiscriminately: some functions are intentional authenticated RPCs, and helper functions are needed by RLS. The remaining work is to finish classifying each endpoint's caller/dependency contract, remove authenticated execution only from truly internal or unused endpoints, and add seeded identity-level integration tests. The TEST rebuild has no Auth users or representative business rows, so the current static regression suite does not prove end-to-end authorization behavior.
