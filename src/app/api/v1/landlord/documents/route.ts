@@ -1,7 +1,7 @@
 /** POST /api/v1/landlord/documents — register an uploaded landlord verification document. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
 
@@ -15,7 +15,7 @@ const docSchema = z.object({
 
 export async function POST(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("landlord.verification.submit");
     const rl = await enforceRateLimit(`${profileId}:landlord:doc:upload`, "mutation");
     if (rl) return rl;
     const body = await request.json().catch(() => null);
@@ -40,9 +40,8 @@ export async function POST(request: Request) {
       return fail("validation_failed", "Storage path does not match this verification case");
     }
 
-    // Service role is used only to verify the private object exists. Metadata
-    // insertion remains user-scoped so verification_documents RLS is applied.
-    if (!p.data.storage_path.startsWith(`${caseRow.id}/`)) return fail("validation_failed", "Storage path must be inside this verification case");
+    // Use the caller-scoped Storage client: the bucket policy binds uploads
+    // to this exact case folder and verifies object ownership.
     const fileName = p.data.storage_path.slice(caseRow.id.length + 1);
     const { data: objects, error: storageError } = await supabase.storage
       .from("verification-evidence")
