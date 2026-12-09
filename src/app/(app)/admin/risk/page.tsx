@@ -1,10 +1,10 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Flag, AlertTriangle, ArrowUpCircle } from "lucide-react";
+import { AlertCircle, Flag, AlertTriangle, ArrowUpCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { AdminPageHeader as PageHeader } from "@/components/admin/admin-page-components";
+import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
 
 interface RiskFlag { id: string; reference: string; category: string; severity: string; status: string; title: string; created_at: string }
 
@@ -33,7 +33,7 @@ export default function RiskDashboardPage() {
     critical: flags.filter(f => f.severity === "critical").length,
   };
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <AdminPageLoading title="Risk intelligence" description="Loading open cases, escalations and security signals." />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
