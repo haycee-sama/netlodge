@@ -1,5 +1,5 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
@@ -19,7 +19,7 @@ export function GET(request: Request) {
     const { profileId } = await requirePermission("verification.students.read");
     const rl = await enforceRateLimit(`${profileId}:admin:verif:cases:get`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-    if (!parsed.success) return ok([], { pagination: { page: 1, perPage: 20, total: 0 } });
+    if (!parsed.success) return fail("validation_failed", "Invalid verification queue filters", { details: parsed.error.issues });
     const supabase = await createTypedClient();
     const from = (parsed.data.page - 1) * parsed.data.per_page;
     let query = supabase
@@ -29,15 +29,17 @@ export function GET(request: Request) {
       .range(from, from + parsed.data.per_page - 1);
     if (parsed.data.status) query = query.eq("status", parsed.data.status);
     if (parsed.data.entity_type) query = query.eq("entity_type", parsed.data.entity_type);
-    const { data, count } = await query;
+    const { data, count, error } = await query;
+    if (error) return fail("internal_error", "Could not load verification queue");
     // Fetch applicant profiles separately (avoids the ambiguous FK embed)
     const userIds = (data ?? []).map((c) => c.entity_user_id).filter(Boolean) as string[];
     let profileMap: Record<string, { email: string; name: string }> = {};
     if (userIds.length > 0) {
-      const { data: profiles } = await supabase
+      const { data: profiles, error: profileError } = await supabase
         .from("profiles")
         .select("id, email, first_name, last_name")
         .in("id", userIds);
+      if (profileError) return fail("internal_error", "Could not load verification applicants");
       for (const p of profiles ?? []) {
         profileMap[p.id] = { email: p.email, name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() };
       }
