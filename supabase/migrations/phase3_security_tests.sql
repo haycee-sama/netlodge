@@ -928,11 +928,15 @@ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='public'
   AND p.proname IN ('assign_maintenance_request','transition_maintenance_request');
 
--- G46: assignment RPC requires actor assignment authority and target work capabilities.
+-- G46: assignment RPC uses a private target-Agent check because the public
+-- delegated-permission helper intentionally evaluates only the current caller.
 SELECT CASE WHEN pg_get_functiondef(p.oid) LIKE '%agent.maintenance.assign_assigned%'
+  AND pg_get_functiondef(p.oid) LIKE '%private.agent_profile_is_active_agent%'
+  AND pg_get_functiondef(p.oid) LIKE '%private.agent_assignment_is_current%'
   AND pg_get_functiondef(p.oid) LIKE '%agent.maintenance.read_assigned%'
   AND pg_get_functiondef(p.oid) LIKE '%agent.maintenance.update_assigned%'
-  THEN 'PASS — actor and target Agent both require exact property-scoped maintenance capabilities'
+  AND pg_get_functiondef(p.oid) NOT LIKE '%has_agent_assignment_permission(p_assigned_agent_profile_id%'
+  THEN 'PASS — actor and target Agent capabilities are independently checked within the RPC'
   ELSE 'FAIL — maintenance assignment capability checks are incomplete'
 END AS result
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
