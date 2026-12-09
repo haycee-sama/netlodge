@@ -176,29 +176,29 @@ export async function GET(
     if (rl) return rl;
 
     const supabase = await createTypedClient();
-    // RLS: student sees only own payment_attempts.
+    // RLS and the explicit student filter both scope this history to the caller.
     const { data, error } = await supabase
       .from("payment_attempts")
       .select("id, reference, status, amount_kobo, currency, reconciliation_status, created_at, updated_at")
       .eq("booking_id", parsed.data)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .eq("student_id", profileId)
+      .order("created_at", { ascending: false });
 
     if (error) return fail("internal_error", "Lookup failed");
-    if (!data) return fail("not_found", "No payment attempt found");
 
-    // Return only safe fields — no provider_response, no authorization_url
-    // (the authorization_url is only valid for a short window after init).
+    // Return every attempt. A booking may have several failed/abandoned
+    // attempts before one succeeds; the UI needs the full, safe history.
     return ok({
-      payment_attempt_id: data.id,
-      reference: data.reference,
-      status: data.status,
-      amount_kobo: data.amount_kobo,
-      currency: data.currency,
-      reconciliation_status: data.reconciliation_status,
-      created_at: data.created_at,
-      updated_at: data.updated_at,
+      attempts: (data ?? []).map((row) => ({
+        payment_attempt_id: row.id,
+        reference: row.reference,
+        status: row.status,
+        amount_kobo: row.amount_kobo,
+        currency: row.currency,
+        reconciliation_status: row.reconciliation_status,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      })),
     });
   });
 }
