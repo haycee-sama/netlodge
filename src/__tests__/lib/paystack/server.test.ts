@@ -61,6 +61,11 @@ describe("verifyWebhookSignature — HMAC verification", () => {
     expect(verifyWebhookSignature("body", "not-hex-at-all", SECRET)).toBe(false);
   });
 
+  it("rejects a valid HMAC followed by non-hex garbage", () => {
+    const body = '{"event":"charge.success"}';
+    expect(verifyWebhookSignature(body, sign(body) + "zz", SECRET)).toBe(false);
+  });
+
   it("is case-insensitive on the signature hex (lowercases before compare)", () => {
     const body = '{"event":"charge.success"}';
     const sig = sign(body).toUpperCase();
@@ -298,6 +303,32 @@ describe("Paystack TEST-mode enforcement", () => {
     });
     expect(result.success).toBe(false);
     expect(result.error).toContain("TEST secret key");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+
+  it("rejects zero/negative refund amounts instead of silently issuing a full refund", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", fetchSpy);
+    const zero = await refundTransaction("NETLODGE-REF", 0);
+    const negative = await refundTransaction("NETLODGE-REF", -1);
+    expect(zero.success).toBe(false);
+    expect(negative.success).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid transfer amounts before contacting Paystack", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await initiateTransfer({
+      amountKobo: 0,
+      recipientCode: "RCP_TEST",
+      reference: "NETLODGE-PAYOUT-TEST",
+    });
+    expect(result.data).toBeNull();
+    expect(result.error).toContain("Invalid");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
