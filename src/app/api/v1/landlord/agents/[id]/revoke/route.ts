@@ -22,20 +22,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!p.success) return fail("validation_failed", "Validation failed");
 
     const svc = serviceClient();
-    const { data: assignment } = await svc
+    const { data: assignment, error: assignmentError } = await svc
       .from("property_agent_assignments")
       .select("landlord_user_id, status")
       .eq("id", parsed.data)
       .maybeSingle();
+    if (assignmentError) return fail("internal_error", "Could not load assignment");
     if (!assignment) return fail("not_found", "Assignment not found");
     if (assignment.landlord_user_id !== profileId) return fail("unauthorized", "Not your assignment");
     if (assignment.status === "revoked") return fail("conflict", "Already revoked");
 
-    const { error } = await svc
+    const { data: revoked, error: revokeError } = await svc
       .from("property_agent_assignments")
       .update({ status: "revoked", revoked_at: new Date().toISOString(), revoked_by: profileId })
-      .eq("id", parsed.data);
-    if (error) return fail("internal_error", "Could not revoke assignment");
+      .eq("id", parsed.data)
+      .eq("landlord_user_id", profileId)
+      .eq("status", assignment.status)
+      .select("id")
+      .maybeSingle();
+    if (revokeError) return fail("internal_error", "Could not revoke assignment");
+    if (!revoked) return fail("conflict", "Assignment changed before revocation");
     return ok({ revoked: true });
   });
 }
