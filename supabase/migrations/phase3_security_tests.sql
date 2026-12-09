@@ -759,3 +759,18 @@ END AS result
 FROM pg_policies
 WHERE schemaname='public' AND tablename='property_agent_assignment_permissions'
   AND policyname='agent_assignment_permissions_select_participants';
+
+
+-- G33: Pending assignment approval is available to any current authorized owner,
+-- not only the historical assignment creator.
+SELECT CASE WHEN count(*) = 1
+  AND bool_and(p.prosecdef
+    AND pg_get_functiondef(p.oid) LIKE '%owns_property(v_actor, property_id)%'
+    AND pg_get_functiondef(p.oid) LIKE '%private.agent_profile_is_active_agent%'
+    AND pg_get_functiondef(p.oid) NOT LIKE '%landlord_user_id = v_actor%')
+  THEN 'PASS — current owners can approve pending Agent assignments'
+  ELSE 'FAIL — assignment approval remains bound to the historical grantor'
+END AS result
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname='approve_property_agent_assignment'
+  AND pg_get_function_identity_arguments(p.oid)='p_assignment_id uuid';
