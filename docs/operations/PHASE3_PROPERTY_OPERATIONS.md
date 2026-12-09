@@ -225,3 +225,11 @@ Transactional lifecycle RPCs:
 
 - Added TEST migration `20261209154428_phase3b_team_task_timeline.sql`: append-only task status/work history. The lifecycle RPC now requires a message and appends the previous status, new status, actor and message atomically. Authenticated clients have SELECT only on the timeline table. G55 passed.
 - Added owner/Agent inspection checklist GET/POST APIs and checklist editor controls; checklist inserts remain bound to the inspection's property and `agent.inspections.perform_assigned` through RLS.
+
+
+## Latest verification — 2026-12-09 15:52 UTC
+- TEST migrations now align to the exact TEST ledger versions for the new Phase 3 workflows: `20261209152524`, `20261209153238`, `20261209153942`, `20261209154428`, and `20261209154941`.
+- The TEST Supabase performance advisor no longer reports any unindexed foreign keys after adding 14 covering indexes for Phase 3 operational tables. It still reports unused indexes; these are informational on a low-activity TEST database and must not be removed blindly.
+- Consolidated structural assertions G48–G55 all PASS.
+- GitHub Actions run **#440** on the latest application/database branch state passed TypeScript, ESLint, **191 unit tests** (33 skipped), and the standalone production build (106 static pages generated).
+- This is still not a production-readiness sign-off: authenticated HTTP integration tests, migration-ledger repair for the 18 pre-existing mismatches, full SECURITY DEFINER/service-role review, and leaked-password protection remain open.
