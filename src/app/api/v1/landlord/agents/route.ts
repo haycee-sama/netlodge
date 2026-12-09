@@ -35,13 +35,23 @@ export function GET() {
   });
 }
 
+const assignmentDateSchema = z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).refine((value) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}, "Expected a valid YYYY-MM-DD date");
+
 const assignSchema = z.object({
   property_id: uuidSchema,
   agent_user_id: uuidSchema,
   scope: z.enum(["listing_agent", "property_manager", "full_authorized_manager"]).default("listing_agent"),
-  starts_at: z.string().optional(),
-  expires_at: z.string().optional(),
-}).strict();
+  starts_at: assignmentDateSchema.optional(),
+  expires_at: assignmentDateSchema.optional(),
+}).strict().superRefine((value, ctx) => {
+  const startsAt = value.starts_at ?? new Date().toISOString().slice(0, 10);
+  if (value.expires_at && value.expires_at <= startsAt) {
+    ctx.addIssue({ code: "custom", path: ["expires_at"], message: "Expiry date must be after the start date" });
+  }
+});
 
 export async function POST(request: Request) {
   return withErrorHandling(async () => {
