@@ -182,10 +182,10 @@ export default function AdminDashboardPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <WorkspaceHero
-        eyebrow={session?.role === "root_admin" ? "Root administrator command" : "Platform command"}
-        title={session?.role === "root_admin" ? "Platform control, with accountability." : "Good to have you back."}
+        eyebrow="Super administrator command"
+        title="Good to have you back."
         description="A clear view of the marketplace, the teams supporting it and the work that needs attention."
-        note={session?.role === "root_admin" ? "Root-level actions remain protected by server-side authorization, reauthentication and audit logging." : "Administrative access is permission-scoped. Your workspace and available actions follow your signed-in role."}
+        note="Administrative access is permission-scoped. Your workspace and available actions follow your signed-in role."
         action={<Link href="/admin/testing" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Open test centre <Activity className="h-4 w-4" /></Link>}
       />
 
