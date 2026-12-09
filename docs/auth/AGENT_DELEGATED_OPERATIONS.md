@@ -47,7 +47,7 @@ The grant allowlist excludes all ownership, ownership-transfer, payout, bank-acc
 
 ## Implemented database and application slices
 
-Migrations `20261209110000_agent_property_delegated_permissions.sql`, `20261209111500_agent_assignment_permission_sync_rpc.sql`, , `20261209113000_close_legacy_agent_write_paths.sql`, and `20261209114500_fix_storage_path_binding_for_owner_uploads.sql`:
+Migrations `20261209110000_agent_property_delegated_permissions.sql`, `20261209111500_agent_assignment_permission_sync_rpc.sql`, , `20261209113000_close_legacy_agent_write_paths.sql`, and `20261209114500_fix_storage_path_binding_for_owner_uploads.sql`, `20261209120000_harden_agent_permission_grant_history.sql`, and `20261209121500_fix_owner_delegation_cross_user_checks.sql`:
 
 1. Adds the assignment-scoped permission grant/revocation table.
 2. Enables and forces RLS; exposes only participant reads and owner-authorized grants/revocations.
@@ -57,7 +57,7 @@ Migrations `20261209110000_agent_property_delegated_permissions.sql`, `202612091
 6. Includes structural assertions for RLS and non-role-wide grants.
 7. Removes role-wide booking coordination and makes it assignment-delegated.
 8. Replaces broad Agent write policies for property/unit facilities and images with exact delegated capabilities.
-9. Keeps official property documents owner/verification-officer only and hardens legacy Storage upload policies.
+9. Keeps official property documents owner/verification-officer only and hardens legacy Storage upload policies.\n10. Derives grantor and creation time from the authenticated owner session, and permits revocation only to owners with delegation authority.\n11. Avoids cross-user role/status probes in owner RLS; the Agent authorization helper checks the Agent’s own current role and account status at use time.
 
 ## Implemented application slices
 
