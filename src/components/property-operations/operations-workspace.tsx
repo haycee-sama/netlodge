@@ -18,6 +18,7 @@ type Operation = {
   outcome?: string | null; category?: string; priority?: string; scheduled_at?: string;
   due_at?: string | null; created_at: string; assigned_agent_profile_id?: string | null;
   tenant_complaint_updates?: Array<{id:string;visibility:string;message:string;created_at:string}>;
+  inspection_checklist_items?: Array<{id:string;area:string;item:string;condition:string;notes:string|null;created_at:string}>;
 };
 const transitions: Record<Resource, Record<string, string[]>> = {
   inspections: { scheduled: ["in_progress", "cancelled"], in_progress: ["completed", "cancelled"] },
@@ -41,6 +42,8 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
   const [loading,setLoading] = React.useState(true);
   const [saving,setSaving] = React.useState<string|null>(null);
   const [creating,setCreating] = React.useState(false);
+  const [checklistDrafts,setChecklistDrafts] = React.useState<Record<string,{area:string;item:string;condition:string;notes:string}>>({});
+  const [checklistSaving,setChecklistSaving] = React.useState<string|null>(null);
   const [error,setError] = React.useState<string|null>(null);
   const base = "/api/v1/" + role + "/" + resource;
   const titleText = resource === "inspections" ? "Property inspections" : resource === "complaints" ? "Tenant complaints" : "Team tasks";
@@ -82,6 +85,20 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
     finally { setCreating(false); }
   }
 
+  async function addChecklistItem(inspection:Operation) {
+    const draft=checklistDrafts[inspection.id] ?? {area:"",item:"",condition:"not_checked",notes:""};
+    if(!draft.area.trim() || !draft.item.trim()) {toast.error("Enter the inspection area and checklist item.");return;}
+    setChecklistSaving(inspection.id);
+    try {
+      const response=await fetch(base + "/" + inspection.id + "/checklist",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(draft)});
+      const json=await response.json().catch(()=>null) as {error?:{message?:string}}|null;
+      if(!response.ok) throw new Error(json?.error?.message??"Could not add checklist item");
+      toast.success("Checklist item added");
+      setChecklistDrafts(current=>({...current,[inspection.id]:{area:"",item:"",condition:"not_checked",notes:""}}));
+      await load();
+    } catch(cause) {toast.error(cause instanceof Error?cause.message:"Could not add checklist item");}
+    finally {setChecklistSaving(null);}
+  }
   async function transition(item:Operation) {
     const choices=transitions[resource][item.status] ?? [];
     const status=statuses[item.id] && choices.includes(statuses[item.id]) ? statuses[item.id] : choices[0];
