@@ -141,7 +141,7 @@ export default function LandlordDashboardPage() {
 
 function StatCard({ icon, label, value, sub, href }: { icon: React.ReactNode; label: string; value: number; sub?: string; href?: string }) {
   const content = (
-    <Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><CardContent className="p-4 space-y-2">
+    <Card className="h-full rounded-2xl border-border/70 bg-card/95 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg"><CardContent className="p-4 space-y-2">
       <div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div>
       <p className="text-xl font-bold">{value}</p>
       {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
