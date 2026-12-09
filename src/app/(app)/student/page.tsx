@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/page-components";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
 interface Overview {
   profile: { name: string | null; email: string | null; account_status: string | null; email_verified: boolean };
@@ -48,7 +49,7 @@ export default function StudentDashboardPage() {
     })();
   }, []);
 
-  if (loading) return <div className="mx-auto max-w-7xl space-y-6"><WorkspaceHero eyebrow="Student workspace" title="Your next stay, in one place" description="Keep track of bookings, payments and the details that make a place feel like home." action={<Link href="/search" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold">Explore stays <ArrowUpRight className="h-4 w-4" /></Link>} /><div className="grid gap-4 md:grid-cols-3">{[1,2,3].map(i => <Card key={i} className="animate-pulse"><CardContent className="h-28 p-5"><div className="h-3 w-24 rounded bg-muted" /><div className="mt-5 h-7 w-16 rounded bg-muted" /></CardContent></Card>)}</div></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading your dashboard" />;
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
@@ -138,20 +139,7 @@ export default function StudentDashboardPage() {
             )}
           </section>
 
-          {/* Quick links */}
-          <section className="space-y-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Shortcuts</p><h2 className="mt-1 font-display text-xl font-semibold tracking-tight">Everything you need</h2></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <QuickLink href="/student/profile" icon={<Home className="h-4 w-4" aria-hidden />} label="Profile" />
-            <QuickLink href="/student/onboarding" icon={<Home className="h-4 w-4" aria-hidden />} label="Onboarding" />
-            <QuickLink href="/student/kyc" icon={<Home className="h-4 w-4" aria-hidden />} label="Verification" />
-            <QuickLink href="/student/security" icon={<ShieldCheck className="h-4 w-4" aria-hidden />} label="Security" />
-            <QuickLink href="/student/maintenance" icon={<Home className="h-4 w-4" aria-hidden />} label="Maintenance" />
-            <QuickLink href="/student/complaints" icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Complaints" />
-            <QuickLink href="/student/payments" icon={<CreditCard className="h-4 w-4" aria-hidden />} label="Payments" />
-            <QuickLink href="/student/messages" icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" />
-            <QuickLink href="/student/reviews" icon={<Star className="h-4 w-4" aria-hidden />} label="Reviews" />
-            <QuickLink href="/student/support" icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" />
-            <QuickLink href="/properties" icon={<Home className="h-4 w-4" aria-hidden />} label="Find accommodation" />
-          </div></section>
+
         </>
       ) : null}
     </div>
