@@ -135,3 +135,20 @@ No maintenance API route or updated frontend workflow has been shipped yet. Thos
 - Added `GET/POST /api/v1/student/maintenance`: list own requests and create a request using a booking ID. The server derives tenant, property and unit from the authenticated booking lookup; clients cannot submit a property, unit or requester ID.
 - Updated the student maintenance screen to use the dedicated maintenance endpoint and categories rather than creating generic support tickets with a `[MAINTENANCE]` subject prefix.
 - The new API/UI changes are committed but have not yet completed their own CI run or authenticated HTTP verification. The page currently lists requests but a dedicated request-detail/timeline view is still pending.
+
+## Phase 3A.3 — maintenance API and first role surfaces
+
+Added API endpoints on the existing Agent-only / owner role model:
+
+- `GET /api/v1/student/maintenance` and `POST /api/v1/student/maintenance`: student request list and intake. POST accepts a booking ID and issue details only. The route fetches the booking under the caller's RLS session and derives property/unit from that booking; it does not accept requester, property or unit IDs from the client.
+- `GET /api/v1/agent/maintenance`: Agent queue. RLS filters each row to properties where the caller has `agent.maintenance.read_assigned`.
+- `POST /api/v1/agent/maintenance/[id]/transition`: Agent lifecycle transitions through the transactional RPC.
+- `POST /api/v1/agent/maintenance/[id]/assign`: Agent reassignment through the transactional RPC; database checks the actor's assignment capability.
+- `GET /api/v1/landlord/maintenance`: current-owner queue, filtered by ownership RLS.
+- `POST /api/v1/landlord/maintenance/[id]/assign` and `.../transition`: owner operations through the same database RPCs.
+
+The student maintenance screen now uses dedicated maintenance records and category selection instead of creating generic support tickets. It still needs a detail/timeline view. No owner/Agent maintenance queue UI has been built yet.
+
+A security review found and corrected an assignment gap before closing this slice: an owner could previously assign a task to an Agent who had an active property assignment but lacked maintenance capabilities. The current `assign_maintenance_request` RPC requires the target Agent to hold both `agent.maintenance.read_assigned` and `agent.maintenance.update_assigned` on the same property, while the assigning actor must be the owner or hold `agent.maintenance.assign_assigned`. The corrective migration was applied to TEST and recorded as `20261209131853_require_maintenance_capabilities_for_assignee`; the repository filename matches that exact version.
+
+The maintenance DB structural/security assertions G34–G47 passed on TEST before this corrective change; G46 was then updated and rerun after the change and passed. GitHub Actions run #382 was queued for the latest API + database assertion changes at the time this update was written. Authenticated HTTP integration tests remain outstanding; do not treat static/structural tests as proof of route behavior.
