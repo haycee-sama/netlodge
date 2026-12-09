@@ -22,7 +22,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     // Get the assignment and verify ownership
     const { data: assignment, error: assignmentError } = await svc
       .from("property_agent_assignments")
-      .select("property_id, landlord_user_id, status")
+      .select("property_id, landlord_user_id, agent_user_id, property_id, status")
       .eq("id", parsed.data)
       .maybeSingle();
     if (assignmentError) return fail("internal_error", "Could not load assignment");
@@ -40,6 +40,15 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       .maybeSingle();
     if (approvalError) return fail("internal_error", "Could not approve assignment");
     if (!approved) return fail("conflict", "Assignment changed before approval");
+    const { error: auditError } = await svc.rpc("log_audit_event", {
+      p_action: "agent.assignment_approved",
+      p_resource_type: "property_agent_assignment",
+      p_resource_id: parsed.data,
+      p_severity: "info",
+      p_actor_user_id: profileId,
+      p_new_value: { property_id: assignment.property_id, agent_user_id: assignment.agent_user_id },
+    });
+    if (auditError) return fail("internal_error", "Assignment approved but audit logging failed");
     return ok({ approved: true });
   });
 }
