@@ -136,7 +136,7 @@ const baseChecks: TestItem[] = [
 
 export default function AdminTestingPage() {
   const router = useRouter();
-  const { session, isLoading } = useAuth();
+  const { session, isLoading, signOut } = useAuth();
   const [completed, setCompleted] = React.useState<Record<string, boolean>>({});
   const [loaded, setLoaded] = React.useState(false);
   const [preflight, setPreflight] = React.useState<"idle" | "running" | "passed" | "failed">("idle");
@@ -174,6 +174,16 @@ export default function AdminTestingPage() {
       // The checklist remains usable for this session if browser storage is blocked.
     }
   }, [completed, loaded]);
+
+  async function switchAccount() {
+    const result = await signOut();
+    if (result.success) {
+      router.replace("/login");
+    } else {
+      setPreflight("failed");
+      setPreflightMessage(result.error ?? "Could not sign out. Your current session is still active.");
+    }
+  }
 
   async function runSafePreflight() {
     setPreflight("running");
@@ -214,7 +224,7 @@ export default function AdminTestingPage() {
         title="NetLodge test centre"
         description="A single place to open each role workspace, run safe preflight checks and track the end-to-end scenarios still to verify."
         note="This checklist is stored in this browser only. It does not mark automated or server-side tests as passed."
-        action={<Link href="/admin" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Admin dashboard <ArrowRight className="h-4 w-4" /></Link>}
+        action={<><Button type="button" size="sm" variant="outline" onClick={() => void switchAccount()}>Switch account</Button><Link href="/admin" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Admin dashboard <ArrowRight className="h-4 w-4" /></Link></>}
       />
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
@@ -267,7 +277,7 @@ export default function AdminTestingPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Role workspaces</p>
             <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Open the product as each role</h2>
           </div>
-          <p className="text-xs text-muted-foreground">Sign in with the matching TEST account before exercising role-specific actions.</p>
+          <p className="text-xs text-muted-foreground">Use Switch account to sign in with the matching TEST account before exercising role-specific actions. Your checklist progress is kept in this browser.</p>
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
           {suites.map((suite) => (
