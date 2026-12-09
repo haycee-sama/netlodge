@@ -44,25 +44,33 @@ These catalogue entries are deliberately not inserted into `role_permissions`. T
 
 The grant allowlist excludes all ownership, ownership-transfer, payout, bank-account, refund, payment execution, verification review/approval, platform administration, and global-user-management permissions. No Agent can grant permissions to another Agent; only the property's authorized owner can delegate them.
 
-## Implemented in the first database slice
+## Implemented database and application slices
 
-Migration `20261209110000_agent_property_delegated_permissions.sql`:
+Migrations `20261209110000_agent_property_delegated_permissions.sql`, `20261209111500_agent_assignment_permission_sync_rpc.sql`, and `20261209113000_close_legacy_agent_write_paths.sql`:
 
 1. Adds the assignment-scoped permission grant/revocation table.
 2. Enables and forces RLS; exposes only participant reads and owner-authorized grants/revocations.
 3. Adds a SECURITY INVOKER helper that checks identity, active account, Agent role, approved assignment dates, and the exact delegated permission.
 4. Removes the two broad mutation permissions from the global Agent role mapping.
 5. Replaces broad assignment-scope authorization for property and unit writes with exact delegated permissions.
-6. Includes structural assertions for RLS and non-role-wide grants.
+6. Includes structural assertions for RLS and non-role-wide grants.\n7. Removes role-wide booking coordination and makes it assignment-delegated.\n8. Replaces broad Agent write policies for property/unit facilities and images with exact delegated capabilities.\n9. Keeps official property documents owner/verification-officer only and hardens legacy Storage upload policies.
 
-## Rollout sequence still required
+## Implemented application slices
 
-The migration is only the database foundation, not the complete product rollout. Before enabling the capability controls in the UI:
+- Removed the separate frontend manager role, ManagerProfile, ManagerPermission, manager navigation and manager dashboard routing.
+- Removed assignment-scope selection from the owner-facing assignment form. New assignments use the legacy listing_agent value only as a compatibility label.
+- Added owner API GET/PUT /api/v1/landlord/agents/[id]/permissions to inspect and atomically replace delegated capabilities.
+- Added the owner-facing permission screen, with separate property, inventory, maintenance, inspection, tenant, booking, team and reporting capabilities.
+- Agent assignment responses expose only active delegated capability codes; legacy manager-like scope labels are not shown.
+- Agent property PATCH and media POST endpoints require the exact delegated capability.
+- Landlord property endpoints are owner-only; an Agent must use Agent endpoints and explicit delegated capabilities.
+- The generic storage upload authorization helper now requires ownership or the exact media capability. Official property documents remain owner-only.
 
-1. Update server authorization helpers and every affected property, unit, image/storage, maintenance, inspection, tenant and agent-task route to require the exact delegated capability.
-2. Add owner-facing assignment controls to grant and revoke capabilities per property.
-3. Remove the frontend-only `manager` UserRole, ManagerProfile/ManagerPermission types, manager action map and manager navigation/dashboard route. Existing users must be migrated or redirected safely; do not silently convert old manager accounts to Agents.
-4. Add cross-property, revoked/expired assignment, capability-denial, owner-only grant/revoke and forbidden-finance/verification integration tests.
-5. Regenerate Supabase TypeScript types and run typecheck, lint, unit tests, database assertions and live TEST HTTP suites.
+## Remaining rollout work
 
-No production database migration or production deployment is implied by this document.
+1. Implement dedicated Agent API endpoints and user interfaces for maintenance, inspections, tenant complaints, team task assignment and delegated booking coordination. The capability catalogue and grant mechanism exist, but these workflows are not all implemented yet.
+2. Add real-user TEST integration fixtures to verify owner grants, Agent access to Property A only, denial on Property B, immediate revocation, expired/revoked assignment denial, and denial of financial/ownership/verification operations.
+3. Run the full GitHub CI suite (typecheck, lint, unit/integration tests and production build) and fix any regressions.
+4. Review all remaining Agent read routes and indirect RPC/service-role paths for property isolation and sensitive tenant data minimization.
+
+Only the TEST Supabase project was migrated. No production database migration or production deployment is implied by this document.
