@@ -81,3 +81,22 @@ Migrations `20261209110000_agent_property_delegated_permissions.sql`, `202612091
 4. Review all remaining Agent read routes and indirect RPC/service-role paths for property isolation and sensitive tenant data minimization.
 
 Only the TEST Supabase project was migrated. No production database migration or production deployment is implied by this document.
+
+
+## TEST migration ledger reconciliation — outstanding
+
+A read-only comparison on 2026-12-09 found that the TEST database records the seven delegation migrations under earlier version identifiers, while the current branch filenames use later identifiers. The migration names match, but the version prefixes do not:
+
+| TEST recorded version | TEST migration name | Current repository file |
+| --- | --- | --- |
+| `20261209095121` | `agent_property_delegated_permissions` | `20261209110000_agent_property_delegated_permissions.sql` |
+| `20261209095524` | `agent_assignment_permission_sync_rpc` | `20261209111500_agent_assignment_permission_sync_rpc.sql` |
+| `20261209095933` | `close_legacy_agent_write_paths` | `20261209113000_close_legacy_agent_write_paths.sql` |
+| `20261209100352` | `fix_storage_path_binding_for_owner_uploads` | `20261209114500_fix_storage_path_binding_for_owner_uploads.sql` |
+| `20261209100955` | `harden_agent_permission_grant_history` | `20261209120000_harden_agent_permission_grant_history.sql` |
+| `20261209101021` | `fix_owner_delegation_cross_user_checks` | `20261209121500_fix_owner_delegation_cross_user_checks.sql` |
+| `20261209101914` | `delegate_agent_booking_checkin_checkout` | `20261209123000_delegate_agent_booking_checkin_checkout.sql` |
+
+The live TEST schema contains the expected delegation table, policies, triggers, SECURITY INVOKER authorization functions and booking RPC checks. The migration ledger does not retain the original SQL text or a content checksum, so matching names and live objects alone do not prove byte-for-byte identity between the SQL originally applied and the current files.
+
+**Do not run `supabase db push` or reapply these seven files until the ledger is reconciled.** The safe next step is to compare each migration's intended effects against the live catalog and source history, then repair the TEST migration ledger with the Supabase migration-repair workflow (or restore repository filenames to the verified applied versions). Do not update migration history with ad hoc SQL. Production must be reconciled independently and has not been checked here.
