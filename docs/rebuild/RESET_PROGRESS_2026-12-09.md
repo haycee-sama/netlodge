@@ -42,7 +42,7 @@ The geographic directory is currently empty: 0 states and 0 universities. The sc
 - Storage is therefore **not reset** and still requires cleanup through the supported Storage API.
 
 ## Migration provenance
-The original live ledger's 126 rows remain archived in `netlodge_legacy.schema_migrations_20261209`. The repository's original 116 migration files through 0113 are preserved in Git. The live-only changes were reconstructed as canonical source migrations:
+The archived legacy ledger contains 127 rows: the original 126 live migrations plus the one-time reset record. The new active ledger contains 126 rows from `0000_reset_baseline` through `0125_security_invoker_and_policy_tuning`. The repository's original 116 migration files through 0113 are preserved in Git. The live-only changes were reconstructed as canonical source migrations:
 - 0114: drop stale `log_audit_event` overload
 - 0115: restore `hold.created` audit event in `create_booking`
 - 0116: atomic agent assignment accept/reject RPCs
@@ -73,7 +73,7 @@ Remaining advisor warnings:
 - Added `OPENAI_API_KEY` and optional `OPENAI_MODEL` to `.env.example`; the model defaults to `gpt-6-luna`. Configure the API key in Vercel for live AI responses; without it the route safely falls back to /help and /contact.
 
 ## Deployment and remaining readiness
-- The Vercel status check for the latest rebuild-branch commit reported **success**.
+- The Vercel status check succeeded for an earlier migration-only commit. The latest Responses API chat-route commit (`74f95c2`) is still **pending** at Vercel, so its deployment/build is not yet verified.
 - No changes have been merged to `main`.
 - The live TEST database is rebuilt but not yet application-ready until the geographic directory is seeded, Storage cleanup is handled, the OpenAI environment variables are configured, and targeted integration tests are run.
 
