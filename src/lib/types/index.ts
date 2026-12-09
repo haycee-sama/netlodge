@@ -43,7 +43,6 @@ export const USER_ROLES: UserRole[] = [
 export const MARKETPLACE_ROLES: UserRole[] = [
   "student",
   "landlord",
-  "manager",
   "agent",
 ];
 
