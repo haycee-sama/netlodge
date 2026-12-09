@@ -1,5 +1,5 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
@@ -18,7 +18,7 @@ export function GET(request: Request) {
     const { profileId } = await requirePermission("agent.assignments.read_own");
     const rl = await enforceRateLimit(`${profileId}:agent:assignments:get`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-    if (!parsed.success) return ok([], { pagination: { page: 1, perPage: 20, total: 0 } });
+    if (!parsed.success) return fail("validation_failed", "Invalid assignment filters", { details: parsed.error.issues });
     const supabase = await createTypedClient();
     const from = (parsed.data.page - 1) * parsed.data.per_page;
     let query = supabase
@@ -28,7 +28,8 @@ export function GET(request: Request) {
       .order("created_at", { ascending: false })
       .range(from, from + parsed.data.per_page - 1);
     if (parsed.data.status) query = query.eq("status", parsed.data.status);
-    const { data, count } = await query;
+    const { data, count, error } = await query;
+    if (error) return fail("internal_error", "Could not load agent assignments");
     return ok(
       (data ?? []).map((a) => ({
         assignment_id: a.id,
