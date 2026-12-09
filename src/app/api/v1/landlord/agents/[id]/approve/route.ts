@@ -22,7 +22,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     // Get the assignment and verify ownership
     const { data: assignment, error: assignmentError } = await svc
       .from("property_agent_assignments")
-      .select("property_id, landlord_user_id, agent_user_id, property_id, status")
+      .select("property_id, landlord_user_id, agent_user_id, status")
       .eq("id", parsed.data)
       .maybeSingle();
     if (assignmentError) return fail("internal_error", "Could not load assignment");
