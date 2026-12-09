@@ -27,7 +27,7 @@ const querySchema = z.object({
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("support.tickets.read");
+    const { profileId } = await requirePermission("support.tickets.manage_all");
     const rl = await enforceRateLimit(`${profileId}:support:queue`, "read"); if (rl) return rl;
 
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
