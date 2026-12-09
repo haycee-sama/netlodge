@@ -39,8 +39,8 @@ Admin subroles share the `/api/v1/admin` route surface and are separated by perm
 | Agent | `/api/v1/agent` (24) | `http-agent-api.test.ts` | Existing suite; expand assignment scope, start/expiry/revocation and cross-property isolation |
 | Manager | No dedicated namespace; no `manager` / `property_manager` role in the current database catalogue | No dedicated manager suite identified | `UserRole` includes a frontend-only `manager` value, but the auth service explicitly notes no matching DB role exists. Define its DB role, assignment model and permission grants before adding manager endpoints |
 | Referrer capability (not a standalone DB role) | `/api/v1/referrer` (4) | No dedicated referrer suite identified | `referrer.finance.*` permissions are granted to marketplace roles; add own-attribution, ledger, payout visibility and cross-user denial tests |
-| Support staff / support supervisor | `/api/v1/support` (8) | No dedicated support suite identified | Add queue, assignment, reply, reopen, attachment and privilege-separation tests |
-| Verification officer | `/api/v1/verification` (6), plus admin verification endpoints | `http-verification-api.test.ts` | Existing suite; verify review/reject permissions, entity scoping and prohibited approval paths |
+| Support staff / support supervisor | `/api/v1/support` (8) | `http-support-api.test.ts` (new; not yet run) | Staff queue now requires `support.tickets.manage_all` rather than the user-facing `support.tickets.read`; suite checks support_admin/supervisor access, student denial and invalid filters. Expand assignment, reply, reopen and attachment tests |
+| Verification officer | `/api/v1/verification` (6), plus admin verification endpoints | `http-verification-api.test.ts` (expanded with officer queue access/student denial) | Queue now accepts any of the entity-specific read permissions; RLS must continue to filter cases by entity type. Re-run and verify review/reject and prohibited approval paths |
 | Finance admin | Shared admin finance routes | `http-finance-api.test.ts`, `http-financial-integrity.test.ts` | Existing suites; add maker-checker, self-approval, ledger immutability and idempotency cases |
 | Risk admin | Shared admin risk routes | No dedicated risk suite identified | Add risk-flag read/update/disposition and separation-of-duties tests |
 | Operations admin | Shared admin operations routes | Admin/role-management suites | Add explicit allow/deny matrix for operations-only permissions |
@@ -54,7 +54,7 @@ Admin subroles share the `/api/v1/admin` route surface and are separated by perm
 The branch contains:
 
 - 9 Vitest test files under `src/__tests__` / `src/lib/**/__tests__` (including assignment-window and role-affordance tests).
-- 24 custom live HTTP/integration test scripts under `scripts/tests/`.
+- 25 custom live HTTP/integration test scripts under `scripts/tests/` (including a new support role-boundary suite).
 - Role-oriented suites for student, landlord, agent, admin, verification and finance, plus booking, payments, role management, public discovery, concurrency and security regression.
 
 The previous API-1A report recorded 165 unit tests passing and live integration results of 292 assertions passing, 74 failing and 9 suites crashing. Those are **historical results from the earlier environment**, not proof that the current rebuilt TEST database and current branch pass. Re-run the suites against isolated, freshly provisioned TEST identities and fixtures before release.
@@ -69,6 +69,8 @@ The previous API-1A report recorded 165 unit tests passing and live integration 
 6. **Support queue:** query filters and pagination are Zod-validated; contradictory assigned/unassigned filters are rejected; database failures return a structured 500 instead of a misleading empty queue.
 7. **Referrer finance overview:** balance RPC failures return a structured 500 instead of reporting a false zero balance.
 8. **Role affordances:** the frontend action map now reflects the database's least-privilege grants: verification officers cannot see approval controls; operations and risk admins no longer inherit super-admin controls; support staff no longer receive unsupported verification/knowledge-base actions; support supervisors receive only their additional risk-review affordances.
+9. **Staff queue boundary:** the support queue endpoint now requires `support.tickets.manage_all`; ordinary marketplace users with `support.tickets.read` can no longer enter the staff queue.
+10. **List endpoint correctness:** agent assignment, verification review queue, payout list and admin role catalogue endpoints now return structured validation/database errors instead of false empty-success responses.
 
 ## 5. Outstanding API work
 
