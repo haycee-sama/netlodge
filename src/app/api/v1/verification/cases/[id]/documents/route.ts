@@ -68,10 +68,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .maybeSingle();
     if (caseError) return fail("internal_error", "Could not verify verification case");
     if (!caseData) return fail("not_found", "Resource not available");
-    // Allow uploads while the case is a draft (not_submitted), pending, or
-    // resubmission_required. Once the case moves to under_review / approved /
+    // Allow uploads while the case is a draft (not_submitted), rejected, or
+    // resubmission_required. Once the case moves to pending / under_review / approved /
     // rejected, uploads are blocked.
-    if (!["not_submitted", "pending", "resubmission_required"].includes(caseData.status)) {
+    if (!["not_submitted", "rejected", "resubmission_required"].includes(caseData.status)) {
       return fail("conflict", `Cannot upload documents when case status is '${caseData.status}'`);
     }
 
