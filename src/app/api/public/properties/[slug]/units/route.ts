@@ -15,6 +15,7 @@
  *   - landlord-only data
  */
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
 import {
   getPublicPropertyBySlug,
   listPublicUnitsForProperty,
@@ -23,10 +24,12 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   return withErrorHandling(async () => {
+    const rateLimit = await enforceRateLimit(`public:${getClientIp(request)}:properties:units`, "read", { failClosed: true });
+    if (rateLimit) return rateLimit;
     const { slug } = await params;
     if (!slug || slug.length > 200) {
       return fail("invalid_uuid", "Invalid slug");
