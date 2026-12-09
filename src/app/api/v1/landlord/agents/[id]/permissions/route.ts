@@ -72,7 +72,6 @@ async function getOwnedActiveAssignment(
     .from("property_agent_assignments")
     .select("id, property_id, status, starts_at, expires_at")
     .eq("id", assignmentId)
-    .eq("landlord_user_id", profileId)
     .maybeSingle();
 
   if (error) throw new Error("Could not verify agent assignment");
