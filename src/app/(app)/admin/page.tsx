@@ -268,8 +268,8 @@ export default function AdminDashboardPage() {
 
         <Card className="h-fit border-border/70 shadow-sm">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Platform mix</CardTitle>
-            <p className="text-sm text-muted-foreground">Account and listing counts from the latest overview response.</p>
+            <CardTitle className="text-base">Operations snapshot</CardTitle>
+            <p className="text-sm text-muted-foreground">Inventory, review activity and reconciliation indicators from their domain APIs.</p>
           </CardHeader>
           <CardContent className="space-y-4">
             {[
