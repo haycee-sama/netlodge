@@ -13,7 +13,7 @@ export function GET() {
     const supabase = await createTypedClient();
 
     // Overdue: sla_due_at < now AND status not in (resolved, closed)
-    const { data: overdue } = await supabase
+    const { data: overdue, error: overdueError } = await supabase
       .from("support_tickets")
       .select(`id, reference, subject, priority, status, assigned_to, sla_due_at, created_at`)
       .lt("sla_due_at", new Date().toISOString())
@@ -22,7 +22,7 @@ export function GET() {
       .limit(50);
 
     // Escalated
-    const { data: escalated } = await supabase
+    const { data: escalated, error: escalatedError } = await supabase
       .from("support_tickets")
       .select(`id, reference, subject, priority, status, assigned_to, escalated_by, created_at, updated_at`)
       .eq("status", "escalated")
@@ -30,13 +30,17 @@ export function GET() {
       .limit(50);
 
     // Unassigned (open + no assignee)
-    const { data: unassigned } = await supabase
+    const { data: unassigned, error: unassignedError } = await supabase
       .from("support_tickets")
       .select(`id, reference, subject, priority, status, category, created_at`)
       .is("assigned_to", null)
       .in("status", ["open", "reopened"])
       .order("created_at", { ascending: false })
       .limit(50);
+
+    if (overdueError || escalatedError || unassignedError) {
+      return fail("internal_error", "Could not load the support operations queue");
+    }
 
     return ok({
       overdue: overdue ?? [],
