@@ -3,7 +3,8 @@
 # Runs every DB-level + HTTP-level suite and tallies pass/fail counts.
 # Mathematically reconciles the final total.
 set +e
-cd /home/z/my-project/netlodge
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_ROOT"
 set -a; source .env.local; set +a
 
 echo "############################################################"
