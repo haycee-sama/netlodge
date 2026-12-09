@@ -10,12 +10,11 @@ export const dynamic = "force-dynamic";
 const docSchema = z.object({
   verification_case_id: z.string().uuid(),
   evidence_type: z.enum(["identity", "address", "student_id"]),
+  storage_path: z.string().regex(/^[0-9a-f-]{36}\\/[0-9a-f-]{36}$/i),
   file_name: z.string().min(1).max(255),
   content_type: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
   size_bytes: z.number().int().positive().max(10 * 1024 * 1024),
-}).strict().extend({
-  storage_path: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}$/i),
-});
+}).strict();
 
 export async function POST(request: Request) {
   return withErrorHandling(async () => {
