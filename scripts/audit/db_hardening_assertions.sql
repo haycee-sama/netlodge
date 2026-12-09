@@ -302,6 +302,27 @@ BEGIN
     RAISE EXCEPTION 'FAIL: requester and staff support ticket read permissions are not separated';
   END IF;
 
+  SELECT qual INTO v_definition
+  FROM pg_policies
+  WHERE schemaname = 'public' AND tablename = 'support_tickets'
+    AND policyname = 'support_tickets_select';
+  IF v_definition IS NULL
+     OR position('requester_id = self_profile_id()' IN v_definition) = 0
+     OR position('support.tickets.read' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: support ticket RLS no longer separates requester ownership from staff-wide read';
+  END IF;
+
+  SELECT qual INTO v_definition
+  FROM pg_policies
+  WHERE schemaname = 'public' AND tablename = 'ticket_messages'
+    AND policyname = 'ticket_messages_select';
+  IF v_definition IS NULL
+     OR position('ticket_messages.visibility = ''internal''' IN v_definition) = 0
+     OR position('support.tickets.internal_notes' IN v_definition) = 0
+     OR position('t.requester_id = self_profile_id()' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: ticket message RLS does not preserve requester/public vs staff/internal visibility';
+  END IF;
+
   -- Security disposition is a write capability, distinct from feed read access.
   IF NOT EXISTS (
     SELECT 1 FROM public.permissions WHERE code = 'admin.security.disposition'
