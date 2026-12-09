@@ -269,6 +269,36 @@ BEGIN
     RAISE EXCEPTION 'FAIL: support staff permission mappings incomplete';
   END IF;
 
+  -- Requester ticket reads must never grant staff-wide visibility. The
+  -- requester identity branches in ticket RLS policies provide own-ticket
+  -- access; support.tickets.read remains a staff-only capability.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.permissions WHERE code = 'support.tickets.read_own'
+  ) OR EXISTS (
+    SELECT 1
+    FROM public.role_permissions rp
+    JOIN public.roles r ON r.id = rp.role_id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name IN ('student', 'landlord', 'agent')
+      AND p.code = 'support.tickets.read'
+  ) OR (
+    SELECT count(*)
+    FROM public.role_permissions rp
+    JOIN public.roles r ON r.id = rp.role_id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name IN ('student', 'landlord', 'agent')
+      AND p.code = 'support.tickets.read_own'
+  ) <> 3 OR (
+    SELECT count(*)
+    FROM public.role_permissions rp
+    JOIN public.roles r ON r.id = rp.role_id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name IN ('support_admin', 'support_supervisor', 'super_admin', 'root_admin')
+      AND p.code = 'support.tickets.read'
+  ) <> 4 THEN
+    RAISE EXCEPTION 'FAIL: requester and staff support ticket read permissions are not separated';
+  END IF;
+
   -- Security disposition is a write capability, distinct from feed read access.
   IF NOT EXISTS (
     SELECT 1 FROM public.permissions WHERE code = 'admin.security.disposition'
