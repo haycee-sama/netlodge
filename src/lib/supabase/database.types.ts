@@ -1174,6 +1174,9 @@ isOneToOne: false
 "has_role":
 { Args: { "p_role"?: string,"p_user"?: string }; Returns: boolean
                            },
+"get_public_review_aggregate":
+{ Args: { "p_property_id"?: string | null }; Returns: { "avg_rating": number,"review_count": number }[]
+                           },
 "is_account_active":
 { Args: { "p_user"?: string }; Returns: boolean
                            },
