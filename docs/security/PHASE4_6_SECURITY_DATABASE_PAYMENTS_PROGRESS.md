@@ -92,3 +92,14 @@ Phases 4–6 are **in progress**, not complete. CI run #468 passed on the curren
 - Current TEST catalog snapshot: 61/61 authenticated-executable SECURITY DEFINER functions have pinned search_path; 0 are executable by anon; 0 public tables lack RLS; 17 public tables have FORCE RLS. Supabase critical security issue list remains empty.
 - GitHub Actions run #488 passed TypeScript, ESLint, unit tests and production build on code head `45540b6`. Follow-up webhook reliability and support-route fixes are being validated by the next CI run.
 - A Vercel preview for `45540b6` reached READY: `netlodge-rdsbpcm5i-haycees-projects-7d7cac6f.vercel.app`. It does not include the later webhook retry changes yet; a fresh preview is required after latest-head CI passes.
+
+
+## Agent dashboard aggregate isolation
+
+- The Agent overview route used `service_role` to count bookings and published reviews after checking only that an Agent had an active assignment. That was broader than the delegated-capability model: a maintenance-only Agent could receive booking/review aggregate counts.
+- Fixed the route to call the SECURITY INVOKER `get_effective_agent_assignment_permissions` RPC using the caller's session, then derive independent property scopes before using service_role for aggregate queries:
+  - units: units-management, maintenance-read, inspection-read or reporting capability;
+  - bookings: booking-coordination or reporting capability;
+  - reviews: reporting capability only.
+- Extracted the scope derivation into `src/lib/api/agent-overview-scopes.ts` and added unit tests for maintenance-only, booking-only, reporting and cross-property grant isolation.
+- This is a source-level authorization correction; authenticated HTTP tests against populated multi-property fixtures remain required before the API audit can be marked complete.
