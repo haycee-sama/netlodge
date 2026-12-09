@@ -7,7 +7,7 @@
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, created, noContent, fail } from "@/lib/api/response";
-import { requirePropertyManagement } from "@/lib/auth/authorization";
+import { requirePropertyOwnership } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
 
@@ -18,7 +18,7 @@ const facilitySchema = z.object({ facility: z.string().min(1).max(100) }).strict
 export async function GET(_req: Request, { params }: { params: Promise<{ propertyId: string; unitId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
-    const { profileId } = await requirePropertyManagement(propertyId);
+    const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:unit-facilities:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     const { data } = await supabase
@@ -33,7 +33,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ propert
 export async function POST(request: Request, { params }: { params: Promise<{ propertyId: string; unitId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
-    const { profileId } = await requirePropertyManagement(propertyId);
+    const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:unit-facilities:post`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
@@ -56,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
 export async function DELETE(request: Request, { params }: { params: Promise<{ propertyId: string; unitId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
-    const { profileId } = await requirePropertyManagement(propertyId);
+    const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:unit-facilities:delete`, "mutation"); if (rl) return rl;
     const facility = new URL(request.url).searchParams.get("facility");
     if (!facility) return fail("invalid_request", "Missing 'facility' query parameter");
