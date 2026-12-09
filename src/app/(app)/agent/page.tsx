@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Briefcase, Building2, DoorOpen, Calendar, MessageSquare, Star, Bell, LifeBuoy, BadgeCheck, ArrowUpRight, ClipboardCheck, Wrench, ClipboardList } from "lucide-react";
+import { Loader2, AlertCircle, Briefcase, Building2, DoorOpen, Calendar, MessageSquare, Star, Bell, LifeBuoy, BadgeCheck, ArrowUpRight, ClipboardCheck, Wrench, ClipboardList, ShieldCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
@@ -38,9 +38,10 @@ export default function AgentDashboardPage() {
       <WorkspaceHero eyebrow="Agent workspace" title="Keep every assigned property moving" description="A focused view of the properties, bookings and operational work delegated to you by their owners." note="Your access stays limited to the properties and capabilities assigned to your account." action={<Link href="/agent/assignments" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">View assignments</Link>} />
       {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : data ? (
         <>
-          <Card>
-            <CardContent className="space-y-2 p-4">
-              <p className="text-sm font-semibold">Profile</p>
+          <Card className="overflow-hidden border-border/70 shadow-sm">
+            <div className="h-1.5 bg-gradient-to-r from-emerald-800 via-emerald-600 to-amber-400" />
+            <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-2"><p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Professional profile</p>
               {data.agent_profile ? (
                 <>
                   <p className="text-lg font-medium">{data.agent_profile.professional_title ?? "Agent"}</p>
@@ -49,7 +50,8 @@ export default function AgentDashboardPage() {
                     KYC: {data.agent_profile.verification_status ?? "not started"}
                   </Badge>
                 </>
-              ) : <Badge variant="outline">No agent profile yet</Badge>}
+              ) : <Badge variant="outline">No agent profile yet</Badge>}</div>
+              <div className="flex flex-wrap items-center gap-2"><Badge variant="outline" className="gap-1"><ShieldCheck className="h-3 w-3" /> Delegated access</Badge><Link href="/agent/profile" className="text-xs font-semibold text-primary hover:underline">View profile</Link></div>
             </CardContent>
           </Card>
 
@@ -71,7 +73,10 @@ export default function AgentDashboardPage() {
             <QuickLink href="/agent/bookings" icon={<Calendar className="h-4 w-4" />} label="Bookings" />
             <QuickLink href="/agent/messages" icon={<MessageSquare className="h-4 w-4" />} label="Messages" />
             <QuickLink href="/agent/support" icon={<LifeBuoy className="h-4 w-4" />} label="Support" />
-          </div>
+            <QuickLink href="/agent/maintenance" icon={<Wrench className="h-4 w-4" />} label="Maintenance" />
+            <QuickLink href="/agent/inspections" icon={<ClipboardCheck className="h-4 w-4" />} label="Inspections" />
+            <QuickLink href="/agent/tasks" icon={<ClipboardList className="h-4 w-4" />} label="Team tasks" />
+          </div></section>
         </>
       ) : null}
     </div>
