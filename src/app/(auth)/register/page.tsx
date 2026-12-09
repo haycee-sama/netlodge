@@ -68,11 +68,11 @@ export default function RegisterPage() {
   ];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-center text-xl">Create your NetLodge account</CardTitle>
+    <Card className="rounded-[1.5rem] border-border/70 bg-background/95 shadow-[0_24px_70px_-38px_rgba(8,38,31,.35)]">
+      <CardHeader className="space-y-2 p-6 pb-3 sm:p-8 sm:pb-4">
+        <><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Get started</p><CardTitle className="font-display text-left text-2xl tracking-tight sm:text-3xl">Create your account</CardTitle><p className="text-sm leading-6 text-muted-foreground">Choose how you will use NetLodge. You can complete your profile after signing up.</p></>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-6 pt-2 sm:p-8 sm:pt-2">
         <form onSubmit={handleSubmit} method="post" className="space-y-4">
           {/* Role selection */}
           <div className="space-y-2">
@@ -83,8 +83,8 @@ export default function RegisterPage() {
                   key={opt.value}
                   type="button"
                   onClick={() => setRole(opt.value)}
-                  className={`flex flex-col items-center gap-1 rounded-lg border p-3 text-center transition-colors ${
-                    role === opt.value ? "border-primary bg-primary/5 text-primary" : "border-border hover:bg-muted/40"
+                  className={`flex flex-col items-center gap-1 rounded-xl border p-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${
+                    role === opt.value ? "border-primary bg-primary/10 text-primary shadow-sm" : "border-border hover:bg-muted/40"
                   }`}
                   aria-pressed={role === opt.value}
                 >
