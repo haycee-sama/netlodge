@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Building2, Calendar, MessageSquare, Star, Bell, Banknote, LifeBuoy, Users, ArrowUpRight, Plus, ClipboardList, ShieldCheck } from "lucide-react";
+import { Loader2, AlertCircle, Building2, Calendar, MessageSquare, Star, Bell, Banknote, LifeBuoy, Users, ArrowUpRight, ShieldCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -118,7 +118,8 @@ export default function LandlordDashboardPage() {
             <QuickLink href="/landlord/bookings" icon={<Calendar className="h-4 w-4" aria-hidden />} label="Bookings" />
             <QuickLink href="/landlord/messages" icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" />
             <QuickLink href="/landlord/support" icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" />
-          </section>
+            <QuickLink href="/landlord/assignments" icon={<Users className="h-4 w-4" aria-hidden />} label="Agent access" />
+          </div></section>
         </>
       ) : null}
     </div>
