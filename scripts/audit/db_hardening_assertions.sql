@@ -5,6 +5,8 @@
 DO $$
 DECLARE
   v_count integer;
+  v_definition text;
+  v_revoked_filter_count integer;
 BEGIN
   -- Every public base/partitioned table must have RLS enabled and at least one policy.
   SELECT count(*) INTO v_count
@@ -142,9 +144,36 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations
-    WHERE name = '0138_restrict_security_event_ingestion'
+    WHERE name = '0139_fix_permission_revocation_and_admin_invitation_acceptance'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations
+    WHERE name = '0140_fix_admin_invitation_email_validation'
   ) THEN
-    RAISE EXCEPTION 'FAIL: latest hardening migration missing from migration ledger';
+    RAISE EXCEPTION 'FAIL: latest authorization hardening migrations missing from migration ledger';
+  END IF;
+
+  -- Revoked user-specific permission overrides must be ignored by has_permission.
+  v_definition := pg_get_functiondef('public.has_permission(uuid,text)'::regprocedure);
+  v_revoked_filter_count :=
+    (length(v_definition) - length(replace(v_definition, 'up.revoked_at IS NULL', '')))
+    / length('up.revoked_at IS NULL');
+  IF v_revoked_filter_count <> 2 THEN
+    RAISE EXCEPTION 'FAIL: has_permission must filter revoked direct grants and denials (found % filters)', v_revoked_filter_count;
+  END IF;
+
+  -- Invitation acceptance is a separate workflow; it must not call the
+  -- administrator assignment RPC that intentionally rejects self-assignment.
+  v_definition := pg_get_functiondef('public.accept_admin_invitation(uuid,text,uuid)'::regprocedure);
+  IF position('public.assign_role' IN v_definition) > 0
+     OR position('INSERT INTO public.user_roles' IN v_definition) = 0
+     OR position('public.has_verified_mfa' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: admin invitation acceptance role assignment boundary is incorrect';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.issue_admin_invitation(extensions.citext,text,text,text,uuid,integer)'::regprocedure);
+  IF position('p_expires_after_days IS NULL' IN v_definition) = 0
+     OR position('[.]' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: admin invitation expiry/email validation guards missing';
   END IF;
 
   IF to_regclass('public.conversations_student_landlord_unique_idx') IS NULL THEN
