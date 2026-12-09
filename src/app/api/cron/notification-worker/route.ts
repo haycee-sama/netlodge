@@ -28,6 +28,7 @@
  * detects the misconfiguration rather than silently doing nothing.
  */
 import { serviceClient } from "@/lib/api/service-client";
+import { authenticateCronRequest } from "@/lib/api/cron-auth";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -37,19 +38,10 @@ const DEFAULT_BATCH_SIZE = 10;
 const MAX_BATCH_SIZE = 50;
 const MAX_ATTEMPTS = 5;
 
-function authenticateCron(request: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  if (!expected) return false;
-  const header = request.headers.get("x-vercel-cron-auth") || request.headers.get("authorization") || "";
-  // Accept either "Bearer <token>" or the raw token.
-  const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : header;
-  if (!token) return false;
-  if (token.length !== expected.length) return false;
-  return token === expected;
-}
+
 
 export async function GET(request: Request) {
-  if (!authenticateCron(request)) {
+  if (!authenticateCronRequest(request)) {
     if (!process.env.CRON_SECRET) {
       return NextResponse.json(
         { error: "CRON_SECRET not configured" },
