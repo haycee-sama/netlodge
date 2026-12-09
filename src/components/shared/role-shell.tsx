@@ -82,6 +82,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/shared/logo";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { NotificationBell } from "@/components/shared/notification-bell";
 // LanguageSwitcher removed from dashboard navbar — users change locale from /settings instead.
@@ -89,7 +90,6 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/context";
 import {
   roleNavGroups,
-  roleNavItems,
   homeRouteForRole,
 } from "@/lib/auth/permissions";
 import type { NavFilterContext } from "@/lib/auth/permissions";
@@ -196,13 +196,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
     return () => { cancelled = true; };
   }, [isLoading, session]);
 
-  if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-label="Loading" />
-      </div>
-    );
-  }
+  if (isLoading) return <WorkspaceLoadingScreen message="Preparing your workspace" />;
 
   if (!session) {
     return null; // redirect in effect
@@ -217,15 +211,10 @@ export function RoleShell({ role, children }: RoleShellProps) {
   const isUserAdmin = ADMIN_ROLES.includes(session.role as UserRole);
   const roleMismatch = (isAdminShell && isUserAdmin) ? false : session.role !== role;
   if (roleMismatch) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-label="Redirecting" />
-      </div>
-    );
+    return <WorkspaceLoadingScreen message="Taking you to your workspace" />;
   }
 
   const groups = roleNavGroups(activeRole);
-  const nav = roleNavItems(activeRole);
   const roleLabel = formatRoleLabel(activeRole);
 
   // All administrative subroles use the same personal account surfaces.
