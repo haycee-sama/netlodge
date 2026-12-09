@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Briefcase, Building2, DoorOpen, Calendar, MessageSquare, Star, Bell, LifeBuoy, BadgeCheck } from "lucide-react";
+import { Loader2, AlertCircle, Briefcase, Building2, DoorOpen, Calendar, MessageSquare, Star, Bell, LifeBuoy, BadgeCheck, ArrowUpRight, ClipboardCheck, Wrench, ClipboardList } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
@@ -31,7 +31,7 @@ export default function AgentDashboardPage() {
     })();
   }, []);
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <div className="mx-auto max-w-7xl space-y-6"><WorkspaceHero eyebrow="Agent workspace" title="Keep every assigned property moving" description="A focused view of the properties, bookings and operational work delegated to you by their owners." note="Your access stays limited to the properties and capabilities assigned to your account." action={<Link href="/agent/assignments" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold">View assignments <ArrowUpRight className="h-4 w-4" /></Link>} /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map(i => <Card key={i} className="animate-pulse"><CardContent className="h-28 p-5"><div className="h-3 w-24 rounded bg-muted" /><div className="mt-5 h-7 w-16 rounded bg-muted" /></CardContent></Card>)}</div></div>;
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
@@ -66,7 +66,7 @@ export default function AgentDashboardPage() {
             <Stat icon={<LifeBuoy className="h-4 w-4" />} label="Support" value={data.stats.support_tickets_count} href="/agent/support" />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+          <section className="space-y-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Operations desk</p><h2 className="mt-1 font-display text-xl font-semibold tracking-tight">Your day-to-day tools</h2><p className="mt-1 text-sm text-muted-foreground">Only the tools available under your current property assignments.</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <QuickLink href="/agent/assignments" icon={<Briefcase className="h-4 w-4" />} label="Assignments" />
             <QuickLink href="/agent/bookings" icon={<Calendar className="h-4 w-4" />} label="Bookings" />
             <QuickLink href="/agent/messages" icon={<MessageSquare className="h-4 w-4" />} label="Messages" />
@@ -78,9 +78,9 @@ export default function AgentDashboardPage() {
   );
 }
 function Stat({ icon, label, value, href }: { icon: React.ReactNode; label: string; value: number; href?: string }) {
-  const c = <Card><CardContent className="p-3 space-y-1"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="text-xl font-bold">{value}</p></CardContent></Card>;
+  const c = <Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><CardContent className="p-4 space-y-2"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="text-xl font-bold">{value}</p></CardContent></Card>;
   return href ? <Link href={href}>{c}</Link> : c;
 }
 function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
-  return <Link href={href}><Card className="transition-colors hover:bg-muted/40"><CardContent className="flex items-center gap-2 p-3 text-sm font-medium">{icon} {label}</CardContent></Card></Link>;
+  return <Link href={href}><Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><CardContent className="flex items-center gap-3 p-4 text-sm font-semibold">{icon} {label}</CardContent></Card></Link>;
 }
