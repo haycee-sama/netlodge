@@ -24,7 +24,7 @@ export function GET(request: Request) {
     const perPage = Math.min(50, Math.max(1, Number(params.get("per_page") ?? 25) || 25));
     const supabase = (await createTypedClient()) as unknown as SupabaseClient;
     const { data, error } = await supabase.from("property_team_tasks")
-      .select("id,property_id,title,description,status,priority,due_at,assigned_agent_profile_id,created_by_profile_id,completed_at,created_at,updated_at")
+      .select("id,property_id,title,description,status,priority,due_at,assigned_agent_profile_id,created_by_profile_id,completed_at,created_at,updated_at,property_team_task_updates(id,actor_profile_id,from_status,to_status,message,created_at)")
       .order("due_at", { ascending: true, nullsFirst: false }).limit(perPage);
     if (error) return fail("internal_error", "Could not load team tasks");
     return ok(data ?? []);
