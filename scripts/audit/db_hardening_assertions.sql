@@ -503,3 +503,23 @@ BEGIN
 END;
 $$;
 ROLLBACK;
+
+-- Verification submission concurrency: one active case per person/entity or property.
+DO $$
+BEGIN
+  IF to_regclass('public.verification_cases_one_active_per_person_idx') IS NULL THEN
+    RAISE EXCEPTION 'Missing active verification case uniqueness index for people';
+  END IF;
+  IF to_regclass('public.verification_cases_one_active_per_property_idx') IS NULL THEN
+    RAISE EXCEPTION 'Missing active verification case uniqueness index for properties';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM public.verification_cases
+    WHERE status IN ('pending', 'under_review', 'resubmission_required')
+    GROUP BY entity_type, entity_user_id, entity_property_id
+    HAVING count(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'Duplicate active verification cases detected';
+  END IF;
+END $$;
