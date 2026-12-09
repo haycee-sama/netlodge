@@ -1,9 +1,9 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Building2, Users, Calendar, DoorOpen, Star, LifeBuoy } from "lucide-react";
+import { AlertCircle, Building2, Users, Calendar, DoorOpen, Star, LifeBuoy } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { AdminPageHeader as PageHeader } from "@/components/admin/admin-page-components";
+import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
 
 interface Data {
   properties: Record<string, number>;
@@ -31,7 +31,7 @@ export default function OperationsDashboardPage() {
     })();
   }, []);
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <AdminPageLoading title="Marketplace operations" description="Loading platform activity, inventory health and booking operations." />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
