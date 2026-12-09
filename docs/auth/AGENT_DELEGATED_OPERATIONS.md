@@ -198,3 +198,35 @@ The full structural suite now returns **72/72 PASS**, plus both targeted retenti
 TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. The Agent-delegation rollout now has **thirteen** local/remote migration-version mismatches. All thirteen require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
 
 The synthetic TEST fixtures are intentionally retained for continued authorization testing; they are not production users or production data.
+
+
+### Complete TEST migration-ledger reconciliation map
+
+The following remote versions were recorded by the Supabase migration tool when the SQL was applied. The corresponding local filenames are the canonical repository migration names. The schema changes have been applied and structurally verified, but the remote version entries still need supported CLI repair.
+
+| Remote recorded version | Local migration filename |
+|---|---|
+| `20261209095121` | `20261209110000_agent_property_delegated_permissions.sql` |
+| `20261209095524` | `20261209111500_agent_assignment_permission_sync_rpc.sql` |
+| `20261209095933` | `20261209113000_close_legacy_agent_write_paths.sql` |
+| `20261209100352` | `20261209114500_fix_storage_path_binding_for_owner_uploads.sql` |
+| `20261209100955` | `20261209120000_harden_agent_permission_grant_history.sql` |
+| `20261209101021` | `20261209121500_fix_owner_delegation_cross_user_checks.sql` |
+| `20261209101914` | `20261209123000_delegate_agent_booking_checkin_checkout.sql` |
+| `20261209105723` | `20261209124500_agent_assignment_current_owner_guard.sql` |
+| `20261209105903` | `20261209130000_move_current_owner_guard_to_private_schema.sql` |
+| `20261209111404` | `20261209131500_allow_current_owner_agent_delegation.sql` |
+| `20261209111907` | `20261209133000_effective_agent_permission_projection.sql` |
+| `20261209115341` | `20261209134500_fix_agent_permission_rpc_lock_without_assignment_update.sql` |
+| `20261209115551` | `20261209140000_fix_agent_target_validation_in_assignment_rpcs.sql` |
+
+Reconciliation must be performed in a checked-out copy of this branch after verifying the local/remote migration list. For each pair, mark the remote recorded version reverted and the matching local filename timestamp applied using `supabase migration repair`. Do this only after verifying the corresponding schema effect is already present. Do not run the repository's ordinary apply-all migration script against this already-migrated database; it would see the different local timestamps as missing migrations and attempt to re-execute them.
+
+### Latest CI
+
+GitHub Actions run **#327** completed successfully for the latest application/database test changes:
+- TypeScript typecheck: PASS
+- ESLint: PASS
+- Vitest unit tests: PASS
+
+The latest Supabase critical-issue check remains at zero. Security Advisor continues to report 54 existing authenticated SECURITY DEFINER warnings and the separate leaked-password-protection warning; these remain tracked for the wider database/RPC hardening phase.
