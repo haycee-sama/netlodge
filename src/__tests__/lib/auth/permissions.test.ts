@@ -37,6 +37,14 @@ describe("frontend role affordances mirror least-privilege backend grants", () =
     expect(can("support_supervisor", "finance:refund:approve")).toBe(false);
   });
 
+  it("exposes own-ticket support access to marketplace requester roles only", () => {
+    expect(can("student", "support:view_own")).toBe(true);
+    expect(can("landlord", "support:view_own")).toBe(true);
+    expect(can("agent", "support:view_own")).toBe(true);
+    expect(can("landlord", "support:view_all")).toBe(false);
+    expect(can("agent", "support:view_all")).toBe(false);
+  });
+
   it("keeps the super-admin affordance set inclusive of delegated role workflows", () => {
     expect(can("super_admin", "verification:review")).toBe(true);
     expect(can("super_admin", "operations:properties:moderate")).toBe(true);
