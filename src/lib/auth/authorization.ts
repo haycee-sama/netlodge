@@ -331,6 +331,7 @@ export async function requireStorageUploadAuthorization(
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
+
   // Legacy Supabase Storage property buckets are owner-only. Agents use the
   // Cloudinary signing/registration APIs, which enforce their exact delegated
   // media capability and bind the upload to the assigned property.
@@ -346,21 +347,4 @@ export async function requireStorageUploadAuthorization(
   if (!owns) throw new AuthError(404, "Resource not available");
 
   return { user, profileId };
-  }
-
-  if (!owns) {
-    const { data: delegated, error: delegationError } = await supabase.rpc(
-      "has_agent_assignment_permission",
-      {
-        p_user: profileId,
-        p_property_id: propertyId,
-        p_permission_code: "agent.properties.media.manage_assigned",
-      },
-    );
-    if (delegationError) throw new AuthError(500, "Could not verify delegated media permission");
-    if (!delegated) throw new AuthError(404, "Resource not available");
-  }
-
-  return { user, profileId };
 }
-
