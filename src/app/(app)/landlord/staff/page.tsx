@@ -388,6 +388,9 @@ export default function LandlordStaffPage() {
                   ["agent.tenants.coordinate_assigned", "Coordinate tenants"],
                   ["agent.tenants.complaints.manage_assigned", "Manage tenant complaints"],
                 ] },
+                { title: "Bookings", items: [
+                  ["agent.bookings.coordinate_assigned", "Coordinate bookings on this property"],
+                ] },
                 { title: "Team and reporting", items: [
                   ["agent.team.read_assigned", "View Agents assigned to this property"],
                   ["agent.team.assign_tasks_assigned", "Assign operational tasks to those Agents"],
