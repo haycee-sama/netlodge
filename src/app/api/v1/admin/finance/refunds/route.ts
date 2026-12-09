@@ -11,7 +11,7 @@ const querySchema = z.object({ status: z.enum(["all", "pending", "approved", "re
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("finance.refunds.approve");
+    const { profileId } = await requirePermission("finance.refunds.read");
     const rl = await enforceRateLimit(`${profileId}:finance:refunds:list`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!parsed.success) return fail("validation_failed", "Invalid refund filters", { details: parsed.error.issues });
