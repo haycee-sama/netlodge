@@ -418,6 +418,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/landlord/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.landlord.payouts" },
         { href: "/landlord/bank-details", label: "Bank details", icon: "Wallet", tKey: "nav.landlord.bankDetails" },
         { href: "/landlord/staff", label: "Agents", icon: "Users", tKey: "nav.landlord.staff" },
+        { href: "/landlord/maintenance", label: "Maintenance", icon: "Wrench" },
         { href: "/landlord/verification", label: "Verification", icon: "BadgeCheck", tKey: "nav.landlord.verification" },
         { href: "/landlord/reports", label: "Reports", icon: "BarChart3", tKey: "nav.landlord.reports" },
         { href: "/landlord/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.landlord.messages" },
@@ -432,6 +433,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
       return [{ items: [
         { href: "/agent", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.agent.dashboard" },
         { href: "/agent/assignments", label: "Assignments", icon: "Briefcase", tKey: "nav.agent.assignments" },
+        { href: "/agent/maintenance", label: "Maintenance", icon: "Wrench" },
         { href: "/agent/properties", label: "Properties", icon: "Building2", tKey: "nav.agent.properties" },
         { href: "/agent/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.agent.bookings" },
         { href: "/agent/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.agent.messages" },
