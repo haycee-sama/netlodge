@@ -173,3 +173,28 @@ GitHub Actions run **#321** for commit `858952a76df6a6a5749e109a1cc6f823e201349f
 - Vitest unit tests: PASS
 
 The Vercel status check remains failed only because the account reached its daily preview deployment quota. This is tracked as a deferred deployment-phase task, not a source-code CI failure.
+
+
+## Authenticated TEST database scenarios — RPC defects found and fixed
+
+Synthetic TEST-only Auth/profile fixtures were created for an owner, a co-owner and an Agent. They have `.invalid` email addresses and no usable sign-in credentials; the scenarios were executed as the PostgreSQL `authenticated` role with the corresponding JWT subject/role claims, exercising the real RLS and authorization functions rather than only inspecting catalog definitions.
+
+The scenarios exposed two further defects:
+
+1. `replace_agent_assignment_permissions` used `SELECT ... FOR UPDATE` on `property_agent_assignments`. The authenticated role intentionally has no UPDATE privilege on assignment rows, so a legitimate owner received SQLSTATE 42501. Migration `20261209134500_fix_agent_permission_rpc_lock_without_assignment_update.sql` replaces that row lock with a transaction-scoped advisory lock keyed by assignment ID. It retains SECURITY INVOKER and does not grant UPDATE on assignments.
+2. Both assignment RPCs used public `has_role(target_agent)` and `is_account_active(target_agent)` helpers. Those helpers intentionally prevent authenticated users from probing other users' role/account state, so they returned false for an otherwise active Agent. Migration `20261209140000_fix_agent_target_validation_in_assignment_rpcs.sql` adds a narrow private helper that returns only the combined active-Agent predicate and updates both RPCs to use it. It is not exposed through PostgREST and is not executable by anon.
+
+Observed authenticated TEST results:
+- Owner successfully replaced delegated permissions for an approved active Agent.
+- Agent permission checks returned true for the exact delegated capabilities.
+- Current co-owner successfully replaced permissions.
+- After removing the original grantor from property ownership, the former grant stopped authorizing the Agent; the former owner could not replace permissions.
+- The remaining current owner successfully re-granted the required capabilities; Agent authorization then returned true.
+- Current owner successfully created a new Agent assignment through the assignment RPC using an active Agent account.
+- Authenticated role still has no UPDATE privilege on `property_agent_assignments`.
+
+The full structural suite now returns **72/72 PASS**, plus both targeted retention controls PASS. These authenticated SQL scenarios are database/RLS tests, not end-to-end HTTP tests through Next.js.
+
+TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. The Agent-delegation rollout now has **thirteen** local/remote migration-version mismatches. All thirteen require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
+
+The synthetic TEST fixtures are intentionally retained for continued authorization testing; they are not production users or production data.
