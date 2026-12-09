@@ -117,3 +117,20 @@ Phases 4–6 are **in progress**, not complete. CI run #468 passed on the curren
 - Latest-head preview remains blocked by Vercel's `api-deployments-free-per-day` 100/day limit. The newest available READY preview is older than the webhook and Agent overview scope fixes.
 - TEST migration mapping: 208/208. Structural assertions G60–G65 passed. The TEST catalog has 61/61 authenticated-executable SECURITY DEFINER functions with pinned search paths, zero anon-executable SECURITY DEFINER functions, and zero public base tables without RLS.
 - Remaining external gates: authenticated HTTP tests on populated fixtures, clean-install migration replay, Paystack TEST provider credentials/integration, leaked-password protection configuration, and a fresh Vercel preview after quota reset.
+
+
+## Follow-up verification — migration hygiene, co-owner delegation and database indexes
+
+- Corrected migration-directory hygiene: 33 rollback scripts moved unchanged to `supabase/rollback/`; two SQL verification scripts moved unchanged to `supabase/tests/`. The migration directory now contains only executable versioned migrations.
+- Exact TEST/repository reconciliation now reports **211 repository migrations and 211 TEST ledger entries**, with zero unmatched versions or names. The 3 new migrations were renamed to the exact versions returned by Supabase after application.
+- Added a CI job, `Fresh local Supabase migration replay`, that starts a local Supabase database and runs `supabase db reset --local` followed by `supabase migration list --local`. The new run is pending; this is not yet a passing clean-install claim.
+- Added an index for `account_deletion_requests.reviewed_by`. The TEST database now reports **207/207 public foreign keys indexed**. The remaining six unindexed FKs are in Supabase-managed `auth` and `storage` schemas and were not modified.
+- Fixed a real co-owner delegation defect. The insert policy had required the original `landlord_user_id` and used `has_role(target_agent,'agent')`, although `has_role` deliberately prevents authenticated callers from probing another user's roles. The policy now accepts any current owner/co-owner with `landlord.agents.authorize` and validates the target through the private active-Agent predicate.
+- Executed rollback-only authenticated SQL tests on TEST:
+  - Agent sees only its own profile and its currently approved delegated property; pending and unassigned property rows are not visible.
+  - Agent cannot add a capability to its own assignment or revoke its own capability.
+  - An authorized current co-owner can add and revoke an Agent capability on the co-owned property.
+  - The new co-owner grant/revoke test rolled back, leaving the TEST fixture unchanged.
+- Current database inventory: 91/91 public base tables have RLS; 112/112 SECURITY DEFINER functions have pinned search paths; 61 are executable by authenticated, 51 are service/owner-only, and zero are executable by anon. Supabase critical security findings: zero.
+- Anonymous table SELECT grants are limited to public reference catalogues, published properties/units/media/reviews and public role/permission catalogue data; their RLS policies were inspected and constrain marketplace content to published rows.
+- GitHub Actions run #507 is pending on the latest branch head and includes the new clean local migration replay job. Its result must be inspected before claiming clean-install validation.
