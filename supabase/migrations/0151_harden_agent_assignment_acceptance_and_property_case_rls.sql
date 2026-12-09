@@ -34,7 +34,6 @@ WITH CHECK (
   AND public.owns_property(public.self_profile_id(), property_id)
   AND public.has_permission(public.self_profile_id(), 'landlord.agents.invite')
   AND agent_user_id <> public.self_profile_id()
-  AND public.is_account_active(agent_user_id)
   AND public.has_role(agent_user_id, 'agent')
 );
 
