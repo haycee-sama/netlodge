@@ -105,3 +105,7 @@ Additional route-level observations still requiring follow-up:
 - The student `notifications/read-all` route is owner-scoped and mutation-throttled, but uses the `student.notifications.read_own` permission for an update. Review whether a dedicated mark-read/manage-own permission is warranted; the current row scope is still constrained to the caller.
 
 These are tracked as open findings, not represented as fixed.
+
+## Payment initiation consistency finding
+
+The student payment-initiation route already validates the booking UUID, requires the student's booking-create permission, applies mutation throttling, and delegates booking ownership/state/amount validation to `create_payment_attempt`. The amount is sourced from the immutable server-side cost snapshot, not the request body. One service-role write after Paystack initialization had its result ignored; the route could return a checkout URL even when the local payment-attempt state was not persisted. It now checks the update result and returns a retryable error rather than claiming success. Failure-recording errors are also observed without exposing provider/database details to the caller.
