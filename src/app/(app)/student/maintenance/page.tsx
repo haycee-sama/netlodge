@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 
 interface Booking {
@@ -65,6 +66,7 @@ export default function StudentMaintenancePage() {
   const [attachments, setAttachments] = React.useState<Record<string, MaintenanceAttachment[]>>({});
   const [selectedFiles, setSelectedFiles] = React.useState<Record<string, File | null>>({});
   const [uploading, setUploading] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   const [bookingId, setBookingId] = React.useState<string>("");
   const [subject, setSubject] = React.useState("");
@@ -73,27 +75,41 @@ export default function StudentMaintenancePage() {
   const [category, setCategory] = React.useState<string>("other");
 
   React.useEffect(() => {
-    (async () => {
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
       try {
-        // Fetch bookings (only confirmed / checked_in / occupied are eligible
-        // for a maintenance report — you can't report issues on a booking
-        // you haven't taken possession of).
-        const bRes = await fetch("/api/v1/student/bookings?per_page=50", { credentials: "include", headers: { Accept: "application/json" } });
-        const bJson = (await bRes.json().catch(() => null)) as { data?: Booking[]; error?: { message?: string } } | null;
-        if (bRes.ok) {
-          const eligible = (bJson?.data ?? []).filter(b =>
+        const [bookingsResponse, maintenanceResponse] = await Promise.all([
+          fetch("/api/v1/student/bookings?per_page=50", { credentials: "include", headers: { Accept: "application/json" } }),
+          fetch("/api/v1/student/maintenance?per_page=50", { credentials: "include", headers: { Accept: "application/json" } }),
+        ]);
+        const [bookingsJson, maintenanceJson] = await Promise.all([
+          bookingsResponse.json().catch(() => null) as Promise<{ data?: Booking[]; error?: { message?: string } } | null>,
+          maintenanceResponse.json().catch(() => null) as Promise<{ data?: MaintenanceTicket[]; error?: { message?: string } } | null>,
+        ]);
+        if (!active) return;
+        if (!bookingsResponse.ok) {
+          setError(bookingsJson?.error?.message ?? `Could not load bookings (${bookingsResponse.status})`);
+        } else {
+          setBookings((bookingsJson?.data ?? []).filter(b =>
             ["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(b.status)
-          );
-          setBookings(eligible);
+          ));
         }
-
-        const tRes = await fetch("/api/v1/student/maintenance?per_page=50", { credentials: "include", headers: { Accept: "application/json" } });
-        const tJson = (await tRes.json().catch(() => null)) as { data?: MaintenanceTicket[]; error?: { message?: string } } | null;
-        if (tRes.ok) setTickets(tJson?.data ?? []);
-      } catch { setError("Network error"); }
-      setLoading(false);
-    })();
-  }, []);
+        if (!maintenanceResponse.ok) {
+          setError(maintenanceJson?.error?.message ?? `Could not load maintenance requests (${maintenanceResponse.status})`);
+        } else {
+          setTickets(maintenanceJson?.data ?? []);
+        }
+      } catch {
+        if (active) setError("Could not connect to load maintenance information. Try again.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [reloadKey]);
 
   async function loadAttachments(requestId: string) {
     const response = await fetch("/api/v1/student/maintenance/" + requestId + "/attachments", { credentials: "include", headers: { Accept: "application/json" } });
@@ -146,14 +162,14 @@ export default function StudentMaintenancePage() {
     setSubmitting(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading maintenance" />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader eyebrow="Maintenance" title="Report a maintenance issue" description="Tell us about a problem with your accommodation — plumbing, electrical, structural, or anything that needs fixing." />
+      <PageHeader eyebrow="Maintenance" title="Report a maintenance issue" description="Report an issue with your current accommodation." />
 
       {error && (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-5 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       )}
 
       {bookings.length === 0 ? (
