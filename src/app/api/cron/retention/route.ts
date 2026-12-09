@@ -12,14 +12,17 @@ export async function GET(request: Request) {
   const svc: any = serviceClient();
   const results: Record<string, number> = {};
 
-  // 1. Expire stale holds (hold_expires_at < now, status = pending_payment)
-  const { data: expiredHolds } = await svc
-    .from("bookings").select("id").lt("hold_expires_at", new Date().toISOString())
-    .in("status", ["pending_payment","payment_processing"]);
-  if (expiredHolds && expiredHolds.length > 0) {
-    await svc.from("bookings").update({ status: "expired" }).in("id", expiredHolds.map((b: any) => b.id));
+  // 1. Expire stale pending-payment holds through the database lifecycle RPC.
+  // Do not update booking status directly: expire_hold() also performs the
+  // required inventory, idempotency and audit work. Payment-processing rows
+  // are deliberately not force-expired by this worker.
+  const { data: expiredHolds, error: expiryError } = await svc.rpc("expire_holds_batch", {
+    p_limit: 100,
+  });
+  if (expiryError) {
+    return NextResponse.json({ error: "Could not expire booking holds" }, { status: 500 });
   }
-  results.expired_holds = expiredHolds?.length ?? 0;
+  results.expired_holds = Number(expiredHolds ?? 0);
 
   // 2. Clean up old delivered notification_outbox entries (older than 30 days)
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
