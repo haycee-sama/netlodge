@@ -1188,3 +1188,14 @@ SELECT CASE WHEN
   THEN 'PASS — avatar storage has owner-folder mutation policies'
   ELSE 'FAIL — avatar storage owner policies are missing'
 END AS result;
+
+
+-- G65: authenticated avatar audit events are valid and remain user-event-only.
+SELECT CASE WHEN
+  EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid
+          WHERE t.typname='audit_event_type' AND e.enumlabel='user.avatar_update')
+  AND pg_get_functiondef('public.log_audit_event(text,text,uuid,audit_severity,jsonb,uuid,text,uuid)'::regprocedure)
+      ILIKE '%user.avatar_update%'
+  THEN 'PASS — authenticated avatar audit event is explicitly allowlisted'
+  ELSE 'FAIL — avatar audit event is unavailable to authenticated users'
+END AS result;
