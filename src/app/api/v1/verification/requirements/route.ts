@@ -1,5 +1,5 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -12,11 +12,12 @@ export function GET() {
     const rl = await enforceRateLimit(`${profileId}:verification:requirements:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Determine which roles the user has
-    const { data: roles } = await supabase
+    const { data: roles, error: rolesError } = await supabase
       .from("user_roles")
       .select("roles(name)")
       .eq("user_id", profileId)
       .eq("status", "active");
+    if (rolesError) return fail("internal_error", "Could not load verification roles");
     const roleNames = (roles ?? []).map((r) => r.roles?.name).filter(Boolean) as string[];
     // Build requirements based on roles (server-side definition)
     const requirements: Record<string, unknown> = {};
