@@ -170,3 +170,5 @@ Committed on the Agent delegation PR branch:
 - This slice does not yet include owner assignment UI, attachment upload, student-side timeline expansion, or authenticated HTTP workflow tests.
 - The branch commit that introduced this workspace is followed by navigation commit `f6ae09c9e6160cde5fb65764e81f7f0dc6399045`. GitHub Actions PR run #390 was pending at the latest check; no typecheck/lint/build pass is claimed for this slice.
 - TEST only; no migration was required for this UI/API projection change. No production deployment.
+
+- Follow-up commit `4fe23a1f4b92d0d94e6fff10f4050bef26e4a38e` adds an expandable student request timeline. The student API query already runs under the authenticated requester and its RLS policy returns tenant-visible updates only; the UI additionally renders only `tenant_visible` entries.
