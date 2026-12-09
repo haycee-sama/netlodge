@@ -153,7 +153,7 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
         const isOpen = expanded === item.id;
         return <Card key={item.id}>
           <CardContent className="space-y-4 p-4 sm:p-5">
-            <button type="button" className="flex w-full flex-col gap-3 text-left sm:flex-row sm:items-start sm:justify-between" onClick={() => setExpanded(isOpen ? null : item.id)} aria-expanded={isOpen}>
+            <button type="button" className="flex w-full flex-col gap-3 text-left sm:flex-row sm:items-start sm:justify-between" onClick={() => { setExpanded(isOpen ? null : item.id); if (!isOpen) void loadAttachments(item.id); }} aria-expanded={isOpen}>
               <div className="min-w-0 space-y-1">
                 <p className="font-medium">{item.title}</p>
                 <p className="text-xs text-muted-foreground">{item.category.replace(/_/g, " ")} · Opened {new Date(item.created_at).toLocaleString()}</p>
@@ -177,6 +177,12 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
                 <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => void assign(item)} disabled={assigning === item.id || !selectedAgents[item.id]}>{assigning === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <UserPlus className="mr-2 h-4 w-4" aria-hidden />}Assign work</Button></div>
                 {agents.every(agent => agent.propertyId !== item.property_id) && <p className="text-xs text-muted-foreground">No current Agent assignment has both required maintenance capabilities on this property. Grant both capabilities first.</p>}
               </section>}
+              <section className="space-y-3 border-t pt-4">
+                <h3 className="text-sm font-semibold">Attachments and evidence</h3>
+                {(attachments[item.id] ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No attachments have been added.</p> : <ul className="space-y-2">{(attachments[item.id] ?? []).map(file => <li key={file.id} className="flex items-center justify-between gap-3 rounded-md bg-muted/40 p-2"><div className="min-w-0"><p className="truncate text-sm">{file.original_filename}</p><p className="text-xs text-muted-foreground">{Math.ceil(file.size_bytes / 1024)} KB · {new Date(file.created_at).toLocaleString()}</p></div><a className="text-sm font-medium underline" href={file.signed_url} target="_blank" rel="noreferrer">Open</a></li>)}</ul>}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" onChange={event => setSelectedFiles(current => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))} className="min-w-0 flex-1 text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-2"/><Button size="sm" variant="outline" onClick={() => void uploadAttachment(item)} disabled={uploading === item.id || !selectedFiles[item.id]}>{uploading === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Send className="mr-2 h-4 w-4" aria-hidden />}Upload file</Button></div>
+                <p className="text-xs text-muted-foreground">Private files only. Maximum 10 MB per file; images, PDF and plain text are accepted.</p>
+              </section>
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">Work timeline</h3>
                 {updates.length === 0 ? <p className="text-sm text-muted-foreground">No updates have been recorded.</p> : <ol className="space-y-3 border-l pl-4">
