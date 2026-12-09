@@ -76,6 +76,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "ignored", reason: "missing fields" }, { status: 200 });
   }
 
+  // Only the two transaction lifecycle events below are supported. Do not
+  // persist arbitrary signed event payloads into the financial event ledger.
+  if (eventType !== "charge.success" && eventType !== "charge.failed") {
+    return NextResponse.json({ status: "ignored", reason: "unsupported event" }, { status: 200 });
+  }
+
   const svc = serviceClient();
 
   // 5. Record the webhook event (idempotent).
@@ -112,11 +118,9 @@ export async function POST(request: Request) {
   }
 
   if (isDuplicate) {
-    // Mark the existing webhook event as duplicate delivery.
-    await svc.from("webhook_events")
-      .update({ processing_result: "duplicate" })
-      .eq("event_type", eventType)
-      .eq("reference", txRef);
+    // Never mutate the original event row on duplicate delivery. In
+    // particular, do not overwrite a previously completed "success" or
+    // "failed" result with "duplicate"; that would erase the audit outcome.
     return NextResponse.json({ status: "duplicate" }, { status: 200 });
   }
 
@@ -178,12 +182,60 @@ export async function POST(request: Request) {
     // or via the admin refunds panel.
     const bookingRow: any = attempt.bookings;
     if (bookingRow && bookingRow.status === "cancelled") {
-      // Mark the attempt as success (the payment did go through).
+      // A valid webhook HMAC proves origin, not settlement. Independently
+      // verify with Paystack and bind the result to this exact attempt before
+      // recording a late successful charge for manual refund reconciliation.
+      const lateVerify = await verifyTransaction(txRef);
+      const lateData = lateVerify.data;
+      if (
+        !lateVerify.success ||
+        !lateData ||
+        lateData.status !== "success" ||
+        lateData.reference !== txRef ||
+        lateData.currency !== attempt.currency ||
+        typeof lateData.requested_amount !== "number" ||
+        lateData.requested_amount !== Number(attempt.amount_kobo)
+      ) {
+        await svc.from("webhook_events")
+          .update({ processing_result: "verification_failed", processed_at: new Date().toISOString() })
+          .eq("id", webhookId);
+        await svc.from("audit_logs").insert({
+          action: "payment.mismatch",
+          actor_user_id: null,
+          resource_type: "payment_attempt",
+          resource_id: attempt.id,
+          severity: "critical",
+          new_value: {
+            reference: txRef,
+            reason: "late payment provider verification or amount binding failed",
+            provider_status: lateData?.status ?? null,
+            provider_reference: lateData?.reference ?? null,
+            provider_currency: lateData?.currency ?? null,
+            requested_amount: lateData?.requested_amount ?? null,
+          },
+        });
+        return NextResponse.json({ status: "verification_failed" }, { status: 200 });
+      }
+
+      // Keep the booking cancelled; record only the independently verified
+      // payment and route it to manual refund reconciliation.
       await svc.from("payment_attempts")
         .update({
           status: "success",
           provider_verified_at: new Date().toISOString(),
-          provider_response: payload?.data ?? null,
+          provider_response: {
+            reference: lateData.reference,
+            amount: lateData.amount,
+            requested_amount: lateData.requested_amount,
+            currency: lateData.currency,
+            status: lateData.status,
+            gateway_response: lateData.gateway_response,
+            paid_at: lateData.paid_at,
+            channel: lateData.channel,
+            fees: lateData.fees,
+          },
+          reconciliation_status: "late_payment",
+          reconciliation_notes: "Verified Paystack charge arrived after booking cancellation; manual refund review required.",
           updated_at: new Date().toISOString(),
         })
         .eq("id", attempt.id);
