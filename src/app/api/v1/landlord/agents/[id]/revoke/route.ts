@@ -2,7 +2,7 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
-import { serviceClient } from "@/lib/api/service-client";
+import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
@@ -21,21 +21,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const p = revokeSchema.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed");
 
-    const svc = serviceClient();
-    const { data: assignment } = await svc
-      .from("property_agent_assignments")
-      .select("landlord_user_id, status")
-      .eq("id", parsed.data)
-      .maybeSingle();
-    if (!assignment) return fail("not_found", "Assignment not found");
-    if (assignment.landlord_user_id !== profileId) return fail("unauthorized", "Not your assignment");
-    if (assignment.status === "revoked") return fail("conflict", "Already revoked");
-
-    const { error } = await svc
-      .from("property_agent_assignments")
-      .update({ status: "revoked", revoked_at: new Date().toISOString(), revoked_by: profileId })
-      .eq("id", parsed.data);
-    if (error) return fail("internal_error", "Could not revoke assignment");
-    return ok({ revoked: true });
+    const supabase = await createTypedClient();
+    const { data: revokedId, error } = await supabase.rpc("revoke_property_agent_assignment", {
+      p_assignment_id: parsed.data,
+      p_reason: p.data.reason ?? null,
+    });
+    if (error) {
+      if (error.code === "P0001") return fail("conflict", "Assignment is already revoked or is not available to this landlord");
+      if (error.code === "42501") return fail("not_found", "Resource not available");
+      return fail("internal_error", "Could not revoke assignment");
+    }
+    if (!revokedId) return fail("conflict", "Assignment changed before revocation");
+    return ok({ revoked: true, assignment_id: revokedId });
   });
 }

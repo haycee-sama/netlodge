@@ -13,16 +13,19 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 function escapeCSV(value: string): string {
-  if (value.includes(",") || value.includes('"') || value.includes("\n")) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
+  // Neutralize spreadsheet formulas before applying CSV quoting.
+  const firstNonWhitespace = value.trimStart()[0];
+  const safe = ["=", "+", "@", "-", "\t", "\r"].includes(firstNonWhitespace ?? "")
+    ? "'" + value
+    : value;
+  const needsQuotes = safe.includes(",") || safe.includes('"') || safe.includes(String.fromCharCode(10)) || safe.includes(String.fromCharCode(13));
+  return needsQuotes ? '"' + safe.replace(/"/g, '""') + '"' : safe;
 }
 
 export async function GET() {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("landlord.finance.read_own");
-    const rl = await enforceRateLimit(`${profileId}:landlord:finance:export`, "read"); if (rl) return rl;
+    const rl = await enforceRateLimit(`${profileId}:landlord:finance:export`, "read", { failClosed: true }); if (rl) return rl;
 
     const supabase = await createTypedClient();
 

@@ -1,20 +1,14 @@
 /** GET /api/cron/risk-scan — auto-detect risk indicators (TD-16). */
 import { serviceClient } from "@/lib/api/service-client";
+import { authenticateCronRequest } from "@/lib/api/cron-auth";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-function authenticate(request: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  if (!expected) return false;
-  const header = request.headers.get("x-vercel-cron-auth") || request.headers.get("authorization") || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : header;
-  if (!token || token.length !== expected.length) return false;
-  return token === expected;
-}
+
 
 export async function GET(request: Request) {
-  if (!authenticate(request)) {
+  if (!authenticateCronRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const svc = serviceClient();

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run the favourites concurrency test against a local Next.js dev server.
 set -e
-cd /home/z/my-project/netlodge
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_ROOT"
 set -a; source .env.local; set +a
 
 npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &

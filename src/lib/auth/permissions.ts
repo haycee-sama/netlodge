@@ -46,6 +46,37 @@ export type Action =
   | "verification:escalate"
   | "verification:record_inspection"
   | "verification:view_history"
+  | "verification:request_documents"
+  // Operations administration
+  | "operations:properties:view_all"
+  | "operations:properties:moderate"
+  | "operations:properties:suspend"
+  | "operations:units:read_all"
+  | "operations:users:read_basic"
+  | "operations:users:flag"
+  | "operations:users:suspend"
+  | "operations:bookings:read_all"
+  | "operations:bookings:investigate"
+  | "operations:reports:read"
+  | "operations:analytics:read"
+  | "operations:support:escalate"
+  // Risk administration
+  | "risk:users:flag"
+  | "risk:users:read_flagged"
+  | "risk:users:restrict"
+  | "risk:bookings:investigate"
+  | "risk:payments:investigate"
+  | "risk:referrals:investigate"
+  | "risk:properties:investigate"
+  | "risk:bank_changes:review"
+  | "risk:cases:manage"
+  | "risk:reports:read"
+  | "risk:flags:read"
+  | "risk:flags:investigate"
+  | "risk:flags:resolve"
+  | "security:read"
+  | "compliance:read"
+  | "compliance:manage"
   // Support
   | "support:view_own"
   | "support:view_all"
@@ -102,6 +133,7 @@ const LANDLORD_ACTIONS: Action[] = [
   "payout:configure_account",
   "payout:view",
   "finance:view_own",
+  "support:view_own",
   "staff:manage",
 ];
 
@@ -120,6 +152,7 @@ const AGENT_ACTIONS: Action[] = [
   "booking:view_assigned",
   "enquiry:manage",
   "referral:view",
+  "support:view_own",
 ];
 
 const STUDENT_ACTIONS: Action[] = ["booking:view_own", "support:view_own"];
@@ -128,13 +161,9 @@ const STUDENT_ACTIONS: Action[] = ["booking:view_own", "support:view_own"];
 
 const VERIFICATION_OFFICER_ACTIONS: Action[] = [
   "verification:review",
-  "verification:approve",
   "verification:reject",
-  "verification:assign",
-  "verification:escalate",
-  "verification:record_inspection",
   "verification:view_history",
-  "support:view_all", // read-only access to related tickets
+  "verification:request_documents",
 ];
 
 /* ------------------------------------------------------------------ Support Staff */
@@ -144,8 +173,50 @@ const SUPPORT_STAFF_ACTIONS: Action[] = [
   "support:assign",
   "support:reply_as_staff",
   "support:escalate",
-  "support:manage_kb",
-  "verification:review", // can flag verification-related tickets, not approve
+];
+
+const SUPPORT_SUPERVISOR_ACTIONS: Action[] = [
+  ...SUPPORT_STAFF_ACTIONS,
+  "risk:flags:read",
+  "risk:flags:investigate",
+  "risk:flags:resolve",
+  "security:read",
+];
+
+const OPERATIONS_ADMIN_ACTIONS: Action[] = [
+  "operations:properties:view_all",
+  "operations:properties:moderate",
+  "operations:properties:suspend",
+  "operations:units:read_all",
+  "operations:users:read_basic",
+  "operations:users:flag",
+  "operations:users:suspend",
+  "operations:bookings:read_all",
+  "operations:bookings:investigate",
+  "operations:reports:read",
+  "operations:analytics:read",
+  "operations:support:escalate",
+  "security:read",
+  "compliance:read",
+  "compliance:manage",
+];
+
+const RISK_ADMIN_ACTIONS: Action[] = [
+  "risk:users:flag",
+  "risk:users:read_flagged",
+  "risk:users:restrict",
+  "risk:bookings:investigate",
+  "risk:payments:investigate",
+  "risk:referrals:investigate",
+  "risk:properties:investigate",
+  "risk:bank_changes:review",
+  "risk:cases:manage",
+  "risk:reports:read",
+  "risk:flags:read",
+  "risk:flags:investigate",
+  "risk:flags:resolve",
+  "security:read",
+  "compliance:read",
 ];
 
 /* ------------------------------------------------------------------ Finance Administrator */
@@ -196,6 +267,11 @@ const SUPER_ADMIN_ACTIONS: Action[] = [
   "admin:manage_facilities",
   "admin:manage_commissions",
   "admin:manage_notifications",
+  ...OPERATIONS_ADMIN_ACTIONS,
+  ...RISK_ADMIN_ACTIONS,
+  ...SUPPORT_SUPERVISOR_ACTIONS,
+  ...VERIFICATION_OFFICER_ACTIONS,
+  ...FINANCE_ADMIN_ACTIONS,
 ];
 
 const ROLE_ACTIONS: Record<UserRole, Action[]> = {
@@ -206,9 +282,9 @@ const ROLE_ACTIONS: Record<UserRole, Action[]> = {
   verification_officer: VERIFICATION_OFFICER_ACTIONS,
   support_staff: SUPPORT_STAFF_ACTIONS,
   finance_admin: FINANCE_ADMIN_ACTIONS,
-  operations_admin: SUPER_ADMIN_ACTIONS,
-  support_supervisor: SUPPORT_STAFF_ACTIONS,
-  risk_admin: SUPER_ADMIN_ACTIONS,
+  operations_admin: OPERATIONS_ADMIN_ACTIONS,
+  support_supervisor: SUPPORT_SUPERVISOR_ACTIONS,
+  risk_admin: RISK_ADMIN_ACTIONS,
   root_admin: SUPER_ADMIN_ACTIONS,
   super_admin: SUPER_ADMIN_ACTIONS,
 };

@@ -4,8 +4,8 @@
  * Phase 9.1 §5. Claims pending outbox events, delivers them through the
  * in-app notifications table, and records success/failure.
  *
- * Authentication: protected by a server-side secret (WORKER_SECRET env var,
- * falling back to SUPABASE_SECRET_KEY for dev convenience). The secret is
+ * Authentication: protected by a server-side secret (dedicated WORKER_SECRET env var.
+ * The Supabase service credential is never accepted as an HTTP secret). The secret is
  * NEVER exposed to browsers; the worker is invoked only by a scheduled
  * function (Vercel Cron) or an internal operator.
  *
@@ -53,6 +53,7 @@
  * column captures the failure reason for ops review.
  */
 import { serviceClient } from "@/lib/api/service-client";
+import { authenticateWorkerRequest } from "@/lib/api/worker-auth";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -65,18 +66,8 @@ const MAX_BATCH_SIZE = 50;
 const DEFAULT_LEASE_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
 
-function authenticate(request: Request): boolean {
-  const authHeader = request.headers.get("x-worker-secret");
-  if (!authHeader) return false;
-  const expected = process.env.WORKER_SECRET || process.env.SUPABASE_SECRET_KEY || "";
-  if (!expected) return false;
-  // Constant-time-ish comparison: compare lengths first, then equality.
-  if (authHeader.length !== expected.length) return false;
-  return authHeader === expected;
-}
-
 export async function POST(request: Request) {
-  if (!authenticate(request)) {
+  if (!authenticateWorkerRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -87,7 +78,10 @@ export async function POST(request: Request) {
 
   try {
     // Step 1: Recover stalled events (lease expired).
-    await svc.rpc("recover_stalled_outbox_events");
+    const { error: recoverErr } = await svc.rpc("recover_stalled_outbox_events");
+    if (recoverErr) {
+      return NextResponse.json({ error: "Recovery failed" }, { status: 500 });
+    }
 
     // Step 2: Claim pending events.
     const { data: claimed, error: claimErr } = await svc.rpc("claim_outbox_events", {
@@ -140,26 +134,31 @@ export async function POST(request: Request) {
  * recipient identifiers, payloads, or secrets.
  */
 export async function GET(request: Request) {
-  if (!authenticate(request)) {
+  if (!authenticateWorkerRequest(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
   const svc = serviceClient();
-  const { count: pending } = await svc
-    .from("notification_outbox")
-    .select("*", { count: "exact", head: true })
-    .in("status", ["pending", "failed"]);
-  const { count: processing } = await svc
-    .from("notification_outbox")
-    .select("*", { count: "exact", head: true })
-    .eq("status", "processing");
-  const { count: delivered } = await svc
-    .from("notification_outbox")
-    .select("*", { count: "exact", head: true })
-    .eq("status", "delivered");
+  const [pendingResult, processingResult, deliveredResult] = await Promise.all([
+    svc.from("notification_outbox")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["pending", "failed"]),
+    svc.from("notification_outbox")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "processing"),
+    svc.from("notification_outbox")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "delivered"),
+  ]);
+
+  if (pendingResult.error || processingResult.error || deliveredResult.error) {
+    return NextResponse.json({ error: "Could not read notification queue health" }, { status: 500 });
+  }
+
   return NextResponse.json({
-    pending: pending ?? 0,
-    processing: processing ?? 0,
-    delivered: delivered ?? 0,
+    pending: pendingResult.count ?? 0,
+    processing: processingResult.count ?? 0,
+    delivered: deliveredResult.count ?? 0,
   });
 }
 
@@ -194,11 +193,16 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
     }
 
     // Load notification preferences.
-    const { data: prefs } = await svc
+    const { data: prefs, error: prefsErr } = await svc
       .from("notification_preferences")
       .select("email_enabled, sms_enabled, push_enabled, prefs")
       .eq("user_id", event.recipient_id)
       .maybeSingle();
+
+    if (prefsErr) {
+      await failEvent(svc, event.id, `Notification preference lookup error: ${sanitizeError(prefsErr)}`);
+      return "failed";
+    }
 
     // push_enabled is the in-app / push equivalent in the current schema.
     // If a user has explicitly disabled push, suppress the in-app insert but
@@ -206,7 +210,13 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
     // prefs?.push_enabled === null/undefined means "default on" (no
     // preference set yet) — we deliver.
     if (prefs && prefs.push_enabled === false) {
-      await svc.rpc("complete_outbox_event", { p_event_id: event.id });
+      const { error: suppressCompleteErr } = await svc.rpc("complete_outbox_event", {
+        p_event_id: event.id,
+      });
+      if (suppressCompleteErr) {
+        await failEvent(svc, event.id, `Suppression completion error: ${sanitizeError(suppressCompleteErr)}`);
+        return "failed";
+      }
       return "suppressed";
     }
 
@@ -264,8 +274,8 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
         await resend.emails.send({
           from: "NetLodge <notifications@netlodge.ng>",
           to: recipient.email,
-          subject: title,
-          html: `<p>${body}</p><hr><p style="color:#999;font-size:12px">This is an automated notification from NetLodge.</p>`,
+          subject: title.slice(0, 200).replace(/[\\r\\n]/g, " "),
+          html: `<p>${escapeHtml(body.slice(0, 10000))}</p><hr><p style="color:#999;font-size:12px">This is an automated notification from NetLodge.</p>`,
         });
       } catch (emailErr) {
         // Log but don't fail — in-app delivery already succeeded.
@@ -292,6 +302,16 @@ async function failEvent(svc: ReturnType<typeof serviceClient>, eventId: string,
     // expire and the event will be retried by the next worker invocation
     // via recover_stalled_outbox_events.
   }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character] ?? character);
 }
 
 function sanitizeError(err: unknown): string {

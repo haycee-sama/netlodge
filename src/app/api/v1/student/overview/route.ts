@@ -1,37 +1,37 @@
 /** GET /api/v1/student/overview — comprehensive student dashboard data. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
-import { requireAuth } from "@/lib/auth/authorization";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
 export const dynamic = "force-dynamic";
 
 export function GET() {
   return withErrorHandling(async () => {
-    const { profileId } = await requireAuth();
+    const { profileId } = await requirePermission("student.bookings.read_own");
     const rl = await enforceRateLimit(`${profileId}:student:overview:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
 
     // Profile
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("first_name, last_name, email, account_status, email_verified_at")
       .eq("id", profileId)
       .maybeSingle();
-    const { data: student } = await supabase
+    const { data: student, error: studentError } = await supabase
       .from("student_profiles")
       .select("university_id, matric_number, department, faculty, level, verification_status, verified_at")
       .eq("user_id", profileId)
       .maybeSingle();
 
     // Favourites count
-    const { count: favCount } = await supabase
+    const { count: favCount, error: favError } = await supabase
       .from("favourites")
       .select("*", { count: "exact", head: true })
       .eq("user_id", profileId);
 
     // Bookings summary
-    const { data: bookings } = await supabase
+    const { data: bookings, error: bookingsError } = await supabase
       .from("bookings")
       .select("id, reference, status, property_id, check_in_date, check_out_date, created_at")
       .eq("student_id", profileId)
@@ -47,35 +47,43 @@ export function GET() {
     };
 
     // Payments summary
-    const { count: paymentCount } = await supabase
+    const { count: paymentCount, error: paymentError } = await supabase
       .from("payment_attempts")
       .select("*", { count: "exact", head: true })
       .eq("student_id", profileId);
 
     // Conversations count
-    const { count: convCount } = await supabase
+    const { count: convCount, error: convError } = await supabase
       .from("conversations")
       .select("*", { count: "exact", head: true })
       .eq("student_id", profileId);
 
     // Reviews count
-    const { count: reviewCount } = await supabase
+    const { count: reviewCount, error: reviewError } = await supabase
       .from("reviews")
       .select("*", { count: "exact", head: true })
       .eq("student_id", profileId);
 
     // Support tickets count
-    const { count: ticketCount } = await supabase
+    const { count: ticketCount, error: ticketError } = await supabase
       .from("support_tickets")
       .select("*", { count: "exact", head: true })
       .eq("requester_id", profileId);
 
     // Unread notifications count
-    const { count: unreadNotifs } = await supabase
+    const { count: unreadNotifs, error: notificationError } = await supabase
       .from("notifications")
       .select("*", { count: "exact", head: true })
       .eq("user_id", profileId)
       .is("read_at", null);
+
+    const queryErrors = [
+      profileError, studentError, favError, bookingsError, paymentError,
+      convError, reviewError, ticketError, notificationError,
+    ];
+    if (queryErrors.some(Boolean)) {
+      return fail("internal_error", "Could not load student dashboard");
+    }
 
     // Profile completeness
     const fields = [profile?.first_name, profile?.last_name, profile?.email, student?.matric_number, student?.department, student?.university_id];

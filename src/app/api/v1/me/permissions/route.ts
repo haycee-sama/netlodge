@@ -1,4 +1,4 @@
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/authorization";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,26 +18,29 @@ export function GET() {
     const { profileId } = await requireAuth();
     const supabase = await createClient();
     // RLS: a user may read their own user_roles; catalogue tables are public-read.
-    const { data: roles } = await supabase
+    const { data: roles, error: rolesError } = await supabase
       .from("user_roles")
       .select("role_id, status, assigned_at, expires_at")
       .eq("user_id", profileId)
       .eq("status", "active");
+    if (rolesError) return fail("internal_error", "Could not load current roles");
     const roleIds = (roles ?? []).map((r) => r.role_id);
     if (roleIds.length === 0) {
       return ok({ roles: [], permissions: [] });
     }
-    const [{ data: roleRows }, { data: rolePerms }] = await Promise.all([
+    const [{ data: roleRows, error: roleRowsError }, { data: rolePerms, error: rolePermsError }] = await Promise.all([
       supabase.from("roles").select("id, name, display_name").in("id", roleIds),
       supabase.from("role_permissions").select("permission_id").in("role_id", roleIds),
     ]);
+    if (roleRowsError || rolePermsError) return fail("internal_error", "Could not load role permissions");
     const permIds = Array.from(
       new Set((rolePerms ?? []).map((rp) => rp.permission_id)),
     );
-    const { data: permRows } = await supabase
+    const { data: permRows, error: permissionsError } = await supabase
       .from("permissions")
       .select("id, code")
       .in("id", permIds.length ? permIds : ["00000000-0000-0000-0000-000000000000"]);
+    if (permissionsError) return fail("internal_error", "Could not load permission catalogue");
     return ok({
       roles: (roleRows ?? []).map((r) => ({
         name: r.name,

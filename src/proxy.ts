@@ -17,10 +17,10 @@ import { NextResponse, type NextRequest } from "next/server";
 // loading/optimization even in production builds. The risk is mitigated
 // by React auto-escaping, object-src 'none', frame-ancestors 'none',
 // and the fact that no user input is ever passed to eval().
-function buildCsp(nonce: string, isProd: boolean): string {
+function buildCsp(nonce: string): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https: blob:",
     "font-src 'self' data:",
@@ -36,8 +36,7 @@ function buildCsp(nonce: string, isProd: boolean): string {
 /** Set the CSP header on the response.
  */
 function withNonce(response: NextResponse, request: NextRequest, nonce: string): NextResponse {
-  const isProd = process.env.NODE_ENV === "production";
-  response.headers.set("Content-Security-Policy", buildCsp(nonce, isProd));
+  response.headers.set("Content-Security-Policy", buildCsp(nonce));
   return response;
 }
 
@@ -77,8 +76,7 @@ export async function proxy(request: NextRequest) {
   // Also set the CSP on the request headers — Next.js reads the CSP
   // from the request to extract the nonce and apply it to inline scripts.
   const requestHeaders = new Headers(request.headers);
-  const isProd = process.env.NODE_ENV === "production";
-  const csp = buildCsp(nonce, isProd);
+  const csp = buildCsp(nonce);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
 
@@ -101,7 +99,7 @@ export async function proxy(request: NextRequest) {
           getAll() {
             return request.cookies.getAll();
           },
-          setAll(cookiesToSet) {
+          setAll(cookiesToSet, headers) {
             cookiesToSet.forEach(({ name, value }) =>
               request.cookies.set(name, value),
             );
@@ -109,12 +107,18 @@ export async function proxy(request: NextRequest) {
             cookiesToSet.forEach(({ name, value, options }) =>
               supabaseResponse.cookies.set(name, value, options),
             );
+            // Preserve Supabase's cache-protection headers whenever a session
+            // refresh writes cookies; authenticated HTML must not be cached.
+            for (const [name, value] of Object.entries(headers ?? {})) {
+              supabaseResponse.headers.set(name, value);
+            }
           },
         },
       });
 
-      const result = await supabase.auth.getUser();
-      user = result.data.user;
+      const result = await supabase.auth.getClaims();
+      const subject = result.data?.claims?.sub;
+      user = !result.error && typeof subject === "string" ? { id: subject } : null;
 
       // Phase 1 fix: the previous onboarding gate queried
       // `profiles.profile_completed` and `profiles.consent_frozen` — columns

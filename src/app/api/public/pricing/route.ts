@@ -1,11 +1,14 @@
 /** GET /api/public/pricing — public fee information. */
 import { withErrorHandling, ok } from "@/lib/api/response";
+import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
 import { serviceClient } from "@/lib/api/service-client";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export function GET(request: Request) {
   return withErrorHandling(async () => {
+    const rateLimit = await enforceRateLimit(`public:${getClientIp(request)}:pricing:read`, "read", { failClosed: true });
+    if (rateLimit) return rateLimit;
     const svc = serviceClient();
     // Read fee rates from the config registry (or fall back to defaults)
     let serviceFeeRate = 0.055;

@@ -72,28 +72,37 @@ export default function StudentKycPage() {
       ]);
       // The requirements API returns { data: { roles: [...], requirements: { student: {...} } } }
       // We store only the inner `requirements` object so `requirements?.student` works.
-      const reqJson = (await reqRes.json().catch(() => null)) as { data?: { roles?: string[]; requirements?: Requirements } } | null;
-      if (reqRes.ok && reqJson?.data?.requirements) setRequirements(reqJson.data.requirements);
+      const reqJson = (await reqRes.json().catch(() => null)) as { data?: { roles?: string[]; requirements?: Requirements }; error?: { message?: string } } | null;
+      if (!reqRes.ok || !reqJson?.data?.requirements) {
+        throw new Error(reqJson?.error?.message ?? "Could not load verification requirements");
+      }
+      setRequirements(reqJson.data.requirements);
 
-      const casesJson = (await casesRes.json().catch(() => null)) as { data?: VerificationCase[] } | null;
-      if (casesRes.ok && casesJson?.data && casesJson.data.length > 0) {
-        // Find the most recent non-expired case
+      const casesJson = (await casesRes.json().catch(() => null)) as { data?: VerificationCase[]; error?: { message?: string } } | null;
+      if (!casesRes.ok || !Array.isArray(casesJson?.data)) {
+        throw new Error(casesJson?.error?.message ?? "Could not load verification cases");
+      }
+      if (casesJson.data.length > 0) {
         const latest = casesJson.data[0];
-        // Fetch case detail (includes decisions)
         const detailRes = await fetch(`/api/v1/verification/cases/${latest.id}`, { credentials: "include", headers: { Accept: "application/json" } });
-        const detailJson = (await detailRes.json().catch(() => null)) as { data?: VerificationCase } | null;
-        if (detailRes.ok && detailJson?.data) {
-          setActiveCase(detailJson.data);
-          // Fetch documents
-          const docsRes = await fetch(`/api/v1/verification/cases/${latest.id}/documents`, { credentials: "include", headers: { Accept: "application/json" } });
-          const docsJson = (await docsRes.json().catch(() => null)) as { data?: VerificationDocument[] } | null;
-          setDocuments(docsJson?.data ?? []);
+        const detailJson = (await detailRes.json().catch(() => null)) as { data?: VerificationCase; error?: { message?: string } } | null;
+        if (!detailRes.ok || !detailJson?.data) {
+          throw new Error(detailJson?.error?.message ?? "Could not load verification case details");
         }
+        setActiveCase(detailJson.data);
+        const docsRes = await fetch(`/api/v1/verification/cases/${latest.id}/documents`, { credentials: "include", headers: { Accept: "application/json" } });
+        const docsJson = (await docsRes.json().catch(() => null)) as { data?: VerificationDocument[]; error?: { message?: string } } | null;
+        if (!docsRes.ok || !Array.isArray(docsJson?.data)) {
+          throw new Error(docsJson?.error?.message ?? "Could not load verification documents");
+        }
+        setDocuments(docsJson.data);
       } else {
         setActiveCase(null);
         setDocuments([]);
       }
-    } catch { setError("Network error"); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load verification data");
+    }
     setLoading(false);
   }
 
@@ -242,17 +251,16 @@ export default function StudentKycPage() {
 
   const status = activeCase?.status ?? "not_submitted";
   const canStartCase = status === "not_submitted" && !activeCase;
-  const canUpload = status === "not_submitted" || status === "pending" || status === "resubmission_required";
+  const canUpload = status === "not_submitted" || status === "rejected" || status === "resubmission_required";
   // Two-step flow: a case created via POST is in `not_submitted` (draft).
   // The student uploads documents into the draft, then clicks "Submit for
   // review" to move the case into the review queue (status: pending).
   // Requires at least one uploaded document (the RPC enforces this too).
-  const canSubmitForReview = status === "not_submitted" && !!activeCase && documents.length > 0;
   const canResubmit = status === "rejected" || status === "resubmission_required";
   const requiredDocs = requirements?.student?.required_documents ?? [];
-  // All required documents uploaded? Used to highlight the submit button.
   const allRequiredUploaded = requiredDocs.length > 0
     && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
+  const canSubmitForReview = status === "not_submitted" && !!activeCase && allRequiredUploaded;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -360,9 +368,7 @@ export default function StudentKycPage() {
             <Card className="border-primary/30 bg-primary/5"><CardContent className="space-y-3 p-6">
               <p className="text-sm font-semibold">Ready to submit?</p>
               <p className="text-xs text-muted-foreground">
-                {allRequiredUploaded
-                  ? "All required documents are uploaded. Click below to submit your case for review."
-                  : "You have uploaded at least one document. You can submit now, but to speed up review please upload all the required documents listed above."}
+                "All required documents are uploaded. Click below to submit your case for review."
               </p>
               <div className="flex items-center gap-2">
                 <Button onClick={submitForReview} disabled={submitting}>
@@ -379,7 +385,7 @@ export default function StudentKycPage() {
             <Card><CardContent className="space-y-3 p-6">
               <p className="text-sm font-semibold">Resubmit for review</p>
               <p className="text-xs text-muted-foreground">Make sure all requested documents are uploaded above. The verification officer will re-review your case.</p>
-              <Button onClick={resubmitCase} disabled={submitting || documents.length === 0}>
+              <Button onClick={resubmitCase} disabled={submitting || !allRequiredUploaded}>
                 {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden />}
                 Resubmit case
               </Button>

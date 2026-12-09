@@ -20,6 +20,7 @@
  *   pageSize       — items per page (default 20, max 50)
  */
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
 import { listPublicProperties } from "@/lib/public/property-queries";
 import { z } from "zod";
 
@@ -45,6 +46,8 @@ const querySchema = z.object({
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
+    const rateLimit = await enforceRateLimit(`public:${getClientIp(request)}:properties:list`, "read", { failClosed: true });
+    if (rateLimit) return rateLimit;
     const url = new URL(request.url);
     const rawParams = Object.fromEntries(url.searchParams.entries());
     const parsed = querySchema.safeParse(rawParams);

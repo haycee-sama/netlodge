@@ -1,16 +1,15 @@
 import * as React from "react";
 import { notFound } from "next/navigation";
+
+// Public queries use the request-scoped server client; render dynamically so
+// cookie access cannot trigger Next.js static-to-dynamic runtime failures.
+export const dynamic = "force-dynamic";
 import { UniversityDetailContent } from "@/components/public/university-detail-content";
 import {
   fetchUniversitiesServer,
   fetchNeighbourhoodsServer,
   fetchPropertiesServer,
 } from "@/lib/supabase/property-server";
-
-export async function generateStaticParams() {
-  const { data } = await fetchUniversitiesServer();
-  return (data ?? []).map((u) => ({ slug: u.slug }));
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

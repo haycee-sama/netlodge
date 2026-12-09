@@ -1,33 +1,51 @@
-/** GET /api/cron/process-deletions — process account deletion requests. */
+/** GET /api/cron/process-deletions — identify deactivated accounts for manual review. */
 import { serviceClient } from "@/lib/api/service-client";
+import { authenticateCronRequest } from "@/lib/api/cron-auth";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-function authenticate(request: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  if (!expected) return false;
-  const header = request.headers.get("x-vercel-cron-auth") || request.headers.get("authorization") || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7) : header;
-  if (!token || token.length !== expected.length) return false;
-  return token === expected;
-}
+const SCAN_LIMIT = 5000;
 
 export async function GET(request: Request) {
-  if (!authenticate(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const svc: any = serviceClient();
-  // Check for accounts with account_status = 'deactivated' that have no active bookings
-  // This is a safe, conservative approach — only processes accounts that are already deactivated
-  // and have no financial obligations.
-  const { data: candidates } = await svc
-    .from("profiles").select("id, email")
-    .eq("account_status", "deactivated")
-    .not("id","in","(select student_id from bookings where status in ('confirmed','checked_in','occupied','pending_payment','payment_processing'))");
+  if (!authenticateCronRequest(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-  // For now, just report — actual deletion requires careful data retention handling
+  const svc = serviceClient();
+
+  // This endpoint only identifies candidates. It must not delete accounts:
+  // legal retention, financial obligations and Auth/storage cleanup require
+  // a separate approved workflow.
+  const [{ data: profiles, error: profilesError }, { data: bookings, error: bookingsError }] =
+    await Promise.all([
+      svc.from("profiles")
+        .select("id, email")
+        .eq("account_status", "deactivated")
+        .order("id")
+        .limit(SCAN_LIMIT + 1),
+      svc.from("bookings")
+        .select("student_id")
+        .in("status", ["confirmed", "checked_in", "occupied", "pending_payment", "payment_processing"])
+        .order("student_id")
+        .limit(SCAN_LIMIT + 1),
+    ]);
+
+  if (profilesError || bookingsError) {
+    return NextResponse.json({ error: "Deletion candidate scan failed" }, { status: 500 });
+  }
+
+  const scanTruncated =
+    (profiles?.length ?? 0) > SCAN_LIMIT || (bookings?.length ?? 0) > SCAN_LIMIT;
+  const activeStudentIds = new Set((bookings ?? []).slice(0, SCAN_LIMIT).map((row) => row.student_id));
+  const candidates = (profiles ?? [])
+    .slice(0, SCAN_LIMIT)
+    .filter((profile) => !activeStudentIds.has(profile.id));
+
   return NextResponse.json({
-    status: "scanned",
-    deletion_candidates: candidates?.length ?? 0,
-    message: "Deletion candidates identified. Manual review required before actual deletion."
+    status: scanTruncated ? "incomplete" : "scanned",
+    deletion_candidates: candidates.length,
+    scan_truncated: scanTruncated,
+    message: "Candidates are for manual review only. No account data was deleted.",
   });
 }

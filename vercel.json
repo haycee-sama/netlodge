@@ -13,10 +13,6 @@
       "schedule": "30 5 * * *"
     },
     {
-      "path": "/api/cron/process-agent-commissions",
-      "schedule": "0 7 * * *"
-    },
-    {
       "path": "/api/cron/security-drift",
       "schedule": "0 8 * * *"
     },

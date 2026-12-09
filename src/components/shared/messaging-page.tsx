@@ -58,6 +58,14 @@ interface ConversationListItem {
   properties?: { id: string; name: string; slug: string } | { id: string; name: string; slug: string }[] | null;
   unread_count?: number;
   last_message?: string | null;
+  last_message_at?: string | null;
+  counterparty?: {
+    id: string;
+    first_name: string | null;
+    last_name: string | null;
+    avatar_url: string | null;
+    role: "landlord" | "agent";
+  } | null;
 }
 
 interface Message {
@@ -423,6 +431,12 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
                 {conversations.map((c) => {
                   const propName = unwrap(c.properties)?.name ?? "—";
                   const unread = c.unread_count ?? 0;
+                  const cpName = c.counterparty
+                    ? [c.counterparty.first_name, c.counterparty.last_name].filter(Boolean).join(" ").trim()
+                    : "";
+                  const participantName = cpName || (c.counterparty?.role === "agent" ? "Agent" : "Landlord");
+                  const titleText = c.subject?.trim() || cpName || propName;
+                  const avatarText = cpName || propName;
                   return (
                     <li key={c.id}>
                       <button
@@ -434,15 +448,15 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
                       >
                         <Avatar className="h-9 w-9 shrink-0">
                           <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                            {initialsFor(propName)}
+                            {initialsFor(avatarText)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="truncate text-sm font-medium">{c.subject ?? propName}</p>
+                            <p className="truncate text-sm font-medium">{titleText}</p>
                             <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(c.updated_at)}</span>
                           </div>
-                          <p className="truncate text-xs text-muted-foreground">{propName}</p>
+                          <p className="truncate text-xs text-muted-foreground">{c.counterparty ? `${participantName} · ${propName}` : propName}</p>
                           {c.last_message ? (
                             <p className="truncate text-xs text-muted-foreground">{c.last_message}</p>
                           ) : null}

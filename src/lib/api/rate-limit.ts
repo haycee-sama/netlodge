@@ -29,6 +29,15 @@ import { Redis } from "@upstash/redis";
 
 type LimitTier = "mutation" | "read";
 
+/** Resolve a stable client IP for anonymous endpoint throttling. */
+export function getClientIp(request: Request): string {
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  const firstForwardedIp = forwardedFor?.split(",")[0]?.trim();
+  return firstForwardedIp ? firstForwardedIp.slice(0, 64) : "unknown";
+}
+
 let _mutationLimiter: Ratelimit | null = null;
 let _readLimiter: Ratelimit | null = null;
 let _redis: Redis | null = null;
@@ -68,28 +77,25 @@ function getReadLimiter(): Ratelimit | null {
   return _readLimiter;
 }
 
-export interface RateLimitResult {
-  allowed: boolean;
-  remaining: number;
-  resetAt: number; // epoch ms
-}
-
 /**
  * Check a rate limit. Returns null if allowed, or a Response (429/503) if
  * denied or if the backend is unavailable (fail-closed for mutations).
  *
  * @param key — rate-limit key (e.g. `profileId:endpoint`)
  * @param tier — "mutation" (fail-closed) or "read" (fail-open)
+ * @param options.failClosed — opt a read endpoint into fail-closed behaviour (use for public IP throttles).
  */
 export async function enforceRateLimit(
   key: string,
   tier: LimitTier = "read",
+  options: { failClosed?: boolean } = {},
 ): Promise<NextResponse | null> {
+  const failClosed = tier === "mutation" || options.failClosed === true;
   const limiter = tier === "mutation" ? getMutationLimiter() : getReadLimiter();
 
   // Backend not configured/unavailable
   if (!limiter) {
-    if (tier === "mutation") {
+    if (failClosed) {
       // Fail-closed: deny mutations when Redis is unavailable.
       return NextResponse.json(
         { error: { code: "rate_limited", message: "Service temporarily unavailable" } },
@@ -101,7 +107,7 @@ export async function enforceRateLimit(
   }
 
   try {
-    const { success, remaining, reset } = await limiter.limit(key);
+    const { success, reset } = await limiter.limit(key);
     if (!success) {
       const retryAfter = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
       return NextResponse.json(
@@ -112,7 +118,7 @@ export async function enforceRateLimit(
     return null;
   } catch {
     // Redis error during check
-    if (tier === "mutation") {
+    if (failClosed) {
       return NextResponse.json(
         { error: { code: "rate_limited", message: "Service temporarily unavailable" } },
         { status: 503 },

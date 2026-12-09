@@ -3,6 +3,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { serviceClient } from "@/lib/api/service-client";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
@@ -18,69 +19,88 @@ export function GET() {
     const rl = await enforceRateLimit(`${profileId}:student:conversations:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
 
-    // Fetch conversations with property info
     const { data: convs, error } = await supabase
-      .from("conversations").select(`id, type, subject, property_id, created_at, updated_at,
-        properties!inner(id, name, slug)`).eq("student_id", profileId)
-      .order("updated_at", { ascending: false }).limit(50);
-    if (error) return ok([]);
+      .from("conversations")
+      .select("id, type, subject, property_id, student_id, landlord_id, agent_id, created_at, updated_at, properties!inner(id, name, slug)")
+      .eq("student_id", profileId)
+      .order("updated_at", { ascending: false })
+      .limit(50);
+    if (error) return fail("internal_error", "Could not load conversations");
+    if (!convs?.length) return ok([]);
 
-    if (!convs || convs.length === 0) return ok([]);
-
-    const convIds = convs.map(c => c.id);
-
-    // Fetch read state for this user
-    const { data: readStates } = await supabase
-      .from("conversation_read_state")
-      .select("conversation_id, last_read_at")
-      .eq("user_id", profileId)
-      .in("conversation_id", convIds);
-    const readMap = new Map((readStates ?? []).map((r: any) => [r.conversation_id, r.last_read_at]));
-
-    // Fetch last message per conversation
-    const { data: lastMsgs } = await supabase
-      .from("messages")
-      .select("conversation_id, body, sender_id, created_at")
-      .in("conversation_id", convIds)
-      .order("created_at", { ascending: false });
-    // Group by conversation_id, keep only the most recent
-    const lastMsgMap = new Map<string, any>();
-    for (const m of (lastMsgs ?? [])) {
-      if (!lastMsgMap.has(m.conversation_id)) {
-        lastMsgMap.set(m.conversation_id, m);
-      }
+    const convIds = convs.map((c) => c.id);
+    const [readResult, messageResult] = await Promise.all([
+      supabase
+        .from("conversation_read_state")
+        .select("conversation_id, last_read_at")
+        .eq("user_id", profileId)
+        .in("conversation_id", convIds),
+      supabase
+        .from("messages")
+        .select("conversation_id, body, sender_id, created_at")
+        .in("conversation_id", convIds)
+        .order("created_at", { ascending: false }),
+    ]);
+    if (readResult.error || messageResult.error) {
+      return fail("internal_error", "Could not load conversation activity");
     }
 
-    // Count unread per conversation (messages after last_read_at)
-    const { data: allMsgs } = await supabase
-      .from("messages")
-      .select("conversation_id, created_at")
-      .in("conversation_id", convIds)
-      .order("created_at", { ascending: true });
-
+    const readMap = new Map(
+      (readResult.data ?? []).map((row) => [row.conversation_id, row.last_read_at]),
+    );
+    const lastMsgMap = new Map<string, { body: string; sender_id: string; created_at: string }>();
     const unreadMap = new Map<string, number>();
-    for (const m of (allMsgs ?? [])) {
-      const lastRead = readMap.get(m.conversation_id);
-      if (!lastRead || new Date(m.created_at) > new Date(lastRead)) {
-        // Only count messages from others (not from this user)
-        // We need sender_id to check, but we didn't select it in allMsgs
-        // For simplicity, count all messages after last_read_at as potentially unread
-        // (the frontend can filter by sender)
-        unreadMap.set(m.conversation_id, (unreadMap.get(m.conversation_id) ?? 0) + 1);
+    for (const message of messageResult.data ?? []) {
+      if (!lastMsgMap.has(message.conversation_id)) {
+        lastMsgMap.set(message.conversation_id, {
+          body: message.body,
+          sender_id: message.sender_id,
+          created_at: message.created_at,
+        });
+      }
+      const lastRead = readMap.get(message.conversation_id);
+      if (
+        message.sender_id !== profileId &&
+        (!lastRead || new Date(message.created_at) > new Date(lastRead))
+      ) {
+        unreadMap.set(message.conversation_id, (unreadMap.get(message.conversation_id) ?? 0) + 1);
       }
     }
 
-    const result = convs.map((c: any) => {
-      const lastMsg = lastMsgMap.get(c.id);
-      const lastRead = readMap.get(c.id);
-      const unread = lastMsg && (!lastRead || new Date(lastMsg.created_at) > new Date(lastRead)) ? 1 : 0;
+    // Fetch only public-facing participant fields for counterparties attached
+    // to conversations already scoped to this authenticated student.
+    const counterpartyIds = [...new Set(
+      convs.map((conversation) => conversation.agent_id ?? conversation.landlord_id).filter(Boolean),
+    )] as string[];
+    const profileMap = new Map<string, { first_name: string | null; last_name: string | null; avatar_url: string | null }>();
+    if (counterpartyIds.length) {
+      const { data: profiles, error: profileError } = await serviceClient()
+        .from("profiles")
+        .select("id, first_name, last_name, avatar_url")
+        .in("id", counterpartyIds);
+      if (profileError) return fail("internal_error", "Could not load conversation participants");
+      for (const profile of profiles ?? []) {
+        profileMap.set(profile.id, {
+          first_name: profile.first_name,
+          last_name: profile.last_name,
+          avatar_url: profile.avatar_url,
+        });
+      }
+    }
+
+    const result = convs.map((conversation) => {
+      const lastMessage = lastMsgMap.get(conversation.id);
+      const counterpartyId = conversation.agent_id ?? conversation.landlord_id;
+      const profile = counterpartyId ? profileMap.get(counterpartyId) : undefined;
       return {
-        ...c,
-        unread_count: unreadMap.get(c.id) ?? 0,
-        last_message: lastMsg ? {
-          body: lastMsg.body,
-          sender_id: lastMsg.sender_id,
-          created_at: lastMsg.created_at,
+        ...conversation,
+        unread_count: unreadMap.get(conversation.id) ?? 0,
+        last_message: lastMessage?.body ?? null,
+        last_message_at: lastMessage?.created_at ?? null,
+        counterparty: profile && counterpartyId ? {
+          id: counterpartyId,
+          ...profile,
+          role: conversation.agent_id ? "agent" : "landlord",
         } : null,
       };
     });

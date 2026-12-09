@@ -24,7 +24,7 @@ import os
 import re
 from collections import Counter, defaultdict
 
-ROOT = "/home/z/my-project/netlodge"
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 API_DIR = os.path.join(ROOT, "src", "app", "api")
 OUT_DIR = os.path.join(ROOT, "scripts", "audit")
 os.makedirs(OUT_DIR, exist_ok=True)

@@ -1,6 +1,6 @@
 /** GET /api/v1/admin/operations/overview — operations admin dashboard data. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
@@ -14,29 +14,38 @@ export function GET() {
     const svc = serviceClient();
 
     // Property counts by status
-    const { data: propStats } = await svc.from("properties").select("status");
+    const { data: propStats, error: propStatsError } = await svc.from("properties").select("status");
+    if (propStatsError) return fail("internal_error", "Could not load property metrics");
     const propCounts: Record<string, number> = {};
     for (const p of propStats ?? []) { propCounts[p.status] = (propCounts[p.status] ?? 0) + 1; }
 
     // User counts
-    const { count: totalUsers } = await svc.from("profiles").select("*", { count: "exact", head: true });
-    const { count: activeUsers } = await svc.from("profiles").select("*", { count: "exact", head: true }).eq("account_status", "active");
+    const { count: totalUsers, error: totalUsersError } = await svc.from("profiles").select("*", { count: "exact", head: true });
+    if (totalUsersError) return fail("internal_error", "Could not load user metrics");
+    const { count: activeUsers, error: activeUsersError } = await svc.from("profiles").select("*", { count: "exact", head: true }).eq("account_status", "active");
+    if (activeUsersError) return fail("internal_error", "Could not load active-user metrics");
 
     // Booking counts by status
-    const { data: bookingStats } = await svc.from("bookings").select("status");
+    const { data: bookingStats, error: bookingStatsError } = await svc.from("bookings").select("status");
+    if (bookingStatsError) return fail("internal_error", "Could not load booking metrics");
     const bookingCounts: Record<string, number> = {};
     for (const b of bookingStats ?? []) { bookingCounts[b.status] = (bookingCounts[b.status] ?? 0) + 1; }
 
     // Unit availability
-    const { count: totalUnits } = await svc.from("units").select("*", { count: "exact", head: true });
-    const { count: availableUnits } = await svc.from("units").select("*", { count: "exact", head: true }).eq("status", "available");
+    const { count: totalUnits, error: totalUnitsError } = await svc.from("units").select("*", { count: "exact", head: true });
+    if (totalUnitsError) return fail("internal_error", "Could not load unit metrics");
+    const { count: availableUnits, error: availableUnitsError } = await svc.from("units").select("*", { count: "exact", head: true }).eq("status", "available");
+    if (availableUnitsError) return fail("internal_error", "Could not load availability metrics");
 
     // Reviews pending moderation
-    const { count: publishedReviews } = await svc.from("reviews").select("*", { count: "exact", head: true }).eq("status", "published");
-    const { count: hiddenReviews } = await svc.from("reviews").select("*", { count: "exact", head: true }).eq("status", "hidden");
+    const { count: publishedReviews, error: publishedReviewsError } = await svc.from("reviews").select("*", { count: "exact", head: true }).eq("status", "published");
+    if (publishedReviewsError) return fail("internal_error", "Could not load published-review metrics");
+    const { count: hiddenReviews, error: hiddenReviewsError } = await svc.from("reviews").select("*", { count: "exact", head: true }).eq("status", "hidden");
+    if (hiddenReviewsError) return fail("internal_error", "Could not load hidden-review metrics");
 
     // Support tickets
-    const { count: openTickets } = await svc.from("support_tickets").select("*", { count: "exact", head: true }).in("status", ["open", "reopened"]);
+    const { count: openTickets, error: openTicketsError } = await svc.from("support_tickets").select("*", { count: "exact", head: true }).in("status", ["open", "reopened"]);
+    if (openTicketsError) return fail("internal_error", "Could not load support-ticket metrics");
 
     return ok({
       properties: propCounts,

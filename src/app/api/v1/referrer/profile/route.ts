@@ -29,12 +29,13 @@ export function GET() {
     const supabase = await createTypedClient();
 
     // 1. Get or create referral code
-    let { data: codeRow } = await supabase
+    let { data: codeRow, error: codeLookupError } = await supabase
       .from("referral_codes")
       .select("id, code, created_at")
       .eq("user_id", profileId)
       .maybeSingle();
 
+    if (codeLookupError) return fail("internal_error", "Could not load referral code");
     if (!codeRow) {
       // Auto-create: NL- + first 8 chars of profileId uppercased
       const code = "NL-" + profileId.replace(/-/g, "").substring(0, 8).toUpperCase();
@@ -63,7 +64,7 @@ export function GET() {
     const referralLink = `${siteUrl}/register?ref=${referralCode}`;
 
     // 2. Get referrals (who this user referred)
-    const { data: referrals } = await supabase
+    const { data: referrals, error: referralsError } = await supabase
       .from("referrals")
       .select(`
         id, status, attribution_source, attributed_at, created_at,
@@ -72,6 +73,7 @@ export function GET() {
       .eq("referrer_user_id", profileId)
       .order("created_at", { ascending: false })
       .limit(50);
+    if (referralsError) return fail("internal_error", "Could not load referral history");
 
     // 3. Get commission overview via RPC
     let commission = {
@@ -81,10 +83,11 @@ export function GET() {
       paid_kobo: 0,
       available_kobo: 0,
     };
-    const { data: balData } = await supabase.rpc("get_user_balance", {
+    const { data: balData, error: balanceError } = await supabase.rpc("get_user_balance", {
       p_user_id: profileId,
       p_party_type: "referrer",
     });
+    if (balanceError) return fail("internal_error", "Could not load referral balance");
     const balRow = Array.isArray(balData) ? balData?.[0] : balData;
     if (balRow) {
       commission = {

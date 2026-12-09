@@ -15,7 +15,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid ticket id");
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("support.tickets.read_own");
     const rl = await enforceRateLimit(`${profileId}:agent:support:reopen`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");

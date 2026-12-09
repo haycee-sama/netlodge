@@ -6,6 +6,11 @@ import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
+const listQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(50).default(20),
+}).strict();
+
 const createPropertySchema = z.object({
   name: z.string().min(1).max(200),
   description: z.string().max(5000).optional(),
@@ -24,17 +29,18 @@ export function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("landlord.properties.read_own");
     const rl = await enforceRateLimit(`${profileId}:landlord:properties:get`, "read"); if (rl) return rl;
-    const url = new URL(request.url);
-    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-    const perPage = Math.min(50, Math.max(1, Number(url.searchParams.get("per_page") ?? 20)));
+    const parsed = listQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid property list filters", { details: parsed.error.issues });
+    const { page, per_page: perPage } = parsed.data;
     const from = (page - 1) * perPage;
     const supabase = await createTypedClient();
-    const { data, count } = await supabase
+    const { data, count, error } = await supabase
       .from("property_ownerships")
       .select("property_id, ownership_share, is_primary_owner, assigned_at, properties(id, name, property_type, status, published_at, address, universities(name), cities(name))", { count: "exact" })
       .eq("landlord_user_id", profileId)
       .order("assigned_at", { ascending: false })
       .range(from, from + perPage - 1);
+    if (error) return fail("internal_error", "Could not load owned properties");
     return ok(
       (data ?? []).map((o) => ({ property_id: o.property_id, ownership_share: o.ownership_share, is_primary_owner: o.is_primary_owner, property: o.properties })),
       { pagination: { page, perPage, total: count ?? 0 } },

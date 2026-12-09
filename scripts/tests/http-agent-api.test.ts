@@ -21,10 +21,15 @@ async function signIn(email: string, pw: string): Promise<string> {
   if (error) throw new Error(`signin: ${error.message}`);
   return Array.from(jar.entries()).map(([k, v]) => `${k}=${v}`).join("; ");
 }
-async function req(method: string, path: string, cookie: string | null) {
+async function req(method: string, path: string, cookie: string | null, body?: unknown) {
   const h: Record<string, string> = {};
   if (cookie) h["cookie"] = cookie;
-  const r = await fetch(`${BASE}${path}`, { method, headers: h });
+  if (body !== undefined) h["content-type"] = "application/json";
+  const r = await fetch(`${BASE}${path}`, {
+    method,
+    headers: h,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   let j: unknown = null; try { j = JSON.parse(await r.text()); } catch {}
   return { status: r.status, json: j };
 }
@@ -66,6 +71,7 @@ async function main() {
     await admin.from("user_roles").insert({ user_id: llProf.id, role_id: lr?.id, status: "active" });
     await admin.from("landlord_profiles").upsert({ user_id: llProf.id });
   }
+  const cLandlord = await signIn(llData?.user?.email ?? "", "Test1234!");
   const { data: propA } = await admin.from("properties").insert({ name: "AgentPropA", property_type: "hostel_block", status: "published" }).select().single();
   const { data: propB } = await admin.from("properties").insert({ name: "AgentPropB", property_type: "apartment_building", status: "published" }).select().single();
   await admin.from("property_ownerships").insert({ property_id: propA?.id, landlord_user_id: llProf?.id });
@@ -144,6 +150,123 @@ async function main() {
   const rPatch = await req("PATCH", "/api/v1/agent/profile", cA);
   // PATCH with no body → fail
   check("PATCH with no body → 400", rPatch.status === 400);
+
+  console.log("\n=== Assignment acceptance ===");
+  const { data: pendingA } = await admin.from("property_agent_assignments").insert({
+    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date().toISOString().split("T")[0],
+  }).select("id").single();
+  const { data: pendingExpired } = await admin.from("property_agent_assignments").insert({
+    property_id: propA?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date(Date.now() - 60 * 86400000).toISOString().split("T")[0],
+    expires_at: new Date(Date.now() - 1 * 86400000).toISOString().split("T")[0],
+  }).select("id").single();
+  const { data: pendingReject } = await admin.from("property_agent_assignments").insert({
+    property_id: propA?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agB.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date().toISOString().split("T")[0],
+  }).select("id").single();
+  const { data: pendingNonAgent } = await admin.from("property_agent_assignments").insert({
+    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[nonAg.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date().toISOString().split("T")[0],
+  }).select("id").single();
+  const { data: pendingSuspended } = await admin.from("property_agent_assignments").insert({
+    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[susp.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date().toISOString().split("T")[0],
+  }).select("id").single();
+  if (pendingA?.id) {
+    const accepted = await req("POST", `/api/v1/agent/assignments/${pendingA.id}/accept`, cA);
+    check("invited agent accepts pending assignment → 200", accepted.status === 200, `got ${accepted.status}`);
+    const { data: acceptedRow } = await admin.from("property_agent_assignments").select("status").eq("id", pendingA.id).single();
+    check("acceptance changes pending row to approved", acceptedRow?.status === "approved");
+    check("second acceptance is rejected → 409", (await req("POST", `/api/v1/agent/assignments/${pendingA.id}/accept`, cA)).status === 409);
+    if (pendingExpired?.id) {
+      check("expired pending invitation cannot be accepted → 409", (await req("POST", `/api/v1/agent/assignments/${pendingExpired.id}/accept`, cA)).status === 409);
+    }
+  } else {
+    check("pending agent assignment fixture created", false);
+  }
+  if (pendingReject?.id) {
+    const rejected = await req("POST", `/api/v1/agent/assignments/${pendingReject.id}/reject`, cB, { reason: "Declining this invitation" });
+    check("invited agent rejects pending assignment → 200", rejected.status === 200, `got ${rejected.status}`);
+    const { data: rejectedRow } = await admin.from("property_agent_assignments").select("status").eq("id", pendingReject.id).single();
+    check("rejection transitions invitation to rejected", rejectedRow?.status === "rejected");
+    check("repeat rejection is rejected → 409", (await req("POST", `/api/v1/agent/assignments/${pendingReject.id}/reject`, cB, { reason: "Retry" })).status === 409);
+  }
+  if (pendingNonAgent?.id) {
+    check("non-agent cannot reject an invitation → 403", (await req("POST", `/api/v1/agent/assignments/${pendingNonAgent.id}/reject`, cN, { reason: "No" })).status === 403);
+    check("non-agent cannot accept an invitation → 403", (await req("POST", `/api/v1/agent/assignments/${pendingNonAgent.id}/accept`, cN)).status === 403);
+  }
+  if (pendingSuspended?.id) {
+    check("suspended agent cannot accept an invitation → 403", (await req("POST", `/api/v1/agent/assignments/${pendingSuspended.id}/accept`, cS)).status === 403);
+  }
+
+  console.log("\n=== Atomic property verification submission ===");
+  const { data: propDraft } = await admin.from("properties").insert({
+    name: "AgentDraftSubmit", property_type: "hostel_block", status: "draft",
+  }).select().single();
+  if (propDraft?.id && llProf?.id) {
+    await admin.from("property_ownerships").insert({ property_id: propDraft.id, landlord_user_id: llProf.id });
+    await admin.from("property_agent_assignments").insert({
+      property_id: propDraft.id, landlord_user_id: llProf.id, agent_user_id: profiles[agA.email],
+      scope: "listing_agent", status: "approved",
+      starts_at: new Date().toISOString().split("T")[0],
+    });
+    const submitted = await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA);
+    check("assigned listing agent submits draft → 200", submitted.status === 200, `got ${submitted.status}`);
+    const caseId = (submitted.json as { data?: { verification_case_id?: string } })?.data?.verification_case_id;
+    const { data: statusRow } = await admin.from("properties").select("status").eq("id", propDraft.id).single();
+    const { data: caseRow } = caseId
+      ? await admin.from("verification_cases").select("id, entity_property_id, entity_user_id").eq("id", caseId).single()
+      : { data: null };
+    check("property and case are committed consistently", statusRow?.status === "pending_verification" && caseRow?.entity_property_id === propDraft.id && caseRow?.entity_user_id == null);
+    check("duplicate property submission rejected → 409", (await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA)).status === 409);
+    if (caseId) await admin.from("verification_cases").delete().eq("id", caseId);
+    await admin.from("properties").delete().eq("id", propDraft.id);
+  } else {
+    check("draft property fixture created", false);
+  }
+
+  console.log("\n=== Landlord agent invitation (atomic + role-gated) ===");
+  const { data: propInvite } = await admin.from("properties").insert({
+    name: "AgentInviteProperty", property_type: "hostel_block", status: "draft",
+  }).select().single();
+  if (propInvite?.id && llProf?.id) {
+    await admin.from("property_ownerships").insert({ property_id: propInvite.id, landlord_user_id: llProf.id });
+    const invite = await fetch(`${BASE}/api/v1/landlord/agents`, {
+      method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email], scope: "listing_agent" }),
+    });
+    const inviteBody = await invite.json().catch(() => null) as { data?: { assignment_id?: string } } | null;
+    check("landlord invites active agent → 200", invite.status === 200, `got ${invite.status}`);
+    check("duplicate pending invitation rejected → 409", (await fetch(`${BASE}/api/v1/landlord/agents`, {
+      method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email], scope: "listing_agent" }),
+    })).status === 409);
+    check("landlord cannot invite non-agent → 400", (await fetch(`${BASE}/api/v1/landlord/agents`, {
+      method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[nonAg.email], scope: "listing_agent" }),
+    })).status === 400);
+    if (inviteBody?.data?.assignment_id) {
+      const { data: row } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
+      check("invitation and audit-backed assignment created", row?.status === "pending");
+      const approved = await req("POST", `/api/v1/landlord/agents/${inviteBody.data.assignment_id}/approve`, cLandlord);
+      check("landlord approves pending assignment → 200", approved.status === 200, `got ${approved.status}`);
+      const { data: approvedRow } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
+      check("approval transitions invitation to approved", approvedRow?.status === "approved");
+      const revoked = await req("POST", `/api/v1/landlord/agents/${inviteBody.data.assignment_id}/revoke`, cLandlord, { reason: "Test revocation" });
+      check("landlord revokes approved assignment → 200", revoked.status === 200, `got ${revoked.status}`);
+      const { data: revokedRow } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
+      check("revocation transitions assignment to revoked", revokedRow?.status === "revoked");
+    }
+    await admin.from("properties").delete().eq("id", propInvite.id);
+  } else {
+    check("landlord invitation property fixture created", false);
+  }
 
   // Cleanup
   await admin.from("properties").delete().eq("id", propA?.id);

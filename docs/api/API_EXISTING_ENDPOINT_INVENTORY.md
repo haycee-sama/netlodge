@@ -177,3 +177,6 @@ Covered within `student/bookings/*` (create/cancel/pay), `landlord/bookings/*` (
 
 *Full machine-readable inventory: `scripts/audit/api0_endpoint_inventory.json`*
 *Full human-readable inventory: `scripts/audit/api0_endpoint_inventory.md`*
+
+
+> **Historical snapshot notice (2026-12-09):** This 2026-11-26 inventory is not the current route tree. It remains as a baseline record only. The current branch has 191 route handlers after removal of the unused saved-searches cron placeholder. See `API_ROLE_READINESS_2026-12-09.md` and `API_ROUTE_HARDENING_AUDIT_2026-12-09.md` for later work and unresolved gaps. Do not treat the old “zero unsafe routes” or 55 partial-route count as a current audit result.

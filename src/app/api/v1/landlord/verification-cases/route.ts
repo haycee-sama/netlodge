@@ -48,46 +48,37 @@ export function POST() {
     const supabase = await createTypedClient();
 
     // Check for an existing active case
-    const { data: active } = await supabase
+    const { data: active, error: activeLookupError } = await supabase
       .from("verification_cases")
       .select("id, status")
       .eq("entity_user_id", profileId)
       .eq("entity_type", "landlord")
-      .in("status", ["pending", "under_review", "resubmission_required"])
+      .in("status", ["not_submitted", "pending", "under_review", "resubmission_required"])
       .maybeSingle();
+
+    if (activeLookupError) {
+      return fail("internal_error", "Could not verify existing verification case");
+    }
 
     if (active) {
       return fail("conflict", `You already have an active verification case (status: ${active.status}). Wait for it to be reviewed before creating a new one.`);
     }
 
     // Create the new case
-    const now = new Date().toISOString();
     const { data: newCase, error } = await supabase
       .from("verification_cases")
       .insert({
         entity_type: "landlord",
         entity_user_id: profileId,
-        status: "pending",
-        submitted_at: now,
+        status: "not_submitted",
       })
       .select("id, status, submitted_at")
       .single();
 
+    if (error?.code === "23505") {
+      return fail("conflict", "An active verification case already exists for this account.");
+    }
     if (error || !newCase) return fail("internal_error", "Could not create verification case");
-
-    // Update landlord_profiles.verification_status to 'pending'
-    await supabase
-      .from("landlord_profiles")
-      .update({ verification_status: "pending", updated_at: now })
-      .eq("user_id", profileId);
-
-    // Audit
-    await supabase.rpc("log_audit_event", {
-      p_action: "landlord.verification_case_created",
-      p_resource_type: "verification_case",
-      p_resource_id: newCase.id,
-      p_severity: "info",
-    });
 
     return created(newCase);
   });

@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid ticket id");
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("support.tickets.read_own");
     const rl = await enforceRateLimit(`${profileId}:agent:support:detail`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
 

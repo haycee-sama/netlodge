@@ -9,15 +9,15 @@
  * Vercel project. The endpoint:
  *
  *   1. Verifies the CRON_SECRET bearer token.
- *   2. Invokes the same worker logic as POST /api/internal/notification-worker
- *      (which itself requires WORKER_SECRET).
+ *   2. Claims and processes a bounded batch of notification outbox events
+ *      directly using the server-side service client.
  *   3. Returns the processing summary as JSON.
  *
  * Security:
  *   • Never exposed to browsers — only Vercel's scheduling infrastructure
  *     can supply the CRON_SECRET (it is not present in client bundles).
- *   • The worker secret used internally for service_role DB access is
- *     loaded from process.env.SUPABASE_SECRET_KEY — never returned.
+ *   • This route authenticates with CRON_SECRET before using the
+ *     server-side service client. It does not accept a worker-secret header.
  *   • Errors are sanitized to exclude PII, payloads, and secrets.
  *
  * Configuration:
@@ -28,6 +28,7 @@
  * detects the misconfiguration rather than silently doing nothing.
  */
 import { serviceClient } from "@/lib/api/service-client";
+import { authenticateCronRequest } from "@/lib/api/cron-auth";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -37,19 +38,10 @@ const DEFAULT_BATCH_SIZE = 10;
 const MAX_BATCH_SIZE = 50;
 const MAX_ATTEMPTS = 5;
 
-function authenticateCron(request: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  if (!expected) return false;
-  const header = request.headers.get("x-vercel-cron-auth") || request.headers.get("authorization") || "";
-  // Accept either "Bearer <token>" or the raw token.
-  const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : header;
-  if (!token) return false;
-  if (token.length !== expected.length) return false;
-  return token === expected;
-}
+
 
 export async function GET(request: Request) {
-  if (!authenticateCron(request)) {
+  if (!authenticateCronRequest(request)) {
     if (!process.env.CRON_SECRET) {
       return NextResponse.json(
         { error: "CRON_SECRET not configured" },
@@ -65,7 +57,10 @@ export async function GET(request: Request) {
 
   try {
     // Recover stalled events.
-    await svc.rpc("recover_stalled_outbox_events");
+    const { error: recoverErr } = await svc.rpc("recover_stalled_outbox_events");
+    if (recoverErr) {
+      return NextResponse.json({ error: "Recovery failed" }, { status: 500 });
+    }
 
     // Claim pending events.
     const { data: claimed, error: claimErr } = await svc.rpc("claim_outbox_events", {
@@ -140,14 +135,25 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
       return "failed";
     }
 
-    const { data: prefs } = await svc
+    const { data: prefs, error: prefsErr } = await svc
       .from("notification_preferences")
       .select("email_enabled, sms_enabled, push_enabled, prefs")
       .eq("user_id", event.recipient_id)
       .maybeSingle();
 
+    if (prefsErr) {
+      await failEvent(svc, event.id, `Notification preference lookup error: ${sanitizeError(prefsErr)}`);
+      return "failed";
+    }
+
     if (prefs && prefs.push_enabled === false) {
-      await svc.rpc("complete_outbox_event", { p_event_id: event.id });
+      const { error: suppressCompleteErr } = await svc.rpc("complete_outbox_event", {
+        p_event_id: event.id,
+      });
+      if (suppressCompleteErr) {
+        await failEvent(svc, event.id, `Suppression completion error: ${sanitizeError(suppressCompleteErr)}`);
+        return "failed";
+      }
       return "suppressed";
     }
 

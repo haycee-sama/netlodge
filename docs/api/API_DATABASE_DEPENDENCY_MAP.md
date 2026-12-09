@@ -1,8 +1,10 @@
 # API_DATABASE_DEPENDENCY_MAP
 
 **Phase:** API-0
-**Date:** 2026-11-26
-**Source:** `scripts/audit/api0_schema_surface.json` (derived from 116 forward migration files, read-only) + `scripts/audit/api0_endpoint_inventory.json`
+**Date:** 2026-11-26 (historical snapshot; not current schema sign-off)
+**Source at snapshot:** `scripts/audit/api0_schema_surface.json` (derived from 116 forward migration files, read-only) + `scripts/audit/api0_endpoint_inventory.json`
+
+> **Staleness warning (2026-12-09):** This document and both API-0 JSON inventories are historical artifacts. The current `rebuild/fresh-supabase-foundation` branch contains 208 SQL files under `supabase/migrations/`, including migration, test, and utility SQL. The TEST database has now received migrations 0151–0169, including atomic assignment transitions, caller-scoped referrer ledger access, the reconciliation-count correction, atomic verification decisions, required KYC evidence gates, draft-only case creation, profile-status synchronization, and enum-safe evidence helper overloads. Regenerate the schema surface and route inventory before using the historical mappings to plan schema changes, drop database objects, or declare an endpoint unused.
 
 ## Executive summary
 
@@ -187,3 +189,6 @@ All 14 business rules are preserved at both DB and API layers.
 ---
 
 *Full schema surface: `scripts/audit/api0_schema_surface.json`*
+
+
+> **Historical snapshot notice (2026-12-09):** This dependency map was generated on 2026-11-26. It is retained as audit history, not as the current route/schema inventory. The current follow-up audit is `API_ROUTE_HARDENING_AUDIT_2026-12-09.md`. In particular, the saved-searches placeholder was removed, commission cron processing remains diagnostic-only and unscheduled, and the public review aggregate now uses `get_public_review_aggregate(uuid)`. Re-run the dependency extractor against the current branch before using counts or declaring an API/database dependency complete.

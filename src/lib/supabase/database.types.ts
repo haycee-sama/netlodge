@@ -1159,6 +1159,27 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "accept_assignment":
+{ Args: { "p_assignment_id": string }; Returns: string
+                           },
+            "reject_assignment":
+{ Args: { "p_assignment_id": string,"p_reason": string }; Returns: string
+                           },
+            "submit_property_for_verification":
+{ Args: { "p_property_id": string }; Returns: string
+                           },
+            "approve_property_agent_assignment":
+{ Args: { "p_assignment_id": string }; Returns: string
+                           },
+            "revoke_property_agent_assignment":
+{ Args: { "p_assignment_id": string,"p_reason"?: string | null }; Returns: string
+                           },
+            "can_invite_agent":
+{ Args: { "p_agent_user_id": string,"p_property_id": string }; Returns: boolean
+                           },
+            "create_property_agent_assignment":
+{ Args: { "p_agent_user_id": string,"p_expires_at": string | null,"p_property_id": string,"p_scope": Database["public"]["Enums"]["assignment_scope"],"p_starts_at": string }; Returns: string
+                           },
             "can_manage_property":
 { Args: { "p_property_id": string,"p_user": string }; Returns: boolean
                            },
@@ -1173,6 +1194,12 @@ isOneToOne: false
                            },
 "has_role":
 { Args: { "p_role"?: string,"p_user"?: string }; Returns: boolean
+                           },
+"get_public_review_aggregate":
+{ Args: { "p_property_id"?: string | null }; Returns: { "avg_rating": number,"review_count": number }[]
+                           },
+"run_financial_reconciliation":
+{ Args: Record<PropertyKey, never>; Returns: { "issue_type": string,"issue_count": number,"sample_detail": Json }[]
                            },
 "is_account_active":
 { Args: { "p_user"?: string }; Returns: boolean
@@ -1233,6 +1260,9 @@ isOneToOne: false
                            },
 "get_user_balance":
 { Args: { "p_user_id": string,"p_party_type": Database["public"]['Enums']["payout_party_type"] }; Returns: { gross_allocated_kobo: number,pending_payout_kobo: number,approved_payout_kobo: number,paid_kobo: number,available_kobo: number }[]
+                           },
+"get_referrer_ledger_entries":
+{ Args: { "p_limit"?: number }; Returns: { id: string,entry_type: string,account_code: string,debit_kobo: number,credit_kobo: number,currency: string,description: string | null,created_at: string,effective_at: string,booking_id: string | null }[]
                            },
 "request_payout":
 { Args: { "p_amount_kobo": number,"p_party_type": Database["public"]['Enums']["payout_party_type"],"p_bank_account_ref"?: string,"p_notes"?: string }; Returns: string
@@ -1353,6 +1383,9 @@ isOneToOne: false
                            },
 "approve_verification_case_atomic":
 { Args: { "p_case_id": string,"p_decision_notes"?: string }; Returns: void
+                           },
+"decide_verification_case_atomic":
+{ Args: { "p_case_id": string,"p_decision": Database["public"]["Enums"]["verification_decision"],"p_decision_notes"?: string }; Returns: Database["public"]["Enums"]["verification_status"]
                            },
 "get_property_review_aggregate":
 { Args: { "p_property_id": string }; Returns: { avg_rating: number, review_count: number }[]

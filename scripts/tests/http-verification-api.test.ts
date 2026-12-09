@@ -34,22 +34,24 @@ async function main() {
   console.log("=== Phase 5.4 Verification API HTTP Tests ===\n");
   const ts = Date.now();
   const users: { email: string; pw: string; id: string }[] = [];
-  for (const n of ["verA", "verB", "nonver"]) {
+  for (const n of ["verA", "verB", "nonver", "officer"]) {
     const e = `${n}_${ts}@test.netlodge`;
     const { data, error } = await admin.auth.admin.createUser({ email: e, password: "Test1234!", email_confirm: true });
     if (error) { console.log(`FAIL create ${n}: ${error.message}`); process.exit(1); }
     users.push({ email: e, pw: "Test1234!", id: data.user.id });
   }
-  const [vA, vB, nonV] = users;
-  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["student", "landlord"]);
+  const [vA, vB, nonV, officer] = users;
+  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["student", "landlord", "verification_officer"]);
   const studentRoleId = roles?.find((r) => r.name === "student")?.id;
+  const officerRoleId = roles?.find((r) => r.name === "verification_officer")?.id;
   for (const u of users) {
     const { data: p } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
     if (p) {
       await admin.from("profiles").update({ account_status: "active" }).eq("id", p.id);
       if (u !== nonV) {
-        await admin.from("user_roles").insert({ user_id: p.id, role_id: studentRoleId, status: "active" });
-        await admin.from("student_profiles").upsert({ user_id: p.id });
+        const roleId = u === officer ? officerRoleId : studentRoleId;
+        await admin.from("user_roles").insert({ user_id: p.id, role_id: roleId, status: "active" });
+        if (u !== officer) await admin.from("student_profiles").upsert({ user_id: p.id });
       }
     }
   }
@@ -57,12 +59,15 @@ async function main() {
   const cA = await signIn(vA.email, vA.pw);
   const cB = await signIn(vB.email, vB.pw);
   const cN = await signIn(nonV.email, nonV.pw);
+  const cO = await signIn(officer.email, officer.pw);
 
   console.log("=== Authentication ===");
   check("unauthenticated GET verification → 401", (await req("GET", "/api/v1/verification", null)).status === 401);
   check("authenticated non-student GET verification → 200", (await req("GET", "/api/v1/verification", cN)).status === 200);
   check("student A GET verification → 200", (await req("GET", "/api/v1/verification", cA)).status === 200);
   check("student A GET requirements → 200", (await req("GET", "/api/v1/verification/requirements", cA)).status === 200);
+  check("verification officer GET review queue → 200", (await req("GET", "/api/v1/admin/verification/cases", cO)).status === 200);
+  check("student cannot access officer review queue → 403", (await req("GET", "/api/v1/admin/verification/cases", cA)).status === 403);
 
   console.log("\n=== Case submission ===");
   const rSubmit = await req("POST", "/api/v1/verification/cases", cA, { entity_type: "student" });
@@ -77,6 +82,16 @@ async function main() {
   check("student A GET own case → 200", (await req("GET", `/api/v1/verification/cases/${caseId}`, cA)).status === 200);
   // IDOR: student B tries student A's case
   check("student B CANNOT see student A's case → 404", (await req("GET", `/api/v1/verification/cases/${caseId}`, cB)).status === 404);
+  const { data: profileB } = await admin.from("profiles").select("id").eq("auth_user_id", vB.id).single();
+  const directClientB = createClient(URL, ANON, { auth: { persistSession: false } });
+  await directClientB.auth.signInWithPassword({ email: vB.email, password: vB.pw });
+  const { error: crossCaseInsertError } = await directClientB.from("verification_documents").insert({
+    verification_case_id: caseId,
+    evidence_type: "identity",
+    storage_path: `${caseId}/${crypto.randomUUID()}`,
+    uploaded_by: profileB?.id,
+  });
+  check("student B cannot forge document metadata for student A's case via PostgREST", !!crossCaseInsertError);
 
   console.log("\n=== Documents ===");
   // Upload auth
@@ -92,6 +107,27 @@ async function main() {
     const minPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
     const { error: upErr } = await admin.storage.from("verification-evidence").upload(storagePath, new Uint8Array(minPng), { contentType: "image/png" });
     check("file uploaded to storage", !upErr, `error: ${upErr?.message}`);
+    // The signed URL is not a MIME enforcement boundary: inspect the stored
+    // object's actual metadata when the client registers the evidence.
+    const rMismatchAuth = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+      content_type: "image/png", file_size: minPng.length, evidence_type: "identity",
+    });
+    const mismatchPath = (rMismatchAuth.json as { data?: { storage_path?: string } })?.data?.storage_path;
+    if (mismatchPath) {
+      const { error: mismatchUploadErr } = await admin.storage.from("verification-evidence")
+        .upload(mismatchPath, new Uint8Array(minPng), { contentType: "image/svg+xml" });
+      if (mismatchUploadErr) {
+        check("storage rejects unsupported SVG MIME upload", true);
+      } else {
+        const mismatchRegister = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+          storage_path: mismatchPath, evidence_type: "identity",
+        });
+        check("registration rejects actual SVG metadata → 400", mismatchRegister.status === 400 || mismatchRegister.status === 422, `got ${mismatchRegister.status}`);
+        await admin.storage.from("verification-evidence").remove([mismatchPath]);
+      }
+    } else {
+      check("mismatched MIME upload authorization created", false);
+    }
     // Register
     const rReg = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
       storage_path: storagePath, evidence_type: "identity",

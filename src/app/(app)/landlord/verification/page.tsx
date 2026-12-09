@@ -1,23 +1,31 @@
 "use client";
 import * as React from "react";
-import {
-  Loader2, AlertCircle, BadgeCheck, Upload, FileText, Clock, XCircle,
-  RefreshCw, ShieldCheck,
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Loader2, AlertCircle, Upload, FileText, Trash2, Download, RefreshCw, BadgeCheck, Clock, XCircle, ArrowRight } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-components";
 import { toast } from "sonner";
 
-interface VerificationStatus {
-  verification_status: string;
-  verified_at: string | null;
+interface Requirements {
+  landlord?: {
+    required_documents: Array<{ evidence_type: string; description: string }>;
+    accepted_file_types: string[];
+    max_file_size_bytes: number;
+  };
 }
-
-interface VerificationDoc {
+interface VerificationCase {
+  id: string;
+  entity_type: string;
+  status: string;
+  submitted_at: string;
+  reviewed_at: string | null;
+  decision_notes: string | null;
+  created_at: string;
+  decisions?: Array<{ decision: string; reason: string | null; decided_at: string }>;
+}
+interface VerificationDocument {
   id: string;
   evidence_type: string;
   storage_path: string;
@@ -25,278 +33,402 @@ interface VerificationDoc {
   created_at: string;
 }
 
-interface VerificationCase {
-  id: string;
-  entity_type: string;
-  status: string;
-  submitted_at: string;
-  reviewed_at: string | null;
-  reviewed_by: string | null;
-  decision_notes: string | null;
-  created_at: string;
-  updated_at: string;
-  verification_documents: VerificationDoc[];
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  not_submitted: "Not submitted",
+const STATUS_LABEL: Record<string, string> = {
+  not_submitted: "Not started",
   pending: "Pending review",
   under_review: "Under review",
   approved: "Approved",
   rejected: "Rejected",
-  resubmission_required: "Resubmission required",
+  resubmission_required: "Additional information required",
   expired: "Expired",
 };
-
-const EVIDENCE_TYPES = [
-  { value: "identity", label: "Identity document (ID card, passport, driver's license)" },
-  { value: "address", label: "Address proof (utility bill, bank statement)" },
-  { value: "ownership", label: "Property ownership evidence" },
-  { value: "management_authority", label: "Management authority letter" },
-  { value: "incorporation", label: "Company incorporation certificate (CAC)" },
-  { value: "tax_clearance", label: "Tax clearance certificate" },
-  { value: "inspection_report", label: "Inspection report" },
-];
-
-function statusBadge(s: string) {
-  const map: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-    approved: "default",
-    pending: "outline",
-    under_review: "outline",
-    not_submitted: "secondary",
-    rejected: "destructive",
-    resubmission_required: "destructive",
-    expired: "destructive",
-  };
-  return <Badge variant={map[s] ?? "secondary"}>{STATUS_LABELS[s] ?? s}</Badge>;
-}
-
-function fmtDate(d: string | null): string {
-  if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" });
-}
+const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+  not_submitted: "outline",
+  pending: "secondary",
+  under_review: "secondary",
+  approved: "default",
+  rejected: "destructive",
+  resubmission_required: "destructive",
+  expired: "outline",
+};
 
 export default function LandlordVerificationPage() {
-  const [status, setStatus] = React.useState<VerificationStatus | null>(null);
-  const [cases, setCases] = React.useState<VerificationCase[]>([]);
+  const [requirements, setRequirements] = React.useState<Requirements | null>(null);
+  const [activeCase, setActiveCase] = React.useState<VerificationCase | null>(null);
+  const [documents, setDocuments] = React.useState<VerificationDocument[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [creating, setCreating] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [uploadingType, setUploadingType] = React.useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
 
-  // Document upload form state
-  const [activeCaseId, setActiveCaseId] = React.useState<string | null>(null);
-  const [evidenceType, setEvidenceType] = React.useState<string>("");
-  const [storagePath, setStoragePath] = React.useState("");
-  const [uploading, setUploading] = React.useState(false);
-
-  async function load() {
-    setLoading(true); setError(null);
+  async function refresh() {
+    setLoading(true);
     try {
-      const [statusRes, casesRes] = await Promise.all([
-        fetch("/api/v1/landlord/verification-status", { credentials: "include", headers: { Accept: "application/json" } }),
-        fetch("/api/v1/landlord/verification-cases", { credentials: "include", headers: { Accept: "application/json" } }),
+      // Fetch requirements + any active landlord case in parallel
+      const [reqRes, casesRes] = await Promise.all([
+        fetch("/api/v1/verification/requirements", { credentials: "include", headers: { Accept: "application/json" } }),
+        fetch("/api/v1/verification/cases?entity_type=landlord&per_page=10", { credentials: "include", headers: { Accept: "application/json" } }),
       ]);
-      const statusJson = (await statusRes.json().catch(() => null)) as { data?: VerificationStatus } | null;
+      // The requirements API returns { data: { roles: [...], requirements: { landlord: {...} } } }
+      // We store only the inner `requirements` object so `requirements?.landlord` works.
+      const reqJson = (await reqRes.json().catch(() => null)) as { data?: { roles?: string[]; requirements?: Requirements }; error?: { message?: string } } | null;
+      if (!reqRes.ok || !reqJson?.data?.requirements) {
+        throw new Error(reqJson?.error?.message ?? "Could not load verification requirements");
+      }
+      setRequirements(reqJson.data.requirements);
+
       const casesJson = (await casesRes.json().catch(() => null)) as { data?: VerificationCase[]; error?: { message?: string } } | null;
-
-      setStatus(statusJson?.data ?? null);
-      setCases(casesJson?.data ?? []);
-
-      // Set the active case for document upload — the most recent pending/resubmission_required case
-      const active = (casesJson?.data ?? []).find(c => ["pending", "resubmission_required"].includes(c.status));
-      setActiveCaseId(active?.id ?? null);
-
-      if (!casesRes.ok && casesJson?.error?.message) setError(casesJson.error.message);
-    } catch { setError("Network error"); }
+      if (!casesRes.ok || !Array.isArray(casesJson?.data)) {
+        throw new Error(casesJson?.error?.message ?? "Could not load verification cases");
+      }
+      if (casesJson.data.length > 0) {
+        const latest = casesJson.data[0];
+        const detailRes = await fetch(`/api/v1/verification/cases/${latest.id}`, { credentials: "include", headers: { Accept: "application/json" } });
+        const detailJson = (await detailRes.json().catch(() => null)) as { data?: VerificationCase; error?: { message?: string } } | null;
+        if (!detailRes.ok || !detailJson?.data) {
+          throw new Error(detailJson?.error?.message ?? "Could not load verification case details");
+        }
+        setActiveCase(detailJson.data);
+        const docsRes = await fetch(`/api/v1/verification/cases/${latest.id}/documents`, { credentials: "include", headers: { Accept: "application/json" } });
+        const docsJson = (await docsRes.json().catch(() => null)) as { data?: VerificationDocument[]; error?: { message?: string } } | null;
+        if (!docsRes.ok || !Array.isArray(docsJson?.data)) {
+          throw new Error(docsJson?.error?.message ?? "Could not load verification documents");
+        }
+        setDocuments(docsJson.data);
+      } else {
+        setActiveCase(null);
+        setDocuments([]);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load verification data");
+    }
     setLoading(false);
   }
 
-  React.useEffect(() => { load(); }, []);
+  React.useEffect(() => { refresh(); }, []);
 
-  async function createCase() {
-    setCreating(true);
+  async function startSubmission() {
+    setSubmitting(true);
     try {
-      const res = await fetch("/api/v1/landlord/verification-cases", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch("/api/v1/verification/cases", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entity_type: "landlord" }),
       });
-      if (res.ok) {
-        toast.success("Verification case created", { description: "Upload your documents below to complete your submission." });
-        load();
-      } else {
-        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        toast.error("Could not create case", { description: j?.error?.message });
+      const json = (await res.json().catch(() => null)) as { data?: VerificationCase; error?: { message?: string } } | null;
+      if (!res.ok) {
+        if (res.status === 409) toast.error("You already have an active verification case");
+        else toast.error("Could not start verification", { description: json?.error?.message });
+        return;
+      }
+      if (json?.data) {
+        toast.success("Verification case created", { description: "Upload your documents below." });
+        setActiveCase(json.data);
+        setDocuments([]);
       }
     } catch { toast.error("Network error"); }
-    setCreating(false);
+    setSubmitting(false);
   }
 
-  async function uploadDocument() {
-    if (!activeCaseId) { toast.error("No active verification case"); return; }
-    if (!evidenceType) { toast.error("Select a document type"); return; }
-    if (!storagePath.trim()) { toast.error("Enter a document path/URL"); return; }
-    setUploading(true);
+  async function uploadDocument(evidenceType: string, file: File) {
+    if (!activeCase) return;
+    const reqDocs = requirements?.landlord?.required_documents ?? [];
+    const docReq = reqDocs.find(d => d.evidence_type === evidenceType);
+    if (!docReq) return;
+    const accepted = requirements?.landlord?.accepted_file_types ?? [];
+    if (!accepted.includes(file.type)) {
+      toast.error("Unsupported file type", { description: `Accepted: ${accepted.join(", ")}` });
+      return;
+    }
+    const maxSize = requirements?.landlord?.max_file_size_bytes ?? 10 * 1024 * 1024;
+    if (file.size > maxSize) {
+      toast.error("File too large", { description: `Maximum: ${Math.round(maxSize / 1024 / 1024)} MB` });
+      return;
+    }
+    setUploadingType(evidenceType);
     try {
-      const res = await fetch("/api/v1/landlord/documents", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          verification_case_id: activeCaseId,
-          evidence_type: evidenceType,
-          storage_path: storagePath.trim(),
-        }),
+      // Step 1: request signed upload URL
+      const authRes = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ evidence_type: evidenceType, content_type: file.type, file_size: file.size }),
       });
-      if (res.ok) {
-        toast.success("Document uploaded", { description: "Your verification document has been registered." });
-        setEvidenceType("");
-        setStoragePath("");
-        load();
+      const authJson = (await authRes.json().catch(() => null)) as { data?: { storage_path: string; signed_url: string }; error?: { message?: string } } | null;
+      if (!authRes.ok || !authJson?.data) {
+        toast.error("Upload authorization failed", { description: authJson?.error?.message });
+        return;
+      }
+      // Step 2: PUT the file to the signed URL
+      const putRes = await fetch(authJson.data.signed_url, { method: "PUT", body: file });
+      if (!putRes.ok) {
+        toast.error("Upload failed", { description: `Storage returned HTTP ${putRes.status}` });
+        return;
+      }
+      // Step 3: register the document metadata
+      const regRes = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storage_path: authJson.data.storage_path, evidence_type: evidenceType }),
+      });
+      const regJson = (await regRes.json().catch(() => null)) as { data?: VerificationDocument; error?: { message?: string } } | null;
+      if (!regRes.ok) {
+        toast.error("Registration failed", { description: regJson?.error?.message });
+        return;
+      }
+      if (regJson?.data) {
+        setDocuments(prev => [regJson.data!, ...prev.filter(d => d.evidence_type !== evidenceType)]);
+        toast.success("Document uploaded");
+      }
+    } catch (e) {
+      toast.error("Upload failed", { description: e instanceof Error ? e.message : "Please try again." });
+    } finally {
+      setUploadingType(null);
+    }
+  }
+
+  async function deleteDocument(docId: string) {
+    if (!activeCase) return;
+    if (!confirm("Remove this document? You can re-upload before submitting.")) return;
+    try {
+      const res = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents/${docId}`, {
+        method: "DELETE", credentials: "include",
+      });
+      if (res.ok || res.status === 204) {
+        setDocuments(prev => prev.filter(d => d.id !== docId));
+        toast.success("Document removed");
       } else {
-        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        toast.error("Upload failed", { description: j?.error?.message });
+        toast.error("Could not remove document");
       }
     } catch { toast.error("Network error"); }
-    setUploading(false);
+  }
+
+  async function downloadDocument(docId: string) {
+    if (!activeCase) return;
+    setDownloadingId(docId);
+    try {
+      const res = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents/${docId}`, { credentials: "include", headers: { Accept: "application/json" } });
+      const json = (await res.json().catch(() => null)) as { data?: { signed_url: string; expires_in_seconds: number }; error?: { message?: string } } | null;
+      if (!res.ok || !json?.data) { toast.error("Could not generate download URL", { description: json?.error?.message }); return; }
+      // Open the signed URL in a new tab (60-second expiry)
+      window.open(json.data.signed_url, "_blank", "noopener,noreferrer");
+    } catch { toast.error("Network error"); }
+    setDownloadingId(null);
+  }
+
+  async function resubmitCase() {
+    if (!activeCase) return;
+    if (!confirm("Submit this case for re-review? Make sure all requested documents are uploaded.")) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/v1/verification/cases/${activeCase.id}`, {
+        method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resubmit: true }),
+      });
+      const json = (await res.json().catch(() => null)) as { data?: { status: string }; error?: { message?: string } } | null;
+      if (!res.ok) { toast.error("Resubmission failed", { description: json?.error?.message }); return; }
+      toast.success("Case resubmitted for review");
+      refresh();
+    } catch { toast.error("Network error"); }
+    setSubmitting(false);
+  }
+
+  async function submitForReview() {
+    if (!activeCase) return;
+    if (!confirm("Submit your documents for review? You will not be able to edit them after submission.")) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/v1/verification/cases/${activeCase.id}`, {
+        method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submit_for_review: true }),
+      });
+      const json = (await res.json().catch(() => null)) as { data?: { status: string }; error?: { message?: string } } | null;
+      if (!res.ok) { toast.error("Submission failed", { description: json?.error?.message }); return; }
+      toast.success("Verification case submitted", { description: "A verification officer will review your documents shortly." });
+      refresh();
+    } catch { toast.error("Network error"); }
+    setSubmitting(false);
   }
 
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
-  const currentStatus = status?.verification_status ?? "not_submitted";
-  const canCreateCase = ["not_submitted", "rejected", "expired"].includes(currentStatus);
-  const activeCase = cases.find(c => ["pending", "resubmission_required"].includes(c.status));
+  const status = activeCase?.status ?? "not_submitted";
+  const canStartCase = status === "not_submitted" && !activeCase;
+  const canUpload = status === "not_submitted" || status === "rejected" || status === "resubmission_required";
+  // Two-step flow: a case created via POST is in `not_submitted` (draft).
+  // The landlord uploads documents into the draft, then clicks "Submit for
+  // review" to move the case into the review queue (status: pending).
+  // Requires at least one uploaded document (the RPC enforces this too).
+  const canResubmit = status === "rejected" || status === "resubmission_required";
+  const requiredDocs = requirements?.landlord?.required_documents ?? [];
+  const allRequiredUploaded = requiredDocs.length > 0
+    && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
+  const canSubmitForReview = status === "not_submitted" && !!activeCase && allRequiredUploaded;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader eyebrow="Verification" title="Landlord verification" description="Submit your identity and business documents for verification." />
+    <div className="mx-auto max-w-2xl space-y-6">
+      <PageHeader eyebrow="Verification" title="Landlord verification (KYC)" description="Verify your identity and property ownership to manage listings and receive payouts." />
 
-      {error && (
+      {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
-      )}
-
-      {/* Status card */}
-      <Card>
-        <CardContent className="space-y-3 p-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-              {currentStatus === "approved" ? <ShieldCheck className="h-5 w-5 text-primary" aria-hidden /> : <BadgeCheck className="h-5 w-5 text-muted-foreground" aria-hidden />}
+      ) : (
+        <>
+          {/* Status card */}
+          <Card><CardContent className="space-y-3 p-6">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold">Verification status</p>
+              <Badge variant={STATUS_VARIANT[status] ?? "secondary"}>{STATUS_LABEL[status] ?? status}</Badge>
             </div>
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium">Verification status</p>
-              {statusBadge(currentStatus)}
-            </div>
-          </div>
-          {status?.verified_at && (
-            <p className="text-xs text-muted-foreground">Verified on {fmtDate(status.verified_at)}</p>
-          )}
-          {currentStatus === "approved" && (
-            <p className="text-sm text-muted-foreground">Your account is verified. You can publish properties and request payouts.</p>
-          )}
-          {currentStatus === "pending" && (
-            <p className="text-sm text-muted-foreground flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" aria-hidden /> Your documents are being reviewed. This usually takes 1-2 business days.</p>
-          )}
-          {currentStatus === "under_review" && (
-            <p className="text-sm text-muted-foreground flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" aria-hidden /> A verification officer is reviewing your submission.</p>
-          )}
-          {canCreateCase && (
-            <Button onClick={createCase} disabled={creating}>
-              {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <ShieldCheck className="mr-2 h-4 w-4" aria-hidden />}
-              {currentStatus === "not_submitted" ? "Start verification" : "Resubmit for verification"}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Decision notes (if rejected or resubmission required) */}
-      {cases.find(c => c.decision_notes && ["rejected", "resubmission_required"].includes(c.status)) && (
-        <Card className="border-destructive/30">
-          <CardContent className="p-6">
-            <p className="text-sm font-medium text-destructive flex items-center gap-2 mb-1"><XCircle className="h-4 w-4" aria-hidden /> Reviewer feedback</p>
-            <p className="text-sm text-muted-foreground">{cases.find(c => c.decision_notes && ["rejected", "resubmission_required"].includes(c.status))?.decision_notes}</p>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Document upload (if there's an active case) */}
-      {activeCase && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg"><Upload className="h-4 w-4" aria-hidden /> Upload documents</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">Upload at least one identity document and one address proof. Additional documents strengthen your application.</p>
-            <div className="space-y-1.5">
-              <Label htmlFor="evidence-type">Document type</Label>
-              <Select value={evidenceType} onValueChange={setEvidenceType} disabled={uploading}>
-                <SelectTrigger id="evidence-type"><SelectValue placeholder="Select document type" /></SelectTrigger>
-                <SelectContent>
-                  {EVIDENCE_TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="storage-path">Document path / URL</Label>
-              <input
-                id="storage-path"
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                type="file"
-                accept="image/*,.pdf"
-                disabled={uploading}
-                onChange={e => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    // For now, store the file name as the path. In production, this would upload to Cloudinary first.
-                    setStoragePath(`landlord-docs/${activeCase.id}/${file.name}`);
-                  }
-                }}
-              />
-              <p className="text-xs text-muted-foreground">The file will be securely stored and reviewed by a verification officer.</p>
-            </div>
-            <div className="flex justify-end">
-              <Button onClick={uploadDocument} disabled={uploading || !evidenceType || !storagePath}>
-                {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Upload className="mr-2 h-4 w-4" aria-hidden />}
-                Upload document
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Verification history */}
-      {cases.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg"><RefreshCw className="h-4 w-4" aria-hidden /> Verification history</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {cases.map(c => (
-              <div key={c.id} className="rounded-lg border p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    {statusBadge(c.status)}
-                    <span className="text-xs text-muted-foreground">Submitted {fmtDate(c.submitted_at)}</span>
-                  </div>
-                  {c.reviewed_at && <span className="text-xs text-muted-foreground">Reviewed {fmtDate(c.reviewed_at)}</span>}
-                </div>
-                {c.decision_notes && <p className="text-xs text-muted-foreground italic">{c.decision_notes}</p>}
-                {c.verification_documents && c.verification_documents.length > 0 && (
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Documents ({c.verification_documents.length})</p>
-                    {c.verification_documents.map(doc => (
-                      <div key={doc.id} className="flex items-center gap-2 text-xs">
-                        <FileText className="h-3 w-3 text-muted-foreground" aria-hidden />
-                        <span className="capitalize">{doc.evidence_type.replace(/_/g, " ")}</span>
-                        <span className="text-muted-foreground">— {fmtDate(doc.created_at)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+            {status === "approved" && activeCase?.reviewed_at && (
+              <p className="text-xs text-muted-foreground">Verified on {new Date(activeCase.reviewed_at).toLocaleDateString()}</p>
+            )}
+            {status === "pending" && (
+              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> Your documents are being reviewed. This usually takes 1-2 business days.</p>
+            )}
+            {status === "under_review" && (
+              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> A verification officer is reviewing your documents.</p>
+            )}
+            {status === "rejected" && (
+              <div className="space-y-2">
+                <p className="text-sm text-destructive flex items-center gap-2"><XCircle className="h-4 w-4" aria-hidden /> Your verification was rejected.</p>
+                {activeCase?.decision_notes && <p className="text-xs text-muted-foreground rounded-lg border border-destructive/30 bg-destructive/5 p-3">{activeCase.decision_notes}</p>}
+                <p className="text-xs text-muted-foreground">You can resubmit with corrected documents after reviewing the notes above.</p>
               </div>
-            ))}
-          </CardContent>
-        </Card>
+            )}
+            {status === "resubmission_required" && (
+              <div className="space-y-2">
+                <p className="text-sm text-amber-700 dark:text-amber-500">Additional information is required.</p>
+                {activeCase?.decision_notes && <p className="text-xs text-muted-foreground rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">{activeCase.decision_notes}</p>}
+                <p className="text-xs text-muted-foreground">Upload the requested documents below and resubmit.</p>
+              </div>
+            )}
+            {status === "not_submitted" && !activeCase && (
+              <p className="text-sm text-muted-foreground">You have not submitted any verification documents yet.</p>
+            )}
+            {status === "not_submitted" && activeCase && (
+              <p className="text-sm text-muted-foreground flex items-center gap-2">
+                <Clock className="h-4 w-4" aria-hidden /> Draft — upload your documents below, then click "Submit for review" when ready.
+              </p>
+            )}
+          </CardContent></Card>
+
+          {/* Requirements + submission */}
+          {requiredDocs.length > 0 && (canStartCase || canUpload) && (
+            <Card><CardContent className="space-y-4 p-6">
+              <p className="text-sm font-semibold">Required documents</p>
+              <p className="text-xs text-muted-foreground">Upload clear, legible copies. Accepted formats: {requirements?.landlord?.accepted_file_types.map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.landlord?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
+              {!activeCase && canStartCase ? (
+                <Button onClick={startSubmission} disabled={submitting}>
+                  {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
+                  Start verification
+                </Button>
+              ) : (
+                <div className="space-y-3">
+                  {requiredDocs.map(req => {
+                    const doc = documents.find(d => d.evidence_type === req.evidence_type);
+                    const isUploading = uploadingType === req.evidence_type;
+                    return (
+                      <div key={req.evidence_type} className="rounded-lg border border-border p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1">
+                            <p className="text-sm font-medium">{req.evidence_type.replace(/_/g, " ")}</p>
+                            <p className="text-xs text-muted-foreground">{req.description}</p>
+                          </div>
+                          {doc ? (
+                            <div className="flex items-center gap-1">
+                              <Button variant="ghost" size="sm" onClick={() => downloadDocument(doc.id)} disabled={!!downloadingId}>
+                                {downloadingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc.id)} className="text-destructive">
+                                <Trash2 className="h-4 w-4" aria-hidden />
+                              </Button>
+                            </div>
+                          ) : (
+                            <FileUploadButton
+                              accept={(requirements?.landlord?.accepted_file_types ?? []).join(",")}
+                              disabled={!!isUploading}
+                              onFile={(file) => uploadDocument(req.evidence_type, file)}
+                              label={isUploading ? "Uploading…" : "Upload"}
+                              icon={isUploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
+                            />
+                          )}
+                        </div>
+                        {doc && (
+                          <p className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
+                            <FileText className="h-3 w-3" aria-hidden /> Uploaded {new Date(doc.created_at).toLocaleDateString()}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent></Card>
+          )}
+
+          {/* Submit for review (two-step flow) — draft case has docs uploaded */}
+          {canSubmitForReview && activeCase && (
+            <Card className="border-primary/30 bg-primary/5"><CardContent className="space-y-3 p-6">
+              <p className="text-sm font-semibold">Ready to submit?</p>
+              <p className="text-xs text-muted-foreground">
+                "All required documents are uploaded. Click below to submit your case for review."
+              </p>
+              <div className="flex items-center gap-2">
+                <Button onClick={submitForReview} disabled={submitting}>
+                  {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
+                  Submit for review
+                </Button>
+                <span className="text-xs text-muted-foreground">{documents.length} document{documents.length === 1 ? "" : "s"} uploaded</span>
+              </div>
+            </CardContent></Card>
+          )}
+
+          {/* Resubmit */}
+          {canResubmit && activeCase && (
+            <Card><CardContent className="space-y-3 p-6">
+              <p className="text-sm font-semibold">Resubmit for review</p>
+              <p className="text-xs text-muted-foreground">Make sure all requested documents are uploaded above. The verification officer will re-review your case.</p>
+              <Button onClick={resubmitCase} disabled={submitting || !allRequiredUploaded}>
+                {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden />}
+                Resubmit case
+              </Button>
+            </CardContent></Card>
+          )}
+
+          {/* History */}
+          {activeCase?.decisions && activeCase.decisions.length > 0 && (
+            <Card><CardContent className="space-y-3 p-6">
+              <p className="text-sm font-semibold">Verification history</p>
+              <ol className="space-y-2">
+                {activeCase.decisions.map((d, i) => (
+                  <li key={i} className="rounded-lg border border-border p-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">{d.decision}</span>
+                      <span className="text-muted-foreground">{new Date(d.decided_at).toLocaleString()}</span>
+                    </div>
+                    {d.reason && <p className="mt-1 text-muted-foreground">{d.reason}</p>}
+                  </li>
+                ))}
+              </ol>
+            </CardContent></Card>
+          )}
+
+          {/* Help */}
+          <Card><CardContent className="p-4 text-xs text-muted-foreground">
+            <p>Questions about verification? <Link href="/landlord/support" className="text-primary underline inline-flex items-center gap-1">Contact support <ArrowRight className="h-3 w-3" aria-hidden /></Link></p>
+            <p className="mt-1">Your documents are stored privately and can only be accessed by you and authorized verification officers.</p>
+          </CardContent></Card>
+        </>
       )}
     </div>
+  );
+}
+
+function FileUploadButton({ accept, disabled, onFile, label, icon }: { accept: string; disabled: boolean; onFile: (file: File) => void; label: string; icon: React.ReactNode }) {
+  const ref = React.useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={() => ref.current?.click()} disabled={disabled}>
+        {icon} <span className="ml-1.5">{label}</span>
+      </Button>
+      <input ref={ref} type="file" accept={accept} className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
+    </>
   );
 }

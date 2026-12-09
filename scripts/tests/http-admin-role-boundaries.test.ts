@@ -1,0 +1,132 @@
+/**
+ * Admin subrole API boundary tests.
+ *
+ * Run against the isolated TEST project with the Next.js server on port 3001.
+ * Confirms that operations, risk and finance administrators receive only
+ * their delegated API capabilities, not super-admin access.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
+
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+const SERVICE = process.env.SUPABASE_SECRET_KEY!;
+const BASE = "http://localhost:3001";
+const admin = createClient(URL, SERVICE, { auth: { persistSession: false } });
+
+let passed = 0;
+let failed = 0;
+function check(label: string, condition: boolean, detail = "") {
+  if (condition) {
+    passed++;
+    console.log(`  PASS  ${label}`);
+  } else {
+    failed++;
+    console.log(`  FAIL  ${label} ${detail}`);
+  }
+}
+
+async function signIn(email: string, password: string): Promise<string> {
+  const jar = new Map<string, string>();
+  const client = createServerClient(URL, ANON, {
+    cookies: {
+      getAll: () => Array.from(jar.entries()).map(([name, value]) => ({ name, value })),
+      setAll: (cookiesToSet) => cookiesToSet.forEach(({ name, value }) => jar.set(name, value)),
+    },
+  });
+  const { error } = await client.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(`Sign-in failed: ${error.message}`);
+  return Array.from(jar.entries()).map(([name, value]) => `${name}=${value}`).join("; ");
+}
+
+async function get(path: string, cookie: string) {
+  const response = await fetch(`${BASE}${path}`, { headers: { cookie } });
+  return { status: response.status, body: await response.json().catch(() => null) };
+}
+
+async function main() {
+  console.log("=== Admin subrole API boundary tests ===\n");
+  const roleNames = ["operations_admin", "risk_admin", "finance_admin", "student"];
+  const { data: roles, error: rolesError } = await admin
+    .from("roles")
+    .select("id, name")
+    .in("name", roleNames);
+  if (rolesError) throw rolesError;
+
+  const roleIds = new Map<string, string>((roles ?? []).map((role) => [role.name, role.id] as const));
+  for (const roleName of roleNames) {
+    if (!roleIds.has(roleName)) throw new Error(`Missing role catalogue entry: ${roleName}`);
+  }
+
+  const password = "Test1234!";
+  const timestamp = Date.now();
+  const users: Array<{ id: string; role: string; cookie: string }> = [];
+
+  try {
+    for (const roleName of roleNames) {
+      const email = `${roleName}_${timestamp}@test.netlodge`;
+      const { data, error } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+      });
+      if (error || !data.user) throw error ?? new Error("Auth user creation returned no user");
+
+      const { data: profile, error: profileError } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("auth_user_id", data.user.id)
+        .single();
+      if (profileError || !profile) throw profileError ?? new Error("Profile trigger did not create a profile");
+
+      const { error: activateError } = await admin
+        .from("profiles")
+        .update({ account_status: "active" })
+        .eq("id", profile.id);
+      if (activateError) throw activateError;
+
+      const { error: assignError } = await admin.from("user_roles").insert({
+        user_id: profile.id,
+        role_id: roleIds.get(roleName)!,
+        status: "active",
+      });
+      if (assignError) throw assignError;
+
+      users.push({ id: data.user.id, role: roleName, cookie: await signIn(email, password) });
+    }
+
+    const cookie = (role: string) => users.find((user) => user.role === role)!.cookie;
+    const operations = cookie("operations_admin");
+    const risk = cookie("risk_admin");
+    const finance = cookie("finance_admin");
+    const student = cookie("student");
+
+    check("operations_admin can access operations overview", (await get("/api/v1/admin/operations/overview", operations)).status === 200);
+    check("risk_admin can access risk flags", (await get("/api/v1/admin/risk/flags", risk)).status === 200);
+    check("finance_admin can access payout review list", (await get("/api/v1/admin/finance/payouts", finance)).status === 200);
+
+    check("finance_admin has its explicitly granted risk-flag read access", (await get("/api/v1/admin/risk/flags", finance)).status === 200);
+    check("operations_admin cannot access risk flags", (await get("/api/v1/admin/risk/flags", operations)).status === 403);
+    check("risk_admin cannot access operations overview", (await get("/api/v1/admin/operations/overview", risk)).status === 403);
+    check("risk_admin cannot access payout review", (await get("/api/v1/admin/finance/payouts", risk)).status === 403);
+    check("operations_admin cannot access payout review", (await get("/api/v1/admin/finance/payouts", operations)).status === 403);
+
+    for (const [roleName, session] of [["operations_admin", operations], ["risk_admin", risk], ["finance_admin", finance], ["student", student]] as const) {
+      check(`${roleName} cannot access super-admin role catalogue`, (await get("/api/v1/admin/roles", session)).status === 403);
+    }
+
+    for (const [roleName, session] of [["operations_admin", operations], ["risk_admin", risk], ["finance_admin", finance], ["student", student]] as const) {
+      check(`${roleName} cannot access super-admin overview`, (await get("/api/v1/admin/overview", session)).status === 403);
+    }
+  } finally {
+    for (const user of users) await admin.auth.admin.deleteUser(user.id);
+  }
+
+  console.log(`\n==== ADMIN ROLE BOUNDARY RESULT: ${passed} passed, ${failed} failed ====`);
+  return failed === 0;
+}
+
+main().then((success) => process.exit(success ? 0 : 1)).catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

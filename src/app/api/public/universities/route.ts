@@ -11,6 +11,7 @@
  *   pageSize — default 50, max 100
  */
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
 import { listPublicUniversities } from "@/lib/public/property-queries";
 import { z } from "zod";
 
@@ -24,6 +25,8 @@ const querySchema = z.object({
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
+    const rateLimit = await enforceRateLimit(`public:${getClientIp(request)}:universities:list`, "read", { failClosed: true });
+    if (rateLimit) return rateLimit;
     const url = new URL(request.url);
     const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
     if (!parsed.success) {

@@ -6,15 +6,18 @@
  * those cases surface as 404 here (concealed, same response as "not found").
  */
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
+import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
 import { getPublicPropertyBySlug } from "@/lib/public/property-queries";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   return withErrorHandling(async () => {
+    const rateLimit = await enforceRateLimit(`public:${getClientIp(request)}:properties:detail`, "read", { failClosed: true });
+    if (rateLimit) return rateLimit;
     const { slug } = await params;
     if (!slug || slug.length > 200) {
       return fail("invalid_uuid", "Invalid slug");

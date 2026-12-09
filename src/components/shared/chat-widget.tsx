@@ -26,10 +26,9 @@ interface ChatMessage {
 /**
  * Chat widget — NetLodge's assistant.
  *
- * Uses the z-ai-web-dev-sdk (via /api/chat) to answer questions about
- * NetLodge — booking, payments, verification, and more. If the AI
- * service is unavailable, falls back to help centre / contact links
- * so the user always has a path forward.
+ * Uses the server-side /api/chat provider adapter. The route keeps provider
+ * credentials on the server and falls back to help centre / contact links
+ * when the assistant service is unavailable.
  */
 export function ChatWidget() {
   const pathname = usePathname();
@@ -84,7 +83,7 @@ export function ChatWidget() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: trimmed,
-          history: messages.slice(1).map((m) => ({ role: m.role, content: m.content })),
+          history: messages.slice(1).slice(-10).map((m) => ({ role: m.role, content: m.content })),
         }),
       });
       const data = await res.json();
@@ -138,6 +137,7 @@ export function ChatWidget() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">NetLodge Assistant</p>
               <p className="text-xs text-muted-foreground">Ask about booking, payments & more</p>
+              <p className="text-[10px] text-muted-foreground">Never share passwords, codes, or payment details.</p>
             </div>
             <Logo variant="mark" size="sm" />
           </div>

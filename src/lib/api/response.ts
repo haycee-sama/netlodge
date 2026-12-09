@@ -20,17 +20,27 @@ function correlationId(): string {
   return randomUUID();
 }
 
+/**
+ * Attach a stable request-tracing identifier to every response. The header is
+ * additive: successful response bodies keep their existing shape, while error
+ * responses also expose the same value in error.correlationId.
+ */
+function withCorrelationId(response: NextResponse, id = response.headers.get("x-correlation-id") ?? correlationId()) {
+  response.headers.set("x-correlation-id", id);
+  return response;
+}
+
 export function ok<T>(data: T, meta?: ApiSuccessBody<T>["meta"], init?: ResponseInit) {
   const body: ApiSuccessBody<T> = meta ? { data, meta } : { data };
-  return NextResponse.json(body, { status: 200, ...init });
+  return withCorrelationId(NextResponse.json(body, { status: 200, ...init }));
 }
 
 export function created<T>(data: T, init?: ResponseInit) {
-  return NextResponse.json({ data } as ApiSuccessBody<T>, { status: 201, ...init });
+  return withCorrelationId(NextResponse.json({ data } as ApiSuccessBody<T>, { status: 201, ...init }));
 }
 
 export function noContent(init?: ResponseInit) {
-  return new NextResponse(null, { status: 204, ...init });
+  return withCorrelationId(new NextResponse(null, { status: 204, ...init }));
 }
 
 export function fail(
@@ -52,12 +62,14 @@ export function fail(
       ...(opts?.details ? { details: opts.details } : {}),
     },
   };
-  return NextResponse.json(body, { status });
+  return withCorrelationId(NextResponse.json(body, { status }), cid);
 }
 
 /** Wrap a handler so any thrown AuthError becomes a structured API error. */
-export function withErrorHandling(fn: () => Promise<NextResponse>): Promise<NextResponse> {
-  return fn().catch((err) => {
+export async function withErrorHandling(fn: () => Promise<NextResponse>): Promise<NextResponse> {
+  try {
+    return withCorrelationId(await fn());
+  } catch (err) {
     // AuthError from src/lib/auth/authorization.ts carries a numeric .status.
     if (err && typeof err === "object" && "status" in err && typeof err.status === "number") {
       const status = err.status as number;
@@ -80,5 +92,5 @@ export function withErrorHandling(fn: () => Promise<NextResponse>): Promise<Next
       });
     }
     return fail(API_ERROR_CODES.INTERNAL, "Internal server error");
-  });
+  }
 }

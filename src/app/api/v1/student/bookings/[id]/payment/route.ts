@@ -109,23 +109,36 @@ export async function POST(
     if (!initResult.success) {
       // Record the failure via service-role.
       const svc = serviceClient();
-      await svc.rpc("record_payment_failure", {
+      const { error: recordFailureError } = await svc.rpc("record_payment_failure", {
         p_attempt_id: attemptId,
         p_failure_reason: initResult.error || "Paystack initialization failed",
       });
-      return fail("internal_error", initResult.error || "Paystack initialization failed");
+      if (recordFailureError) {
+        console.error("[payment] Failed to persist Paystack initialization failure");
+      }
+      return fail("internal_error", "Paystack payment initialization failed");
     }
 
     // 3. Update the attempt with the authorization URL + status='pending'.
     const svc = serviceClient();
-    await svc.from("payment_attempts")
+    const { data: updatedAttempt, error: attemptUpdateError } = await svc
+      .from("payment_attempts")
       .update({
         status: "pending",
         paystack_authorization_url: initResult.authorizationUrl,
         paystack_access_code: undefined,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", attemptId);
+      .eq("id", attemptId)
+      .select("id")
+      .maybeSingle();
+
+    if (attemptUpdateError || !updatedAttempt) {
+      // The provider may have initialized the transaction, but the local
+      // attempt must be persisted before the client is sent to checkout.
+      // A retry reuses the same idempotent attempt/reference.
+      return fail("internal_error", "Could not persist payment initialization; please retry");
+    }
 
     // 4. Audit the initialization.
     await svc.from("audit_logs").insert({
@@ -163,29 +176,29 @@ export async function GET(
     if (rl) return rl;
 
     const supabase = await createTypedClient();
-    // RLS: student sees only own payment_attempts.
+    // RLS and the explicit student filter both scope this history to the caller.
     const { data, error } = await supabase
       .from("payment_attempts")
       .select("id, reference, status, amount_kobo, currency, reconciliation_status, created_at, updated_at")
       .eq("booking_id", parsed.data)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .eq("student_id", profileId)
+      .order("created_at", { ascending: false });
 
     if (error) return fail("internal_error", "Lookup failed");
-    if (!data) return fail("not_found", "No payment attempt found");
 
-    // Return only safe fields — no provider_response, no authorization_url
-    // (the authorization_url is only valid for a short window after init).
+    // Return every attempt. A booking may have several failed/abandoned
+    // attempts before one succeeds; the UI needs the full, safe history.
     return ok({
-      payment_attempt_id: data.id,
-      reference: data.reference,
-      status: data.status,
-      amount_kobo: data.amount_kobo,
-      currency: data.currency,
-      reconciliation_status: data.reconciliation_status,
-      created_at: data.created_at,
-      updated_at: data.updated_at,
+      attempts: (data ?? []).map((row) => ({
+        payment_attempt_id: row.id,
+        reference: row.reference,
+        status: row.status,
+        amount_kobo: row.amount_kobo,
+        currency: row.currency,
+        reconciliation_status: row.reconciliation_status,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      })),
     });
   });
 }

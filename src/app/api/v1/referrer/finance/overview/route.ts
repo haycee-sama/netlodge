@@ -1,6 +1,6 @@
 /** GET /api/v1/referrer/finance/overview — referrer earnings overview. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -14,7 +14,7 @@ export function GET() {
     const { data, error } = await supabase.rpc("get_user_balance", {
       p_user_id: profileId, p_party_type: "referrer",
     });
-    if (error) return ok({ gross_allocated_kobo: 0, pending_payout_kobo: 0, approved_payout_kobo: 0, paid_kobo: 0, available_kobo: 0 });
+    if (error) return fail("internal_error", "Could not load referral balance");
     const row = Array.isArray(data) ? data[0] : data;
     return ok({
       gross_allocated_kobo: Number(row?.gross_allocated_kobo ?? 0),

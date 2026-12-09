@@ -132,6 +132,12 @@ interface RawUnitImage {
   format: string | null;
 }
 
+const POSTGREST_FILTER_CHARS = new Set([",", ".", "*", "(", ")", "?", "%", ":", "\\", '"']);
+
+function sanitizePostgrestSearch(value: string): string {
+  return [...value].map((character) => POSTGREST_FILTER_CHARS.has(character) ? " " : character).join("").trim();
+}
+
 function imageUrl(
   row: RawPropertyImage | RawUnitImage,
   transform?: ImageTransform,
@@ -222,7 +228,7 @@ export async function listPublicProperties(
     .not("slug", "is", null);
 
   if (params.q) {
-    const q = params.q.replace(/[,.*()?]/g, " ");
+    const q = sanitizePostgrestSearch(params.q);
     query = query.or(
       `name.ilike.%${q}%,description.ilike.%${q}%,address.ilike.%${q}%`,
     );
@@ -237,16 +243,17 @@ export async function listPublicProperties(
 
   const { data, error, count } = await query;
   if (error) {
-    return { items: [], total: 0 };
+    throw new Error("Public property listing query failed");
   }
 
   const propertyIds = (data ?? []).map((p: { id: string }) => p.id);
   let unitsByProperty: Record<string, { rent_kobo: number; status: string }[]> = {};
   if (propertyIds.length > 0) {
-    const { data: unitsRows } = await supabase
+    const { data: unitsRows, error: unitsError } = await supabase
       .from("units")
       .select("property_id, rent_kobo, status")
       .in("property_id", propertyIds);
+    if (unitsError) throw new Error("Public property unit summary query failed");
     unitsByProperty = (unitsRows ?? []).reduce(
       (acc: Record<string, { rent_kobo: number; status: string }[]>, u: { property_id: string; rent_kobo: number; status: string }) => {
         (acc[u.property_id] ??= []).push({ rent_kobo: u.rent_kobo, status: u.status });
@@ -318,12 +325,14 @@ export async function getPublicPropertyBySlug(
     .eq("slug", slug)
     .maybeSingle();
 
-  if (error || !data) return null;
+  if (error) throw new Error("Public property detail query failed");
+  if (!data) return null;
 
-  const { data: unitsRows } = await supabase
+  const { data: unitsRows, error: unitsError } = await supabase
     .from("units")
     .select("rent_kobo, status")
     .eq("property_id", data.id);
+  if (unitsError) throw new Error("Public property unit summary query failed");
   const rents = (unitsRows ?? []).map((u: { rent_kobo: number }) => u.rent_kobo).sort((a, b) => a - b);
   const availableUnits = (unitsRows ?? []).filter((u: { status: string }) => u.status === "available").length;
 
@@ -346,11 +355,12 @@ export async function listPublicUnitsForProperty(
   const supabase = await createClient();
   // RLS hides unpublished properties from anon/non-admin readers; the units
   // query below also returns nothing if the parent is not published.
-  const { data: prop } = await supabase
+  const { data: prop, error: propertyError } = await supabase
     .from("properties")
     .select("id")
     .eq("id", propertyId)
     .maybeSingle();
+  if (propertyError) throw new Error("Public property availability query failed");
   if (!prop) return [];
 
   const { data, error } = await supabase
@@ -366,8 +376,7 @@ export async function listPublicUnitsForProperty(
     .eq("property_id", propertyId)
     .order("name", { ascending: true });
 
-  if (error || !data) return [];
-
+  if (error) throw new Error("Public unit list query failed");
   return (data ?? []).map((u: any) => adaptUnitRow(u));
 }
 
@@ -396,13 +405,14 @@ export async function listPublicUniversities(params?: {
     );
 
   if (params?.q) {
-    const q = params.q.replace(/[,.*()?]/g, " ");
+    const q = sanitizePostgrestSearch(params.q);
     query = query.or(`name.ilike.%${q}%,short_name.ilike.%${q}%`);
   }
   query = query.order("name").range(from, to);
 
   const { data, error, count } = await query;
-  if (error || !data) return { items: [], total: 0 };
+  if (error) throw new Error("Public university list query failed");
+  if (!data) return { items: [], total: 0 };
 
   const uniIds = (data ?? []).map((u: { id: string }) => u.id);
   let listingCounts: Record<string, number> = {};
@@ -410,11 +420,12 @@ export async function listPublicUniversities(params?: {
     // Only count properties that have a slug (i.e., are actually reachable
     // from the public listing). Test/seed properties without slugs would
     // otherwise inflate the "listings" count shown on /universities.
-    const { data: propRows } = await supabase
+    const { data: propRows, error: propertyCountError } = await supabase
       .from("properties")
       .select("university_id")
       .in("university_id", uniIds)
       .not("slug", "is", null);
+    if (propertyCountError) throw new Error("Public university listing-count query failed");
     listingCounts = (propRows ?? []).reduce(
       (acc: Record<string, number>, p: { university_id: string | null }) => {
         if (p.university_id) acc[p.university_id] = (acc[p.university_id] ?? 0) + 1;
@@ -452,10 +463,11 @@ export async function listPublicLocations(params?: {
   const out: PublicLocationNode[] = [];
 
   if (!type || type === "state") {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("states")
       .select("id, name")
       .order("name");
+    if (error) throw new Error("Public state list query failed");
     for (const s of data ?? []) {
       out.push({ id: s.id, name: s.name, type: "state", parent_id: null });
     }
@@ -463,7 +475,8 @@ export async function listPublicLocations(params?: {
   if (!type || type === "city") {
     let q = supabase.from("cities").select("id, name, state_id").order("name");
     if (params?.stateId) q = q.eq("state_id", params.stateId);
-    const { data } = await q;
+    const { data, error } = await q;
+    if (error) throw new Error("Public city list query failed");
     for (const c of data ?? []) {
       out.push({ id: c.id, name: c.name, type: "city", parent_id: c.state_id });
     }
@@ -474,7 +487,8 @@ export async function listPublicLocations(params?: {
       .select("id, name, city_id")
       .order("name");
     if (params?.cityId) q = q.eq("city_id", params.cityId);
-    const { data } = await q;
+    const { data, error } = await q;
+    if (error) throw new Error("Public neighbourhood list query failed");
     for (const n of data ?? []) {
       out.push({ id: n.id, name: n.name, type: "neighbourhood", parent_id: n.city_id });
     }

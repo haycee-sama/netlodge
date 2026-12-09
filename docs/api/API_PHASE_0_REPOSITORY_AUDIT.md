@@ -159,7 +159,7 @@ Four distinct clients with clear separation of concerns:
 - **PDF/DOCX:** jspdf 4.2.1, docx 9.15.2 (receipts, reports, exports).
 - **Forms:** react-hook-form 7.91.0 + @hookform/resolvers 5.9.2 (client-side forms, server uses Zod directly).
 - **Data fetching:** @tanstack/react-query 5.106.1 (client-side caching).
-- **AI SDK:** z-ai-web-dev-sdk 0.0.18 (purpose TBD — possibly search/assist features).
+- **AI chat:** server-side OpenAI Responses API adapter at `src/app/api/chat/route.ts`; the legacy `z-ai-web-dev-sdk` dependency has been removed.
 
 ## 16. Critical findings (prioritized)
 

@@ -216,29 +216,27 @@ export async function requireActiveAssignment(
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
-  const { data: hasAssignment } = await supabase.rpc("has_active_assignment", {
-    p_user: profileId,
-    p_property_id: propertyId,
-  });
-  if (!hasAssignment) {
-    throw new AuthError(403, "No active assignment for this property");
+  // Use the database scope-aware predicate when a minimum scope is required.
+  // This evaluates status + validity window + scope in one authoritative query;
+  // do not fetch the latest approved row separately, because it may be expired
+  // while a different, narrower assignment is the one currently active.
+  const { data: hasAssignment, error } = minScope
+    ? await supabase.rpc("has_assignment_with_scope", {
+        p_user: profileId,
+        p_property_id: propertyId,
+        p_required_scope: minScope,
+      })
+    : await supabase.rpc("has_active_assignment", {
+        p_user: profileId,
+        p_property_id: propertyId,
+      });
+  if (error) {
+    throw new AuthError(500, "Could not verify property assignment");
   }
-  // If a minimum scope is specified, check it
-  if (minScope) {
-    const { data: assignment } = await supabase
-      .from("property_agent_assignments")
-      .select("scope")
-      .eq("agent_user_id", profileId)
-      .eq("property_id", propertyId)
-      .eq("status", "approved")
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const scopeRank: Record<string, number> = { listing_agent: 1, property_manager: 2, full_authorized_manager: 3 };
-    const agentScope = assignment?.scope ?? "listing_agent";
-    if ((scopeRank[agentScope] ?? 0) < (scopeRank[minScope] ?? 0)) {
-      throw new AuthError(403, `Your assignment scope (${agentScope}) does not permit this action (requires ${minScope})`);
-    }
+  if (!hasAssignment) {
+    throw new AuthError(403, minScope
+      ? `Active assignment with ${minScope} scope is required`
+      : "No active assignment for this property");
   }
   return { user, profileId };
 }

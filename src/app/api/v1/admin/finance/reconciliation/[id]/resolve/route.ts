@@ -55,12 +55,13 @@ export async function POST(
     const svc = serviceClient() as any;
 
     // Verify the payment attempt exists and has a reconciliation issue
-    const { data: attempt } = await svc
+    const { data: attempt, error: attemptError } = await svc
       .from("payment_attempts")
       .select("id, reference, reconciliation_status, reconciliation_notes")
       .eq("id", parsed.data)
       .maybeSingle();
 
+    if (attemptError) return fail("internal_error", "Could not load payment reconciliation record");
     if (!attempt) return fail("not_found", "Payment attempt not found");
     if (attempt.reconciliation_status === "ok" && p.data.mark_resolved) {
       return fail("conflict", "Payment attempt has no reconciliation exception to resolve");
@@ -74,15 +75,19 @@ export async function POST(
       update.reconciliation_status = "ok";
     }
 
-    const { error: updateErr } = await svc
+    const { data: updated, error: updateErr } = await svc
       .from("payment_attempts")
       .update(update)
-      .eq("id", parsed.data);
+      .eq("id", parsed.data)
+      .eq("reconciliation_status", attempt.reconciliation_status)
+      .select("id")
+      .maybeSingle();
 
     if (updateErr) return fail("internal_error", "Could not update reconciliation record");
+    if (!updated) return fail("conflict", "Reconciliation record changed concurrently; reload and retry");
 
     // Audit log
-    await svc.rpc("log_audit_event", {
+    const { error: auditError } = await svc.rpc("log_audit_event", {
       p_action: "finance.reconciliation_resolved",
       p_resource_type: "payment_attempt",
       p_resource_id: parsed.data,
@@ -94,6 +99,7 @@ export async function POST(
         previous_status: attempt.reconciliation_status,
       } as any,
     });
+    if (auditError) return fail("internal_error", "Reconciliation updated but audit logging failed");
 
     return ok({
       payment_attempt_id: parsed.data,
