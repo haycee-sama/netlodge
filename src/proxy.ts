@@ -80,7 +80,7 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
 
-  const protectedPaths = ["/student", "/landlord", "/manager", "/agent", "/admin"];
+  const protectedPaths = ["/student", "/landlord", "/agent", "/admin"];
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p));
 
   const authPaths = ["/login", "/register", "/forgot-password", "/reset-password"];
