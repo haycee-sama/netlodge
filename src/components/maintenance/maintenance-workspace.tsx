@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 type Visibility = "tenant_visible" | "internal";
 type WorkUpdate = { id: string; update_type: string; visibility: Visibility; message: string; created_at: string };
 type AgentOption = { profileId: string; assignmentId: string; propertyId: string; label: string };
+type Attachment = { id: string; original_filename: string; content_type: string; size_bytes: number; signed_url: string; created_at: string };
 type RequestItem = {
   id: string; property_id: string; unit_id: string | null; booking_id: string | null;
   category: string; priority: string; title: string; description: string; status: string;
@@ -40,6 +41,9 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
   const [selectedAgents, setSelectedAgents] = React.useState<Record<string, string>>({});
   const [assignmentNotes, setAssignmentNotes] = React.useState<Record<string, string>>({});
   const [assigning, setAssigning] = React.useState<string | null>(null);
+  const [attachments, setAttachments] = React.useState<Record<string, Attachment[]>>({});
+  const [uploading, setUploading] = React.useState<string | null>(null);
+  const [selectedFiles, setSelectedFiles] = React.useState<Record<string, File | null>>({});
   const base = `/api/v1/${role}/maintenance`;
 
   const load = React.useCallback(async () => {
