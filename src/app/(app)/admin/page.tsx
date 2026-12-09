@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   Activity, AlertCircle, ArrowRight, Banknote, BadgeCheck, Building2, DoorOpen,
   CalendarDays, ClipboardList, LifeBuoy, RefreshCw, ShieldAlert, Users,
-  Database, Settings, ScrollText, Clock3, ShieldCheck,
+  Settings, ScrollText, Clock3, ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
