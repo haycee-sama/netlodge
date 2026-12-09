@@ -655,8 +655,8 @@ WHERE n.nspname='public'
 -- require broad UPDATE rights on the assignment table.
 SELECT CASE WHEN count(*) = 1
   AND NOT has_table_privilege('authenticated','public.property_agent_assignments','UPDATE')
-  AND pg_get_functiondef(p.oid) LIKE '%pg_advisory_xact_lock%'
-  AND pg_get_functiondef(p.oid) NOT LIKE '%FOR UPDATE%'
+  AND bool_and(pg_get_functiondef(p.oid) LIKE '%pg_advisory_xact_lock%'
+               AND pg_get_functiondef(p.oid) NOT LIKE '%FOR UPDATE%')
   THEN 'PASS — permission replacement works without assignment UPDATE privilege'
   ELSE 'FAIL — permission replacement depends on broad assignment UPDATE privilege'
 END AS result
@@ -666,9 +666,9 @@ WHERE n.nspname='public' AND p.proname='replace_agent_assignment_permissions'
 
 -- G25: Active-Agent target validation is a private, non-anon-callable helper.
 SELECT CASE WHEN count(*) = 1
-  AND NOT has_function_privilege('anon',p.oid,'EXECUTE')
-  AND has_function_privilege('authenticated',p.oid,'EXECUTE')
-  AND p.prosecdef
+  AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE')
+               AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+               AND p.prosecdef)
   THEN 'PASS — target Agent predicate is private and narrowly executable'
   ELSE 'FAIL — target Agent predicate is missing or overexposed'
 END AS result
