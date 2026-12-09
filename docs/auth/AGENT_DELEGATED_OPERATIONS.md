@@ -128,3 +128,5 @@ The current-owner rules are enforced by migration `20261209131500_allow_current_
 - The API permission lookup no longer filters assignments by the original `landlord_user_id`; it independently verifies current ownership.
 
 TEST structural assertions G14 and G17-G20 pass after this migration. Real authenticated HTTP tests with multiple co-owners and ownership transfers are still required; these catalog assertions do not simulate actual user sessions.
+
+The current-owner co-owner migration is recorded on TEST as version `20261209111404` with name `allow_current_owner_agent_delegation`, while its repository filename is `20261209131500_allow_current_owner_agent_delegation.sql`. This is the tenth Agent-delegation migration-ledger mismatch. Reconcile it with the other nine through the supported Supabase CLI repair workflow before any future `db push`.
