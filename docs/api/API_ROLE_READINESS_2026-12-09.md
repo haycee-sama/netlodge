@@ -53,7 +53,7 @@ Admin subroles share the `/api/v1/admin` route surface and are separated by perm
 
 The branch contains:
 
-- 8 Vitest test files under `src/__tests__` / `src/lib/**/__tests__` (including new assignment-window tests).
+- 9 Vitest test files under `src/__tests__` / `src/lib/**/__tests__` (including assignment-window and role-affordance tests).
 - 24 custom live HTTP/integration test scripts under `scripts/tests/`.
 - Role-oriented suites for student, landlord, agent, admin, verification and finance, plus booking, payments, role management, public discovery, concurrency and security regression.
 
@@ -68,6 +68,7 @@ The previous API-1A report recorded 165 unit tests passing and live integration 
 5. **Session verification in proxy:** uses `auth.getClaims()` to verify the access-token claims. This is a session-refresh/optimistic page gate only; it does not replace route-level authorization or database RLS.
 6. **Support queue:** query filters and pagination are Zod-validated; contradictory assigned/unassigned filters are rejected; database failures return a structured 500 instead of a misleading empty queue.
 7. **Referrer finance overview:** balance RPC failures return a structured 500 instead of reporting a false zero balance.
+8. **Role affordances:** the frontend action map now reflects the database's least-privilege grants: verification officers cannot see approval controls; operations and risk admins no longer inherit super-admin controls; support staff no longer receive unsupported verification/knowledge-base actions; support supervisors receive only their additional risk-review affordances.
 
 ## 5. Outstanding API work
 
@@ -94,7 +95,7 @@ The previous API-1A report recorded 165 unit tests passing and live integration 
 
 ## 6. Validation gate
 
-A GitHub Actions run for commit `06757ee4fd36779a5a5e74b22b6cead0f92bf3d2` completed with typecheck and unit tests passing. Additional support/referrer route changes were committed after that run; a new run is queued/in progress for the latest commit. Live HTTP integration tests, lint and a production build have not yet been verified for the latest code. No production readiness claim is made.
+A GitHub Actions run for commit `06757ee4fd36779a5a5e74b22b6cead0f92bf3d2` completed with typecheck and unit tests passing. Additional support/referrer route and role-affordance changes were committed after that run; a new run is queued/in progress for the latest commit. Live HTTP integration tests, lint and a production build have not yet been verified for the latest code. No production readiness claim is made.
 
 Release gate:
 - Typecheck and lint pass.
