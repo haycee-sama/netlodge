@@ -1,10 +1,15 @@
 "use client";
+
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Users, Building2, ShieldCheck, Banknote, Bell, Settings, FileCheck, BarChart3, Wrench } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  Activity, AlertCircle, ArrowRight, Banknote, BadgeCheck, Building2,
+  CalendarDays, ClipboardList, LifeBuoy, RefreshCw, ShieldAlert, Users,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { PageHeader } from "@/components/shared/page-components";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { WorkspaceHero } from "@/components/shared/workspace-hero";
 
 interface Overview {
   total_users?: number;
@@ -20,76 +25,169 @@ interface Overview {
   open_risk_flags?: number;
 }
 
+const metricCards = [
+  { key: "total_users", label: "Platform users", hint: "All registered accounts", href: "/admin/users", icon: Users },
+  { key: "total_properties", label: "Properties", hint: "Across the marketplace", href: "/admin/operations", icon: Building2 },
+  { key: "total_bookings", label: "Bookings", hint: "Booking records", href: "/admin/operations", icon: CalendarDays },
+  { key: "pending_verifications", label: "Verification queue", hint: "Awaiting review", href: "/admin/verification/queue", icon: BadgeCheck, attention: true },
+  { key: "pending_payouts", label: "Pending payouts", hint: "Finance review required", href: "/admin/finance/payouts", icon: Banknote, attention: true },
+  { key: "open_tickets", label: "Open support tickets", hint: "Needs staff attention", href: "/admin/support/tickets", icon: LifeBuoy },
+  { key: "open_risk_flags", label: "Open risk flags", hint: "Requires investigation", href: "/admin/risk/flags", icon: ShieldAlert, attention: true },
+] as const;
+
+const workQueues = [
+  { title: "Verification", description: "Review identity and property verification cases.", href: "/admin/verification/queue", action: "Open review queue", icon: BadgeCheck },
+  { title: "Finance", description: "Review payouts, refunds, reconciliation and ledger exceptions.", href: "/admin/finance", action: "Open finance", icon: Banknote },
+  { title: "Support", description: "Work through tickets, escalations and customer responses.", href: "/admin/support/tickets", action: "Open support", icon: LifeBuoy },
+  { title: "Operations", description: "Monitor marketplace activity, properties and bookings.", href: "/admin/operations", action: "Open operations", icon: ClipboardList },
+] as const;
+
 export default function AdminDashboardPage() {
   const [data, setData] = React.useState<Overview | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch("/api/v1/admin/overview", { credentials: "include", headers: { Accept: "application/json" } });
-        const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
-        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setData(json?.data ?? null);
-      } catch { setError("Network error"); }
+  const loadOverview = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/admin/overview", {
+        method: "GET",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => null) as { data?: Overview; error?: { message?: string } } | null;
+      if (!res.ok) {
+        setError(json?.error?.message ?? `Could not load the admin overview (HTTP ${res.status}).`);
+        setData(null);
+      } else {
+        setData(json?.data ?? {});
+      }
+    } catch {
+      setError("The admin overview could not be reached. Check your connection and try again.");
+      setData(null);
+    } finally {
       setLoading(false);
-    })();
+    }
   }, []);
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
-
-  const stats = [
-    { label: "Users", value: data?.total_users ?? 0, icon: <Users className="h-4 w-4" aria-hidden />, href: "/admin/users" },
-    { label: "Properties", value: data?.total_properties ?? 0, icon: <Building2 className="h-4 w-4" aria-hidden /> },
-    { label: "Bookings", value: data?.total_bookings ?? 0, icon: <BarChart3 className="h-4 w-4" aria-hidden /> },
-    { label: "Pending verifications", value: data?.pending_verifications ?? 0, icon: <FileCheck className="h-4 w-4" aria-hidden />, href: "/admin/verification/queue" },
-    { label: "Pending payouts", value: data?.pending_payouts ?? 0, icon: <Banknote className="h-4 w-4" aria-hidden />, href: "/admin/finance" },
-    { label: "Open tickets", value: data?.open_tickets ?? 0, icon: <Bell className="h-4 w-4" aria-hidden />, href: "/admin/support/tickets" },
-    { label: "Risk flags", value: data?.open_risk_flags ?? 0, icon: <ShieldCheck className="h-4 w-4" aria-hidden />, href: "/admin/risk" },
-  ];
-
-  const links = [
-    { label: "Verification queue", href: "/admin/verification/queue", icon: <FileCheck className="h-4 w-4" aria-hidden /> },
-    { label: "Finance dashboard", href: "/admin/finance", icon: <Banknote className="h-4 w-4" aria-hidden /> },
-    { label: "Support tickets", href: "/admin/support/tickets", icon: <Bell className="h-4 w-4" aria-hidden /> },
-    { label: "Review moderation", href: "/admin/reviews", icon: <BarChart3 className="h-4 w-4" aria-hidden /> },
-    { label: "Risk flags", href: "/admin/risk", icon: <ShieldCheck className="h-4 w-4" aria-hidden /> },
-    { label: "Operations", href: "/admin/operations", icon: <Wrench className="h-4 w-4" aria-hidden /> },
-    { label: "Platform config", href: "/admin/config", icon: <Settings className="h-4 w-4" aria-hidden /> },
-  ];
+  React.useEffect(() => { void loadOverview(); }, [loadOverview]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader eyebrow="Admin" title="Platform dashboard" description="NetLodge administration overview." />
+    <div className="mx-auto max-w-7xl space-y-8">
+      <WorkspaceHero
+        eyebrow="Platform command"
+        title="Good to have you back."
+        description="A clear view of the marketplace, the teams supporting it and the work that needs attention."
+        note="Administrative access is permission-scoped. Your workspace and available actions follow your signed-in role."
+        action={<Link href="/admin/testing" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Open test centre <Activity className="h-4 w-4" /></Link>}
+      />
+
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {stats.map(s => (
-              <Card key={s.label}>
-                <CardContent className="p-3">
-                  <div className="flex items-center gap-1.5 text-muted-foreground">{s.icon}<span className="text-xs">{s.label}</span></div>
-                  <p className="mt-1 text-lg font-bold">{s.value}</p>
+        <Card className="border-destructive/25">
+          <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 text-sm">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+              <div><p className="font-semibold">Overview unavailable</p><p className="mt-1 text-muted-foreground">{error}</p></div>
+            </div>
+            <Button variant="outline" onClick={() => void loadOverview()} disabled={loading}>
+              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />Try again
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Marketplace pulse</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">The numbers that matter</h2>
+          </div>
+          <Badge variant="outline" className="gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {loading ? "Refreshing" : "Latest available snapshot"}</Badge>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {metricCards.map((metric) => {
+            const Icon = metric.icon;
+            const value = data?.[metric.key] ?? 0;
+            const content = (
+              <Card className="group h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+                <CardContent className="p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-muted-foreground">{metric.label}</p>
+                      <p className="mt-3 font-display text-3xl font-semibold tracking-tight tabular-nums">
+                        {loading ? <span className="inline-block h-8 w-16 animate-pulse rounded-md bg-muted align-middle" /> : value.toLocaleString("en-NG")}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">{metric.hint}</p>
+                    </div>
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${metric.attention ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-primary/10 text-primary"}`}>
+                      <Icon className="h-5 w-5" />
+                    </span>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-xs font-medium text-muted-foreground group-hover:text-primary">
+                    <span>View details</span><ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
                 </CardContent>
               </Card>
-            ))}
+            );
+            return <Link key={metric.key} href={metric.href} aria-label={`View ${metric.label}`}>{content}</Link>;
+          })}
+        </div>
+      </section>
+
+      <section className="grid gap-5 xl:grid-cols-[1.35fr_0.85fr]">
+        <div className="space-y-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Team workspaces</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Keep the platform moving</h2>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {links.map(l => (
-              <Link key={l.href} href={l.href}>
-                <Card className="transition-colors hover:bg-muted/30">
-                  <CardContent className="flex items-center gap-3 p-4">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">{l.icon}</div>
-                    <span className="text-sm font-medium">{l.label}</span>
-                  </CardContent>
-                </Card>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {workQueues.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link key={item.href} href={item.href} className="group">
+                  <Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+                    <CardContent className="flex h-full flex-col p-5">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-foreground"><Icon className="h-5 w-5" /></span>
+                      <h3 className="mt-4 font-semibold">{item.title}</h3>
+                      <p className="mt-1 flex-1 text-sm leading-6 text-muted-foreground">{item.description}</p>
+                      <span className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-primary">{item.action}<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></span>
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        <Card className="h-fit border-border/70 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Platform mix</CardTitle>
+            <p className="text-sm text-muted-foreground">Account and listing counts from the latest overview response.</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {[
+              { label: "Students", value: data?.total_students ?? 0, icon: Users },
+              { label: "Landlords", value: data?.total_landlords ?? 0, icon: Building2 },
+              { label: "Agents", value: data?.total_agents ?? 0, icon: BriefcaseBusinessIcon },
+              { label: "Published properties", value: data?.published_properties ?? 0, icon: Building2 },
+            ].map((item) => {
+              const Icon = item.icon;
+              return <div key={item.label} className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="h-4 w-4" />{item.label}</span><span className="font-semibold tabular-nums">{loading ? "—" : item.value.toLocaleString("en-NG")}</span></div>;
+            })}
+            <div className="border-t border-border/60 pt-3">
+              <Link href="/admin/testing" className="flex items-center justify-between gap-3 rounded-lg bg-muted/55 px-3 py-3 text-sm font-medium transition hover:bg-muted">
+                <span className="flex items-center gap-2"><Activity className="h-4 w-4 text-primary" />Quality assurance centre</span><ArrowRight className="h-4 w-4" />
               </Link>
-            ))}
-          </div>
-        </>
-      )}
+            </div>
+          </CardContent>
+        </Card>
+      </section>
     </div>
   );
+}
+
+function BriefcaseBusinessIcon({ className }: { className?: string }) {
+  return <Building2 className={className} />;
 }
