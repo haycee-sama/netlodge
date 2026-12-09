@@ -9,15 +9,15 @@
  * Vercel project. The endpoint:
  *
  *   1. Verifies the CRON_SECRET bearer token.
- *   2. Invokes the same worker logic as POST /api/internal/notification-worker
- *      (which itself requires WORKER_SECRET).
+ *   2. Claims and processes a bounded batch of notification outbox events
+ *      directly using the server-side service client.
  *   3. Returns the processing summary as JSON.
  *
  * Security:
  *   • Never exposed to browsers — only Vercel's scheduling infrastructure
  *     can supply the CRON_SECRET (it is not present in client bundles).
- *   • The worker secret used internally for service_role DB access is
- *     loaded from process.env.SUPABASE_SECRET_KEY — never returned.
+ *   • This route authenticates with CRON_SECRET before using the
+ *     server-side service client. It does not accept a worker-secret header.
  *   • Errors are sanitized to exclude PII, payloads, and secrets.
  *
  * Configuration:
