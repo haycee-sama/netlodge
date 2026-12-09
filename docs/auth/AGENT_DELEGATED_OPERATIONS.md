@@ -304,9 +304,9 @@ The latest GitHub Actions run **#349** also completed successfully after the boo
 
 ## Current repository / TEST migration reconciliation — 2026-12-09
 
-A fresh comparison of the current TEST migration ledger and this branch found 201 recorded migrations and 201 standard migration files. Every TEST migration name maps to exactly one source file. Sixty-one source filenames had a different version prefix from the already-recorded TEST version; the source files were renamed on this branch to the exact recorded version identifiers without changing their SQL blob contents.
+A fresh comparison of the current TEST migration ledger and this branch found 202 recorded migrations and 202 standard migration files. Every TEST migration name maps to exactly one source file. Sixty-one source filenames had a different version prefix from the already-recorded TEST version; the source files were renamed on this branch to the exact recorded version identifiers without changing their SQL blob contents.
 
-The branch now contains the repository filename mapping for all 201 TEST migrations, including the 15 Agent delegation migrations. The baseline uses Supabase's standard `0000_reset_baseline.sql` convention. No migration ledger rows were manually edited, no migration repair was executed, and no migration was reapplied as part of this filename-only correction. The TEST database schema was not changed by the rename operation.
+The branch now contains the repository filename mapping for all 202 TEST migrations, including the 15 Agent delegation migrations. The baseline uses Supabase's standard `0000_reset_baseline.sql` convention. No migration ledger rows were manually edited, no migration repair was executed, and no migration was reapplied as part of this filename-only correction. The TEST database schema was not changed by the rename operation.
 
 A fresh verification should still run the supported Supabase CLI local/remote migration list before any future `db push`. Matching version/name pairs do not prove that historical SQL content is byte-for-byte identical to what was originally applied; clean-install validation remains a separate acceptance gate.
 
