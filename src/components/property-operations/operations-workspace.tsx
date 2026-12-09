@@ -19,6 +19,7 @@ type Operation = {
   due_at?: string | null; created_at: string; assigned_agent_profile_id?: string | null;
   tenant_complaint_updates?: Array<{id:string;visibility:string;message:string;created_at:string}>;
   inspection_checklist_items?: Array<{id:string;area:string;item:string;condition:string;notes:string|null;created_at:string}>;
+  property_team_task_updates?: Array<{id:string;actor_profile_id:string;from_status:string;to_status:string;message:string;created_at:string}>;
 };
 const transitions: Record<Resource, Record<string, string[]>> = {
   inspections: { scheduled: ["in_progress", "cancelled"], in_progress: ["completed", "cancelled"] },
@@ -103,12 +104,12 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
     const choices=transitions[resource][item.status] ?? [];
     const status=statuses[item.id] && choices.includes(statuses[item.id]) ? statuses[item.id] : choices[0];
     if(!status) return;
-    if(resource === "complaints" && !(notes[item.id] ?? "").trim()) {toast.error("Add a message to the complaint timeline.");return;}
+    if(resource !== "inspections" && !(notes[item.id] ?? "").trim()) {toast.error("Add a message to the complaint timeline.");return;}
     setSaving(item.id);
     try {
       const body = resource === "inspections" ? {status,outcome:notes[item.id] || undefined}
         : resource === "complaints" ? {status,message:notes[item.id],visibility:visibility[item.id] ?? "tenant_visible"}
-        : {status};
+        : {status,message:notes[item.id]};
       const response=await fetch(base + "/" + item.id + "/transition",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(body)});
       const json=await response.json().catch(()=>null) as {error?:{message?:string}}|null;
       if(!response.ok) throw new Error(json?.error?.message ?? "Could not update record");
@@ -158,11 +159,12 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
           <div className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={checklistDrafts[item.id]?.condition??"not_checked"} onChange={e=>setChecklistDrafts(current=>({...current,[item.id]:{area:"",item:"",condition:"not_checked",notes:"",...current[item.id],condition:e.target.value}}))}>{["good","fair","poor","not_applicable","not_checked"].map(v=><option key={v} value={v}>{v.replace(/_/g," ")}</option>)}</select><Input placeholder="Notes (optional)" value={checklistDrafts[item.id]?.notes??""} onChange={e=>setChecklistDrafts(current=>({...current,[item.id]:{area:"",item:"",condition:"not_checked",notes:"",...current[item.id],notes:e.target.value}}))}/><Button size="sm" variant="outline" onClick={()=>void addChecklistItem(item)} disabled={checklistSaving===item.id}>{checklistSaving===item.id?<Loader2 className="h-4 w-4 animate-spin" aria-hidden/>:"Add item"}</Button></div>
         </section>}
         {resource==="complaints" && (item.tenant_complaint_updates ?? []).filter(u=>u.visibility==="tenant_visible" || role==="landlord" || role==="agent").map(u=><div key={u.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{u.visibility==="internal"?"Internal":"Tenant visible"} · {new Date(u.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{u.message}</p></div>)}
+        {resource==="team-tasks" && (item.property_team_task_updates ?? []).map(update=><div key={update.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{update.from_status.replace(/_/g," ")} → {update.to_status.replace(/_/g," ")} · {new Date(update.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{update.message}</p></div>)}
         {choices.length>0 && <div className="space-y-2 border-t pt-3">
           <label className="block space-y-1 text-sm"><span>Next status</span><select className="h-9 w-full rounded-md border bg-background px-3" value={statuses[item.id] && choices.includes(statuses[item.id])?statuses[item.id]:choices[0]} onChange={e=>setStatuses(current=>({...current,[item.id]:e.target.value}))}>{choices.map(s=><option key={s} value={s}>{s.replace(/_/g," ")}</option>)}</select></label>
-          {resource!=="team-tasks" && <Textarea rows={2} maxLength={resource==="inspections"?8000:4000} value={notes[item.id]??""} onChange={e=>setNotes(current=>({...current,[item.id]:e.target.value}))} placeholder={resource==="inspections"?"Inspection outcome (optional)…":"Add a response to the complaint timeline…"}/>}
+          <Textarea rows={2} maxLength={resource==="inspections"?8000:resource==="team-tasks"?2000:4000} value={notes[item.id]??""} onChange={e=>setNotes(current=>({...current,[item.id]:e.target.value}))} placeholder={resource==="inspections"?"Inspection outcome (optional)…":resource==="team-tasks"?"Describe the work completed or status change…":"Add a response to the complaint timeline…"}/>
           {resource==="complaints" && <label className="block space-y-1 text-sm"><span>Visibility</span><select className="h-9 w-full rounded-md border bg-background px-3" value={visibility[item.id]??"tenant_visible"} onChange={e=>setVisibility(current=>({...current,[item.id]:e.target.value as "tenant_visible"|"internal"}))}><option value="tenant_visible">Visible to tenant</option><option value="internal">Internal note</option></select></label>}
-          <div className="flex justify-end"><Button size="sm" onClick={()=>void transition(item)} disabled={saving===item.id || (resource==="complaints" && !(notes[item.id]??"").trim())}>{saving===item.id?<Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden/>:<Send className="mr-2 h-4 w-4" aria-hidden/>}Save update</Button></div>
+          <div className="flex justify-end"><Button size="sm" onClick={()=>void transition(item)} disabled={saving===item.id || (resource!=="inspections" && !(notes[item.id]??"").trim())}>{saving===item.id?<Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden/>:<Send className="mr-2 h-4 w-4" aria-hidden/>}Save update</Button></div>
         </div>}
       </CardContent></Card>;
     })}</div>
