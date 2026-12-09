@@ -62,6 +62,8 @@ export function SearchPageContent() {
     { value: "newest", label: t("search.sortNewest") },
   ] as const;
   const [loading, setLoading] = React.useState(true);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
+  const [refreshToken, setRefreshToken] = React.useState(0);
   const [results, setResults] = React.useState<PropertyWithRelations[]>([]);
   const [total, setTotal] = React.useState(0);
   const [facets, setFacets] = React.useState<{
@@ -142,8 +144,9 @@ export function SearchPageContent() {
     router.replace(`/search${qs ? `?${qs}` : ""}`, { scroll: false });
 
     setLoading(true);
+    setSearchError(null);
     const t = setTimeout(() => {
-      fetchProperties({
+      void fetchProperties({
         q: q || undefined,
         universityId: universityId || undefined,
         neighbourhoodId: neighbourhoodId || undefined,
@@ -155,19 +158,18 @@ export function SearchPageContent() {
         page: 1,
         pageSize: 50,
       }).then((res) => {
-        if (res.error) {
-          setResults([]);
-          setTotal(0);
-        } else if (res.data) {
-          setResults(res.data.items);
-          setTotal(res.data.total ?? 0);
-        }
-        setFacets(null); // facets not available from live API yet
-        setLoading(false);
-      });
+        if (res.error) throw new Error(res.error);
+        setResults(res.data?.items ?? []);
+        setTotal(res.data?.total ?? 0);
+        setFacets(null); // facets are not currently exposed by the live search API.
+      }).catch((cause: unknown) => {
+        setResults([]);
+        setTotal(0);
+        setSearchError(cause instanceof Error ? cause.message : "Search is temporarily unavailable. Please try again.");
+      }).finally(() => setLoading(false));
     }, 180);
     return () => clearTimeout(t);
-  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy]);
+  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy, refreshToken]);
 
   function toggleArray<T>(arr: T[], v: T): T[] {
     return arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
@@ -454,6 +456,13 @@ export function SearchPageContent() {
                 </div>
               ))}
             </div>
+          ) : searchError ? (
+            <EmptyState
+              icon={<Building2 className="h-5 w-5" aria-hidden />}
+              title="Search is temporarily unavailable"
+              description={searchError}
+              action={<Button variant="outline" onClick={() => setRefreshToken((value) => value + 1)}>Try again</Button>}
+            />
           ) : results.length === 0 ? (
             <EmptyState
               icon={<Building2 className="h-5 w-5" aria-hidden />}
