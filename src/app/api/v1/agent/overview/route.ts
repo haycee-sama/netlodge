@@ -1,6 +1,7 @@
 /** GET /api/v1/agent/overview — comprehensive agent dashboard data. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { isActiveAgentAssignment } from "@/lib/api/assignment";
+import { getAgentOverviewPropertyScopes } from "@/lib/api/agent-overview-scopes";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
@@ -29,39 +30,20 @@ export function GET() {
     // tables have stricter RLS. Build each property scope from the caller's
     // effective grants first; an assignment alone must never expose bookings
     // or reporting metrics.
-    const effectivePermissionsByAssignment = new Map<string, Set<string>>();
+    let unitPropertyIds: string[] = [];
+    let bookingPropertyIds: string[] = [];
+    let reportPropertyIds: string[] = [];
     if (active.length > 0) {
       const { data: effectiveGrants, error: grantsError } = await supabase.rpc(
         "get_effective_agent_assignment_permissions",
         { p_assignment_ids: active.map((assignment) => assignment.id) },
       );
       if (grantsError) return fail("internal_error", "Could not load effective Agent capabilities");
-      for (const grant of effectiveGrants ?? []) {
-        const codes = effectivePermissionsByAssignment.get(grant.assignment_id) ?? new Set<string>();
-        codes.add(grant.permission_code);
-        effectivePermissionsByAssignment.set(grant.assignment_id, codes);
-      }
+      const scopes = getAgentOverviewPropertyScopes(active, effectiveGrants ?? []);
+      unitPropertyIds = scopes.unitPropertyIds;
+      bookingPropertyIds = scopes.bookingPropertyIds;
+      reportPropertyIds = scopes.reportPropertyIds;
     }
-
-    const hasPropertyCapability = (propertyId: string, capability: string) =>
-      active.some((assignment) =>
-        assignment.property_id === propertyId &&
-        effectivePermissionsByAssignment.get(assignment.id)?.has(capability),
-      );
-
-    const unitPropertyIds = Array.from(activePropertyIds).filter((propertyId) =>
-      hasPropertyCapability(propertyId, "agent.units.manage_assigned") ||
-      hasPropertyCapability(propertyId, "agent.maintenance.read_assigned") ||
-      hasPropertyCapability(propertyId, "agent.inspections.read_assigned") ||
-      hasPropertyCapability(propertyId, "agent.operations.reports.read_assigned"),
-    );
-    const bookingPropertyIds = Array.from(activePropertyIds).filter((propertyId) =>
-      hasPropertyCapability(propertyId, "agent.bookings.coordinate_assigned") ||
-      hasPropertyCapability(propertyId, "agent.operations.reports.read_assigned"),
-    );
-    const reportPropertyIds = Array.from(activePropertyIds).filter((propertyId) =>
-      hasPropertyCapability(propertyId, "agent.operations.reports.read_assigned"),
-    );
 
     const { data: agentProfile, error: agentProfileError } = await supabase
       .from("agent_profiles")
