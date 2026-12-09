@@ -32,7 +32,7 @@
 - Removed the unused saved-searches cron placeholder because no saved-searches schema/feature or Vercel schedule exists.
 
 ### Public reviews
-- Added migration `20261209123000_public_review_aggregate_rpc.sql` and applied it to TEST.
+- Added migration `20261209074214_public_review_aggregate_rpc.sql` and applied it to TEST.
 - The new `get_public_review_aggregate(uuid)` RPC is SECURITY INVOKER, returns only aggregate values for published reviews, and preserves the public reviews RLS policy.
 - The public reviews endpoint no longer loads every rating into application memory; invalid filters and database errors now return structured errors.
 
