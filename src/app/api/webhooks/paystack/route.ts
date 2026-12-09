@@ -37,6 +37,19 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+async function updateWebhookEvent(
+  svc: ReturnType<typeof serviceClient>,
+  webhookId: string,
+  values: Record<string, unknown>,
+): Promise<boolean> {
+  const { error } = await svc.from("webhook_events").update(values).eq("id", webhookId);
+  if (error) {
+    console.error("webhook event update failed", { code: error.code, webhookId });
+    return false;
+  }
+  return true;
+}
+
 export async function POST(request: Request) {
   // 1. Bound request size before parsing or persisting provider payloads.
   const MAX_WEBHOOK_BYTES = 256 * 1024;
@@ -130,34 +143,40 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (!attempt) {
-    // Unknown reference — record + flag for reconciliation.
-    await svc.from("webhook_events")
-      .update({ processing_result: "rejected", processed_at: new Date().toISOString() })
-      .eq("id", webhookId);
-    await svc.from("audit_logs").insert({
+    // A webhook may race the local transaction commit. Keep the claim retryable
+    // rather than permanently rejecting an otherwise valid payment reference.
+    const marked = await updateWebhookEvent(svc, webhookId, {
+      processing_result: "error",
+      processed_at: null,
+      last_processing_error: "Payment attempt not visible yet for provider reference",
+    });
+    if (!marked) return NextResponse.json({ status: "error" }, { status: 500 });
+    const { error: auditError } = await svc.from("audit_logs").insert({
       action: "payment.mismatch",
       actor_user_id: null,
       resource_type: "webhook_event",
       resource_id: webhookId,
       severity: "warning",
-      new_value: { reference: txRef, reason: "unknown reference" },
+      new_value: { reference: txRef, reason: "unknown reference; retry required" },
     });
-    return NextResponse.json({ status: "unknown_reference" }, { status: 200 });
+    if (auditError) return NextResponse.json({ status: "error" }, { status: 500 });
+    return NextResponse.json({ status: "retry" }, { status: 500 });
   }
 
   // Link the webhook event to the payment attempt.
-  await svc.from("webhook_events")
+  const { error: linkError } = await svc.from("webhook_events")
     .update({ payment_attempt_id: attempt.id })
     .eq("id", webhookId);
+  if (linkError) return NextResponse.json({ status: "error" }, { status: 500 });
 
   // 7. Process the event.
   if (eventType === "charge.success") {
     // If the attempt is already 'success', no-op (idempotency).
     if (attempt.status === "success") {
-      await svc.from("webhook_events")
-        .update({ processing_result: "success", processed_at: new Date().toISOString() })
-        .eq("id", webhookId);
-      return NextResponse.json({ status: "ok" }, { status: 200 });
+      const marked = await updateWebhookEvent(svc, webhookId, {
+        processing_result: "success", processed_at: new Date().toISOString(), last_processing_error: null,
+      });
+      return NextResponse.json({ status: marked ? "ok" : "retry" }, { status: marked ? 200 : 500 });
     }
 
     // ─── Late-success-after-cancellation guard ───────────────────────────
@@ -210,48 +229,41 @@ export async function POST(request: Request) {
         return NextResponse.json({ status: "verification_failed" }, { status: 200 });
       }
 
-      // Keep the booking cancelled; record only the independently verified
-      // payment and route it to manual refund reconciliation.
-      await svc.from("payment_attempts")
-        .update({
-          status: "success",
-          provider_verified_at: new Date().toISOString(),
-          provider_response: {
-            reference: lateData.reference,
-            amount: lateData.amount,
-            requested_amount: lateData.requested_amount,
-            currency: lateData.currency,
-            status: lateData.status,
-            gateway_response: lateData.gateway_response,
-            paid_at: lateData.paid_at,
-            channel: lateData.channel,
-            fees: lateData.fees,
-          },
-          reconciliation_status: "late_payment",
-          reconciliation_notes: "Verified Paystack charge arrived after booking cancellation; manual refund review required.",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", attempt.id);
-
-      // Critical audit event for manual refund review.
-      await svc.from("audit_logs").insert({
-        action: "payment.late_success",
-        actor_user_id: null,
-        resource_type: "payment_attempt",
-        resource_id: attempt.id,
-        severity: "critical",
-        new_value: {
-          reference: txRef,
-          booking_id: attempt.booking_id,
-          booking_reference: bookingRow.reference,
-          amount_kobo: attempt.amount_kobo,
-          currency: attempt.currency,
-          student_id: attempt.student_id,
-          reason: "Paystack reported charge.success after the booking was cancelled. Manual refund required.",
-        },
+      // Delegate all financial state changes to the same locked, amount/reference-
+      // bound database RPC used for ordinary success. The RPC sees the cancelled
+      // booking and records late_payment without confirming/resurrecting it.
+      const { error: lateProcessError } = await svc.rpc("process_verified_payment", {
+        p_attempt_id: attempt.id,
+        p_provider_data: {
+          amount: lateData.requested_amount,
+          currency: lateData.currency,
+          status: lateData.status,
+          reference: lateData.reference,
+          gateway_response: lateData.gateway_response,
+          paid_at: lateData.paid_at,
+          channel: lateData.channel,
+          fees: lateData.fees,
+          total_charged: lateData.amount,
+        } as any,
       });
+      if (lateProcessError) {
+        await updateWebhookEvent(svc, webhookId, {
+          processing_result: "error",
+          processed_at: null,
+          last_processing_error: "Late payment reconciliation RPC failed",
+        });
+        console.error("late payment processing failed", { code: lateProcessError.code });
+        return NextResponse.json({ status: "retry" }, { status: 500 });
+      }
 
-      // Notify the student that their cancellation triggered a refund queue.
+      const lateMarked = await updateWebhookEvent(svc, webhookId, {
+        processing_result: "late_success_after_cancellation",
+        processed_at: new Date().toISOString(),
+        last_processing_error: null,
+      });
+      if (!lateMarked) return NextResponse.json({ status: "retry" }, { status: 500 });
+
+      // Notify the student; do not promise an unapproved refund SLA.
       try {
         const { notify } = await import("@/lib/notifications/notify");
         if (attempt.student_id) {
@@ -259,7 +271,7 @@ export async function POST(request: Request) {
             user_id: attempt.student_id,
             type: "payment_late_success" as any,
             title: "Payment received after cancellation",
-            message: `Your payment of ₦${Number(attempt.amount_kobo) / 100} was confirmed by Paystack after you cancelled booking ${bookingRow.reference}. We will process a refund within 3 business days.`,
+            message: `Paystack confirmed a payment after booking ${bookingRow.reference} was cancelled. Your payment has been flagged for refund review; we will contact you with the next steps.`,
             metadata: { booking_id: attempt.booking_id, reference: txRef, refund_required: true },
           } as any);
         }
@@ -267,13 +279,7 @@ export async function POST(request: Request) {
         // Notification failure is non-critical.
       }
 
-      await svc.from("webhook_events")
-        .update({
-          processing_result: "late_success_after_cancellation",
-          processed_at: new Date().toISOString(),
-        })
-        .eq("id", webhookId);
-      return NextResponse.json({ status: "late_success_after_cancellation" }, { status: 200 });
+
     }
     // ─── End late-success guard ─────────────────────────────────────────
 
@@ -281,10 +287,11 @@ export async function POST(request: Request) {
     const verifyResult = await verifyTransaction(txRef);
     if (!verifyResult.success || !verifyResult.data) {
       // Provider verification failed — record + flag.
-      await svc.from("webhook_events")
-        .update({ processing_result: "error", processed_at: new Date().toISOString() })
-        .eq("id", webhookId);
-      await svc.from("audit_logs").insert({
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "error", processed_at: null,
+        last_processing_error: "Paystack provider verification failed",
+      });
+      const { error: auditError } = await svc.from("audit_logs").insert({
         action: "payment.mismatch",
         actor_user_id: null,
         resource_type: "payment_attempt",
@@ -292,13 +299,14 @@ export async function POST(request: Request) {
         severity: "critical",
         new_value: { reference: txRef, reason: "provider verification failed", error: verifyResult.error },
       });
-      return NextResponse.json({ status: "verification_failed" }, { status: 200 });
+      if (auditError) return NextResponse.json({ status: "retry" }, { status: 500 });
+      return NextResponse.json({ status: "verification_failed" }, { status: 500 });
     }
 
     // b. Check provider status.
     if (verifyResult.data.status !== "success") {
       // Not actually successful — treat as failure.
-      await svc.rpc("record_payment_failure", {
+      const { error: failureError } = await svc.rpc("record_payment_failure", {
         p_attempt_id: attempt.id,
         p_failure_reason: `Provider status: ${verifyResult.data.status}`,
         p_provider_data: {
@@ -309,10 +317,16 @@ export async function POST(request: Request) {
           gateway_response: verifyResult.data.gateway_response,
         } as any,
       });
-      await svc.from("webhook_events")
-        .update({ processing_result: "failed", processed_at: new Date().toISOString() })
-        .eq("id", webhookId);
-      return NextResponse.json({ status: "failed" }, { status: 200 });
+      if (failureError) {
+        await updateWebhookEvent(svc, webhookId, {
+          processing_result: "error", processed_at: null, last_processing_error: "Payment failure RPC failed",
+        });
+        return NextResponse.json({ status: "retry" }, { status: 500 });
+      }
+      const marked = await updateWebhookEvent(svc, webhookId, {
+        processing_result: "failed", processed_at: new Date().toISOString(), last_processing_error: null,
+      });
+      return NextResponse.json({ status: marked ? "failed" : "retry" }, { status: marked ? 200 : 500 });
     }
 
     // c. Call process_verified_payment RPC — the ONLY path to 'confirmed'.
@@ -320,7 +334,7 @@ export async function POST(request: Request) {
     //    If requested_amount is missing/null/0, fail closed — do NOT confirm.
     const requestedAmount = verifyResult.data.requested_amount;
     if (!requestedAmount || typeof requestedAmount !== 'number' || requestedAmount <= 0) {
-      await svc.rpc("record_payment_failure", {
+      const { error: failureError } = await svc.rpc("record_payment_failure", {
         p_attempt_id: attempt.id,
         p_failure_reason: "Paystack verify response missing valid requested_amount",
         p_provider_data: {
@@ -331,15 +345,17 @@ export async function POST(request: Request) {
           requested_amount: requestedAmount ?? null,
         } as any,
       });
-      await svc.from("webhook_events")
-        .update({ processing_result: "error", processed_at: new Date().toISOString() })
-        .eq("id", webhookId);
-      await svc.from("audit_logs").insert({
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "error", processed_at: null,
+        last_processing_error: failureError ? "Payment failure RPC failed" : "Missing requested amount",
+      });
+      const { error: auditError } = await svc.from("audit_logs").insert({
         action: "payment.mismatch", actor_user_id: null,
         resource_type: "payment_attempt", resource_id: attempt.id, severity: "critical",
         new_value: { reference: txRef, reason: "missing requested_amount", requested_amount: requestedAmount ?? null },
       });
-      return NextResponse.json({ status: "amount_verification_failed" }, { status: 200 });
+      if (failureError || auditError) return NextResponse.json({ status: "retry" }, { status: 500 });
+      return NextResponse.json({ status: "amount_verification_failed" }, { status: 500 });
     }
 
     const providerData = {
@@ -360,10 +376,11 @@ export async function POST(request: Request) {
     });
 
     if (procErr) {
-      await svc.from("webhook_events")
-        .update({ processing_result: "error", processed_at: new Date().toISOString() })
-        .eq("id", webhookId);
-      await svc.from("audit_logs").insert({
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "error", processed_at: null,
+        last_processing_error: "Payment processing RPC failed",
+      });
+      const { error: auditError } = await svc.from("audit_logs").insert({
         action: "payment.failed",
         actor_user_id: null,
         resource_type: "payment_attempt",
@@ -371,12 +388,14 @@ export async function POST(request: Request) {
         severity: "critical",
         new_value: { reference: txRef, reason: procErr.message },
       });
-      return NextResponse.json({ status: "error" }, { status: 200 });
+      if (auditError) return NextResponse.json({ status: "retry" }, { status: 500 });
+      return NextResponse.json({ status: "retry" }, { status: 500 });
     }
 
-    await svc.from("webhook_events")
-      .update({ processing_result: "success", processed_at: new Date().toISOString() })
-      .eq("id", webhookId);
+    const successMarked = await updateWebhookEvent(svc, webhookId, {
+      processing_result: "success", processed_at: new Date().toISOString(), last_processing_error: null,
+    });
+    if (!successMarked) return NextResponse.json({ status: "retry" }, { status: 500 });
 
     // d. Send a notification (best-effort — don't fail the webhook if it errors).
     try {
@@ -405,18 +424,17 @@ export async function POST(request: Request) {
       p_provider_data: payload?.data as any,
     });
     if (failureError) {
-      await svc.from("webhook_events")
-        .update({
-          processing_result: "error",
-          processed_at: null,
-        })
-        .eq("id", webhookId);
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "error",
+        processed_at: null,
+        last_processing_error: "Payment failure RPC failed",
+      });
       return NextResponse.json({ status: "error" }, { status: 500 });
     }
-    await svc.from("webhook_events")
-      .update({ processing_result: "failed", processed_at: new Date().toISOString(), last_processing_error: null })
-      .eq("id", webhookId);
-    return NextResponse.json({ status: "failed" }, { status: 200 });
+    const failedMarked = await updateWebhookEvent(svc, webhookId, {
+      processing_result: "failed", processed_at: new Date().toISOString(), last_processing_error: null,
+    });
+    return NextResponse.json({ status: failedMarked ? "failed" : "retry" }, { status: failedMarked ? 200 : 500 });
   }
 
   // Unhandled event type — acknowledge so Paystack doesn't retry.
