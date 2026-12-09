@@ -113,3 +113,18 @@ Additional verification:
 - The active migration ledger currently contains 132 entries and ends at migration 0131.
 
 The database is still not considered production-ready: seed the geographic catalogue, complete the remaining 53 SECURITY DEFINER function review and app regression suite, configure deployment secrets, and resolve Storage object disposition before promotion.
+
+
+## Authorization and reference-data corrections (migrations 0132–0135)
+
+Further function-by-function review found additional defects that were not visible in the initial linter report:
+
+- `approve_verification_case_atomic` and `reject_verification_case` were SECURITY DEFINER RPCs with no entity-specific authorization check. They now require the matching student/landlord/agent/property approve or reject permission, update the corresponding profile/property verification status, and write the decision/audit records.
+- Verification-case RLS is now entity-aware for INSERT, SELECT and UPDATE. The entity type and target user/property are immutable after submission.
+- Agent assignment accept/reject now requires an active agent account, agent role, and `agent.assignments.read_own` permission.
+- Student and agent conversation creation now requires the appropriate role and messaging permission, active accounts, published properties, and valid counterparties. Partial unique indexes make conversation creation race-safe.
+- Ownership transfer now checks the target landlord directly within the authorized RPC, prevents duplicate owner rows, validates transfer shares, and preserves the primary-owner flag on full transfer.
+
+A fresh-install sequencing defect was also found: migrations 0120–0123 attempted to populate role-permission mappings before migration 0124 created the roles and permission catalogues, so those earlier statements were no-ops on a fresh database. Migration 0134 re-applies those grants after seeding and completes the verification-officer permission set. Current mappings include 24 agent permissions, 24 student permissions, and 19 verification-officer permissions.
+
+The regression assertion file was updated and rerun successfully after migration 0135. The active migration ledger now contains 136 entries and ends at `0135_harden_verification_case_rls`.
