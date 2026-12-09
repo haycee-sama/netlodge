@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Activity, ArrowRight, CheckCircle2, Circle, ClipboardCheck, ExternalLink,
   FlaskConical, LockKeyhole, RefreshCw, ShieldCheck, Building2,
-  GraduationCap, Briefcase, Banknote, LifeBuoy, ClipboardList, Flag, BadgeCheck,
+  GraduationCap, Briefcase, Banknote, LifeBuoy, ClipboardList, BadgeCheck,
   ShieldAlert, ScrollText, Globe2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
