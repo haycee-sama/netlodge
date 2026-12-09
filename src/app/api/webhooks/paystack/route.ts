@@ -133,7 +133,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "error" }, { status: 500 });
   }
   if (!claim.claimed) {
-    return NextResponse.json({ status: "duplicate_or_processing" }, { status: 200 });
+    const { data: existingEvent, error: existingEventError } = await svc
+      .from("webhook_events")
+      .select("processed_at, processing_result")
+      .eq("id", claim.event_id)
+      .maybeSingle();
+    if (existingEventError) {
+      return NextResponse.json({ status: "retry" }, { status: 503 });
+    }
+    if (existingEvent?.processed_at) {
+      // Fully processed duplicates are acknowledged; the original outcome
+      // remains unchanged in the event ledger.
+      return NextResponse.json({ status: "duplicate" }, { status: 200 });
+    }
+    // A live lease means another worker may be processing this event, or a
+    // prior worker crashed. Return a retryable status so Paystack does not
+    // stop delivery before the five-minute recovery lease expires.
+    return NextResponse.json({ status: "processing_retry" }, { status: 503 });
   }
   const webhookId: string = claim.event_id;
 
