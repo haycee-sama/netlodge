@@ -1134,3 +1134,29 @@ SELECT CASE WHEN
   THEN 'PASS — team task mutation requires a separately delegated update capability'
   ELSE 'FAIL — read-only team task permission can still authorize mutation'
 END AS result;
+
+
+-- G61: payment confirmation RPC binds provider reference/status to the exact attempt.
+SELECT CASE WHEN
+  pg_get_functiondef('public.process_verified_payment(uuid,jsonb)'::regprocedure)
+    ILIKE '%v_provider_ref IS DISTINCT FROM v_attempt.reference%'
+  AND pg_get_functiondef('public.process_verified_payment(uuid,jsonb)'::regprocedure)
+    ILIKE '%v_provider_status IS DISTINCT FROM ''success''%'
+  AND NOT has_function_privilege('authenticated','public.process_verified_payment(uuid,jsonb)','EXECUTE')
+  AND has_function_privilege('service_role','public.process_verified_payment(uuid,jsonb)','EXECUTE')
+  THEN 'PASS — payment confirmation is provider-status/reference bound and service-role only'
+  ELSE 'FAIL — payment confirmation provider binding or grants are unsafe'
+END AS result;
+
+-- G62: webhook claims are atomic, recoverable and inaccessible to user sessions.
+SELECT CASE WHEN
+  (SELECT count(*) FROM information_schema.columns
+   WHERE table_schema='public' AND table_name='webhook_events'
+     AND column_name IN ('processing_started_at','processing_attempts'))=2
+  AND pg_get_functiondef('public.claim_paystack_webhook(text,text,jsonb)'::regprocedure)
+    ILIKE '%interval ''5 minutes''%'
+  AND NOT has_function_privilege('authenticated','public.claim_paystack_webhook(text,text,jsonb)','EXECUTE')
+  AND has_function_privilege('service_role','public.claim_paystack_webhook(text,text,jsonb)','EXECUTE')
+  THEN 'PASS — webhook claims have a recovery lease and service-role-only execution'
+  ELSE 'FAIL — webhook claim recovery or grants are unsafe'
+END AS result;
