@@ -202,11 +202,15 @@ const suites: Suite[] = [
       { label: "Help", href: "/help" },
       { label: "Sign in", href: "/login" },
       { label: "Register", href: "/register" },
+      { label: "Forgot password", href: "/forgot-password" },
+      { label: "Reset password", href: "/reset-password" },
+      { label: "Verify email", href: "/verify-email" },
     ],
     checks: [
       { id: "public-search", title: "Discovery and filtering", detail: "Search by university, neighbourhood and budget; verify query state, results and retry states." },
       { id: "public-listings", title: "Public listing integrity", detail: "Confirm only published, approved and publicly visible property information is exposed." },
       { id: "public-mobile", title: "Mobile visitor journey", detail: "Complete homepage-to-property-to-registration navigation at mobile and desktop widths." },
+      { id: "public-auth", title: "Authentication and recovery", detail: "Test sign-in, registration role selection, email verification and password recovery screens without changing real account data." },
     ],
   },
   {
