@@ -3,6 +3,7 @@ import { withErrorHandling, ok, noContent, fail } from "@/lib/api/response";
 import { requirePropertyOwnership } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { deleteFromCloudinary } from "@/lib/cloudinary/server";
+import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -12,11 +13,33 @@ const patchSchema = z.object({
   display_order: z.number().int().min(0).max(9999).optional(),
 }).strict();
 
+async function verifyNestedIds(propertyId: string, unitId: string, imageId: string) {
+  const property = uuidSchema.safeParse(propertyId);
+  const unit = uuidSchema.safeParse(unitId);
+  const image = uuidSchema.safeParse(imageId);
+  if (!property.success || !unit.success || !image.success) {
+    return fail("invalid_uuid", "Invalid property, unit or image id");
+  }
+
+  const supabase = await createTypedClient();
+  const { data, error } = await supabase
+    .from("units")
+    .select("id")
+    .eq("id", unit.data)
+    .eq("property_id", property.data)
+    .maybeSingle();
+  if (error) return fail("internal_error", "Could not verify unit");
+  if (!data) return fail("not_found", "Resource not available");
+  return null;
+}
+
 /** PATCH — update unit image metadata (cover/order). */
 export async function PATCH(request: Request, { params }: { params: Promise<{ propertyId: string; unitId: string; imageId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId, unitId, imageId } = await params;
     const { profileId } = await requirePropertyOwnership(propertyId);
+    const nestedError = await verifyNestedIds(propertyId, unitId, imageId);
+    if (nestedError) return nestedError;
     const rl = await enforceRateLimit(`${profileId}:landlord:unit_image:patch`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
@@ -37,6 +60,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   return withErrorHandling(async () => {
     const { propertyId, unitId, imageId } = await params;
     const { profileId } = await requirePropertyOwnership(propertyId);
+    const nestedError = await verifyNestedIds(propertyId, unitId, imageId);
+    if (nestedError) return nestedError;
     const rl = await enforceRateLimit(`${profileId}:landlord:unit_image:delete`, "mutation"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Fetch the image
