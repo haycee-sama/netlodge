@@ -35,18 +35,44 @@ export default function StudentDashboardPage() {
   const [data, setData] = React.useState<Overview | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
-    (async () => {
+    const controller = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+
+    setLoading(true);
+    setError(null);
+    void (async () => {
       try {
-        const res = await fetch("/api/v1/student/overview", { credentials: "include", headers: { Accept: "application/json" } });
+        const res = await fetch("/api/v1/student/overview", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          signal: controller.signal,
+        });
         const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
+        if (!active) return;
         if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setData(json?.data ?? null);
-      } catch { setError("Network error"); }
-      setLoading(false);
+        else if (json?.data) setData(json.data);
+        else setError("The dashboard response was empty. Please try again.");
+      } catch (cause) {
+        if (!active) return;
+        setError(cause instanceof Error && cause.name === "AbortError"
+          ? "The dashboard took too long to load."
+          : "Could not connect to NetLodge. Check your connection and try again.");
+      } finally {
+        window.clearTimeout(timeout);
+        if (active) setLoading(false);
+      }
     })();
-  }, []);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [reloadKey]);
 
   if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading your dashboard" />;
 
@@ -55,7 +81,7 @@ export default function StudentDashboardPage() {
       <WorkspaceHero eyebrow="Student workspace" title="Your next stay, in one place" description="Keep track of bookings, payments and the details that make a place feel like home." action={<Link href="/search" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Explore stays</Link>} />
 
       {error ? (
-        <Card className="border-destructive/20"><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card className="border-destructive/20"><CardContent className="flex flex-col items-start gap-3 p-6 text-sm text-destructive sm:flex-row sm:items-center"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>Try again</Button></CardContent></Card>
       ) : data ? (
         <>
           {/* Profile summary + verification */}
