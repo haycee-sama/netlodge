@@ -112,3 +112,19 @@ Additional TEST migration-ledger mappings:
 | `20261209105903` | `move_current_owner_guard_to_private_schema` | `20261209130000_move_current_owner_guard_to_private_schema.sql` |
 
 Both new migrations are applied to TEST only. Their version prefixes also need the same supported migration-ledger reconciliation before a future `db push`.
+
+
+## Current co-owner delegation management
+
+Current property ownership, rather than the historical assignment creator, determines who may inspect and manage delegated capabilities. Any current owner who holds `landlord.agents.authorize` may review and replace the capability set for an active approved assignment.
+
+A grant remains effective only while its own `granted_by` user remains a current owner of the property. If that grantor loses ownership, the grant stops authorizing the Agent immediately. A remaining/current owner can then replace the permission set: stale grants are immutably revoked and requested capabilities are newly granted under the current owner's identity. This prevents old authority from silently surviving a property ownership change.
+
+The current-owner rules are enforced by migration `20261209131500_allow_current_owner_agent_delegation.sql`:
+- Current owners can read assignments and grant history through RLS.
+- Current owners with `landlord.agents.authorize` can grant and one-way revoke capabilities.
+- The SECURITY INVOKER permission predicate calls a narrow helper in the non-exposed `private` schema that verifies the grantor is still an owner.
+- The atomic replacement RPC revokes active grants whose grantor is no longer an owner before creating replacement grants.
+- The API permission lookup no longer filters assignments by the original `landlord_user_id`; it independently verifies current ownership.
+
+TEST structural assertions G14 and G17-G20 pass after this migration. Real authenticated HTTP tests with multiple co-owners and ownership transfers are still required; these catalog assertions do not simulate actual user sessions.
