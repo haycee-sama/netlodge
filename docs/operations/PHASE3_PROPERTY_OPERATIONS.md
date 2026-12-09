@@ -15,7 +15,7 @@ Status: **Discovery and architecture started; no Phase 3 schema migration applie
 
 ## TEST baseline discovered
 
-The TEST Supabase project is healthy (PostgreSQL 17.11). Existing public tables include `properties`, `units`, `bookings`, `profiles`, `agent_profiles`, `property_agent_assignments`, and `property_agent_assignment_permissions`. There are currently no public tables whose names indicate maintenance, inspections, complaints, operational tasks, or team tasking.
+The TEST Supabase project is healthy (PostgreSQL 17.11). Existing public tables include `properties`, `units`, `bookings`, `profiles`, `agent_profiles`, `property_agent_assignments`, and `property_agent_assignment_permissions`. At discovery time there were no dedicated maintenance, inspections, complaints, or team-task tables. The first maintenance foundation migration has since been applied to TEST.
 
 Existing authorization primitives include `owns_property`, `has_active_assignment`, `has_agent_assignment_permission`, and the private current-owner grant predicates. The Agent delegation catalogue already contains these intended capabilities:
 
@@ -86,3 +86,23 @@ The current `bookings` SELECT policy permits the student, property owner, active
 The available connected Supabase operations can inspect and apply SQL migrations, but do not expose the Supabase CLI `migration repair` command. No authenticated Next.js HTTP test runner or repository working-tree/build environment is exposed in this session. Therefore Phase 2 cannot honestly be marked complete here, and no attempt will be made to imitate CLI repair by editing Supabase's internal migration ledger.
 
 No Phase 3 DDL has been applied to TEST. This document is the discovery and implementation contract; migration files should be generated with `supabase migration new` in the repository's real CLI workspace after the Phase 2 exit gate is cleared.
+
+## Phase 3A implementation update — maintenance intake
+
+Committed migrations:
+- `20261209124658_phase3a_maintenance_foundation.sql`
+- `20261209124809_fix_maintenance_intake_booking_scope.sql`
+
+Both migrations were applied to TEST. The first creates `maintenance_requests` and append-only `maintenance_work_updates`; the second corrects outer-row qualification in the tenant booking/property match. The repository filenames now use the exact versions recorded by TEST, avoiding creation of additional filename/version mismatches.
+
+Verified on TEST:
+- Both tables have RLS enabled and FORCE ROW LEVEL SECURITY.
+- Authenticated access is limited to SELECT and INSERT; direct UPDATE and DELETE are not granted.
+- Request visibility is requester, current property owner, or Agent with `agent.maintenance.read_assigned`.
+- Tenant intake requires a real booking whose student, property and booking IDs match the submitted request.
+- Agent intake requires `agent.maintenance.create_assigned`; a booking-linked request must match the named tenant and property.
+- Work updates can be inserted only by the current actor when they own the property or hold `agent.maintenance.update_assigned`.
+- Tenant requesters can read tenant-visible updates only; internal updates are limited to staff with property access.
+- Unit/property consistency is enforced by a composite foreign key.
+
+Important limitation: the connected SQL tool does not provide an authenticated HTTP session. No live API route, tenant/Agent UI, authenticated HTTP test, workflow transition RPC, assignment/technician model, or attachment registration has been delivered yet. Maintenance status is currently immutable to authenticated clients by design until audited transition RPCs are implemented. No Phase 2 completion claim is made.
