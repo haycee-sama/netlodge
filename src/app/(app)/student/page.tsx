@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Calendar, Home, MessageSquare, Star, Bell, Heart, LifeBuoy, CreditCard, ArrowUpRight } from "lucide-react";
+import { Loader2, AlertCircle, Calendar, Home, MessageSquare, Star, Bell, Heart, LifeBuoy, CreditCard, ArrowUpRight, ShieldCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
