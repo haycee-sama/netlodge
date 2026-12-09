@@ -30,15 +30,15 @@ The current URL structure is intentionally role-scoped. Keep it; share domain se
 
 ## 2. Role-by-role coverage
 
-Admin subroles share the `/api/v1/admin` route surface and are separated by permission codes and database authorization. A route existing in that namespace does not mean every admin role can call it.
+Admin subroles share the `/api/v1/admin` route surface and are separated by permission codes and database authorization. A route existing in that namespace does not mean every admin role can call it. The database uses `support_admin`; the auth service intentionally normalizes it to the frontend `support_staff` label.
 
 | Role / role family | Current API surface | Existing named HTTP test | Review status |
 |---|---|---|---|
 | Student | `/api/v1/student` (35) | `http-student-api.test.ts` | Existing suite; expand cross-student IDOR, validation, rate limits and lifecycle coverage |
 | Landlord | `/api/v1/landlord` (42) | `http-landlord-api.test.ts`, `http-landlord-images.test.ts` | Existing suites; re-run against current TEST schema and verify ownership boundaries |
 | Agent | `/api/v1/agent` (24) | `http-agent-api.test.ts` | Existing suite; expand assignment scope, start/expiry/revocation and cross-property isolation |
-| Manager | No dedicated namespace | No dedicated manager suite identified | Confirm intended product permissions. Do not invent a duplicate namespace if managers are meant to use assignment-scoped landlord/agent workflows |
-| Referrer | `/api/v1/referrer` (4) | No dedicated referrer suite identified | Add own-profile, ledger, payout visibility and cross-referrer denial tests |
+| Manager | No dedicated namespace; no `manager` / `property_manager` role in the current database catalogue | No dedicated manager suite identified | `UserRole` includes a frontend-only `manager` value, but the auth service explicitly notes no matching DB role exists. Define its DB role, assignment model and permission grants before adding manager endpoints |
+| Referrer capability (not a standalone DB role) | `/api/v1/referrer` (4) | No dedicated referrer suite identified | `referrer.finance.*` permissions are granted to marketplace roles; add own-attribution, ledger, payout visibility and cross-user denial tests |
 | Support staff / support supervisor | `/api/v1/support` (8) | No dedicated support suite identified | Add queue, assignment, reply, reopen, attachment and privilege-separation tests |
 | Verification officer | `/api/v1/verification` (6), plus admin verification endpoints | `http-verification-api.test.ts` | Existing suite; verify review/reject permissions, entity scoping and prohibited approval paths |
 | Finance admin | Shared admin finance routes | `http-finance-api.test.ts`, `http-financial-integrity.test.ts` | Existing suites; add maker-checker, self-approval, ledger immutability and idempotency cases |
