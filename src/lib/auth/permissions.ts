@@ -392,7 +392,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
           { href: "/student/refunds", label: "Refunds", icon: "RotateCcw", tKey: "nav.student.refunds" },
           { href: "/student/kyc", label: "Verification", icon: "BadgeCheck", tKey: "nav.student.kyc" },
           { href: "/student/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
-          { href: "/student/reviews", label: "Reviews", icon: "Star", tKey: "nav.student.profile" },
+          { href: "/student/reviews", label: "Reviews", icon: "Star" },
           { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.agent.referrals" },
           { href: "/student/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
           { href: "/student/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
