@@ -148,3 +148,18 @@ The effective-permission projection migration `20261209133000_effective_agent_pe
 
 
 After adding the effective-permission projection and its regression assertions, the full TEST structural suite now returns **69/69 PASS**. The latest critical Supabase issue check reports zero critical findings. Authenticated HTTP integration tests and migration-ledger repair remain outstanding.
+
+
+## Continued Agent API audit — nested unit resource isolation
+
+The landlord unit-facilities routes previously authorized ownership of the parent property but queried `unit_facilities` using only the supplied `unit_id`. Although the authenticated Supabase client and RLS remained in place, the handler did not independently bind the nested unit identifier to the route's property identifier.
+
+The route now validates both UUIDs and verifies `units.id = unit_id AND units.property_id = property_id` before GET, POST or DELETE. The nested unit-image PATCH/DELETE routes now perform the same parent-child verification (and validate all three route UUIDs) before touching image metadata or Cloudinary. This makes cross-property identifier tampering fail closed at the API boundary instead of relying only on downstream RLS.
+
+Other audited Agent routes consistently use the user-scoped typed Supabase client, permission/assignment guards, per-user rate limits and Zod validation for mutations and IDs. The landlord Agent listing intentionally uses a service client only after deriving the owned property ID set through the caller-scoped client; the service query is restricted to those IDs. Its continued use is tracked for a separate least-privilege review.
+
+CI now includes an ESLint step alongside typecheck and unit tests. The latest commits are awaiting a new Actions run; do not treat the earlier passing run as verification of these newest changes.
+
+## Deferred infrastructure blocker
+
+Vercel preview deployment is explicitly non-blocking for this phase. The account's daily deployment quota prevented preview creation; this will carry forward to the deployment/production-readiness phase. It does not justify merging unverified code, and it does not prevent local/static/API/database verification from continuing.
