@@ -37,7 +37,7 @@ This is a source/permission/RLS review, not a complete penetration test. TEST cu
 | 5 | `approve_refund_request(uuid,text)` | Retain | Finance refund approval permission, active account, reason, pending state and self-review prohibition |
 | 6 | `approve_refund_request(uuid,text,text,uuid)` | Retain | Same authorization and maker-checker checks; metadata overload separately inspected |
 | 7 | `approve_verification_case_atomic(uuid,text)` | Retain | Entity-aware verification approval permission and atomic decision path |
-| 8 | `can_manage_property(uuid,uuid)` | Retain helper | Caller-scoped identity with narrowly defined admin exception; boolean helper used by property authorization |
+| 8 | `can_manage_property(uuid,uuid)` | Converted — 0148 | Wrapper does no privileged table access; delegates to scoped ownership/assignment helpers under caller privileges |
 | 9 | `cancel_booking(uuid,text)` | Retain | Booking ownership and allowed booking-state checks inside the function |
 | 10 | `change_ticket_status(uuid,ticket_status,text)` | Hardened — 0141/0142 | Requester/assignee/staff checks and transition-specific permissions; staff reopen requires update capability |
 | 11 | `create_agent_conversation(uuid,uuid,text)` | Retain | Agent assignment, active target student and unique conversation constraints checked |
@@ -47,14 +47,14 @@ This is a source/permission/RLS review, not a complete penetration test. TEST cu
 | 15 | `create_property_with_ownership(text,property_type,text,uuid,uuid,uuid,uuid,text,text,text)` | Retain | Property-create permission and atomic initial ownership creation |
 | 16 | `create_ticket(text,text,ticket_category,ticket_priority,text,uuid,uuid,uuid,uuid,uuid)` | Hardened — 0143 | Active requester, create permission, bounded text, priority clamp and selected requester role verified against active roles |
 | 17 | `edit_review(uuid,integer,text,text)` | Retain | Review owner and review-edit permission checked; input and review state constrained |
-| 18 | `get_active_config_value(text)` | Retain helper/API | Authenticated callers limited to explicit non-secret configuration keys; service role remains trusted |
+| 18 | `get_active_config_value(text)` | Converted — 0146 | Read-only; authenticated SELECT grants and active-version RLS provide the required boundary; key allowlist retained |
 | 19 | `get_user_balance(uuid,payout_party_type)` | Retain | Own balance or `admin.finance.read_all`; cross-user query is not generally available |
-| 20 | `has_active_assignment(uuid,uuid)` | Retain helper | Authenticated target is self-scoped; used by property-agent authorization |
-| 21 | `has_assignment_with_scope(uuid,uuid,assignment_scope)` | Retain helper | Authenticated target is self-scoped and scope is explicit |
+| 20 | `has_active_assignment(uuid,uuid)` | Converted — 0149 | Assignment SELECT RLS already exposes only the caller's own landlord/agent assignments |
+| 21 | `has_assignment_with_scope(uuid,uuid,assignment_scope)` | Converted — 0149 | Assignment SELECT RLS already scopes rows to the caller; scope remains explicit |
 | 22 | `has_permission(uuid,text)` | Hardened — 0139 | Self-scoped for authenticated users; direct grants and denials ignored after revocation |
 | 23 | `has_role(uuid,text)` | Retain helper | Authenticated target is self-scoped; active role assignment semantics retained |
 | 24 | `has_verified_mfa(uuid)` | Retain helper | Own MFA state or narrowly privileged root-role assignment check |
-| 25 | `is_account_active(uuid)` | Retain helper | Self-scoped account state with limited admin exceptions |
+| 25 | `is_account_active(uuid)` | Converted — 0147 | Caller RLS exposes own profile or admin.users.read_all; removed broader property-manager account-status lookup |
 | 26 | `issue_admin_invitation(citext,text,text,text,uuid,integer)` | Hardened — 0139/0140 | Assignment vs root-assignment permission, role assignability, email validation and non-NULL 1–30 day expiry |
 | 27 | `landlord_check_in(uuid)` | Retain | Active actor, check-in permission, property ownership and confirmed booking state under row lock |
 | 28 | `landlord_check_out(uuid)` | Retain | Active actor, check-out permission, property ownership and checked-in/occupied state under row lock |
