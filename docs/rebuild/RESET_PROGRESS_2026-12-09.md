@@ -168,3 +168,20 @@ The read-only hardening assertion suite was extended and executed successfully a
 The active migration ledger now contains **142 entries** and ends at `0141_harden_booking_hold_and_ticket_payout_rpcs`.
 
 The Supabase advisor still reports **52 authenticated-executable SECURITY DEFINER warnings**. These changes harden function behavior but do not remove the warnings indiscriminately: some functions are intentional authenticated RPCs, and helper functions are needed by RLS. The remaining work is to finish classifying each endpoint's caller/dependency contract, remove authenticated execution only from truly internal or unused endpoints, and add seeded identity-level integration tests. The TEST rebuild has no Auth users or representative business rows, so the current static regression suite does not prove end-to-end authorization behavior.
+
+
+## Additional RPC and storage-RLS review (migrations 0142–0144)
+
+A further pass found and fixed these issues:
+
+- **0142 — ticket attachment ownership:** `register_ticket_attachment` now verifies that the supplied path exists in the private `ticket-attachments` bucket and that the Storage object owner matches the caller's authenticated user. This prevents a ticket participant from registering another user's object path and making that file visible to the ticket's participants.
+- **0142 — storage RLS helper mismatch:** the `storage.objects` read policy previously called `is_ticket_participant`, but that helper is intentionally not executable by `authenticated`. The policy now queries `public.ticket_attachments`; its existing participant-scoped RLS policy controls which metadata rows the caller can see. The internal helper remains unexposed.
+- **0142 — support role mapping:** `support_admin` now has the ticket-read capability implied by its existing `manage_all` role, and `support_supervisor` has the ticket-update capability needed for staff reopen transitions.
+- **0143 — security disposition separation:** added `admin.security.disposition`, granted only to `risk_admin`, `root_admin`, and `super_admin`. Recording an analyst disposition no longer relies on the read-only `admin.security.read` permission. The RPC also checks active account status, validates that the original event exists, and bounds the note.
+- **0143 — verification submission:** requires an active account and locks the draft case row during submission to prevent concurrent duplicate submissions.
+- **0143 — support requester context:** `create_ticket` now verifies that the caller actually holds the selected student/landlord/agent role before recording it as the ticket's requester context.
+- **0144 — payout RPC validation:** validates party type, positive amount, bank-reference length (200), and notes length (500) inside the database function, not only in the API route. The bank reference remains free-form because the current product UI explicitly asks users to enter a bank reference for finance review.
+
+The expanded `scripts/audit/db_hardening_assertions.sql` suite passed after 0144. The migration ledger now contains **145 entries** and ends at `0144_validate_payout_rpc_inputs`.
+
+The advisor still reports **52 authenticated-executable SECURITY DEFINER warnings**. The warning count is not expected to fall simply because function bodies are safer: the next pass is to verify API and RLS dependency contracts and revoke direct authenticated execution only where a function is genuinely unused or internal. No blanket revokes have been applied.
