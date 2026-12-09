@@ -195,7 +195,7 @@ Observed authenticated TEST results:
 
 The full structural suite now returns **72/72 PASS**, plus both targeted retention controls PASS. These authenticated SQL scenarios are database/RLS tests, not end-to-end HTTP tests through Next.js.
 
-TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. The Agent-delegation rollout now has **thirteen** local/remote migration-version mismatches. All thirteen require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
+TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. The Agent-delegation rollout now has **fourteen** local/remote migration-version mismatches. All fourteen require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
 
 The synthetic TEST fixtures are intentionally retained for continued authorization testing; they are not production users or production data.
 
@@ -219,6 +219,7 @@ The following remote versions were recorded by the Supabase migration tool when 
 | `20261209111907` | `20261209133000_effective_agent_permission_projection.sql` |
 | `20261209115341` | `20261209134500_fix_agent_permission_rpc_lock_without_assignment_update.sql` |
 | `20261209115551` | `20261209140000_fix_agent_target_validation_in_assignment_rpcs.sql` |
+| `20261209120618` | `20261209141500_deprecate_legacy_manager_assignment_scopes.sql` |
 
 Reconciliation must be performed in a checked-out copy of this branch after verifying the local/remote migration list. For each pair, mark the remote recorded version reverted and the matching local filename timestamp applied using `supabase migration repair`. Do this only after verifying the corresponding schema effect is already present. Do not run the repository's ordinary apply-all migration script against this already-migrated database; it would see the different local timestamps as missing migrations and attempt to re-execute them.
 
