@@ -5,7 +5,7 @@
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireActiveAssignment, requireAgentAssignmentPermission } from "@/lib/auth/authorization";
+import { requireAgentAssignmentPermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { generateSignedUploadParams } from "@/lib/cloudinary/server";
