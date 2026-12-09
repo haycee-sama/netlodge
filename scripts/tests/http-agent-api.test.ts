@@ -82,11 +82,11 @@ async function main() {
   // Assignments: agentA→propA (approved), agentB→propB (approved), agentA→propB (expired)
   const { data: asgA } = await admin.from("property_agent_assignments").insert({
     property_id: propA?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
-    scope: "property_manager", status: "approved", starts_at: new Date().toISOString().split("T")[0],
+    scope: "listing_agent", status: "approved", starts_at: new Date().toISOString().split("T")[0],
   }).select().single();
   const { data: asgB } = await admin.from("property_agent_assignments").insert({
     property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agB.email],
-    scope: "property_manager", status: "approved", starts_at: new Date().toISOString().split("T")[0],
+    scope: "listing_agent", status: "approved", starts_at: new Date().toISOString().split("T")[0],
   }).select().single();
   const { data: asgExpired } = await admin.from("property_agent_assignments").insert({
     property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
@@ -94,6 +94,38 @@ async function main() {
     starts_at: new Date(Date.now() - 60 * 86400000).toISOString().split("T")[0],
     expires_at: new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0],
   }).select().single();
+
+  // Owners must explicitly grant each Agent's capabilities per assignment.
+  const delegatedCapabilities = [
+    "agent.properties.update_assigned",
+    "agent.properties.media.manage_assigned",
+    "agent.units.manage_assigned",
+    "agent.maintenance.read_assigned",
+    "agent.maintenance.create_assigned",
+    "agent.maintenance.assign_assigned",
+    "agent.maintenance.update_assigned",
+    "agent.inspections.read_assigned",
+    "agent.inspections.schedule_assigned",
+    "agent.inspections.perform_assigned",
+    "agent.inspections.verify_assigned",
+    "agent.tenants.read_assigned",
+    "agent.tenants.coordinate_assigned",
+    "agent.tenants.complaints.manage_assigned",
+    "agent.bookings.coordinate_assigned",
+    "agent.team.read_assigned",
+    "agent.team.assign_tasks_assigned",
+    "agent.operations.reports.read_assigned",
+  ];
+  for (const assignmentId of [asgA?.id, asgB?.id]) {
+    if (!assignmentId) throw new Error("Approved Agent assignment fixture was not created");
+    const grant = await req(
+      "PUT",
+      `/api/v1/landlord/agents/${assignmentId}/permissions`,
+      cLandlord,
+      { permissions: delegatedCapabilities },
+    );
+    check("owner grants property-scoped Agent capabilities → 200", grant.status === 200, `got ${grant.status}`);
+  }
 
   const cA = await signIn(agA.email, agA.pw);
   const cB = await signIn(agB.email, agB.pw);
@@ -115,7 +147,7 @@ async function main() {
   const rAs = await req("GET", "/api/v1/agent/assignments", cA);
   check("agent A GET assignments → 200", rAs.status === 200);
   const asgData = (rAs.json as { data?: unknown[] })?.data ?? [];
-  check("agent A sees 2 assignments (approved + expired)", asgData.length === 2, `got ${asgData.length}`);
+  check("agent A sees only the currently authorized assignment", asgData.length === 1, `got ${asgData.length}`);
   // Assignment detail
   check("agent A GET own assignment → 200", (await req("GET", `/api/v1/agent/assignments/${asgA?.id}`, cA)).status === 200);
   // IDOR: agent A tries agent B's assignment
@@ -211,11 +243,17 @@ async function main() {
   }).select().single();
   if (propDraft?.id && llProf?.id) {
     await admin.from("property_ownerships").insert({ property_id: propDraft.id, landlord_user_id: llProf.id });
-    await admin.from("property_agent_assignments").insert({
+    const { data: draftAssignment } = await admin.from("property_agent_assignments").insert({
       property_id: propDraft.id, landlord_user_id: llProf.id, agent_user_id: profiles[agA.email],
       scope: "listing_agent", status: "approved",
       starts_at: new Date().toISOString().split("T")[0],
-    });
+    }).select("id").single();
+    if (draftAssignment?.id) {
+      const grant = await req("PUT", `/api/v1/landlord/agents/${draftAssignment.id}/permissions`, cLandlord, {
+        permissions: ["agent.properties.update_assigned"],
+      });
+      check("owner grants property-update capability for verification submission → 200", grant.status === 200, `got ${grant.status}`);
+    }
     const submitted = await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA);
     check("assigned listing agent submits draft → 200", submitted.status === 200, `got ${submitted.status}`);
     const caseId = (submitted.json as { data?: { verification_case_id?: string } })?.data?.verification_case_id;
