@@ -183,25 +183,6 @@ export async function requirePropertyOwnership(
 }
 
 /**
- * Require that the current user can manage the property (owns it OR has an
- * active agent assignment). Delegates to can_manage_property().
- */
-export async function requirePropertyManagement(
-  propertyId: string,
-): Promise<AuthenticatedUser> {
-  const { user, profileId } = await requireAccountActive();
-  const supabase = await createClient();
-  const { data: canManage } = await supabase.rpc("can_manage_property", {
-    p_user: profileId,
-    p_property_id: propertyId,
-  });
-  if (!canManage) {
-    throw new AuthError(404, "Resource not available");
-  }
-  return { user, profileId };
-}
-
-/**
  * Require an active, approved, in-date assignment to this exact property.
  * Assignment scope labels are retained for historical compatibility only;
  * mutation authority is checked with requireAgentAssignmentPermission().
