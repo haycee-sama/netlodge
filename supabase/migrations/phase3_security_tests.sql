@@ -751,7 +751,7 @@ WHERE n.nspname='public' AND p.proname='submit_property_for_verification'
 
 -- G32: Agents may read only active, current-owner grants, never revoked history.
 SELECT CASE WHEN count(*) = 1
-  AND bool_and(qual LIKE '%revoked_at IS NULL%'
+  AND bool_and(qual LIKE '%property_agent_assignment_permissions.revoked_at IS NULL%'
     AND qual LIKE '%private.agent_assignment_is_current%')
   THEN 'PASS — revoked grant history is hidden from Agents'
   ELSE 'FAIL — Agent can inspect revoked or stale grant rows'
