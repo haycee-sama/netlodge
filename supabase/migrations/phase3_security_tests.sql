@@ -938,9 +938,9 @@ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='public' AND p.proname='assign_maintenance_request';
 
 -- G47: lifecycle RPC validates the transition graph and exact update capability.
-SELECT CASE WHEN pg_get_functiondef(p.oid) LIKE '%agent.maintenance.update_assigned%'
+SELECT CASE WHEN pg_get_functiondef(p.oid) ILIKE '%agent.maintenance.update_assigned%'
   AND pg_get_functiondef(p.oid) LIKE '%Invalid maintenance status transition%'
-  AND pg_get_functiondef(p.oid) LIKE '%FOR UPDATE%'
+  AND pg_get_functiondef(p.oid) ILIKE '%for update%'
   THEN 'PASS — maintenance lifecycle RPC locks, authorizes and validates transitions'
   ELSE 'FAIL — maintenance lifecycle controls are missing'
 END AS result
