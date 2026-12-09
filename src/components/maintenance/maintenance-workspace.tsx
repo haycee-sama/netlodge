@@ -76,6 +76,30 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
 
   React.useEffect(() => { void load(); }, [load]);
 
+  async function loadAttachments(requestId: string) {
+    try {
+      const response = await fetch(base + "/" + requestId + "/attachments", { credentials: "include", headers: { Accept: "application/json" } });
+      const json = await response.json().catch(() => null) as { data?: Attachment[]; error?: { message?: string } } | null;
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not load attachments");
+      setAttachments(current => ({ ...current, [requestId]: json?.data ?? [] }));
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Could not load attachments"); }
+  }
+
+  async function uploadAttachment(item: RequestItem) {
+    const file = selectedFiles[item.id];
+    if (!file) { toast.error("Choose a file first."); return; }
+    const form = new FormData(); form.append("file", file);
+    setUploading(item.id);
+    try {
+      const response = await fetch(base + "/" + item.id + "/attachments", { method: "POST", credentials: "include", body: form });
+      const json = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not upload attachment");
+      toast.success("Attachment uploaded");
+      setSelectedFiles(current => ({ ...current, [item.id]: null }));
+      await loadAttachments(item.id);
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Could not upload attachment"); }
+    finally { setUploading(null); }
+  }
   async function assign(item: RequestItem) {
     const assignedAgent = agents.find(agent => agent.profileId === selectedAgents[item.id] && agent.propertyId === item.property_id);
     if (!assignedAgent) { toast.error("Choose an Agent with current maintenance access to this property."); return; }
