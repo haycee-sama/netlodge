@@ -342,6 +342,11 @@ export default function AdminTestingPage() {
   }
 
   async function runSafePreflight() {
+    if (!session) {
+      setPreflight("failed");
+      setPreflightMessage("Sign in again before running the authenticated API preflight.");
+      return;
+    }
     setPreflight("running");
     setPreflightMessage("");
     try {
