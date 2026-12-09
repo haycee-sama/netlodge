@@ -2,6 +2,9 @@
 -- Additive only. State transitions and staff assignment are intentionally deferred
 -- to a separately reviewed transactional RPC migration.
 
+create unique index if not exists units_id_property_id_uidx
+  on public.units(id, property_id);
+
 create table public.maintenance_requests (
   id uuid primary key default gen_random_uuid(),
   property_id uuid not null references public.properties(id) on delete restrict,
@@ -27,11 +30,6 @@ create table public.maintenance_requests (
     references public.units(id, property_id)
     deferrable initially immediate
 );
-
--- Existing units have a UUID primary key. Add the composite candidate key
--- required to make the unit/property relationship enforceable at the DB layer.
-create unique index if not exists units_id_property_id_uidx
-  on public.units(id, property_id);
 
 create index maintenance_requests_property_status_created_idx
   on public.maintenance_requests(property_id, status, created_at desc);
