@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Loader2, RefreshCw, Wrench, Send } from "lucide-react";
+import { AlertCircle, Loader2, RefreshCw, Wrench, Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 type Visibility = "tenant_visible" | "internal";
 type WorkUpdate = { id: string; update_type: string; visibility: Visibility; message: string; created_at: string };
+type AgentOption = { profileId: string; assignmentId: string; propertyId: string; label: string };
 type RequestItem = {
   id: string; property_id: string; unit_id: string | null; booking_id: string | null;
   category: string; priority: string; title: string; description: string; status: string;
@@ -35,6 +36,10 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
   const [statuses, setStatuses] = React.useState<Record<string, string>>({});
   const [visibility, setVisibility] = React.useState<Record<string, Visibility>>({});
   const [saving, setSaving] = React.useState<string | null>(null);
+  const [agents, setAgents] = React.useState<AgentOption[]>([]);
+  const [selectedAgents, setSelectedAgents] = React.useState<Record<string, string>>({});
+  const [assignmentNotes, setAssignmentNotes] = React.useState<Record<string, string>>({});
+  const [assigning, setAssigning] = React.useState<string | null>(null);
   const base = `/api/v1/${role}/maintenance`;
 
   const load = React.useCallback(async () => {
@@ -44,12 +49,47 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
       const json = await response.json().catch(() => null) as { data?: RequestItem[]; error?: { message?: string } } | null;
       if (!response.ok) throw new Error(json?.error?.message ?? `Request failed (${response.status})`);
       setItems(json?.data ?? []);
+      if (role === "landlord") {
+        const agentResponse = await fetch("/api/v1/landlord/agents", { credentials: "include", headers: { Accept: "application/json" } });
+        const agentJson = await agentResponse.json().catch(() => null) as { data?: Array<{ id: string; property_id: string; agent_user_id: string; status: string; starts_at: string; expires_at: string | null; agent_profile?: { first_name?: string | null; last_name?: string | null; email?: string | null } | null }>; error?: { message?: string } } | null;
+        if (!agentResponse.ok) throw new Error(agentJson?.error?.message ?? "Could not load assigned Agents");
+        const today = new Date().toISOString().slice(0, 10);
+        const current = (agentJson?.data ?? []).filter(a => a.status === "approved" && a.starts_at <= today && (!a.expires_at || a.expires_at >= today));
+        const withPermissions = await Promise.all(current.map(async a => {
+          const response = await fetch("/api/v1/landlord/agents/" + a.id + "/permissions", { credentials: "include", headers: { Accept: "application/json" } });
+          if (!response.ok) return null;
+          const result = await response.json().catch(() => null) as { data?: { permissions?: string[] } } | null;
+          if (!["agent.maintenance.read_assigned", "agent.maintenance.update_assigned"].every(code => result?.data?.permissions?.includes(code))) return null;
+          const name = [a.agent_profile?.first_name, a.agent_profile?.last_name].filter(Boolean).join(" ") || a.agent_profile?.email || "Assigned Agent";
+          return { profileId: a.agent_user_id, assignmentId: a.id, propertyId: a.property_id, label: name };
+        }));
+        setAgents(withPermissions.filter((a): a is AgentOption => a !== null));
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load maintenance work");
     } finally { setLoading(false); }
   }, [base]);
 
   React.useEffect(() => { void load(); }, [load]);
+
+  async function assign(item: RequestItem) {
+    const assignedAgent = agents.find(agent => agent.profileId === selectedAgents[item.id] && agent.propertyId === item.property_id);
+    if (!assignedAgent) { toast.error("Choose an Agent with current maintenance access to this property."); return; }
+    setAssigning(item.id);
+    try {
+      const response = await fetch(base + "/" + item.id + "/assign", {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ assigned_agent_profile_id: assignedAgent.profileId, assignment_note: (assignmentNotes[item.id] ?? "").trim() || undefined }),
+      });
+      const json = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not assign maintenance request");
+      toast.success("Maintenance request assigned");
+      await load();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not assign maintenance request");
+    } finally { setAssigning(null); }
+  }
 
   async function transition(item: RequestItem) {
     const message = (messages[item.id] ?? "").trim();
@@ -102,6 +142,13 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
                 {item.unit_id && <p>Unit: <span className="font-mono">{item.unit_id}</span></p>}
                 {item.booking_id && <p>Booking: <span className="font-mono">{item.booking_id}</span></p>}
               </div>
+              {role === "landlord" && !["completed", "closed", "cancelled"].includes(item.status) && <section className="space-y-3 rounded-lg border p-3">
+                <h3 className="flex items-center gap-2 text-sm font-semibold"><UserPlus className="h-4 w-4" aria-hidden />Assign to property Agent</h3>
+                <label className="block space-y-1 text-sm"><span>Agent with maintenance read and update access</span><select className="h-9 w-full rounded-md border bg-background px-3" value={selectedAgents[item.id] ?? ""} onChange={event => setSelectedAgents(current => ({ ...current, [item.id]: event.target.value }))}><option value="">Select an eligible Agent</option>{agents.filter(agent => agent.propertyId === item.property_id).map(agent => <option key={agent.assignmentId} value={agent.profileId}>{agent.label}</option>)}</select></label>
+                <Textarea value={assignmentNotes[item.id] ?? ""} onChange={event => setAssignmentNotes(current => ({ ...current, [item.id]: event.target.value }))} maxLength={1000} placeholder="Optional assignment instructions…" rows={2} />
+                <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => void assign(item)} disabled={assigning === item.id || !selectedAgents[item.id]}>{assigning === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <UserPlus className="mr-2 h-4 w-4" aria-hidden />}Assign work</Button></div>
+                {agents.every(agent => agent.propertyId !== item.property_id) && <p className="text-xs text-muted-foreground">No current Agent assignment has both required maintenance capabilities on this property. Grant both capabilities first.</p>}
+              </section>}
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">Work timeline</h3>
                 {updates.length === 0 ? <p className="text-sm text-muted-foreground">No updates have been recorded.</p> : <ol className="space-y-3 border-l pl-4">
