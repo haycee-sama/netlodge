@@ -52,6 +52,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (requestError) return fail("internal_error", "Could not verify maintenance request");
     if (!requestRow) return fail("not_found", "Maintenance request not found");
 
+    const { count } = await supabase.from("maintenance_attachments").select("id", { count: "exact", head: true }).eq("request_id", requestId.data);
+    if ((count ?? 0) >= 10) return fail("conflict", "Maximum 10 attachments per maintenance request");
+
     const uploaded = await uploadToCloudinary("maintenance-attachments", {
       name: file.name, size: file.size, type: file.type, buffer: await file.arrayBuffer(),
     }, requestId.data, profileId);
