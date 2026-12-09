@@ -19,7 +19,7 @@ DECLARE
   v_allowed boolean := false;
   v_new_status public.verification_status;
   v_action text;
-  v_severity text;
+  v_severity public.audit_severity;
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501';
@@ -134,7 +134,7 @@ BEGIN
     WHEN p_decision = 'rejected' THEN 'verification.rejected'
     ELSE 'verification.resubmission_required'
   END;
-  v_severity := CASE WHEN p_decision = 'approved' THEN 'info' ELSE 'warning' END;
+  v_severity := CASE WHEN p_decision = 'approved' THEN 'info'::public.audit_severity ELSE 'warning'::public.audit_severity END;
 
   INSERT INTO public.audit_logs
     (action, actor_user_id, resource_type, resource_id, severity, new_value)
