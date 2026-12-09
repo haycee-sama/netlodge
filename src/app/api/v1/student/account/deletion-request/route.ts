@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const parsed = requestSchema.safeParse(body);
     if (!parsed.success) return fail("validation_failed", "Reason must be 10 to 1000 characters", { details: parsed.error.issues });
 
-    const supabase: any = await createTypedClient();
+    const supabase = await createTypedClient();
     const { data: requestId, error } = await supabase.rpc("request_account_deletion", {
       p_reason: parsed.data.reason,
     });
