@@ -1047,3 +1047,25 @@ END AS result
 FROM pg_trigger t
 WHERE t.tgrelid='public.maintenance_attachments'::regclass
   AND t.tgname='maintenance_attachment_limit_guard';
+
+
+-- G55: team task status changes append an immutable, RLS-scoped work timeline.
+SELECT CASE WHEN
+  (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+   WHERE n.nspname='public' AND c.relname='property_team_task_updates'
+     AND c.relrowsecurity AND c.relforcerowsecurity)=1
+  AND
+  (SELECT count(*) FROM information_schema.role_table_grants
+   WHERE table_schema='public' AND table_name='property_team_task_updates'
+     AND grantee='authenticated' AND privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE'))=0
+  AND
+  (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='public' AND p.proname='transition_property_team_task'
+     AND pg_get_function_identity_arguments(p.oid)='p_task_id uuid, p_to_status text, p_message text'
+     AND p.prosecdef AND pg_get_functiondef(p.oid) LIKE '%property_team_task_updates%'
+     AND EXISTS (SELECT 1 FROM unnest(p.proconfig) cfg WHERE cfg LIKE 'search_path=%')
+     AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+     AND NOT has_function_privilege('anon',p.oid,'EXECUTE'))=1
+  THEN 'PASS — team task timeline is append-only and written by the authorized lifecycle RPC'
+  ELSE 'FAIL — team task timeline security or transition audit is incomplete'
+END AS result;
