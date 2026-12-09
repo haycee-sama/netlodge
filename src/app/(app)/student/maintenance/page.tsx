@@ -242,7 +242,7 @@ export default function StudentMaintenancePage() {
             return (
               <Card key={t.id}>
                 <CardContent className="space-y-3 p-4">
-                  <button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={() => setExpandedTicket(isExpanded ? null : t.id)} aria-expanded={isExpanded}>
+                  <button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={() => { setExpandedTicket(isExpanded ? null : t.id); if (!isExpanded) void loadAttachments(t.id); }} aria-expanded={isExpanded}>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{t.title}</p>
                       <p className="text-xs text-muted-foreground">{t.category.replace(/_/g, " ")} · {new Date(t.created_at).toLocaleDateString()}</p>
@@ -253,6 +253,10 @@ export default function StudentMaintenancePage() {
                     </div>
                   </button>
                   {isExpanded && <section className="space-y-2 border-t pt-3">
+                    <h3 className="text-sm font-semibold">Attachments</h3>
+                    {(attachments[t.id] ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No attachments yet.</p> : <ul className="space-y-2">{(attachments[t.id] ?? []).map(file => <li key={file.id} className="flex items-center justify-between gap-3 rounded-md bg-muted/40 p-2"><span className="truncate text-sm">{file.original_filename} · {Math.ceil(file.size_bytes / 1024)} KB</span><a className="text-sm underline" href={file.signed_url} target="_blank" rel="noreferrer">Open</a></li>)}</ul>}
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" onChange={event => setSelectedFiles(current => ({ ...current, [t.id]: event.target.files?.[0] ?? null }))} className="min-w-0 flex-1 text-sm"/><Button size="sm" variant="outline" onClick={() => void uploadAttachment(t.id)} disabled={uploading === t.id || !selectedFiles[t.id]}>{uploading === t.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Send className="mr-2 h-4 w-4" aria-hidden />}Upload file</Button></div>
+                    <p className="text-xs text-muted-foreground">Private files only. Maximum 10 MB per file.</p>
                     <h3 className="text-sm font-semibold">Updates from your property team</h3>
                     {updates.length === 0 ? <p className="text-sm text-muted-foreground">No updates yet. Your property team will post progress here.</p> : <ol className="space-y-3 border-l pl-4">
                       {updates.filter(update => update.visibility === "tenant_visible").map(update => <li key={update.id} className="space-y-1">
