@@ -136,7 +136,7 @@ export function applyUserToClient(
     canManagePropertyIds?: string[];
     /** Property ids with an active agent assignment. */
     activeAssignmentPropertyIds?: string[];
-    assignmentScopes?: Record<string, "listing_agent" | "property_manager" | "full_authorized_manager">;
+    assignmentScopes?: Record<string, "listing_agent" | "property_manager" | "full_authorized_manager">;\n    delegatedPermissions?: Record<string, string[]>;
   } = {},
 ) {
   const rpcConfig: Record<string, { data: unknown; error: null }> = {
@@ -169,7 +169,7 @@ export function applyUserToClient(
     ...(opts.canManagePropertyIds ?? []),
   ]);
   const assigns = new Set(opts.activeAssignmentPropertyIds ?? []);
-  const assignmentScopes = opts.assignmentScopes ?? {};
+  const assignmentScopes = opts.assignmentScopes ?? {};\n  const delegatedPermissions = opts.delegatedPermissions ?? {};
   const scopeRank = { listing_agent: 1, property_manager: 2, full_authorized_manager: 3 } as const;
 
   client.rpc.mockImplementation(async (name: string, args?: Record<string, unknown>) => {
