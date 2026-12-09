@@ -660,7 +660,7 @@ where r.name = 'finance_admin'
     'finance.transactions.reconcile',
     'finance.refunds.read', 'finance.refunds.review', 'finance.refunds.initiate',
     'finance.payouts.read',
-    'finance.payouts.approve',
+
     'finance.payouts.approve', 'finance.payouts.prepare',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
@@ -709,6 +709,7 @@ where r.name = 'super_admin'
     'finance.dashboard.read',
     'finance.refunds.read', 'finance.refunds.review',
     'finance.payouts.read',
+    'finance.payouts.approve',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     -- super_admin also gets risk investigation permissions
@@ -744,6 +745,7 @@ where r.name = 'root_admin'
     'finance.dashboard.read',
     'finance.refunds.read', 'finance.refunds.review',
     'finance.payouts.read',
+    'finance.payouts.approve',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     'risk.users.read_flagged',
