@@ -491,7 +491,7 @@ describe("Authorization contract invariants", () => {
     // Inspect the function signatures — none take a userId argument.
     // This is a static contract check against "never trust a client user id".
     // require* helpers take ONLY: (none) | permissionCode | propertyId |
-    // [propertyId + optional minScope] | roleName.
+    // propertyId | [propertyId + delegated capability] | roleName.
     expect(requireAuth.length).toBe(0);
     expect(requireAccountActive.length).toBe(0);
     expect(getCurrentUser.length).toBe(0);
@@ -499,7 +499,7 @@ describe("Authorization contract invariants", () => {
     expect(requirePermissionAnyOf.length).toBe(0); // variadic permissionCodes
     expect(checkPermission.length).toBe(1); // permissionCode only
     expect(requirePropertyOwnership.length).toBe(1); // propertyId only
-    expect(requireActiveAssignment.length).toBe(1); // propertyId only
+    expect(requireActiveAssignment.length).toBe(1); // propertyId only\n    expect(requireAgentAssignmentPermission.length).toBe(2); // propertyId + capability
     expect(requireRole.length).toBe(1); // roleName only
     expect(requireMfa.length).toBe(0);
     expect(requireMfaForRootAdminTarget.length).toBe(1); // targetRoleName only
