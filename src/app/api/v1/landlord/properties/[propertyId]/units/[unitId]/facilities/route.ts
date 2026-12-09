@@ -9,16 +9,38 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, created, noContent, fail } from "@/lib/api/response";
 import { requirePropertyOwnership } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
 const facilitySchema = z.object({ facility: z.string().min(1).max(100) }).strict();
 
+async function verifyUnitBelongsToProperty(propertyId: string, unitId: string) {
+  const property = uuidSchema.safeParse(propertyId);
+  const unit = uuidSchema.safeParse(unitId);
+  if (!property.success || !unit.success) return fail("invalid_uuid", "Invalid property or unit id");
+
+  const supabase = await createTypedClient();
+  const { data, error } = await supabase
+    .from("units")
+    .select("id")
+    .eq("id", unit.data)
+    .eq("property_id", property.data)
+    .maybeSingle();
+
+  if (error) return fail("internal_error", "Could not verify unit");
+  if (!data) return fail("not_found", "Resource not available");
+  return null;
+}
+
+
 export async function GET(_req: Request, { params }: { params: Promise<{ propertyId: string; unitId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
     const { profileId } = await requirePropertyOwnership(propertyId);
+    const unitError = await verifyUnitBelongsToProperty(propertyId, unitId);
+    if (unitError) return unitError;
     const rl = await enforceRateLimit(`${profileId}:landlord:unit-facilities:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     const { data } = await supabase
@@ -34,6 +56,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
     const { profileId } = await requirePropertyOwnership(propertyId);
+    const unitError = await verifyUnitBelongsToProperty(propertyId, unitId);
+    if (unitError) return unitError;
     const rl = await enforceRateLimit(`${profileId}:landlord:unit-facilities:post`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
@@ -57,6 +81,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ p
   return withErrorHandling(async () => {
     const { propertyId, unitId } = await params;
     const { profileId } = await requirePropertyOwnership(propertyId);
+    const unitError = await verifyUnitBelongsToProperty(propertyId, unitId);
+    if (unitError) return unitError;
     const rl = await enforceRateLimit(`${profileId}:landlord:unit-facilities:delete`, "mutation"); if (rl) return rl;
     const facility = new URL(request.url).searchParams.get("facility");
     if (!facility) return fail("invalid_request", "Missing 'facility' query parameter");
