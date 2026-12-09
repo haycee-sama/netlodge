@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight, Info, Sparkles } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
