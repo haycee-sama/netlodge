@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Calendar, Home, MessageSquare, Star, Bell, Heart, LifeBuoy, CreditCard, ArrowUpRight, ShieldCheck, Search } from "lucide-react";
+import { Loader2, AlertCircle, Calendar, Home, MessageSquare, Star, Bell, Heart, LifeBuoy, CreditCard, ArrowUpRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -148,7 +148,7 @@ export default function StudentDashboardPage() {
             <QuickLink href="/student/reviews" icon={<Star className="h-4 w-4" aria-hidden />} label="Reviews" />
             <QuickLink href="/student/support" icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" />
             <QuickLink href="/properties" icon={<Home className="h-4 w-4" aria-hidden />} label="Find accommodation" />
-          </section>
+          </div></section>
         </>
       ) : null}
     </div>
