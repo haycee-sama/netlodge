@@ -17,7 +17,7 @@ const q = z.object({
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("finance.payout.review");
+    const { profileId } = await requirePermission("finance.payouts.read");
     const rl = await enforceRateLimit(`${profileId}:admin:finance:payouts`, "read"); if (rl) return rl;
     const p = q.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!p.success) return fail("validation_failed", "Invalid payout filters", { details: p.error.issues });
