@@ -15,7 +15,7 @@ export function isPaystackTestKey(secretKey: string | undefined): secretKey is s
 }
 
 function getPaystackTestSecretKey(): string | null {
-  const secretKey = getPaystackTestSecretKey();
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
   return isPaystackTestKey(secretKey) ? secretKey : null;
 }
 
