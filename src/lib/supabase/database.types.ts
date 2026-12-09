@@ -4859,6 +4859,14 @@ export type Database = {
           pending_payout_kobo: number
         }[]
       }
+      get_effective_agent_assignment_permissions: {
+        Args: { p_assignment_ids: string[] }
+        Returns: {
+          assignment_id: string
+          permission_code: string
+          granted_at: string
+        }[]
+      }
       has_active_assignment: {
         Args: { p_property_id: string; p_user: string }
         Returns: boolean
