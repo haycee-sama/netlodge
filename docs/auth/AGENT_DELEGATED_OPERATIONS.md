@@ -34,6 +34,7 @@ The old `assignment_scope` enum is retained for compatibility and historical rec
 | `agent.tenants.read_assigned` | Read tenant coordination details |
 | `agent.tenants.coordinate_assigned` | Coordinate tenants |
 | `agent.tenants.complaints.manage_assigned` | Manage tenant complaints |
+| `agent.bookings.coordinate_assigned` | Coordinate bookings for an assigned property without financial or refund authority |
 | `agent.team.read_assigned` | Read Agents assigned to the same property |
 | `agent.team.assign_tasks_assigned` | Assign operational tasks to Agents on the same property |
 | `agent.operations.reports.read_assigned` | Read operational reports |
@@ -46,7 +47,7 @@ The grant allowlist excludes all ownership, ownership-transfer, payout, bank-acc
 
 ## Implemented database and application slices
 
-Migrations `20261209110000_agent_property_delegated_permissions.sql`, `20261209111500_agent_assignment_permission_sync_rpc.sql`, and `20261209113000_close_legacy_agent_write_paths.sql`:
+Migrations `20261209110000_agent_property_delegated_permissions.sql`, `20261209111500_agent_assignment_permission_sync_rpc.sql`, , `20261209113000_close_legacy_agent_write_paths.sql`, and `20261209114500_fix_storage_path_binding_for_owner_uploads.sql`:
 
 1. Adds the assignment-scoped permission grant/revocation table.
 2. Enables and forces RLS; exposes only participant reads and owner-authorized grants/revocations.
