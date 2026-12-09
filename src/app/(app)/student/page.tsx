@@ -103,7 +103,7 @@ export default function StudentDashboardPage() {
               <div className="space-y-2">
                 {data.upcoming_bookings.map(b => (
                   <Card key={b.id}>
-                    <CardContent className="flex items-center justify-between p-3">
+                    <CardContent className="flex flex-col items-start justify-between gap-3 p-4 sm:flex-row sm:items-center">
                       <div>
                         <p className="text-sm font-medium">{b.reference}</p>
                         <p className="text-xs text-muted-foreground">{b.check_in_date} to {b.check_out_date}</p>
@@ -160,7 +160,7 @@ export default function StudentDashboardPage() {
 
 function StatCard({ icon, label, value, href }: { icon: React.ReactNode; label: string; value: number; href?: string }) {
   const content = (
-    <Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><CardContent className="p-4 space-y-2">
+    <Card className="h-full rounded-2xl border-border/70 bg-card/95 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg"><CardContent className="p-4 space-y-2">
       <div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div>
       <p className="text-xl font-bold">{value}</p>
     </CardContent></Card>
