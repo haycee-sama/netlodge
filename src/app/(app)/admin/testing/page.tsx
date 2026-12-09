@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Activity, ArrowRight, CheckCircle2, Circle, ClipboardCheck, ExternalLink,
-  FlaskConical, LockKeyhole, RefreshCw, ShieldCheck, Users, Building2,
-  GraduationCap, BriefcaseBusiness, Wallet,
+  FlaskConical, LockKeyhole, RefreshCw, ShieldCheck, Building2,
+  GraduationCap, Briefcase,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,7 +80,7 @@ const suites: Suite[] = [
     id: "agent",
     title: "Agent workspace",
     description: "Delegated property operations. Access must remain limited to active assignments and granted capabilities.",
-    icon: <BriefcaseBusiness className="h-5 w-5" />,
+    icon: <Briefcase className="h-5 w-5" />,
     home: "/agent",
     routes: [
       { label: "Dashboard", href: "/agent" },
