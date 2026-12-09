@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Wallet, TrendingUp, Banknote, AlertTriangle, Scale, Search } from "lucide-react";
+import { AlertCircle, Wallet, TrendingUp, Banknote, AlertTriangle, Scale, Search } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AdminPageHeader as PageHeader } from "@/components/admin/admin-page-components";
+import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
 
 interface Overview {
   accounts: { account_code: string; total_debit_kobo: number; total_credit_kobo: number; balance_kobo: number }[];
@@ -52,7 +52,7 @@ export default function FinanceDashboardPage() {
     })();
   }, []);
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <AdminPageLoading title="Financial control room" description="Loading reconciled balances, payment exceptions and payout obligations." />;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
