@@ -24,7 +24,7 @@
 
 -- Shared updated_at trigger function ----------------------------------------
 -- citext for case-insensitive email uniqueness.
-create extension if not exists citext;
+CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA extensions;
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -51,7 +51,7 @@ create table public.profiles (
   auth_user_id     uuid not null unique,
   first_name       text,
   last_name        text,
-  email            citext not null unique,
+  email            extensions.citext not null unique,
   phone            text,
   avatar_url       text,
   account_status   public.account_status not null default 'pending_verification',
