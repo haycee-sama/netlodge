@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const svc = serviceClient();
     const { data: assignment, error: assignmentError } = await svc
       .from("property_agent_assignments")
-      .select("landlord_user_id, status")
+      .select("landlord_user_id, agent_user_id, property_id, status")
       .eq("id", parsed.data)
       .maybeSingle();
     if (assignmentError) return fail("internal_error", "Could not load assignment");
@@ -42,6 +42,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .maybeSingle();
     if (revokeError) return fail("internal_error", "Could not revoke assignment");
     if (!revoked) return fail("conflict", "Assignment changed before revocation");
+    const { error: auditError } = await svc.rpc("log_audit_event", {
+      p_action: "agent.assignment_revoked",
+      p_resource_type: "property_agent_assignment",
+      p_resource_id: parsed.data,
+      p_severity: "warning",
+      p_actor_user_id: profileId,
+      p_new_value: { property_id: assignment.property_id, agent_user_id: assignment.agent_user_id, previous_status: assignment.status, reason: p.data.reason ?? null },
+    });
+    if (auditError) return fail("internal_error", "Assignment revoked but audit logging failed");
     return ok({ revoked: true });
   });
 }
