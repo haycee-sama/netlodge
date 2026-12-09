@@ -6024,6 +6024,7 @@ export type Database = {
         | "config.rejected"
         | "config.activated"
         | "config.retired"
+        | "user.avatar_update"
       audit_severity: "info" | "warning" | "critical"
       booking_status:
         | "draft"
@@ -6481,6 +6482,7 @@ export const Constants = {
         "config.rejected",
         "config.activated",
         "config.retired",
+        "user.avatar_update",
       ],
       audit_severity: ["info", "warning", "critical"],
       booking_status: [
