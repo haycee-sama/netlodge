@@ -186,6 +186,9 @@ BEGIN
     SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0148_make_property_management_wrapper_security_invoker'
   ) OR NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0149_make_assignment_helpers_security_invoker'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '20261209065407'
+      AND name = 'separate_requester_and_staff_ticket_read_permissions'
   ) THEN
     RAISE EXCEPTION 'FAIL: latest authorization hardening migrations missing from migration ledger';
   END IF;
