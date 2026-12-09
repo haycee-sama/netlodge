@@ -1,6 +1,6 @@
 /** GET /api/v1/support/operations/workload — staff workload distribution. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { serviceClient } from "@/lib/api/service-client";
 
