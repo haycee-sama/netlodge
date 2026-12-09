@@ -5,39 +5,37 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-
-
 export async function GET(request: Request) {
-  if (!authenticateCronRequest(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const svc: any = serviceClient();
-  const results: Record<string, unknown> = {};
+  if (!authenticateCronRequest(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-  // 1. Confirmed bookings without financial allocation
-  const { data: unallocated } = await svc
-    .from("bookings").select("id, reference").in("status", ["confirmed","checked_in","occupied","checked_out","completed"])
-    .not("id","in","(select booking_id from booking_financial_allocations)");
-  results.unallocated_bookings = unallocated?.length ?? 0;
+  const svc = serviceClient();
+  const { data: reconciliation, error: reconciliationError } =
+    await svc.rpc("run_financial_reconciliation");
 
-  // 2. Successful payments with reconciliation exceptions
-  const { count: reconExceptions } = await svc
-    .from("payment_attempts").select("*", { count: "exact", head: true })
-    .eq("status","success").neq("reconciliation_status","ok");
-  results.reconciliation_exceptions = reconExceptions ?? 0;
+  if (reconciliationError) {
+    return NextResponse.json({ error: "Financial reconciliation failed" }, { status: 500 });
+  }
 
-  // 3. Ledger balance check (total debits must equal total credits)
-  const { data: ledgerSums } = await svc.rpc("get_active_config_value", { p_config_key: "nonexistent" }).then(() => null).catch(() => null);
-  // Use direct query instead
-  const { data: ledgerData } = await svc.from("financial_ledger_entries").select("debit_kobo, credit_kobo");
-  const totalDebit = (ledgerData ?? []).reduce((s: number, e: any) => s + Number(e.debit_kobo), 0);
-  const totalCredit = (ledgerData ?? []).reduce((s: number, e: any) => s + Number(e.credit_kobo), 0);
-  results.ledger_total_debit_kobo = totalDebit;
-  results.ledger_total_credit_kobo = totalCredit;
-  results.ledger_balanced = totalDebit === totalCredit;
+  const { count: pendingPayouts, error: payoutError } = await svc
+    .from("payout_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
 
-  // 4. Pending payout requests
-  const { count: pendingPayouts } = await svc
-    .from("payout_requests").select("*", { count: "exact", head: true }).eq("status","pending");
-  results.pending_payouts = pendingPayouts ?? 0;
+  if (payoutError) {
+    return NextResponse.json({ error: "Could not count pending payouts" }, { status: 500 });
+  }
 
-  return NextResponse.json({ status: "completed", ...results });
+  const issueCount = (reconciliation ?? []).reduce(
+    (total, row) => total + Number(row.issue_count ?? 0),
+    0,
+  );
+
+  return NextResponse.json({
+    status: "completed",
+    reconciliation_issues: issueCount,
+    reconciliation: reconciliation ?? [],
+    pending_payouts: pendingPayouts ?? 0,
+  });
 }
