@@ -22,42 +22,48 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       .select(`*, properties(id, name, slug)`)
       .eq("id", parsed.data)
       .maybeSingle();
-    if (error || !ticket) return fail("not_found", "Ticket not available");
+    if (error) return fail("internal_error", "Could not load support ticket");
+    if (!ticket) return fail("not_found", "Ticket not available");
 
     // Messages — staff sees ALL messages including internal notes (RLS allows
     // support.tickets.read permission holders to see all messages).
-    const { data: messages } = await supabase
+    const { data: messages, error: messagesError } = await supabase
       .from("ticket_messages")
       .select(`id, sender_id, body, visibility, created_at`)
       .eq("ticket_id", parsed.data)
       .order("created_at", { ascending: true });
+    if (messagesError) return fail("internal_error", "Could not load ticket messages");
 
-    const { data: attachments } = await supabase
+    const { data: attachments, error: attachmentsError } = await supabase
       .from("ticket_attachments")
       .select(`id, uploaded_by, storage_path, file_name, content_type, size_bytes, created_at`)
       .eq("ticket_id", parsed.data)
       .order("created_at", { ascending: true });
+    if (attachmentsError) return fail("internal_error", "Could not load ticket attachments");
 
-    const { data: history } = await supabase
+    const { data: history, error: historyError } = await supabase
       .from("ticket_status_history")
       .select(`id, from_status, to_status, changed_by, reason, created_at`)
       .eq("ticket_id", parsed.data)
       .order("created_at", { ascending: true });
+    if (historyError) return fail("internal_error", "Could not load ticket history");
 
-    const { data: assignments } = await supabase
+    const { data: assignments, error: assignmentsError } = await supabase
       .from("ticket_assignments")
       .select(`id, assigned_by, assigned_to, reason, created_at`)
       .eq("ticket_id", parsed.data)
       .order("created_at", { ascending: true });
+    if (assignmentsError) return fail("internal_error", "Could not load ticket assignments");
 
     // Audit history for this ticket (service client — audit_logs RLS may restrict)
     const svc = serviceClient();
-    const { data: auditRows } = await svc
+    const { data: auditRows, error: auditError } = await svc
       .from("audit_logs")
       .select(`actor_user_id, new_value, created_at, severity`)
       .eq("resource_type", "support_ticket")
       .eq("resource_id", parsed.data)
       .order("created_at", { ascending: false });
+    if (auditError) return fail("internal_error", "Could not load ticket audit history");
 
     return ok({
       ticket,
