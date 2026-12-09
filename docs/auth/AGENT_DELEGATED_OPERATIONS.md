@@ -64,7 +64,7 @@ Migrations `20261209110000_agent_property_delegated_permissions.sql`, `202612091
 - Agent assignment responses expose only active delegated capability codes; legacy manager-like scope labels are not shown.
 - Agent property PATCH and media POST endpoints require the exact delegated capability.
 - Landlord property endpoints are owner-only; an Agent must use Agent endpoints and explicit delegated capabilities.
-- The generic storage upload authorization helper now requires ownership or the exact media capability. Official property documents remain owner-only.
+- Legacy Supabase Storage property uploads are owner-only and path-bound. Agents use the Cloudinary signing/registration API, which checks the exact delegated media capability. Official property documents remain owner-only.
 
 ## Remaining rollout work
 
