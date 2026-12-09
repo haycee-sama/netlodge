@@ -1,4 +1,4 @@
-import { AuthError } from "@/lib/api/errors";
+import { AuthError } from "@/lib/auth/authorization";
 import { requireAgentAssignmentPermission, requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
