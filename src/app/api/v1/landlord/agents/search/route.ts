@@ -55,11 +55,15 @@ export async function GET(request: Request) {
 
     // Filter to users who have the agent role active
     const profileIds = profiles.map(p => p.id);
+    const now = new Date().toISOString();
     const { data: agentUsers, error: agentUsersError } = await svc
       .from("user_roles")
       .select("user_id")
       .eq("role_id", agentRole.id)
       .eq("status", "active")
+      .lte("assigned_at", now)
+      .is("revoked_at", null)
+      .or(`expires_at.is.null,expires_at.gt.${now}`)
       .in("user_id", profileIds);
     if (agentUsersError) return fail("internal_error", "Could not verify agent accounts");
 
