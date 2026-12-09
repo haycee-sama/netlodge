@@ -185,3 +185,15 @@ A further pass found and fixed these issues:
 The expanded `scripts/audit/db_hardening_assertions.sql` suite passed after 0144. The migration ledger now contains **145 entries** and ends at `0144_validate_payout_rpc_inputs`.
 
 The advisor still reports **52 authenticated-executable SECURITY DEFINER warnings**. The warning count is not expected to fall simply because function bodies are safer: the next pass is to verify API and RLS dependency contracts and revoke direct authenticated execution only where a function is genuinely unused or internal. No blanket revokes have been applied.
+
+
+## Invitation and verification resubmission follow-up (migration 0145)
+
+The next review pass found two additional workflow issues:
+
+- **Root invitation revocation:** `revoke_admin_invitation` previously required only `admin.roles.assign`, even for a pending `root_admin` invitation. It now requires `admin.roles.assign_root` for root-admin invitations and the ordinary assignment permission for other roles.
+- **Verification resubmission:** `resubmit_verification_case` previously did not lock the case row and did not repeat the document-presence check used by first submission. It now locks the row and requires at least one uploaded verification document before returning the case to pending.
+
+The regression assertion suite passed after migration 0145. The TEST migration ledger now contains **146 entries** and ends at `0145_harden_invitation_revocation_and_verification_resubmission`.
+
+Remaining 52 advisor warnings still need a final dependency-by-dependency decision. Functions such as RLS helpers and user-facing business RPCs remain intentionally callable by authenticated users; the warning itself is not proof of an exploit. The audit is checking the actual authorization boundary, API call sites, and RLS dependencies before any further grants are changed.
