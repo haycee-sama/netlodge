@@ -14,9 +14,10 @@ export function GET() {
     const { profileId } = await requirePermission("student.reviews.read");
     const rl = await enforceRateLimit(`${profileId}:student:reviews:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("reviews").select("id, property_id, rating, title, body, status, created_at")
       .eq("student_id", profileId).order("created_at", { ascending: false }).limit(50);
+    if (error) return fail("internal_error", "Could not load your reviews");
     return ok(data ?? []);
   });
 }
