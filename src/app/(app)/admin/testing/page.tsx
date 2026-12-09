@@ -345,7 +345,8 @@ export default function AdminTestingPage() {
     setPreflight("running");
     setPreflightMessage("");
     try {
-      const response = await fetch("/api/v1/admin/overview", {
+      const preflightEndpoint = session.role === "root_admin" ? "/api/v1/admin/system-health" : "/api/v1/admin/overview";
+      const response = await fetch(preflightEndpoint, {
         method: "GET",
         credentials: "include",
         headers: { Accept: "application/json" },
@@ -358,7 +359,7 @@ export default function AdminTestingPage() {
         return;
       }
       setPreflight("passed");
-      setPreflightMessage("Authenticated admin API responded successfully. This check used GET only and made no data changes.");
+      setPreflightMessage("Authenticated " + (session.role === "root_admin" ? "root system-health" : "super-admin overview") + " API responded successfully. This check used GET only and made no data changes.");
     } catch {
       setPreflight("failed");
       setPreflightMessage("Could not reach the admin API. Check the deployment, session and network connection.");
