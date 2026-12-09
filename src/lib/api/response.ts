@@ -62,12 +62,14 @@ export function fail(
       ...(opts?.details ? { details: opts.details } : {}),
     },
   };
-  return NextResponse.json(body, { status });
+  return withCorrelationId(NextResponse.json(body, { status }), cid);
 }
 
 /** Wrap a handler so any thrown AuthError becomes a structured API error. */
-export function withErrorHandling(fn: () => Promise<NextResponse>): Promise<NextResponse> {
-  return fn().catch((err) => {
+export async function withErrorHandling(fn: () => Promise<NextResponse>): Promise<NextResponse> {
+  try {
+    return withCorrelationId(await fn());
+  } catch (err) {
     // AuthError from src/lib/auth/authorization.ts carries a numeric .status.
     if (err && typeof err === "object" && "status" in err && typeof err.status === "number") {
       const status = err.status as number;
@@ -90,5 +92,5 @@ export function withErrorHandling(fn: () => Promise<NextResponse>): Promise<Next
       });
     }
     return fail(API_ERROR_CODES.INTERNAL, "Internal server error");
-  });
+  }
 }
