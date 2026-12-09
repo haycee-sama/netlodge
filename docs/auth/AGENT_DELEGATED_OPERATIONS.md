@@ -230,3 +230,18 @@ GitHub Actions run **#327** completed successfully for the latest application/da
 - Vitest unit tests: PASS
 
 The latest Supabase critical-issue check remains at zero. Security Advisor continues to report 54 existing authenticated SECURITY DEFINER warnings and the separate leaked-password-protection warning; these remain tracked for the wider database/RPC hardening phase.
+
+
+## Retirement of legacy Manager-style assignment scopes
+
+A final scope audit found that the legacy `assignment_scope` enum still contained `property_manager` and `full_authorized_manager`, and the old `has_assignment_with_scope` helper retained a hierarchy that treated those values as elevated assignment scopes. The current UI and API no longer expose a scope selector, but direct RPC callers could still request those legacy values.
+
+Migration `20261209141500_deprecate_legacy_manager_assignment_scopes.sql` now:
+- Rejects every new assignment scope except `listing_agent` at the database RPC boundary.
+- Removes the unused `has_assignment_with_scope` helper and its legacy scope hierarchy.
+- Updates property verification submission to require an active Agent assignment rather than the old scope hierarchy.
+- Leaves the old enum labels in place only for historical compatibility; they do not grant management permissions and cannot be used for new assignments. All management capabilities continue to require explicit property-scoped grants.
+
+TEST authenticated verification confirmed that requesting `property_manager` scope fails with SQLSTATE 22023, while an active listing Agent can still submit an assigned draft property for verification (submission only; no approval authority).
+
+The full structural suite now returns **74/74 PASS**, plus the two targeted retention controls PASS. TEST records this migration as version `20261209120618`, while the repository filename is `20261209141500_deprecate_legacy_manager_assignment_scopes.sql`. The Agent rollout therefore has **fourteen** migration-ledger filename/version mismatches to reconcile.
