@@ -1,6 +1,6 @@
 # Phase 3 — Property operations workflows
 
-Status: **Discovery and architecture started; no Phase 3 schema migration applied.**
+Status: **Maintenance backend, API routes and first owner/Agent workspace are implemented on the PR branch; TEST migrations applied. Inspection, complaints and team-task workflows remain pending.**
 
 ## Guardrails
 
@@ -157,3 +157,16 @@ The maintenance DB structural/security assertions G34–G47 passed on TEST befor
 - Corrective TEST migration: `20261209132153_validate_target_agent_maintenance_grants.sql`; filename matches the TEST ledger.
 - Updated G46 to assert the private target-Agent validation and absence of the self-only helper call. G46 passed after the correction. RPC EXECUTE grants and pinned search_path were rechecked and remain restricted.
 - GitHub Actions run #386 passed TypeScript, ESLint and unit tests on commit `01b85294395061a9bb271836f757c6b14946762d`.
+
+
+## Phase 3A.4 — owner and Agent maintenance workspace
+
+Committed on the Agent delegation PR branch:
+- Added `/landlord/maintenance` and `/agent/maintenance` pages using one shared maintenance workspace.
+- Added role-specific navigation entries for both pages.
+- The workspace reads from the existing owner/Agent queue APIs, expands each request into its work timeline, and submits status/work updates through the existing transactional transition endpoints.
+- Queue API projections now include the related `maintenance_work_updates`; RLS remains responsible for filtering records and internal/tenant-visible updates.
+- The workspace exposes tenant-visible vs internal visibility explicitly and does not use a service-role client.
+- This slice does not yet include owner assignment UI, attachment upload, student-side timeline expansion, or authenticated HTTP workflow tests.
+- The branch commit that introduced this workspace is followed by navigation commit `f6ae09c9e6160cde5fb65764e81f7f0dc6399045`. GitHub Actions PR run #390 was pending at the latest check; no typecheck/lint/build pass is claimed for this slice.
+- TEST only; no migration was required for this UI/API projection change. No production deployment.
