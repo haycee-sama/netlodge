@@ -72,28 +72,37 @@ export default function StudentKycPage() {
       ]);
       // The requirements API returns { data: { roles: [...], requirements: { student: {...} } } }
       // We store only the inner `requirements` object so `requirements?.student` works.
-      const reqJson = (await reqRes.json().catch(() => null)) as { data?: { roles?: string[]; requirements?: Requirements } } | null;
-      if (reqRes.ok && reqJson?.data?.requirements) setRequirements(reqJson.data.requirements);
+      const reqJson = (await reqRes.json().catch(() => null)) as { data?: { roles?: string[]; requirements?: Requirements }; error?: { message?: string } } | null;
+      if (!reqRes.ok || !reqJson?.data?.requirements) {
+        throw new Error(reqJson?.error?.message ?? "Could not load verification requirements");
+      }
+      setRequirements(reqJson.data.requirements);
 
-      const casesJson = (await casesRes.json().catch(() => null)) as { data?: VerificationCase[] } | null;
-      if (casesRes.ok && casesJson?.data && casesJson.data.length > 0) {
-        // Find the most recent non-expired case
+      const casesJson = (await casesRes.json().catch(() => null)) as { data?: VerificationCase[]; error?: { message?: string } } | null;
+      if (!casesRes.ok || !Array.isArray(casesJson?.data)) {
+        throw new Error(casesJson?.error?.message ?? "Could not load verification cases");
+      }
+      if (casesJson.data.length > 0) {
         const latest = casesJson.data[0];
-        // Fetch case detail (includes decisions)
         const detailRes = await fetch(`/api/v1/verification/cases/${latest.id}`, { credentials: "include", headers: { Accept: "application/json" } });
-        const detailJson = (await detailRes.json().catch(() => null)) as { data?: VerificationCase } | null;
-        if (detailRes.ok && detailJson?.data) {
-          setActiveCase(detailJson.data);
-          // Fetch documents
-          const docsRes = await fetch(`/api/v1/verification/cases/${latest.id}/documents`, { credentials: "include", headers: { Accept: "application/json" } });
-          const docsJson = (await docsRes.json().catch(() => null)) as { data?: VerificationDocument[] } | null;
-          setDocuments(docsJson?.data ?? []);
+        const detailJson = (await detailRes.json().catch(() => null)) as { data?: VerificationCase; error?: { message?: string } } | null;
+        if (!detailRes.ok || !detailJson?.data) {
+          throw new Error(detailJson?.error?.message ?? "Could not load verification case details");
         }
+        setActiveCase(detailJson.data);
+        const docsRes = await fetch(`/api/v1/verification/cases/${latest.id}/documents`, { credentials: "include", headers: { Accept: "application/json" } });
+        const docsJson = (await docsRes.json().catch(() => null)) as { data?: VerificationDocument[]; error?: { message?: string } } | null;
+        if (!docsRes.ok || !Array.isArray(docsJson?.data)) {
+          throw new Error(docsJson?.error?.message ?? "Could not load verification documents");
+        }
+        setDocuments(docsJson.data);
       } else {
         setActiveCase(null);
         setDocuments([]);
       }
-    } catch { setError("Network error"); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load verification data");
+    }
     setLoading(false);
   }
 
