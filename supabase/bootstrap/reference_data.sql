@@ -661,7 +661,7 @@ where r.name = 'finance_admin'
     'finance.refunds.read', 'finance.refunds.review', 'finance.refunds.initiate',
     'finance.payouts.read',
 
-    'finance.payouts.approve', 'finance.payouts.prepare',
+    'finance.payouts.prepare',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     'finance.settings.manage_authorized'
