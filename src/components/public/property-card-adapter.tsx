@@ -35,7 +35,6 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
     id: property.id,
     slug: property.slug,
     landlordId: property.landlord_id ?? "",
-    managerIds: [],
     agentIds: [],
     name: property.name,
     description: property.description,
