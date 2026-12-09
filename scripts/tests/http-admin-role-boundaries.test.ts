@@ -53,7 +53,7 @@ async function main() {
     .in("name", roleNames);
   if (rolesError) throw rolesError;
 
-  const roleIds = new Map((roles ?? []).map((role) => [role.name, role.id]));
+  const roleIds = new Map<string, string>((roles ?? []).map((role) => [role.name, role.id] as const));
   for (const roleName of roleNames) {
     if (!roleIds.has(roleName)) throw new Error(`Missing role catalogue entry: ${roleName}`);
   }
