@@ -86,11 +86,33 @@ with check (
         select 1 from public.bookings b
         where b.id = booking_id
           and b.property_id = property_id
-          and b.student_id = public.self_profile_id()
+          and b.student_id = requester_profile_id
       )
     )
-    or public.owns_property(public.self_profile_id(), property_id)
-    or public.has_agent_assignment_permission(public.self_profile_id(), property_id, 'agent.maintenance.create_assigned')
+    or (
+      public.owns_property(public.self_profile_id(), property_id)
+      and (
+        booking_id is null
+        or exists (
+          select 1 from public.bookings b
+          where b.id = booking_id
+            and b.property_id = property_id
+            and b.student_id = requester_profile_id
+        )
+      )
+    )
+    or (
+      public.has_agent_assignment_permission(public.self_profile_id(), property_id, 'agent.maintenance.create_assigned')
+      and (
+        (booking_id is null and requester_profile_id = public.self_profile_id())
+        or exists (
+          select 1 from public.bookings b
+          where b.id = booking_id
+            and b.property_id = property_id
+            and b.student_id = requester_profile_id
+        )
+      )
+    )
   )
 );
 
