@@ -27,6 +27,9 @@ import {
   ClipboardCheck,
   Briefcase,
   MessageSquare,
+  MessageSquareWarning,
+  ListTodo,
+  Flag,
   Share2,
   LogOut,
   Menu,
@@ -101,7 +104,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard, Search, Heart, CalendarCheck, CreditCard, Bell, LifeBuoy,
   User, ShieldCheck, Settings, Building2, Rocket, CalendarDays, Tag, Receipt,
   Banknote, Users, BadgeCheck, BarChart3, DoorOpen, ClipboardCheck, Briefcase,
-  MessageSquare, Share2,
+  MessageSquare, MessageSquareWarning, ListTodo, Flag, Share2,
   // Admin icons
   ListChecks, GraduationCap, ArrowUpCircle, History, Ticket, MessagesSquare,
   BookOpen, RotateCcw, Percent, Scale, AlertTriangle, ScrollText, KeyRound,
@@ -397,7 +400,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
             >
               {ADMIN_ROLES.includes(activeRole) && <ShieldCheck className="h-3 w-3" aria-hidden />}
               <span className="hidden sm:inline">{roleLabel} workspace</span>
-              <span className="sm:hidden">Admin</span>
+              <span className="sm:hidden">{roleLabel}</span>
             </Badge>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
