@@ -103,3 +103,8 @@ Phases 4–6 are **in progress**, not complete. CI run #468 passed on the curren
   - reviews: reporting capability only.
 - Extracted the scope derivation into `src/lib/api/agent-overview-scopes.ts` and added unit tests for maintenance-only, booking-only, reporting and cross-property grant isolation.
 - This is a source-level authorization correction; authenticated HTTP tests against populated multi-property fixtures remain required before the API audit can be marked complete.
+
+
+### Scope boundary — account deletion
+- The restored student endpoint supports authenticated request, own-request status read and cancellation of a pending request. The table and RPCs do not delete the profile or other user data.
+- An admin review/decision API and an approved retention/deletion scheduler are not implemented. The `reviewed_*` and `scheduled_deletion_at` columns are reserved for a future policy-backed workflow; no deletion SLA or automatic deletion is claimed.
