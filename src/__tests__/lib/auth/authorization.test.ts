@@ -332,6 +332,32 @@ describe("requireActiveAssignment — agent assignment enforcement", () => {
     const err = await requireActiveAssignment("prop-1").catch((e) => e);
     expect(err.status).toBe(403);
   });
+
+  it("denies a listing agent when property_manager scope is required", async () => {
+    const user = activeAgent();
+    applyUserToClient(mockClient, user, {
+      activeAssignmentPropertyIds: ["prop-1"],
+      assignmentScopes: { "prop-1": "listing_agent" },
+    });
+    const err = await requireActiveAssignment("prop-1", "property_manager").catch((e) => e);
+    expect(err).toBeInstanceOf(AuthError);
+    expect(err.status).toBe(403);
+  });
+
+  it("allows a property manager assignment for property_manager scope", async () => {
+    const user = activeAgent();
+    applyUserToClient(mockClient, user, {
+      activeAssignmentPropertyIds: ["prop-1"],
+      assignmentScopes: { "prop-1": "property_manager" },
+    });
+    const result = await requireActiveAssignment("prop-1", "property_manager");
+    expect(result.profileId).toBe(user.profileId);
+    expect(mockClient.rpc).toHaveBeenCalledWith("has_assignment_with_scope", {
+      p_user: user.profileId,
+      p_property_id: "prop-1",
+      p_required_scope: "property_manager",
+    });
+  });
 });
 
 describe("requireRole — coarse role gating", () => {
