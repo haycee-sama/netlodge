@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import { useAuth } from "@/lib/auth/auth-context";
 
 interface Overview {
   total_users?: number;
@@ -43,6 +44,7 @@ const workQueues = [
 ] as const;
 
 export default function AdminDashboardPage() {
+  const { session } = useAuth();
   const [data, setData] = React.useState<Overview | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -61,8 +63,11 @@ export default function AdminDashboardPage() {
       if (!res.ok) {
         setError(json?.error?.message ?? `Could not load the admin overview (HTTP ${res.status}).`);
         setData(null);
+      } else if (!json?.data) {
+        setError("The admin overview returned an unexpected response. No metrics have been substituted.");
+        setData(null);
       } else {
-        setData(json?.data ?? {});
+        setData(json.data);
       }
     } catch {
       setError("The admin overview could not be reached. Check your connection and try again.");
@@ -77,10 +82,10 @@ export default function AdminDashboardPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <WorkspaceHero
-        eyebrow="Platform command"
-        title="Good to have you back."
+        eyebrow={session?.role === "root_admin" ? "Root administrator command" : "Platform command"}
+        title={session?.role === "root_admin" ? "Platform control, with accountability." : "Good to have you back."}
         description="A clear view of the marketplace, the teams supporting it and the work that needs attention."
-        note="Administrative access is permission-scoped. Your workspace and available actions follow your signed-in role."
+        note={session?.role === "root_admin" ? "Root-level actions remain protected by server-side authorization, reauthentication and audit logging." : "Administrative access is permission-scoped. Your workspace and available actions follow your signed-in role."}
         action={<Link href="/admin/testing" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Open test centre <Activity className="h-4 w-4" /></Link>}
       />
 
@@ -109,7 +114,7 @@ export default function AdminDashboardPage() {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {metricCards.map((metric) => {
             const Icon = metric.icon;
-            const value = data?.[metric.key] ?? 0;
+            const value = data?.[metric.key];
             const content = (
               <Card className="group h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
                 <CardContent className="p-4 sm:p-5">
@@ -117,7 +122,7 @@ export default function AdminDashboardPage() {
                     <div className="min-w-0">
                       <p className="text-xs font-medium text-muted-foreground">{metric.label}</p>
                       <p className="mt-3 font-display text-3xl font-semibold tracking-tight tabular-nums">
-                        {loading ? <span className="inline-block h-8 w-16 animate-pulse rounded-md bg-muted align-middle" /> : value.toLocaleString("en-NG")}
+                        {loading ? <span className="inline-block h-8 w-16 animate-pulse rounded-md bg-muted align-middle" /> : typeof value === "number" ? value.toLocaleString("en-NG") : "—"}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">{metric.hint}</p>
                     </div>
@@ -168,13 +173,13 @@ export default function AdminDashboardPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             {[
-              { label: "Students", value: data?.total_students ?? 0, icon: Users },
-              { label: "Landlords", value: data?.total_landlords ?? 0, icon: Building2 },
-              { label: "Agents", value: data?.total_agents ?? 0, icon: Briefcase },
-              { label: "Published properties", value: data?.published_properties ?? 0, icon: Building2 },
+              { label: "Students", value: data?.total_students, icon: Users },
+              { label: "Landlords", value: data?.total_landlords, icon: Building2 },
+              { label: "Agents", value: data?.total_agents, icon: Briefcase },
+              { label: "Published properties", value: data?.published_properties, icon: Building2 },
             ].map((item) => {
               const Icon = item.icon;
-              return <div key={item.label} className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="h-4 w-4" />{item.label}</span><span className="font-semibold tabular-nums">{loading ? "—" : item.value.toLocaleString("en-NG")}</span></div>;
+              return <div key={item.label} className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="h-4 w-4" />{item.label}</span><span className="font-semibold tabular-nums">{loading || typeof item.value !== "number" ? "—" : item.value.toLocaleString("en-NG")}</span></div>;
             })}
             <div className="border-t border-border/60 pt-3">
               <Link href="/admin/testing" className="flex items-center justify-between gap-3 rounded-lg bg-muted/55 px-3 py-3 text-sm font-medium transition hover:bg-muted">
