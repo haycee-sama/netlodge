@@ -81,3 +81,14 @@ Phases 4–6 are **in progress**, not complete. CI run #468 passed on the curren
 - Refund and transfer amounts must be positive safe integers. In particular, explicitly passing zero to the refund helper no longer silently omits the amount and accidentally requests a full refund.
 - Webhook signatures must be exactly 128 hexadecimal characters before timing-safe HMAC comparison.
 - Added unit regressions for live-key rejection, invalid amount rejection and malformed HMAC suffixes. These are awaiting the current CI run.
+
+
+## Final follow-up — webhook write reliability and API least privilege
+
+- The Paystack webhook now checks payment-attempt lookup and link errors; unknown references remain retryable for a short provider/database commit race rather than being permanently rejected.
+- Late-success-after-cancellation now calls the locked `process_verified_payment` RPC after independent provider verification. The database owns the financial update, reconciliation status and audit event; the booking remains cancelled. The handler no longer writes payment success and audit state as separate unchecked statements, and it no longer promises an unapproved refund SLA.
+- Webhook finalization checks its database write result. Failed processing/finalization leaves an unprocessed error claim that can be retried after the five-minute lease. Payment failure RPC errors are checked and surfaced for retry.
+- Commission queue GET now uses `finance.commissions.read` rather than `finance.commissions.approve`. Support workload DB errors now return a structured 500 rather than a false successful empty array.
+- Current TEST catalog snapshot: 61/61 authenticated-executable SECURITY DEFINER functions have pinned search_path; 0 are executable by anon; 0 public tables lack RLS; 17 public tables have FORCE RLS. Supabase critical security issue list remains empty.
+- GitHub Actions run #488 passed TypeScript, ESLint, unit tests and production build on code head `45540b6`. Follow-up webhook reliability and support-route fixes are being validated by the next CI run.
+- A Vercel preview for `45540b6` reached READY: `netlodge-rdsbpcm5i-haycees-projects-7d7cac6f.vercel.app`. It does not include the later webhook retry changes yet; a fresh preview is required after latest-head CI passes.
