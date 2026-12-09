@@ -12,10 +12,12 @@ This work continues after the Agent/property-operations implementation. It does 
 ## Phase 4 — API security audit
 
 ### Work started
-- Re-checked the latest CI baseline: run #452 completed successfully for the previous head.
+- Latest-head CI run #468 passed TypeScript, ESLint, unit tests and production build.
 - Re-audited Paystack webhook input handling and event processing.
 - The webhook now accepts only `charge.success` and `charge.failed` as transaction lifecycle events. Other signed event types are acknowledged as ignored and are not persisted in the financial webhook event ledger.
-- Duplicate delivery no longer overwrites the original webhook event's processing result. Previously, a replay could change a successfully processed event to `duplicate`, destroying the original processing outcome.
+- Duplicate delivery no longer overwrites the original webhook event's processing result. A five-minute database lease and service-role-only claim RPC now permit safe recovery of abandoned or retryable claims.
+- Added a bounded 256 KB webhook body limit.
+- Restored the account-deletion request workflow after discovering its route referenced a missing table and missing RPCs. The route now uses the authenticated session client (not service_role), with FORCE RLS and actor-derived RPCs. The workflow records requests for review and does not invent a deletion deadline or delete data.
 
 ### Remaining
 - Complete route-by-route authorization, active-account, validation, rate-limit, ownership and cross-property isolation audit.
@@ -30,10 +32,11 @@ This work continues after the Agent/property-operations implementation. It does 
 - FORCE RLS is applied selectively to sensitive audit, finance, maintenance, inspection, complaint, task and delegated-permission tables. This is not to be broadened blindly because trusted workers and service operations have different requirements.
 - Among application roles, `postgres` and `service_role` have BYPASSRLS; the custom worker roles inspected do not.
 - Supabase security checks currently report:
-  - 59 authenticated-executable SECURITY DEFINER functions.
+  - 61 authenticated-executable SECURITY DEFINER functions (including the newly added, explicitly guarded user-facing account-deletion RPCs).
   - Leaked-password protection disabled.
 - A live catalog query confirmed the inspected SECURITY DEFINER functions have an explicit `search_path` configuration. This does not prove every function's body is safe.
-- The 59-function warning is not a blanket instruction to revoke all authenticated execution. Several functions are user-facing transactional RPCs or RLS helpers and require explicit internal authorization and call-site review before changing grants.
+- The 61-function warning is not a blanket instruction to revoke all authenticated execution. Several functions are user-facing transactional RPCs or RLS helpers and require explicit internal authorization and call-site review before changing grants.
+- Added a separate `agent.team.update_assigned` capability. Team-task transitions no longer treat the read-only `agent.team.read_assigned` grant as write authority. The owner delegation API, SQL allowlist, SECURITY INVOKER helper, domain type and lifecycle RPC are aligned.
 
 ### Remaining
 - Classify every flagged SECURITY DEFINER function as user-facing guarded RPC, internal-only function, trigger function or safe helper.
@@ -45,18 +48,19 @@ This work continues after the Agent/property-operations implementation. It does 
 ## Phase 6 — Paystack integration and payment safety
 
 ### Changes made
-- Late-success-after-cancellation handling now independently verifies the transaction with Paystack and checks provider status, exact reference, currency and requested amount against the stored payment attempt before recording the payment as successful for manual refund reconciliation.
+- Late-success-after-cancellation handling independently verifies the transaction with Paystack and checks provider status, exact reference, currency and requested amount against the stored payment attempt before recording the payment as successful for manual refund reconciliation.
+- The database `process_verified_payment` RPC now independently rejects non-success provider status and a provider reference that does not exactly match the locked payment attempt. It also compares the attempt amount with the immutable booking cost snapshot. Execution remains service_role-only.
+- Webhook claim RPC is atomic, uses a five-minute recovery lease, and is executable by service_role only. Duplicate claim regression test passed under the TEST `service_role` database role; test transaction was rolled back.
 - The cancelled booking remains cancelled; this branch does not confirm or resurrect it.
 - A late verified payment is marked with reconciliation status `late_payment` and a manual-review note.
 - The real Paystack E2E test no longer contains a tautological assertion. It now requires an unpaid transaction's webhook not to be accepted as successful, and checks that neither the booking nor payment attempt is marked successful.
 
 ### Remaining
 - Add automated route-level tests for invalid signature, unsupported event, duplicate delivery preserving original result, provider verification failure, mismatched reference/currency/amount, late success after cancellation, concurrent duplicate deliveries and retry after transient processing failure.
-- Replace the current insert-first webhook claim with a recoverable processing/lease model so a crash after event insertion cannot permanently strand a webhook as an unprocessed duplicate.
 - Check and handle errors from every payment, webhook, audit and reconciliation write.
 - Run the full TEST Paystack flow with valid `sk_test_*` credentials and authenticated synthetic fixtures. Do not use production keys or real-money transactions.
 - Verify refund workflow, reconciliation exceptions and payment status transitions end to end.
 
 ## Current completion status
 
-Phases 4–6 are **in progress**, not complete. The webhook hardening changes are source changes on the feature branch; no production deployment has occurred. The latest commits must pass CI, and authenticated HTTP/Paystack TEST integration remains outstanding.
+Phases 4–6 are **in progress**, not complete. CI run #468 passed on the current PR head. TEST database assertions G60–G62 passed, the webhook claim concurrency/idempotency check passed under `service_role`, and the account-deletion request/cancel flow passed under an authenticated JWT in a rolled-back TEST transaction. Full Next.js authenticated HTTP suites, clean-install validation, Paystack TEST checkout with valid provider credentials, and the leaked-password setting remain outstanding. No production deployment or live-money transaction has occurred.
