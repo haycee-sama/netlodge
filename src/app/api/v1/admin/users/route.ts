@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   per_page: z.coerce.number().int().min(1).max(50).default(20),
-  search: z.string().max(100).optional(),
+  search: z.string().trim().max(100).refine((value) => !/[(),%*\\\\]/.test(value), "Search contains unsupported characters").optional(),
   account_status: z.enum(["pending_verification", "active", "suspended", "deactivated", "banned"]).optional(),
 }).strict();
 
@@ -19,7 +19,7 @@ export function GET(request: Request) {
     const { profileId } = await requirePermission("admin.users.read_all");
     const rl = await enforceRateLimit(`${profileId}:admin:users:get`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
-    if (!parsed.success) return ok([], { pagination: { page: 1, perPage: 20, total: 0 } });
+    if (!parsed.success) return fail("validation_failed", "Invalid user filters", { details: parsed.error.issues });
     const supabase = await createTypedClient();
     const from = (parsed.data.page - 1) * parsed.data.per_page;
     let query = supabase
@@ -28,8 +28,12 @@ export function GET(request: Request) {
       .order("created_at", { ascending: false })
       .range(from, from + parsed.data.per_page - 1);
     if (parsed.data.account_status) query = query.eq("account_status", parsed.data.account_status);
-    if (parsed.data.search) query = query.or(`email.ilike.%${parsed.data.search}%,first_name.ilike.%${parsed.data.search}%,last_name.ilike.%${parsed.data.search}%`);
-    const { data, count } = await query;
+    if (parsed.data.search) {
+      const search = parsed.data.search;
+      query = query.or(`email.ilike.%${search}%,first_name.ilike.%${search}%,last_name.ilike.%${search}%`);
+    }
+    const { data, count, error } = await query;
+    if (error) return fail("internal_error", "Could not load users");
     return ok(data ?? [], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 } });
   });
 }
