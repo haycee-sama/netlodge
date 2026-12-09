@@ -137,3 +137,8 @@ The current-owner co-owner migration is recorded on TEST as version `20261209111
 The broad structural suite originally flagged `public.run_retention_dry_run` as the sole SECURITY DEFINER function containing dynamic SQL. Review of migrations 0106/0107/0110 and the live TEST catalog confirms that this is the retention framework's count-only dry-run. Its `retention_policies` configuration table has RLS enabled; INSERT and UPDATE policies are restricted to `service_role`; authenticated callers need `admin.compliance.manage`; and the function validates the qualified table-name shape and rejects semicolons/comment tokens in the predicate. The framework does not execute deletion or archival.
 
 This is recorded as a narrowly reviewed exception, not as a blanket claim that dynamic SQL is safe. The regression suite now fails if any additional SECURITY DEFINER function uses dynamic SQL or if the retention policy write restrictions/validation disappear. Before enabling real retention execution or allowing any other actor to configure predicates, replace raw predicate fragments with a structured, allowlisted condition model.
+
+
+## Latest structural regression run
+
+The full structural SQL suite was rerun against TEST after the current-owner migration and reviewed dynamic-SQL exception update: **67/67 assertions PASS**. This includes the baseline access-control assertions, Agent delegated capability checks, co-owner visibility and grant replacement, private helper exposure, and the retention dynamic-SQL exception controls. These are database catalog/policy/function-definition checks, not authenticated HTTP integration tests.
