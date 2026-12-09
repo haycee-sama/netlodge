@@ -69,6 +69,7 @@ const suites: Suite[] = [
       { id: "support-private", title: "Private conversations and internal notes", detail: "Confirm internal notes and private attachments are visible only to authorized support staff." },
       { id: "support-scope", title: "Requester and staff separation", detail: "Confirm support staff can manage the staff queue while students, landlords and Agents can access only their own tickets." },
       { id: "support-boundary", title: "No financial authority", detail: "Confirm support roles cannot approve payouts, execute refunds or change financial ledger entries." },
+      { id: "support-supervisor-risk", title: "Supervisor-only risk oversight", detail: "Confirm support_supervisor can access permitted risk signals while support_staff cannot inherit those supervisor permissions." },
     ],
   },
   {
