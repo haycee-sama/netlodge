@@ -104,7 +104,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     // Registration: verify storage object exists + register metadata
     const registerSchema = z.object({
-      storage_path: z.string().min(1).max(500),
+      storage_path: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}$/i),
       evidence_type: z.enum(["identity", "address", "ownership", "management_authority", "incorporation", "tax_clearance", "inspection_report", "student_id"]),
     }).strict();
     const parsedReg = registerSchema.safeParse(body);
@@ -119,8 +119,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .from("verification-evidence")
       .list(parsed.data, { limit: 100 });
     const fileName = parsedReg.data.storage_path.split("/").slice(1).join("/");
-    const exists = objInfo?.some((o) => o.name === fileName);
-    if (objErr || !exists) return fail("not_found", "Uploaded object not found in storage");
+    const uploadedObject = objInfo?.find((o) => o.name === fileName);
+    if (objErr) return fail("internal_error", "Could not verify uploaded object");
+    if (!uploadedObject) return fail("not_found", "Uploaded object not found in storage");
+    const metadata = uploadedObject.metadata as Record<string, unknown> | null;
+    const storedMime = metadata?.mimetype;
+    const storedSize = Number(metadata?.size ?? metadata?.contentLength);
+    if (typeof storedMime !== "string" || !ALLOWED_MIME.includes(storedMime)) {
+      return fail("validation_failed", "Uploaded document has an unsupported content type");
+    }
+    if (!Number.isFinite(storedSize) || storedSize <= 0 || storedSize > MAX_SIZE) {
+      return fail("validation_failed", "Uploaded document size is invalid");
+    }
     // Insert metadata (RLS: uploaded_by = self)
     const { data, error } = await supabase
       .from("verification_documents")

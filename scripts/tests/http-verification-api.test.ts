@@ -97,6 +97,24 @@ async function main() {
     const minPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
     const { error: upErr } = await admin.storage.from("verification-evidence").upload(storagePath, new Uint8Array(minPng), { contentType: "image/png" });
     check("file uploaded to storage", !upErr, `error: ${upErr?.message}`);
+    // The signed URL is not a MIME enforcement boundary: inspect the stored
+    // object's actual metadata when the client registers the evidence.
+    const rMismatchAuth = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+      content_type: "image/png", file_size: minPng.length, evidence_type: "identity",
+    });
+    const mismatchPath = (rMismatchAuth.json as { data?: { storage_path?: string } })?.data?.storage_path;
+    if (mismatchPath) {
+      const { error: mismatchUploadErr } = await admin.storage.from("verification-evidence")
+        .upload(mismatchPath, new Uint8Array(minPng), { contentType: "image/svg+xml" });
+      check("mismatched MIME fixture uploaded", !mismatchUploadErr, `error: ${mismatchUploadErr?.message}`);
+      const mismatchRegister = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+        storage_path: mismatchPath, evidence_type: "identity",
+      });
+      check("registration rejects actual SVG metadata → 400", mismatchRegister.status === 400 || mismatchRegister.status === 422, `got ${mismatchRegister.status}`);
+      await admin.storage.from("verification-evidence").remove([mismatchPath]);
+    } else {
+      check("mismatched MIME upload authorization created", false);
+    }
     // Register
     const rReg = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
       storage_path: storagePath, evidence_type: "identity",

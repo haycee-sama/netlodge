@@ -53,11 +53,11 @@ export async function POST(request: Request) {
     const uploadedObject = objects?.find((object) => object.name === fileName);
     if (!uploadedObject) return fail("not_found", "Uploaded document not found");
     const metadata = uploadedObject.metadata as Record<string, unknown> | null;
-    if (typeof metadata?.mimetype === "string" && metadata.mimetype !== p.data.content_type) {
+    if (!metadata || typeof metadata.mimetype !== "string" || metadata.mimetype !== p.data.content_type) {
       return fail("validation_failed", "Content type does not match uploaded document");
     }
-    const storedSize = Number(metadata?.size ?? metadata?.contentLength);
-    if (Number.isFinite(storedSize) && storedSize > 0 && storedSize !== p.data.size_bytes) {
+    const storedSize = Number(metadata.size ?? metadata.contentLength);
+    if (!Number.isFinite(storedSize) || storedSize <= 0 || storedSize > 10 * 1024 * 1024 || storedSize !== p.data.size_bytes) {
       return fail("validation_failed", "File size does not match uploaded document");
     }
     const originalName = metadata?.originalName ?? metadata?.original_name;

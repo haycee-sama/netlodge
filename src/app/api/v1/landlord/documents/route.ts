@@ -11,6 +11,9 @@ const docSchema = z.object({
   verification_case_id: z.string().uuid(),
   evidence_type: z.enum(["identity", "address", "ownership", "management_authority", "incorporation", "tax_clearance", "inspection_report"]),
   storage_path: z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}$/i),
+  file_name: z.string().min(1).max(255).optional(),
+  content_type: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]).optional(),
+  size_bytes: z.number().int().positive().max(10 * 1024 * 1024).optional(),
 }).strict();
 
 export async function POST(request: Request) {
@@ -47,15 +50,33 @@ export async function POST(request: Request) {
       .from("verification-evidence")
       .list(caseRow.id, { limit: 100 });
     if (storageError) return fail("internal_error", "Could not verify uploaded document");
-    if (!objects?.some((object) => object.name === fileName)) {
-      return fail("not_found", "Uploaded document not found");
+    const uploadedObject = objects?.find((object) => object.name === fileName);
+    if (!uploadedObject) return fail("not_found", "Uploaded document not found");
+    const metadata = uploadedObject.metadata as Record<string, unknown> | null;
+    const storedMime = metadata?.mimetype;
+    const storedSize = Number(metadata?.size ?? metadata?.contentLength);
+    if (typeof storedMime !== "string" || !["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(storedMime)) {
+      return fail("validation_failed", "Uploaded document has an unsupported content type");
+    }
+    if (!Number.isFinite(storedSize) || storedSize <= 0 || storedSize > 10 * 1024 * 1024) {
+      return fail("validation_failed", "Uploaded document size is invalid");
+    }
+    if (p.data.content_type && p.data.content_type !== storedMime) {
+      return fail("validation_failed", "Content type does not match uploaded document");
+    }
+    if (p.data.size_bytes && p.data.size_bytes !== storedSize) {
+      return fail("validation_failed", "File size does not match uploaded document");
+    }
+    const originalName = metadata?.originalName ?? metadata?.original_name;
+    if (p.data.file_name && typeof originalName === "string" && p.data.file_name !== originalName) {
+      return fail("validation_failed", "File name does not match uploaded document");
     }
 
     const { data, error } = await supabase
       .from("verification_documents")
       .insert({
         verification_case_id: caseRow.id,
-        evidence_type: p.data.evidence_type as never,
+        evidence_type: p.data.evidence_type,
         storage_path: p.data.storage_path,
         uploaded_by: profileId,
       })
