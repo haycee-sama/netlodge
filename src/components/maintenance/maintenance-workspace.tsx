@@ -4,6 +4,7 @@ import * as React from "react";
 import { AlertCircle, Loader2, RefreshCw, Wrench, Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -141,7 +142,7 @@ export function MaintenanceWorkspace({ role }: { role: "agent" | "landlord" }) {
     } finally { setSaving(null); }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading maintenance work" />;
 
   return <div className="mx-auto max-w-5xl space-y-6">
     <PageHeader eyebrow="Property operations" title="Maintenance work" description={role === "agent" ? "Work only on properties where the owner has delegated maintenance access to you." : "Review maintenance requests across properties you currently own."} actions={<Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>} />
