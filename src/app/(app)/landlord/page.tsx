@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Building2, Calendar, MessageSquare, Star, Bell, Banknote, LifeBuoy, Users } from "lucide-react";
+import { Loader2, AlertCircle, Building2, Calendar, MessageSquare, Star, Bell, Banknote, LifeBuoy, Users, ArrowUpRight, Plus, ClipboardList, ShieldCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,7 @@ export default function LandlordDashboardPage() {
     })();
   }, []);
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <div className="mx-auto max-w-7xl space-y-6"><WorkspaceHero eyebrow="Landlord workspace" title="Your property portfolio, under control" description="Manage your listings, occupancy, bookings and the people you trust to help run your properties." note="Delegate operational work to Agents without giving away ownership or financial control." action={<Link href="/landlord/properties" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold">Manage properties <ArrowUpRight className="h-4 w-4" /></Link>} /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map(i => <Card key={i} className="animate-pulse"><CardContent className="h-28 p-5"><div className="h-3 w-24 rounded bg-muted" /><div className="mt-5 h-7 w-16 rounded bg-muted" /></CardContent></Card>)}</div></div>;
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
@@ -58,7 +58,7 @@ export default function LandlordDashboardPage() {
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
       ) : data ? (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
             <Card>
               <CardContent className="space-y-2 p-4">
                 <p className="text-sm font-semibold">Verification status</p>
@@ -75,13 +75,13 @@ export default function LandlordDashboardPage() {
             <Card>
               <CardContent className="p-4">
                 <p className="text-sm font-semibold">Available balance</p>
-                <p className="text-2xl font-bold">{koboToNaira(data.stats.available_balance_kobo)}</p>
+                <p className="mt-2 font-display text-3xl font-semibold tracking-tight tabular-nums">{koboToNaira(data.stats.available_balance_kobo)}</p>
                 {data.stats.pending_payouts > 0 ? <p className="text-xs text-muted-foreground">{data.stats.pending_payouts} pending payout request(s)</p> : null}
               </CardContent>
             </Card>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             <StatCard icon={<Building2 className="h-4 w-4" aria-hidden />} label="Properties" value={data.properties.total} sub={`${data.properties.published} published`} href="/landlord/properties" />
             <StatCard icon={<Building2 className="h-4 w-4" aria-hidden />} label="Units" value={data.units} />
             <StatCard icon={<Calendar className="h-4 w-4" aria-hidden />} label="Bookings" value={data.stats.bookings.total} sub={`${data.stats.bookings.active} active`} />
@@ -113,7 +113,7 @@ export default function LandlordDashboardPage() {
             )}
           </section>
 
-          <section className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+          <section className="space-y-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Portfolio tools</p><h2 className="mt-1 font-display text-xl font-semibold tracking-tight">Run your properties</h2></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <QuickLink href="/landlord/properties" icon={<Building2 className="h-4 w-4" aria-hidden />} label="Properties" />
             <QuickLink href="/landlord/bookings" icon={<Calendar className="h-4 w-4" aria-hidden />} label="Bookings" />
             <QuickLink href="/landlord/messages" icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" />
@@ -127,7 +127,7 @@ export default function LandlordDashboardPage() {
 
 function StatCard({ icon, label, value, sub, href }: { icon: React.ReactNode; label: string; value: number; sub?: string; href?: string }) {
   const content = (
-    <Card><CardContent className="p-3 space-y-1">
+    <Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><CardContent className="p-4 space-y-2">
       <div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div>
       <p className="text-xl font-bold">{value}</p>
       {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
@@ -137,5 +137,5 @@ function StatCard({ icon, label, value, sub, href }: { icon: React.ReactNode; la
 }
 
 function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
-  return <Link href={href}><Card className="transition-colors hover:bg-muted/40"><CardContent className="flex items-center gap-2 p-3 text-sm font-medium">{icon} {label}</CardContent></Card></Link>;
+  return <Link href={href}><Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><CardContent className="flex items-center gap-3 p-4 text-sm font-semibold">{icon} {label}</CardContent></Card></Link>;
 }
