@@ -27,7 +27,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       .eq("id", parsed.data)
       .maybeSingle();
 
-    if (error || !payment) {
+    if (error) return fail("internal_error", "Could not load payment transaction");
+    if (!payment) {
       // Try as a booking id
       const { data: booking, error: be } = await supabase
         .from("bookings")
@@ -37,7 +38,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           booking_financial_allocations(id, booking_id, payment_attempt_id, transaction_id, rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, referrer_user_id, referrer_attributed, currency, created_at)`)
         .eq("id", parsed.data)
         .maybeSingle();
-      if (be || !booking) return fail("not_found", "Transaction not available");
+      if (be) return fail("internal_error", "Could not load booking transaction");
+      if (!booking) return fail("not_found", "Transaction not available");
       // Get ledger entries for this booking
       const svc = serviceClient();
       const { data: ledgerEntries, error: ledgerError } = await svc
@@ -53,7 +55,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const svc = serviceClient();
     const { data: ledgerEntries, error: ledgerError } = await svc
       .from("financial_ledger_entries")
-      .select(`*`)
+      .select("id, transaction_id, entry_type, source_type, source_id, booking_id, payment_attempt_id, account_code, debit_kobo, credit_kobo, currency, description, effective_at, created_at, actor_user_id, reversal_of_id")
       .eq("payment_attempt_id", parsed.data)
       .order("created_at", { ascending: true });
     if (ledgerError) return fail("internal_error", "Could not load payment ledger entries");
