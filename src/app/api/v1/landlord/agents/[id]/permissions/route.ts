@@ -10,8 +10,23 @@ import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
 import { z } from "zod";
+import type { Database, Json } from "@/lib/supabase/database.types";
 
 export const dynamic = "force-dynamic";
+
+type AuditRpcClient = {
+  rpc: (
+    name: "log_audit_event",
+    args: {
+      p_action: "permission.granted" | "permission.revoked";
+      p_actor_user_id: string;
+      p_resource_type: string;
+      p_resource_id: string;
+      p_severity: Database["public"]["Enums"]["audit_severity"];
+      p_metadata: Json;
+    },
+  ) => PromiseLike<{ data: string | null; error: { message: string } | null }>;
+};
 
 const DELEGATABLE_PERMISSIONS = [
   "agent.properties.update_assigned",
@@ -153,7 +168,7 @@ export async function PUT(
     // write the platform audit event through the service client, because the
     // public audit RPC intentionally disallows user-originated permission events.
     if (added.length || removed.length) {
-      const audit = serviceClient();
+      const audit = serviceClient() as unknown as AuditRpcClient;
       const events = [];
       if (added.length) {
         events.push(audit.rpc("log_audit_event", {
