@@ -30,11 +30,31 @@ CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (
     tags        text[] DEFAULT '{}'::text[]
 );
 
-INSERT INTO supabase_migrations.schema_migrations (version, name, statements)
-VALUES (
-    '0000_reset_baseline',
-    'reset_baseline',
-    'Phase 2 controlled reset baseline; public schema empty of legacy application objects; Supabase infrastructure preserved.'
-)
-ON CONFLICT (version) DO UPDATE SET
-    statements = EXCLUDED.statements;
+DO $baseline_ledger$
+DECLARE
+    v_statements_type text;
+    v_version text := '0000_reset_baseline';
+    v_name text := 'reset_baseline';
+    v_statement text := 'Phase 2 controlled reset baseline; public schema empty of legacy application objects; Supabase infrastructure preserved.';
+BEGIN
+    SELECT data_type INTO v_statements_type
+    FROM information_schema.columns
+    WHERE table_schema = 'supabase_migrations'
+      AND table_name = 'schema_migrations'
+      AND column_name = 'statements';
+
+    -- Supabase CLI local databases use text[]; the linked TEST ledger uses
+    -- text. Support both without altering the platform-owned migration table.
+    IF v_statements_type = 'ARRAY' THEN
+        EXECUTE 'INSERT INTO supabase_migrations.schema_migrations (version, name, statements)
+                 VALUES ($1, $2, ARRAY[$3::text])
+                 ON CONFLICT (version) DO UPDATE SET statements = EXCLUDED.statements'
+        USING v_version, v_name, v_statement;
+    ELSE
+        EXECUTE 'INSERT INTO supabase_migrations.schema_migrations (version, name, statements)
+                 VALUES ($1, $2, $3)
+                 ON CONFLICT (version) DO UPDATE SET statements = EXCLUDED.statements'
+        USING v_version, v_name, v_statement;
+    END IF;
+END
+$baseline_ledger$;
