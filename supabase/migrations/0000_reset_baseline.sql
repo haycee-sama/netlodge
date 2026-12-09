@@ -30,13 +30,11 @@ CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (
     tags        text[] DEFAULT '{}'::text[]
 );
 
-INSERT INTO supabase_migrations.schema_migrations (version, name, statements, tags)
+INSERT INTO supabase_migrations.schema_migrations (version, name, statements)
 VALUES (
     '0000_reset_baseline',
     'reset_baseline',
-    'Phase 2 controlled reset baseline; public schema empty of legacy application objects; Supabase infrastructure preserved.',
-    ARRAY['baseline','reset']
+    'Phase 2 controlled reset baseline; public schema empty of legacy application objects; Supabase infrastructure preserved.'
 )
 ON CONFLICT (version) DO UPDATE SET
-    statements = EXCLUDED.statements,
-    tags       = EXCLUDED.tags;
+    statements = EXCLUDED.statements;
