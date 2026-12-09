@@ -2,7 +2,6 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
-import { serviceClient } from "@/lib/api/service-client";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
 
@@ -43,9 +42,9 @@ export async function POST(request: Request) {
 
     // Service role is used only to verify the private object exists. Metadata
     // insertion remains user-scoped so verification_documents RLS is applied.
-    const svc = serviceClient();
+    if (!p.data.storage_path.startsWith(`${caseRow.id}/`)) return fail("validation_failed", "Storage path must be inside this verification case");
     const fileName = p.data.storage_path.slice(caseRow.id.length + 1);
-    const { data: objects, error: storageError } = await svc.storage
+    const { data: objects, error: storageError } = await supabase.storage
       .from("verification-evidence")
       .list(caseRow.id, { limit: 100 });
     if (storageError) return fail("internal_error", "Could not verify uploaded document");
