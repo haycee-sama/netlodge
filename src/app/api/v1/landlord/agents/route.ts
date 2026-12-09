@@ -76,7 +76,7 @@ export async function POST(request: Request) {
         p_agent_user_id: p.data.agent_user_id,
         p_scope: "listing_agent",
         p_starts_at: p.data.starts_at ?? new Date().toISOString().slice(0, 10),
-        p_expires_at: p.data.expires_at ?? null,
+        ...(p.data.expires_at !== undefined ? { p_expires_at: p.data.expires_at } : {}),
       },
     );
     if (assignmentError) {
