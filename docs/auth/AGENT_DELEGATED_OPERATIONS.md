@@ -129,7 +129,7 @@ The current-owner rules are enforced by migration `20261209131500_allow_current_
 
 TEST structural assertions G14 and G17-G20 pass after this migration. Real authenticated HTTP tests with multiple co-owners and ownership transfers are still required; these catalog assertions do not simulate actual user sessions.
 
-The current-owner co-owner migration is recorded on TEST as version `20261209111404` with name `allow_current_owner_agent_delegation`, while its repository filename is `20261209131500_allow_current_owner_agent_delegation.sql`. This is the tenth Agent-delegation migration-ledger mismatch. Reconcile it with the other nine through the supported Supabase CLI repair workflow before any future `db push`.
+The current-owner co-owner migration is recorded on TEST as version `20261209111404` with name `allow_current_owner_agent_delegation`, while its repository filename is `20261209131500_allow_current_owner_agent_delegation.sql`. At the time it was recorded, this was the tenth mismatch; the complete current reconciliation map is listed below.
 
 
 ## Reviewed dynamic-SQL exception in the database baseline
@@ -144,7 +144,7 @@ This is recorded as a narrowly reviewed exception, not as a blanket claim that d
 The full structural SQL suite was rerun against TEST after the current-owner migration and reviewed dynamic-SQL exception update: **67/67 assertions PASS**. This includes the baseline access-control assertions, Agent delegated capability checks, co-owner visibility and grant replacement, private helper exposure, and the retention dynamic-SQL exception controls. These are database catalog/policy/function-definition checks, not authenticated HTTP integration tests.
 
 
-The effective-permission projection migration `20261209133000_effective_agent_permission_projection.sql` is recorded on TEST as version `20261209111907` with name `effective_agent_permission_projection`. This is the eleventh filename/version mismatch in the Agent-delegation rollout. It provides a SECURITY INVOKER projection that filters out grants whose grantor is no longer a current property owner, so owner and Agent APIs do not display stale grants as effective capabilities.
+The effective-permission projection migration `20261209133000_effective_agent_permission_projection.sql` is recorded on TEST as version `20261209111907` with name `effective_agent_permission_projection`. At the time it was recorded, this was the eleventh mismatch; the complete current reconciliation map is listed below. It provides a SECURITY INVOKER projection that filters out grants whose grantor is no longer a current property owner, so owner and Agent APIs do not display stale grants as effective capabilities.
 
 
 After adding the effective-permission projection and its regression assertions, the full TEST structural suite now returns **69/69 PASS**. The latest critical Supabase issue check reports zero critical findings. Authenticated HTTP integration tests and migration-ledger repair remain outstanding.
@@ -195,7 +195,7 @@ Observed authenticated TEST results:
 
 The full structural suite now returns **72/72 PASS**, plus both targeted retention controls PASS. These authenticated SQL scenarios are database/RLS tests, not end-to-end HTTP tests through Next.js.
 
-TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. The Agent-delegation rollout now has **seventeen** local/remote migration-version mismatches. All seventeen require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
+TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. At that point the rollout had thirteen mismatches; the complete current total is seventeen, and all require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
 
 The synthetic TEST fixtures are intentionally retained for continued authorization testing; they are not production users or production data.
 
