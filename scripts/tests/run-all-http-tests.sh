@@ -3,12 +3,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
-
-if [[ ! -f .env.local ]]; then
-  echo "ERROR: .env.local is required for live TEST integration suites." >&2
-  echo "Use TEST Supabase credentials only; never point this runner at production." >&2
-  exit 2
-fi
+source scripts/tests/require-test-env.sh
 
 mapfile -t RUNNERS < <(find scripts/tests -maxdepth 1 -type f -name 'run-*.sh' ! -name 'run-all-http-tests.sh' | sort)
 if [[ ${#RUNNERS[@]} -eq 0 ]]; then
