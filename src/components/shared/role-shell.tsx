@@ -205,6 +205,10 @@ export function RoleShell({ role, children }: RoleShellProps) {
     return null; // redirect in effect
   }
 
+  // Route namespace controls access; the authenticated role controls navigation.
+  // This prevents every /admin/* route from rendering the super-admin menu.
+  const activeRole = session.role;
+
   // Show a loading state while redirecting mismatched users.
   const isAdminShell = ADMIN_ROLES.includes(role as UserRole);
   const isUserAdmin = ADMIN_ROLES.includes(session.role as UserRole);
@@ -217,20 +221,20 @@ export function RoleShell({ role, children }: RoleShellProps) {
     );
   }
 
-  const groups = roleNavGroups(role);
-  const nav = roleNavItems(role);
-  const roleLabel = formatRoleLabel(role);
+  const groups = roleNavGroups(activeRole);
+  const nav = roleNavItems(activeRole);
+  const roleLabel = formatRoleLabel(activeRole);
 
   // Determine the notifications route for the bell icon — admin roles all
   // have a per-role notifications page under their admin namespace.
   const notificationsHref =
-    role === "verification_officer"
+    activeRole === "verification_officer"
       ? "/admin/verification/notifications"
-      : role === "support_staff"
+      : activeRole === "support_staff"
         ? "/admin/support/notifications"
-        : role === "finance_admin"
+        : activeRole === "finance_admin"
           ? "/admin/finance/notifications"
-          : role === "super_admin"
+          : activeRole === "super_admin"
             ? "/admin/notifications"
             : `/${role}/notifications`;
 
@@ -290,7 +294,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
   // Only mark a parent active if pathname === href (exact match).
   // This prevents "double focus" when e.g. Security Center > Login Events
   // both appear highlighted at the same time.
-  const homeHref = homeRouteForRole(role);
+  const homeHref = homeRouteForRole(activeRole);
   function isActive(href: string): boolean {
     if (pathname === href) return true;
     if (href === homeHref) return false; // home only highlights on exact match
@@ -387,10 +391,10 @@ export function RoleShell({ role, children }: RoleShellProps) {
               variant="outline"
               className={cn(
                 "gap-1.5 shrink-0",
-                ADMIN_ROLES.includes(role) && "border-primary/40 bg-primary/5 text-primary",
+                ADMIN_ROLES.includes(activeRole) && "border-primary/40 bg-primary/5 text-primary",
               )}
             >
-              {ADMIN_ROLES.includes(role) && <ShieldCheck className="h-3 w-3" aria-hidden />}
+              {ADMIN_ROLES.includes(activeRole) && <ShieldCheck className="h-3 w-3" aria-hidden />}
               <span className="hidden sm:inline">{roleLabel} workspace</span>
               <span className="sm:hidden">Admin</span>
             </Badge>
