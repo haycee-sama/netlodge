@@ -4,7 +4,7 @@
 **Date:** 2026-11-26 (historical snapshot; not current schema sign-off)
 **Source at snapshot:** `scripts/audit/api0_schema_surface.json` (derived from 116 forward migration files, read-only) + `scripts/audit/api0_endpoint_inventory.json`
 
-> **Staleness warning (2026-12-09):** This document and both API-0 JSON inventories are historical artifacts. The current `rebuild/fresh-supabase-foundation` branch contains 200 SQL files under `supabase/migrations/`, including migration, test, and utility SQL. Regenerate the schema surface and route inventory before using these counts to plan schema changes, drop database objects, or declare an endpoint unused.
+> **Staleness warning (2026-12-09):** This document and both API-0 JSON inventories are historical artifacts. The current `rebuild/fresh-supabase-foundation` branch contains 202 SQL files under `supabase/migrations/`, including migration, test, and utility SQL. The TEST database has now received migrations 0151–0163, including atomic assignment transitions, caller-scoped referrer ledger access, and the reconciliation-count correction. Regenerate the schema surface and route inventory before using the historical mappings to plan schema changes, drop database objects, or declare an endpoint unused.
 
 ## Executive summary
 
