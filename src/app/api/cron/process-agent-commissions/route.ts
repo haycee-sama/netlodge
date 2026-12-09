@@ -1,4 +1,4 @@
-/** GET /api/cron/process-agent-commissions — process pending agent commission payouts. */
+/** GET /api/cron/process-agent-commissions — diagnostic only; commission processing is not implemented. */
 import { serviceClient } from "@/lib/api/service-client";
 import { authenticateCronRequest } from "@/lib/api/cron-auth";
 import { NextResponse } from "next/server";
@@ -18,14 +18,19 @@ export async function GET(request: Request) {
     return NextResponse.json({ status: "blocked", message: "PAYOUTS_ENABLED is true — commission processing blocked for safety." });
   }
 
-  // Count pending commission payouts (referral_attribution_snapshots with status='pending')
-  const { count: pendingCommissions } = await svc
-    .from("referral_attribution_snapshots").select("*", { count: "exact", head: true });
+  // This table stores attribution snapshots, not a pending-payout queue.
+  // Count it accurately and do not describe this diagnostic as processing.
+  const { count: attributionSnapshots, error } = await svc
+    .from("referral_attribution_snapshots").select("id", { count: "exact", head: true });
+
+  if (error) {
+    return NextResponse.json({ error: "Could not inspect referral attribution snapshots" }, { status: 500 });
+  }
 
   return NextResponse.json({
-    status: "scanned",
-    pending_commissions: pendingCommissions ?? 0,
+    status: "scan_only",
+    attribution_snapshots: attributionSnapshots ?? 0,
     payouts_enabled: false,
-    message: "Commission scan complete. No transfers executed (PAYOUTS_ENABLED=false)."
+    message: "Diagnostic only. No commission allocation or payout processing is implemented."
   });
 }
