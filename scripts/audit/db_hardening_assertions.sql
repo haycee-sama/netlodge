@@ -132,7 +132,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations
-    WHERE name = '0135_harden_verification_case_rls'
+    WHERE name = '0136_enforce_review_and_message_permissions'
   ) THEN
     RAISE EXCEPTION 'FAIL: latest hardening migration missing from migration ledger';
   END IF;
@@ -169,6 +169,32 @@ BEGIN
       AND NOT tgisinternal
   ) THEN
     RAISE EXCEPTION 'FAIL: verification case identity immutability trigger missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name = 'student' AND p.code = 'student.messaging.send'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name = 'landlord' AND p.code = 'landlord.messaging.send'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name = 'agent' AND p.code = 'agent.messaging.send'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: messaging permission mappings incomplete';
+  END IF;
+
+  IF position('student.reviews.submit' in pg_get_functiondef('public.submit_review(uuid,uuid,integer,text,text)'::regprocedure)) = 0
+     OR position('landlord.reviews.respond' in pg_get_functiondef('public.respond_to_review(uuid,text)'::regprocedure)) = 0
+     OR position('student.messaging.send' in pg_get_functiondef('public.send_message(uuid,text)'::regprocedure)) = 0
+  THEN
+    RAISE EXCEPTION 'FAIL: review or messaging RPC permission enforcement missing';
   END IF;
 
   -- Exercise the runtime config allowlist using a transaction-local JWT role.
