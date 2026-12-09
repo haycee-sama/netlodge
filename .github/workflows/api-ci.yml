@@ -40,3 +40,17 @@ jobs:
 
       - name: Unit tests
         run: bun run test:unit
+
+      - name: Production build
+        run: bun run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_check
+          SUPABASE_SECRET_KEY: sb_secret_build_check
+          CLOUDINARY_CLOUD_NAME: build-check
+          CLOUDINARY_API_KEY: "000000000000000"
+          CLOUDINARY_API_SECRET: build_check_secret
+          NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: build-check
+          PAYSTACK_SECRET_KEY: sk_test_build_check
+          NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY: pk_test_build_check
+          NEXT_PUBLIC_SITE_URL: https://build-check.example
