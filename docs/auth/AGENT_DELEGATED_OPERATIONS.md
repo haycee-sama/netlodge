@@ -195,7 +195,7 @@ Observed authenticated TEST results:
 
 The full structural suite now returns **72/72 PASS**, plus both targeted retention controls PASS. These authenticated SQL scenarios are database/RLS tests, not end-to-end HTTP tests through Next.js.
 
-TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. The Agent-delegation rollout now has **fourteen** local/remote migration-version mismatches. All fourteen require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
+TEST recorded the two latest migrations as versions `20261209115341` and `20261209115551`, while the repository filenames are `20261209134500` and `20261209140000`. The Agent-delegation rollout now has **seventeen** local/remote migration-version mismatches. All seventeen require the supported CLI repair process after confirming the remote schema effects. Do not use `db push` or edit the migration ledger manually.
 
 The synthetic TEST fixtures are intentionally retained for continued authorization testing; they are not production users or production data.
 
@@ -220,6 +220,9 @@ The following remote versions were recorded by the Supabase migration tool when 
 | `20261209115341` | `20261209134500_fix_agent_permission_rpc_lock_without_assignment_update.sql` |
 | `20261209115551` | `20261209140000_fix_agent_target_validation_in_assignment_rpcs.sql` |
 | `20261209120618` | `20261209141500_deprecate_legacy_manager_assignment_scopes.sql` |
+| `20261209121410` | `20261209143000_require_current_owner_grant_for_agent_access.sql` |
+| `20261209121638` | `20261209144500_hide_revoked_agent_grants_from_agent_reads.sql` |
+| `20261209121802` | `20261209145000_qualify_revocation_column_in_agent_grant_read_policy.sql` |
 
 Reconciliation must be performed in a checked-out copy of this branch after verifying the local/remote migration list. For each pair, mark the remote recorded version reverted and the matching local filename timestamp applied using `supabase migration repair`. Do this only after verifying the corresponding schema effect is already present. Do not run the repository's ordinary apply-all migration script against this already-migrated database; it would see the different local timestamps as missing migrations and attempt to re-execute them.
 
@@ -245,4 +248,24 @@ Migration `20261209141500_deprecate_legacy_manager_assignment_scopes.sql` now:
 
 TEST authenticated verification confirmed that requesting `property_manager` scope fails with SQLSTATE 22023, while an active listing Agent can still submit an assigned draft property for verification (submission only; no approval authority).
 
-The full structural suite now returns **74/74 PASS**, plus the two targeted retention controls PASS. TEST records this migration as version `20261209120618`, while the repository filename is `20261209141500_deprecate_legacy_manager_assignment_scopes.sql`. The Agent rollout therefore has **fourteen** migration-ledger filename/version mismatches to reconcile.
+The full structural suite now returns **74/74 PASS**, plus the two targeted retention controls PASS. TEST records this migration as version `20261209120618`, while the repository filename is `20261209141500_deprecate_legacy_manager_assignment_scopes.sql`. The Agent rollout therefore has **seventeen** migration-ledger filename/version mismatches to reconcile.
+
+
+## Current-owner grant required for Agent read access
+
+The ownership-transfer audit identified that assignment-based read helpers and RLS still treated an approved assignment as sufficient even after the original grantor lost ownership. That could preserve read access despite delegated grants becoming ineffective.
+
+Migration `20261209143000_require_current_owner_grant_for_agent_access.sql` adds a private boolean helper that requires at least one active, non-revoked grant from a current property owner before the Agent can read the assignment or assigned property context. The Agent-side assignment RLS policy no longer grants access merely because the user is the historical `agent_user_id`; former landlords also lose assignment visibility when they no longer own the property. Current owners and authorized admins retain their appropriate views.
+
+The same migration makes property verification submission require the explicit `agent.properties.update_assigned` capability. Agent booking detail now verifies `agent.bookings.coordinate_assigned` for the booking's property before returning the record. Agent property-image reads require `agent.properties.media.manage_assigned`.
+
+Migrations `20261209144500_hide_revoked_agent_grants_from_agent_reads.sql` and `20261209145000_qualify_revocation_column_in_agent_grant_read_policy.sql` restrict Agent-side grant-history reads to current, non-revoked grants. The latter explicitly qualifies the outer table's `revoked_at` column to prevent PostgreSQL from resolving it against the inner assignment row.
+
+Authenticated TEST results:
+- After the former owner lost title, their assignment row was hidden from them.
+- The Agent could see the assignment only while a current owner had at least one active grant.
+- The Agent could read only the two current-owner grants; revoked history was hidden.
+- Removing all active current-owner grants made `has_active_assignment` return false; re-granting the required capabilities restored it.
+- The Agent's booking-coordination check returned false when only property-update and maintenance-read capabilities were delegated.
+
+The three migrations are recorded on TEST as `20261209121410`, `20261209121638` and `20261209121802` respectively. The Agent rollout now has **seventeen** remote/local migration-version mismatches.
