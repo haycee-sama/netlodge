@@ -75,7 +75,8 @@ export default function AgentDashboardPage() {
             <QuickLink href="/agent/support" icon={<LifeBuoy className="h-4 w-4" />} label="Support" />
             <QuickLink href="/agent/maintenance" icon={<Wrench className="h-4 w-4" />} label="Maintenance" />
             <QuickLink href="/agent/inspections" icon={<ClipboardCheck className="h-4 w-4" />} label="Inspections" />
-            <QuickLink href="/agent/tasks" icon={<ClipboardList className="h-4 w-4" />} label="Team tasks" />
+            <QuickLink href="/agent/team-tasks" icon={<ClipboardList className="h-4 w-4" />} label="Team tasks" />
+            <QuickLink href="/agent/complaints" icon={<MessageSquare className="h-4 w-4" />} label="Tenant complaints" />
           </div></section>
         </>
       ) : null}
