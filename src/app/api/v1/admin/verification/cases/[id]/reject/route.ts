@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // The database RPC performs entity-specific permission checks, locks the
     // case, writes the decision/profile/audit records and commits atomically.
     const { profileId } = await requireAuth();
-    const rl = await enforceRateLimit(\`\${profileId}:admin:verif:rejected\`, "mutation");
+    const rl = await enforceRateLimit(`${profileId}:admin:verif:rejected`, "mutation");
     if (rl) return rl;
 
     const body = await request.json().catch(() => null);
