@@ -143,7 +143,10 @@ export default function StudentDashboardPage() {
             <QuickLink href="/student/profile" icon={<Home className="h-4 w-4" aria-hidden />} label="Profile" />
             <QuickLink href="/student/onboarding" icon={<Home className="h-4 w-4" aria-hidden />} label="Onboarding" />
             <QuickLink href="/student/kyc" icon={<Home className="h-4 w-4" aria-hidden />} label="Verification" />
-            <QuickLink href="/student/security" icon={<Home className="h-4 w-4" aria-hidden />} label="Security" />
+            <QuickLink href="/student/security" icon={<ShieldCheck className="h-4 w-4" aria-hidden />} label="Security" />
+            <QuickLink href="/student/maintenance" icon={<Home className="h-4 w-4" aria-hidden />} label="Maintenance" />
+            <QuickLink href="/student/complaints" icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Complaints" />
+            <QuickLink href="/student/payments" icon={<CreditCard className="h-4 w-4" aria-hidden />} label="Payments" />
             <QuickLink href="/student/messages" icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" />
             <QuickLink href="/student/reviews" icon={<Star className="h-4 w-4" aria-hidden />} label="Reviews" />
             <QuickLink href="/student/support" icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" />
