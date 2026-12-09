@@ -172,3 +172,51 @@ Committed on the Agent delegation PR branch:
 - TEST only; no migration was required for this UI/API projection change. No production deployment.
 
 - Follow-up commit `4fe23a1f4b92d0d94e6fff10f4050bef26e4a38e` adds an expandable student request timeline. The student API query already runs under the authenticated requester and its RLS policy returns tenant-visible updates only; the UI additionally renders only `tenant_visible` entries.
+
+
+## Phase 3A.5 / 3B — attachment, inspection, complaint and team-task delivery
+
+The following section supersedes earlier statements in this document that owner/Agent maintenance UI, student timelines, or inspection/complaint/task schema work had not started.
+
+### Maintenance assignment and evidence
+- Added owner assignment controls to the maintenance workspace. Candidate Agents are limited to current approved assignments on the same property whose effective current-owner grants include both `agent.maintenance.read_assigned` and `agent.maintenance.update_assigned`. The database RPC independently rechecks all conditions.
+- Added private Cloudinary upload/retrieval endpoints for student, owner and Agent maintenance attachments. Upload paths are generated server-side under `netlodge/maintenance/{requestId}/{profileId}/...`; callers cannot choose a storage path.
+- Uploads are limited to 10 MB, images/PDF/plain text, and 10 attachments per request. The Cloudinary asset is deleted if the authenticated metadata insert fails. Download links are time-limited signed URLs and metadata is RLS-filtered.
+- Student and owner/Agent maintenance workspaces now list and upload private evidence.
+
+### Phase 3B schema applied to TEST
+Migration `20261209150000_phase3b_inspections_complaints_team_tasks.sql` was applied to TEST. It creates:
+- `property_inspections` and append-only `inspection_checklist_items`.
+- `tenant_complaints` and append-only `tenant_complaint_updates`.
+- `property_team_tasks`.
+
+All five tables have RLS enabled and FORCE RLS. Authenticated users receive SELECT/INSERT only; direct UPDATE/DELETE is not granted. Agent reads and mutations use the existing property-scoped capability catalogue. Inspection assignment targets must hold current inspection read and perform grants; team-task targets must hold current team-read grants from a current property owner.
+
+Transactional lifecycle RPCs:
+- `transition_property_inspection` — owner or Agent with `agent.inspections.perform_assigned`.
+- `transition_tenant_complaint` — owner or Agent with `agent.tenants.complaints.manage_assigned`, appending visibility-scoped timeline entries.
+- `transition_property_team_task` — owner or the assigned Agent with current `agent.team.read_assigned`.
+
+### Phase 3B API and UI
+- Added student complaint GET/POST intake, bound to the caller's real booking.
+- Added owner/Agent complaint queues and complaint transition endpoints.
+- Added owner/Agent inspection list/schedule and lifecycle endpoints.
+- Added owner/Agent team-task list/create and lifecycle endpoints.
+- Added shared owner/Agent operations workspaces and pages for inspections, complaints and team tasks.
+- Added student complaint submission and response-history page.
+- Fixed an Agent property-list date filter that previously selected future assignments instead of current assignments; it now excludes future-starting and expired assignments.
+
+### TEST structural verification
+- G48–G51 passed for Phase 3B RLS, no direct mutations, inspection delegated capabilities and complaint visibility.
+- G52 passed for the three pinned, authenticated-only lifecycle RPCs.
+- G53 passed for maintenance attachment RLS, property scope and immutability.
+- These are catalog/policy assertions only. They do not replace authenticated HTTP tests or a positive multi-user Agent workflow test.
+
+### Remaining completion gates
+- Run the latest CI through typecheck, lint, unit tests and the newly added production build step.
+- Complete authenticated HTTP integration tests for tenant, owner/co-owner, assigned/unassigned Agent, former owner, cross-property ID tampering, revocation, expiry, inactive accounts and attachment upload/read isolation.
+- Add positive TEST fixtures with current owner grants for maintenance, inspection and team-task flows; do not use the old fixture with missing maintenance grants.
+- Add checklist-item HTTP/UI controls and team-task timeline/audit history; current schema supports checklist insertion but there is not yet a complete checklist editor.
+- Review and close remaining service-role, RPC and SECURITY DEFINER findings. Latest Supabase security advisor currently reports 59 authenticated SECURITY DEFINER warnings and leaked-password protection disabled. The count includes the new transactional workflow RPCs; do not blanket-revoke required RPC execution without moving their authorization boundary safely.
+- Reconcile the existing TEST migration-ledger filename/version mismatches with supported Supabase CLI `migration repair`. The connected Supabase tools can apply SQL migrations but do not expose the CLI repair operation. No manual ledger edits or ordinary `db push` will be used to bypass this.
+- Production build must pass before the PR can leave draft. No production database changes or production deployment have been made.
