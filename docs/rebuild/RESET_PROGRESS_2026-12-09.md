@@ -128,3 +128,13 @@ Further function-by-function review found additional defects that were not visib
 A fresh-install sequencing defect was also found: migrations 0120–0123 attempted to populate role-permission mappings before migration 0124 created the roles and permission catalogues, so those earlier statements were no-ops on a fresh database. Migration 0134 re-applies those grants after seeding and completes the verification-officer permission set. Current mappings include 24 agent permissions, 24 student permissions, and 19 verification-officer permissions.
 
 The regression assertion file was updated and rerun successfully after migration 0135. The active migration ledger now contains 136 entries and ends at `0135_harden_verification_case_rls`.
+
+
+## Final RPC permission pass (migration 0136)
+
+The next review pass aligned SECURITY DEFINER messaging and review RPCs with the same permissions enforced by the HTTP API:
+- `submit_review` requires an active student with `student.reviews.submit` and retains booking ownership/status checks.
+- `respond_to_review` requires an active landlord with `landlord.reviews.respond` and ownership of the reviewed property.
+- `send_message` now derives the participant's role from the conversation and requires `student.messaging.send`, `landlord.messaging.send`, or `agent.messaging.send` as appropriate, in addition to participant/assignment checks.
+
+The regression assertions now verify these grants and checks. They were rerun successfully after migration 0136. The active migration ledger contains 137 entries and ends at `0136_enforce_review_and_message_permissions`.
