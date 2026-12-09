@@ -39,8 +39,7 @@ export async function GET(
         id, reference, status, check_in_date, check_out_date, rental_period,
         hold_expires_at, created_at, updated_at, cancelled_at,
         properties!inner ( id, name, slug, address ),
-        booking_items ( id, unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
-        booking_cost_breakdowns ( rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency, rental_period, referrer_user_id, fee_rule_version ),
+        booking_items ( id, unit_id, unit_name_snapshot, unit_type_snapshot ),
         booking_status_history ( previous_status, new_status, changed_at, reason, source )
       `)
       .eq("id", parsed.data)
@@ -49,9 +48,8 @@ export async function GET(
     if (error) return fail("internal_error", "Lookup failed");
     if (!data) return fail("not_found", "Resource not available");
 
-    // NOTE: the agent response OMITS student_id, cancellations, checkins,
-    // and checkouts — agents do not need tenant identity or occupancy
-    // modification history for their read-only role.
+    // Agent responses omit tenant identity, check-in/out history, and all
+    // price/fee/referral breakdowns. Agents receive operational booking data only.
     return ok(data);
   });
 }
