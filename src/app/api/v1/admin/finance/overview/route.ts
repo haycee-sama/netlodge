@@ -11,7 +11,7 @@
  *   - reconciliation_exceptions: count of non-ok payment attempts
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
@@ -26,9 +26,10 @@ export function GET() {
     const svc = serviceClient();
 
     // Per-account ledger balances
-    const { data: ledgerData } = await svc
+    const { data: ledgerData, error: ledgerError } = await svc
       .from("financial_ledger_entries")
       .select("account_code, debit_kobo, credit_kobo");
+    if (ledgerError) return fail("internal_error", "Could not load financial ledger metrics");
     const m = new Map<string, { debit: number; credit: number }>();
     for (const e of ledgerData ?? []) {
       const k = e.account_code as string;
@@ -45,32 +46,40 @@ export function GET() {
     }));
 
     // Gross booking value (confirmed+ bookings)
-    const { data: bookings } = await svc
+    const { data: confirmedBookings, error: confirmedBookingsError } = await svc
+      .from("bookings")
+      .select("id")
+      .in("status", ["confirmed", "checked_in", "occupied", "checked_out", "completed"]);
+    if (confirmedBookingsError) return fail("internal_error", "Could not load confirmed booking metrics");
+    const bookingIds = (confirmedBookings ?? []).map((booking: { id: string }) => booking.id);
+    const { data: bookings, error: bookingCostsError } = await svc
       .from("booking_cost_breakdowns")
       .select("total_kobo")
-      .in("booking_id", (
-        await svc.from("bookings").select("id").in("status", ["confirmed", "checked_in", "occupied", "checked_out", "completed"])
-      ).data?.map((b: { id: string }) => b.id) ?? []);
+      .in("booking_id", bookingIds);
+    if (bookingCostsError) return fail("internal_error", "Could not load booking cost metrics");
     const grossBookingValue = (bookings ?? []).reduce((s, b) => s + Number(b.total_kobo), 0);
 
     // Cash received (successful payments)
-    const { data: payments } = await svc
+    const { data: payments, error: paymentsError } = await svc
       .from("payment_attempts")
       .select("amount_kobo")
       .eq("status", "success");
+    if (paymentsError) return fail("internal_error", "Could not load successful payment metrics");
     const cashReceived = (payments ?? []).reduce((s, p) => s + Number(p.amount_kobo), 0);
 
     // Outstanding payouts
-    const { count: pendingPayouts } = await svc
+    const { count: pendingPayouts, error: payoutsError } = await svc
       .from("payout_requests")
       .select("*", { count: "exact", head: true })
       .eq("status", "pending");
+    if (payoutsError) return fail("internal_error", "Could not load pending payout metrics");
 
     // Reconciliation exceptions
-    const { count: reconExceptions } = await svc
+    const { count: reconExceptions, error: reconciliationError } = await svc
       .from("payment_attempts")
       .select("*", { count: "exact", head: true })
       .neq("reconciliation_status", "ok");
+    if (reconciliationError) return fail("internal_error", "Could not load reconciliation metrics");
 
     const bal = (code: string) => (m.get(code)?.credit ?? 0) - (m.get(code)?.debit ?? 0);
 
