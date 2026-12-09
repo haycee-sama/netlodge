@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -e
-cd /home/z/my-project/netlodge
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_ROOT"
 set -a; source .env.local; set +a
 # Ensure seed data is present (idempotent — reuses Phase 5.7 seed).
 python3 scripts/db/seed_public_discovery.py > /tmp/phase6-seed.log 2>&1 || true
