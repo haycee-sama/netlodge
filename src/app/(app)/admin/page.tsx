@@ -121,7 +121,7 @@ export default function AdminDashboardPage() {
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">{metric.hint}</p>
                     </div>
-                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${metric.attention ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-primary/10 text-primary"}`}>
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${("attention" in metric && metric.attention) ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-primary/10 text-primary"}`}>
                       <Icon className="h-5 w-5" />
                     </span>
                   </div>
