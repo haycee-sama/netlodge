@@ -233,3 +233,22 @@ Transactional lifecycle RPCs:
 - Consolidated structural assertions G48–G55 all PASS.
 - GitHub Actions run **#440** on the latest application/database branch state passed TypeScript, ESLint, **191 unit tests** (33 skipped), and the standalone production build (106 static pages generated).
 - This is still not a production-readiness sign-off: authenticated HTTP integration tests, migration-ledger repair for the 18 pre-existing mismatches, full SECURITY DEFINER/service-role review, and leaked-password protection remain open.
+
+
+## Latest Phase 2/3 security correction — 2026-12-09
+
+A fresh live TEST policy review found three tautological property comparisons in the Phase 3 insert policies: target Agent assignment checks for inspections and team tasks, and booking/property binding for tenant complaints. The maintenance intake policy also did not bind an optional unit to a unit included in the referenced booking.
+
+TEST migration `20261209165738_phase3_property_scope_integrity_fix` corrected these checks:
+- Inspection assignees must have current inspection-read and inspection-perform grants on the exact inspection property.
+- Team-task assignees must have a current team-read grant on the exact task property.
+- Tenant complaints must match the requester's booking property and, when supplied, a unit on that booking.
+- Maintenance requests with a booking must use a unit included in that booking.
+
+Structural regression assertions G56–G59 were added to `supabase/migrations/phase3_security_tests.sql`; all four passed against TEST after the migration.
+
+The Agent maintenance collection now also supports POST intake for an Agent with `agent.maintenance.create_assigned`. The endpoint derives requester/creator identity from the authenticated session, does not accept a booking ID, validates all input and relies on RLS for exact property/unit scope.
+
+The Agent HTTP fixture was updated to use the single `listing_agent` assignment label and to grant capabilities through the owner permission API rather than assuming legacy Manager-style scope grants. A dedicated TEST-only Phase 3 HTTP suite and runner were added at `scripts/tests/http-phase3-operations.test.ts` and `scripts/tests/run-phase3-operations-tests.sh`.
+
+The new HTTP suites have not yet been executed in an environment with TEST `.env.local` credentials and a running Next.js server. Do not treat the four structural assertions as a substitute for those live HTTP tests.
