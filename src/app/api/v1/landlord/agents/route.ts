@@ -68,8 +68,42 @@ export async function POST(request: Request) {
     if (ownershipCheckError) return fail("internal_error", "Could not verify property ownership");
     if (!owns) return fail("not_found", "Property not available");
 
-    // Check for existing active assignment
+    if (p.data.agent_user_id === profileId) return fail("invalid_request", "Cannot assign yourself as an agent");
+
     const svc = serviceClient();
+    const { data: targetProfile, error: targetProfileError } = await svc
+      .from("profiles")
+      .select("id, account_status")
+      .eq("id", p.data.agent_user_id)
+      .maybeSingle();
+    if (targetProfileError) return fail("internal_error", "Could not verify target agent account");
+    if (!targetProfile || targetProfile.account_status !== "active") return fail("invalid_request", "Target account must be active");
+
+    const { data: agentRole, error: agentRoleError } = await svc
+      .from("roles")
+      .select("id")
+      .eq("name", "agent")
+      .maybeSingle();
+    if (agentRoleError) return fail("internal_error", "Could not resolve agent role");
+    if (!agentRole) return fail("internal_error", "Agent role is not configured");
+
+    const now = new Date().toISOString();
+    const { data: activeAgentRole, error: activeAgentRoleError } = await svc
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", p.data.agent_user_id)
+      .eq("role_id", agentRole.id)
+      .eq("status", "active")
+      .is("revoked_at", null)
+      .or(`expires_at.is.null,expires_at.gt.${now}`)
+      .limit(1)
+      .maybeSingle();
+    if (activeAgentRoleError) return fail("internal_error", "Could not verify active agent role");
+    if (!activeAgentRole) return fail("invalid_request", "Target account does not have an active agent role");
+
+    // Check for existing pending/approved assignment. The unique partial index
+    // remains the final concurrency guard if two requests race.
+
     const { data: existing, error: existingError } = await svc
       .from("property_agent_assignments")
       .select("id, status")
@@ -96,6 +130,15 @@ export async function POST(request: Request) {
       .select("id")
       .single();
     if (error) return fail("internal_error", "Could not create assignment");
+    const { error: auditError } = await svc.rpc("log_audit_event", {
+      p_action: "agent.assignment_created",
+      p_resource_type: "property_agent_assignment",
+      p_resource_id: assignment.id,
+      p_severity: "info",
+      p_actor_user_id: profileId,
+      p_new_value: { property_id: p.data.property_id, agent_user_id: p.data.agent_user_id, scope: p.data.scope },
+    });
+    if (auditError) return fail("internal_error", "Assignment created but audit logging failed");
     return ok({ assignment_id: assignment.id });
   });
 }
