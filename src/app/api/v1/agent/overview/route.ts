@@ -1,5 +1,6 @@
 /** GET /api/v1/agent/overview — comprehensive agent dashboard data. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { isActiveAgentAssignment } from "@/lib/api/assignment";
 import { withErrorHandling, ok } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
@@ -19,7 +20,8 @@ export function GET() {
       .select("id, status, property_id, scope, starts_at, expires_at, revoked_at")
       .eq("agent_user_id", profileId);
     const all = assignments ?? [];
-    const active = all.filter((a) => a.status === "approved" && (!a.expires_at || new Date(a.expires_at) >= new Date()));
+    const now = Date.now();
+    const active = all.filter((a) => isActiveAgentAssignment(a, now));
     const activePropertyIds = new Set(active.map((a) => a.property_id));
 
     const { data: agentProfile } = await supabase
