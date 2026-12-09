@@ -915,8 +915,11 @@ WHERE n.nspname='public'
 SELECT CASE WHEN count(*)=2
   AND bool_and(
     NOT has_function_privilege('anon',p.oid,'EXECUTE')
-    AND NOT has_function_privilege('public',p.oid,'EXECUTE')
     AND has_function_privilege('authenticated',p.oid,'EXECUTE')
+    AND NOT EXISTS (
+      SELECT 1 FROM aclexplode(COALESCE(p.proacl, acldefault('f',p.proowner))) acl
+      WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE'
+    )
   )
   THEN 'PASS — maintenance RPC execution is restricted to authenticated'
   ELSE 'FAIL — maintenance RPC execute grants are too broad'
