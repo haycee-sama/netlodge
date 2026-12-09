@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Calendar, Home, MessageSquare, Star, Bell, Heart, LifeBuoy, CreditCard } from "lucide-react";
+import { Loader2, AlertCircle, Calendar, Home, MessageSquare, Star, Bell, Heart, LifeBuoy, CreditCard, ArrowUpRight, ShieldCheck, Search } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,22 +48,22 @@ export default function StudentDashboardPage() {
     })();
   }, []);
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <div className="mx-auto max-w-7xl space-y-6"><WorkspaceHero eyebrow="Student workspace" title="Your next stay, in one place" description="Keep track of bookings, payments and the details that make a place feel like home." action={<Link href="/search" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold">Explore stays <ArrowUpRight className="h-4 w-4" /></Link>} /><div className="grid gap-4 md:grid-cols-3">{[1,2,3].map(i => <Card key={i} className="animate-pulse"><CardContent className="h-28 p-5"><div className="h-3 w-24 rounded bg-muted" /><div className="mt-5 h-7 w-16 rounded bg-muted" /></CardContent></Card>)}</div></div>;
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <WorkspaceHero eyebrow="Student workspace" title="Your next stay, in one place" description="Keep track of bookings, payments and the details that make a place feel like home." action={<Link href="/search" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Explore stays</Link>} />
 
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card className="border-destructive/20"><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
       ) : data ? (
         <>
           {/* Profile summary + verification */}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
             <Card>
               <CardContent className="space-y-2 p-4">
                 <p className="text-sm font-semibold">Profile</p>
-                <p className="text-lg font-medium">{data.profile.name ?? "—"}</p>
+                <p className="font-display text-2xl font-semibold tracking-tight">{data.profile.name ?? "Welcome"}</p>
                 <p className="text-sm text-muted-foreground">{data.profile.email ?? "—"}</p>
                 <div className="flex items-center gap-2 pt-1">
                   <Badge variant={data.profile.account_status === "active" ? "default" : "secondary"}>{data.profile.account_status?.replace(/_/g, " ")}</Badge>
@@ -76,7 +76,7 @@ export default function StudentDashboardPage() {
                     </Badge>
                   ) : <Badge variant="outline">KYC: not started</Badge>}
                 </div>
-                <p className="text-xs text-muted-foreground">Profile completeness: {data.stats.profile_completeness_pct}%</p>
+                <div className="space-y-2 pt-2"><div className="flex items-center justify-between text-xs"><span className="text-muted-foreground">Profile completeness</span><span className="font-semibold tabular-nums">{data.stats.profile_completeness_pct}%</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.max(0, Math.min(100, data.stats.profile_completeness_pct))}%` }} /></div></div>
               </CardContent>
             </Card>
 
@@ -139,7 +139,7 @@ export default function StudentDashboardPage() {
           </section>
 
           {/* Quick links */}
-          <section className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+          <section className="space-y-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Shortcuts</p><h2 className="mt-1 font-display text-xl font-semibold tracking-tight">Everything you need</h2></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <QuickLink href="/student/profile" icon={<Home className="h-4 w-4" aria-hidden />} label="Profile" />
             <QuickLink href="/student/onboarding" icon={<Home className="h-4 w-4" aria-hidden />} label="Onboarding" />
             <QuickLink href="/student/kyc" icon={<Home className="h-4 w-4" aria-hidden />} label="Verification" />
@@ -157,19 +157,19 @@ export default function StudentDashboardPage() {
 
 function StatCard({ icon, label, value, href }: { icon: React.ReactNode; label: string; value: number; href?: string }) {
   const content = (
-    <Card><CardContent className="p-3 space-y-1">
+    <Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><CardContent className="p-4 space-y-2">
       <div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div>
       <p className="text-xl font-bold">{value}</p>
     </CardContent></Card>
   );
-  return href ? <Link href={href}>{content}</Link> : content;
+  return href ? <Link href={href} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</Link> : content;
 }
 
 function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
   return (
     <Link href={href}>
-      <Card className="transition-colors hover:bg-muted/40">
-        <CardContent className="flex items-center gap-2 p-3 text-sm font-medium">
+      <Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
+        <CardContent className="flex items-center gap-3 p-4 text-sm font-semibold">
           {icon} {label}
         </CardContent>
       </Card>
