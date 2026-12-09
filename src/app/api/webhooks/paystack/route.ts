@@ -37,10 +37,17 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+type WebhookEventUpdate = {
+  processing_result?: string | null;
+  processed_at?: string | null;
+  last_processing_error?: string | null;
+  payment_attempt_id?: string | null;
+};
+
 async function updateWebhookEvent(
   svc: ReturnType<typeof serviceClient>,
   webhookId: string,
-  values: Record<string, unknown>,
+  values: WebhookEventUpdate,
 ): Promise<boolean> {
   const { error } = await svc.from("webhook_events").update(values).eq("id", webhookId);
   if (error) {
