@@ -1,11 +1,11 @@
 /**
  * GET  /api/v1/agent/properties/[id] — assigned property detail.
  * PATCH /api/v1/agent/properties/[id] — update permitted listing info.
- *   Requires at least listing_agent scope.
+ *   PATCH requires agent.properties.update_assigned on this property.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireActiveAssignment } from "@/lib/auth/authorization";
+import { requireActiveAssignment, requireAgentAssignmentPermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
 
@@ -38,7 +38,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
     const { id: propertyId } = await params;
-    const { profileId } = await requireActiveAssignment(propertyId, "listing_agent");
+    const { profileId } = await requireAgentAssignmentPermission(propertyId, "agent.properties.update_assigned");
     const rl = await enforceRateLimit(`${profileId}:agent:property:patch`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
