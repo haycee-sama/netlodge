@@ -137,7 +137,7 @@ The next review pass aligned SECURITY DEFINER messaging and review RPCs with the
 - `respond_to_review` requires an active landlord with `landlord.reviews.respond` and ownership of the reviewed property.
 - `send_message` now derives the participant's role from the conversation and requires `student.messaging.send`, `landlord.messaging.send`, or `agent.messaging.send` as appropriate, in addition to participant/assignment checks.
 
-The regression assertions now verify these grants and checks. They were rerun successfully after migration 0136. The active migration ledger contains 137 entries and ends at `0136_enforce_review_and_message_permissions`.
+The regression assertions now verify these grants and checks. They were rerun successfully after migration 0136. The active migration ledger contains 138 entries and ends at `0137_restore_least_privilege_verification_grants`.
 
 
 ## Least-privilege verification role correction (migration 0137)
