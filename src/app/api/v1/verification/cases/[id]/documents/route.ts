@@ -27,19 +27,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const rl = await enforceRateLimit(`${profileId}:verification:documents:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Verify case ownership
-    const { data: caseData } = await supabase
+    const { data: caseData, error: caseError } = await supabase
       .from("verification_cases")
       .select("id")
       .eq("id", parsed.data)
       .eq("entity_user_id", profileId)
       .maybeSingle();
+    if (caseError) return fail("internal_error", "Could not verify verification case");
     if (!caseData) return fail("not_found", "Resource not available");
     // List documents (RLS: uploaded_by = self OR case owner)
-    const { data } = await supabase
+    const { data, error: documentsError } = await supabase
       .from("verification_documents")
       .select("id, evidence_type, storage_path, uploaded_by, created_at")
       .eq("verification_case_id", parsed.data)
       .order("created_at", { ascending: false });
+    if (documentsError) return fail("internal_error", "Could not list verification documents");
     return ok(data ?? []);
   });
 }
@@ -64,6 +66,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .eq("id", parsed.data)
       .eq("entity_user_id", profileId)
       .maybeSingle();
+    if (caseError) return fail("internal_error", "Could not verify verification case");
     if (!caseData) return fail("not_found", "Resource not available");
     // Allow uploads while the case is a draft (not_submitted), pending, or
     // resubmission_required. Once the case moves to under_review / approved /

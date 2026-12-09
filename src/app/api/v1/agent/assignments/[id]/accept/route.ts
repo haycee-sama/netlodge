@@ -19,26 +19,22 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const rl = await enforceRateLimit(`${profileId}:agent:assignment:accept`, "mutation"); if (rl) return rl;
 
     const supabase = await createTypedClient();
-    // Fetch the assignment and verify it belongs to this agent + is pending
-    const { data: assignment } = await supabase
-      .from("property_agent_assignments")
-      .select("id, agent_user_id, status")
-      .eq("id", parsed.data)
-      .maybeSingle();
-    if (!assignment) return fail("not_found", "Resource not available");
-    if (assignment.agent_user_id !== profileId) return fail("not_found", "Resource not available");
-    if (assignment.status !== "pending") return fail("conflict", `Assignment is already ${assignment.status}`);
-
-    // Accept by setting status to 'approved' (the landlord already created the
-    // assignment; the agent accepting confirms they're willing to take it on)
-    const { error } = await supabase
-      .from("property_agent_assignments")
-      .update({ status: "approved", approved_at: new Date().toISOString() })
-      .eq("id", parsed.data)
-      .eq("status", "pending");
+    // Atomically accept only if this caller is the invited agent and the
+    // assignment remains pending; the database RPC enforces both conditions.
+    const { data: accepted, error } = await supabase.rpc(
+      "accept_property_agent_assignment",
+      { p_assignment_id: parsed.data },
+    );
     if (error) return fail("internal_error", "Could not accept assignment");
+    if (!accepted) return fail("conflict", "Assignment is no longer pending or is not available to this agent");
 
-    await supabase.rpc("log_audit_event", { p_action: "assignment.accepted", p_resource_type: "property_agent_assignment", p_resource_id: parsed.data, p_severity: "info" });
+    const { error: auditError } = await supabase.rpc("log_audit_event", {
+      p_action: "assignment.accepted",
+      p_resource_type: "property_agent_assignment",
+      p_resource_id: parsed.data,
+      p_severity: "info",
+    });
+    if (auditError) return fail("internal_error", "Assignment accepted but audit logging failed");
     return ok({ accepted: true });
   });
 }

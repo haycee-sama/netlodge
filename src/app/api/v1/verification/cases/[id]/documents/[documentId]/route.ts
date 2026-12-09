@@ -19,23 +19,25 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     const rl = await enforceRateLimit(`${profileId}:verification:document:delete`, "mutation"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Verify case ownership + status
-    const { data: caseData } = await supabase
+    const { data: caseData, error: caseError } = await supabase
       .from("verification_cases")
       .select("id, status")
       .eq("id", parsedCase.data)
       .eq("entity_user_id", profileId)
       .maybeSingle();
+    if (caseError) return fail("internal_error", "Could not verify verification case");
     if (!caseData) return fail("not_found", "Resource not available");
     if (!["not_submitted", "pending", "resubmission_required"].includes(caseData.status)) {
       return fail("conflict", "Cannot delete documents when case is under review or approved");
     }
     // Fetch the document (RLS: uploaded_by = self)
-    const { data: doc } = await supabase
+    const { data: doc, error: docError } = await supabase
       .from("verification_documents")
       .select("storage_path, uploaded_by")
       .eq("id", parsedDoc.data)
       .eq("verification_case_id", parsedCase.data)
       .maybeSingle();
+    if (docError) return fail("internal_error", "Could not verify document access");
     if (!doc) return noContent(); // idempotent
     if (doc.uploaded_by !== profileId) return fail("not_found", "Resource not available");
     // Delete DB metadata first (RLS: verification_documents_delete_admin — needs officer perm)
@@ -46,8 +48,10 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
       .delete()
       .eq("id", parsedDoc.data)
       .eq("verification_case_id", parsedCase.data)
-      .eq("uploaded_by", profileId);
+      .eq("uploaded_by", profileId)
+      .select("id");
     if (dbErr) return fail("internal_error", "Document deletion failed");
+    if (!deletedRows?.length) return noContent();
     // Delete storage object (best-effort)
     try {
       await svc.storage.from("verification-evidence").remove([doc.storage_path]);
@@ -75,6 +79,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .eq("id", parsedCase.data)
       .eq("entity_user_id", profileId)
       .maybeSingle();
+    if (caseError) return fail("internal_error", "Could not verify verification case");
     if (!caseData) return fail("not_found", "Resource not available");
     // Fetch document (RLS: uploaded_by = self or case owner)
     const { data: doc } = await supabase
@@ -83,6 +88,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       .eq("id", parsedDoc.data)
       .eq("verification_case_id", parsedCase.data)
       .maybeSingle();
+    if (docError) return fail("internal_error", "Could not verify document access");
     if (!doc) return fail("not_found", "Document not found");
     // Generate short-lived signed download URL (60 seconds)
     const svc = serviceClient();
