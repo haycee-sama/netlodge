@@ -54,3 +54,25 @@ jobs:
           PAYSTACK_SECRET_KEY: sk_test_build_check
           NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY: pk_test_build_check
           NEXT_PUBLIC_SITE_URL: https://build-check.example
+
+  migration-replay:
+    name: Fresh local Supabase migration replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase database
+        run: supabase db start
+
+      - name: Replay every repository migration from an empty local database
+        run: supabase db reset --local
+
+      - name: Verify local migration ledger
+        run: supabase migration list --local
