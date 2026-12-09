@@ -71,7 +71,6 @@ export function POST() {
         entity_type: "landlord",
         entity_user_id: profileId,
         status: "not_submitted",
-        submitted_at: null,
       })
       .select("id, status, submitted_at")
       .single();
