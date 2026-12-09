@@ -129,3 +129,9 @@ Verification:
 - The existing synthetic Agent assignment fixtures do not currently have effective delegated maintenance grants, so a positive end-to-end authorized Agent assignment/transition scenario has not yet been demonstrated. The connected SQL tool is not an authenticated HTTP client. This is not a substitute for Phase 2's required authenticated HTTP tests.
 
 No maintenance API route or updated frontend workflow has been shipped yet. Those remain the next delivery layer; inspection, complaints and team-task schema work is not started.
+
+- Full maintenance structural suite rerun after Phase 3A.2: G34–G47 all PASS (14/14).
+- GitHub Actions run #366 passed TypeScript, ESLint and unit tests on the security assertion changes.
+- Added `GET/POST /api/v1/student/maintenance`: list own requests and create a request using a booking ID. The server derives tenant, property and unit from the authenticated booking lookup; clients cannot submit a property, unit or requester ID.
+- Updated the student maintenance screen to use the dedicated maintenance endpoint and categories rather than creating generic support tickets with a `[MAINTENANCE]` subject prefix.
+- The new API/UI changes are committed but have not yet completed their own CI run or authenticated HTTP verification. The page currently lists requests but a dedicated request-detail/timeline view is still pending.
