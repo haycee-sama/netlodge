@@ -83,3 +83,33 @@ Remaining advisor warnings:
 3. Configure `OPENAI_API_KEY` and `OPENAI_MODEL` in the Vercel project and verify the preview chat endpoint.
 4. Review the 64 authenticated SECURITY DEFINER RPC grants function by function and consolidate the 12 permissive-policy overlaps safely.
 5. Run targeted signup/verification, role assignment, booking, payment, audit, agent-assignment, and property-discovery tests.
+
+
+## Database hardening follow-up (migrations 0126–0131)
+
+The rebuild scope is schema repair plus security, correctness, and performance hardening. These forward-only migrations were committed and applied to TEST:
+
+- `0126_consolidate_permissive_rls_policies.sql`: replaced the 12 overlapping public-table permissive policies with explicit write policies and a single read path; added a postgres-only policy for the internal migration ledger.
+- `0127_restrict_security_definer_rpc_surface.sql`: revoked authenticated execution from internal-only booking, reconciliation, and identity-probing helpers; retained service-role execution; restricted authenticated reads through `get_active_config_value` to an explicit allowlist.
+- `0128_scope_authorization_helpers_to_caller.sql`: scoped permission, ownership, assignment, account-status, and MFA helper evaluations to the caller, with narrowly scoped admin/service-role exceptions.
+- `0129_index_uncovered_foreign_keys.sql` and `0130_index_remaining_foreign_keys.sql`: added 23 indexes for all foreign keys identified by the Supabase advisor.
+- `0131_harden_messaging_review_and_audit_rpcs.sql`: added participant checks for conversation read-state writes, recipient checks for delivery state, active-account and permission checks for review edits, active-student/property checks and a uniqueness guard for agent conversations, actor-identity enforcement for security events, and non-spoofable retention-run initiator identity.
+
+### Latest advisor verification after 0131
+
+- Multiple permissive public RLS policy groups: **0** (was 12).
+- RLS-enabled tables without policies: **0** (the internal migration ledger now has an explicit postgres-only policy).
+- Unindexed foreign keys: **0** (was 23).
+- SECURITY DEFINER functions executable by `anon`: **0**.
+- SECURITY DEFINER functions with unpinned search paths: **0**.
+- SECURITY DEFINER functions still executable by `authenticated`: **53**. This is the remaining security-review workstream: many are user-facing RPCs and helper functions required by current application/RLS flows, so they must be reviewed individually for identity binding, authorization, and data exposure rather than blanket-revoked. Eleven high-risk helper/worker endpoints were removed from authenticated execution in 0127; caller-scoped helper checks were added in 0128.
+- Unused-index notices: **219**. These are expected to be noisy immediately after a destructive reset with no representative query workload; indexes are not being dropped based on zero usage statistics. Reassess after seed data and realistic traffic/query plans.
+
+Additional verification:
+- The allowlisted authenticated config read returns the configured/default booking hold duration.
+- An unapproved config key is rejected with SQLSTATE `42501`.
+- An unauthenticated conversation read-state call is rejected.
+- Unknown-user authorization helper smoke checks return false.
+- The active migration ledger currently contains 132 entries and ends at migration 0131.
+
+The database is still not considered production-ready: seed the geographic catalogue, complete the remaining 53 SECURITY DEFINER function review and app regression suite, configure deployment secrets, and resolve Storage object disposition before promotion.
