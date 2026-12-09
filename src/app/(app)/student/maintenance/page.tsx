@@ -58,7 +58,8 @@ export default function StudentMaintenancePage() {
   const [tickets, setTickets] = React.useState<MaintenanceTicket[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [submitting, setSubmitting] = React.useState(false);\n  const [expandedTicket, setExpandedTicket] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [expandedTicket, setExpandedTicket] = React.useState<string | null>(null);
 
   const [bookingId, setBookingId] = React.useState<string>("");
   const [subject, setSubject] = React.useState("");
