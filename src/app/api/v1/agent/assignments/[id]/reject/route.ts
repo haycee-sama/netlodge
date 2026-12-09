@@ -11,7 +11,7 @@ import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-const rejectSchema = z.object({ reason: z.string().trim().min(1).max(1000) }).strict();
+const rejectSchema = z.object({ reason: z.string().trim().min(1).max(1000).optional() }).strict();
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
@@ -21,14 +21,14 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const { profileId } = await requireRole("agent");
     const rl = await enforceRateLimit(`${profileId}:agent:assignment:reject`, "mutation"); if (rl) return rl;
 
-    const body = await _req.json().catch(() => null);
+    const body = await _req.json().catch(() => ({}));
     const parsedBody = rejectSchema.safeParse(body);
-    if (!parsedBody.success) return fail("validation_failed", "A rejection reason is required", { details: parsedBody.error.issues });
+    if (!parsedBody.success) return fail("validation_failed", "Invalid rejection reason", { details: parsedBody.error.issues });
 
     const supabase = await createTypedClient();
     const { data: rejectedId, error } = await supabase.rpc("reject_assignment", {
       p_assignment_id: parsed.data,
-      p_reason: parsedBody.data.reason,
+      p_reason: parsedBody.data.reason ?? "Declined by agent",
     });
     if (error) {
       if (error.code === "P0001") return fail("conflict", "Assignment is no longer pending or is not available to this agent");

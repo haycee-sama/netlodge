@@ -21,10 +21,15 @@ async function signIn(email: string, pw: string): Promise<string> {
   if (error) throw new Error(`signin: ${error.message}`);
   return Array.from(jar.entries()).map(([k, v]) => `${k}=${v}`).join("; ");
 }
-async function req(method: string, path: string, cookie: string | null) {
+async function req(method: string, path: string, cookie: string | null, body?: unknown) {
   const h: Record<string, string> = {};
   if (cookie) h["cookie"] = cookie;
-  const r = await fetch(`${BASE}${path}`, { method, headers: h });
+  if (body !== undefined) h["content-type"] = "application/json";
+  const r = await fetch(`${BASE}${path}`, {
+    method,
+    headers: h,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   let j: unknown = null; try { j = JSON.parse(await r.text()); } catch {}
   return { status: r.status, json: j };
 }
