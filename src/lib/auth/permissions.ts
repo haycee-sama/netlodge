@@ -133,6 +133,7 @@ const LANDLORD_ACTIONS: Action[] = [
   "payout:configure_account",
   "payout:view",
   "finance:view_own",
+  "support:view_own",
   "staff:manage",
 ];
 
@@ -151,6 +152,7 @@ const AGENT_ACTIONS: Action[] = [
   "booking:view_assigned",
   "enquiry:manage",
   "referral:view",
+  "support:view_own",
 ];
 
 const STUDENT_ACTIONS: Action[] = ["booking:view_own", "support:view_own"];
