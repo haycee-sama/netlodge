@@ -56,6 +56,13 @@ describe("enforceRateLimit — backend unavailable (no Upstash env)", () => {
     const res = await enforceRateLimit("user-1:GET:/api/v1/me");
     expect(res).toBeNull();
   });
+
+  it("can fail closed for anonymous public reads when IP throttling is unavailable", async () => {
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("public:203.0.113.10:GET:/api/public/properties", "read", { failClosed: true });
+    expect(res).not.toBeNull();
+    expect(res!.status).toBe(503);
+  });
 });
 
 describe("enforceRateLimit — 503 response shape (mutation fail-closed)", () => {
