@@ -65,7 +65,7 @@ export default function StudentRefundsPage() {
       />
 
       {loading ? (
-        <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>
+        <WorkspaceLoadingScreen fullPage={false} message="Loading refund requests" />
       ) : error ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={load}>Try again</Button></CardContent></Card>
       ) : refunds.length === 0 ? (
