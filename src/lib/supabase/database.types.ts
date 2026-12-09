@@ -1177,6 +1177,9 @@ isOneToOne: false
 "get_public_review_aggregate":
 { Args: { "p_property_id"?: string | null }; Returns: { "avg_rating": number,"review_count": number }[]
                            },
+"run_financial_reconciliation":
+{ Args: Record<PropertyKey, never>; Returns: { "issue_type": string,"issue_count": number,"sample_detail": Json }[]
+                           },
 "is_account_active":
 { Args: { "p_user"?: string }; Returns: boolean
                            },
