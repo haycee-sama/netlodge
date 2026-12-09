@@ -137,7 +137,7 @@ The next review pass aligned SECURITY DEFINER messaging and review RPCs with the
 - `respond_to_review` requires an active landlord with `landlord.reviews.respond` and ownership of the reviewed property.
 - `send_message` now derives the participant's role from the conversation and requires `student.messaging.send`, `landlord.messaging.send`, or `agent.messaging.send` as appropriate, in addition to participant/assignment checks.
 
-The regression assertions now verify these grants and checks. They were rerun successfully after migration 0136. The active migration ledger contains 138 entries and ends at `0137_restore_least_privilege_verification_grants`.
+The regression assertions now verify these grants and checks. They were rerun successfully after migration 0136. The active migration ledger contains 139 entries and ends at `0138_restrict_security_event_ingestion`.
 
 
 ## Least-privilege verification role correction (migration 0137)
@@ -145,3 +145,8 @@ The regression assertions now verify these grants and checks. They were rerun su
 A second review of the seed role matrix showed that `verification_officer` was not intended to receive blanket approval rights. Migration 0137 removes those extra grants and preserves the original narrower scope: read/review/reject for agent, landlord and property verification, plus decision-audit and document-request permissions. Student-case access and approval authority remain with privileged admin roles. The RLS policy and SECURITY DEFINER RPCs are entity-specific, so a reject permission cannot be used to approve a case.
 
 The regression assertions were updated to verify that the verification-officer role does not receive approval or student-case grants and were rerun successfully.
+
+
+## Server-only security-event ingestion (migration 0138)
+
+Repository search found no application-client callers for `log_security_event`; it is an internal ingestion function. Migration 0138 revokes `PUBLIC`, `anon`, and `authenticated` execution and grants it only to `service_role`. User-originated audit events continue through `log_audit_event`, which derives the actor from the authenticated session and restricts user-callable event types. The regression assertion suite was updated and passed after 0138.
