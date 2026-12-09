@@ -1,0 +1,155 @@
+-- NetLodge database hardening regression assertions.
+-- Run after applying the committed migration chain. This file is intentionally
+-- read-only apart from transaction-local JWT claim simulation.
+
+DO $$
+DECLARE
+  v_count integer;
+BEGIN
+  -- Every public base/partitioned table must have RLS enabled and at least one policy.
+  SELECT count(*) INTO v_count
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public'
+    AND c.relkind IN ('r','p')
+    AND NOT c.relrowsecurity;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL: % public tables have RLS disabled', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public'
+    AND c.relkind IN ('r','p')
+    AND c.relrowsecurity
+    AND NOT EXISTS (
+      SELECT 1 FROM pg_policy pol WHERE pol.polrelid = c.oid
+    );
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL: % public RLS tables have no policies', v_count;
+  END IF;
+
+  -- No duplicate permissive policy group may remain.
+  SELECT count(*) INTO v_count
+  FROM (
+    SELECT tablename, cmd, roles
+    FROM pg_policies
+    WHERE schemaname = 'public' AND permissive = 'PERMISSIVE'
+    GROUP BY tablename, cmd, roles
+    HAVING count(*) > 1
+  ) overlap_groups;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL: % multiple-permissive policy groups remain', v_count;
+  END IF;
+
+  -- SECURITY DEFINER functions must never be executable by anon or lack a pinned path.
+  SELECT count(*) INTO v_count
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public'
+    AND p.prosecdef
+    AND has_function_privilege('anon', p.oid, 'EXECUTE');
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL: % public SECURITY DEFINER functions executable by anon', v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public'
+    AND p.prosecdef
+    AND (
+      p.proconfig IS NULL
+      OR NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) s WHERE s LIKE 'search_path=%')
+    );
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL: % public SECURITY DEFINER functions have unpinned search_path', v_count;
+  END IF;
+
+  -- Internal-only RPCs must not be callable by authenticated users.
+  IF has_function_privilege('authenticated', 'public.run_financial_reconciliation()'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.calculate_booking_cost(uuid,date,date,public.rental_period,uuid)'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.get_booking_pricing(uuid,date,date,public.rental_period,uuid)'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.expire_overlapping_holds_for_unit(uuid,date,date)'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.can_access_booking(uuid,uuid)'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.can_access_conversation(uuid,uuid)'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.can_access_financial_record(uuid,uuid)'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.is_authorized_admin(uuid,text)'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.is_ticket_participant(uuid,uuid)'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.has_prior_qualifying_booking(uuid,uuid)'::regprocedure, 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.is_verified(uuid,text)'::regprocedure, 'EXECUTE')
+  THEN
+    RAISE EXCEPTION 'FAIL: an internal-only SECURITY DEFINER RPC is still executable by authenticated';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.get_active_config_value(text)'::regprocedure, 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL: authenticated runtime config reader grant missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policy
+    WHERE polrelid = 'netlodge_internal._migrations'::regclass
+      AND polname = 'internal_migrations_postgres_only'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: internal migration ledger boundary policy missing';
+  END IF;
+
+  -- The 23 advisor-identified FK indexes must remain present.
+  SELECT count(*) INTO v_count
+  FROM (VALUES
+    ('admin_invitations_accepted_by_idx'),
+    ('admin_invitations_rejected_by_idx'),
+    ('admin_invitations_revoked_by_idx'),
+    ('campuses_city_id_idx'),
+    ('conversation_read_state_user_id_idx'),
+    ('message_attachments_uploaded_by_idx'),
+    ('message_reports_reviewed_by_idx'),
+    ('property_documents_uploaded_by_idx'),
+    ('property_ownership_transfers_initiated_by_idx'),
+    ('referral_attribution_snapshots_referral_id_idx'),
+    ('referrals_referral_code_id_idx'),
+    ('retention_runs_initiated_by_idx'),
+    ('review_images_uploaded_by_idx'),
+    ('review_reports_reviewed_by_idx'),
+    ('review_responses_responder_id_idx'),
+    ('risk_flags_raised_by_idx'),
+    ('risk_flags_resolved_by_idx'),
+    ('risk_notes_author_id_idx'),
+    ('risk_status_history_changed_by_idx'),
+    ('ticket_assignments_assigned_by_idx'),
+    ('ticket_assignments_assigned_to_idx'),
+    ('ticket_attachments_uploaded_by_idx'),
+    ('user_status_history_changed_by_idx')
+  ) expected(index_name)
+  WHERE to_regclass('public.' || expected.index_name) IS NOT NULL;
+  IF v_count <> 23 THEN
+    RAISE EXCEPTION 'FAIL: only % of 23 advisor FK indexes exist', v_count;
+  END IF;
+
+  IF to_regclass('public.conversations_student_agent_unique_idx') IS NULL THEN
+    RAISE EXCEPTION 'FAIL: unique student-agent conversation index missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations
+    WHERE name = '0131_harden_messaging_review_and_audit_rpcs'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: latest hardening migration missing from migration ledger';
+  END IF;
+
+  -- Exercise the runtime config allowlist using a transaction-local JWT role.
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+  IF public.get_active_config_value('booking.hold_duration_minutes') IS NULL THEN
+    RAISE EXCEPTION 'FAIL: allowlisted booking config is not readable';
+  END IF;
+
+  BEGIN
+    PERFORM public.get_active_config_value('internal.secret_key');
+    RAISE EXCEPTION 'FAIL: non-allowlisted config key was readable';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  RAISE NOTICE 'PASS: NetLodge database hardening assertions completed';
+END;
+$$;
