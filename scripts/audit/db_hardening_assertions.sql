@@ -157,6 +157,8 @@ BEGIN
     SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0143_harden_security_disposition_and_requester_context'
   ) OR NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0144_validate_payout_rpc_inputs'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0145_harden_invitation_revocation_and_verification_resubmission'
   ) THEN
     RAISE EXCEPTION 'FAIL: latest authorization hardening migrations missing from migration ledger';
   END IF;
@@ -280,6 +282,18 @@ BEGIN
      OR position('length(p_notes) > 500' IN v_definition) = 0
      OR position('p_amount_kobo IS NULL' IN v_definition) = 0 THEN
     RAISE EXCEPTION 'FAIL: payout RPC input bounds missing';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.revoke_admin_invitation(uuid,text,text,uuid)'::regprocedure);
+  IF position('admin.roles.assign_root' IN v_definition) = 0
+     OR position('v_inv.invited_role_name = ''root_admin''' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: root_admin invitation revocation is not separately authorized';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.resubmit_verification_case(uuid)'::regprocedure);
+  IF position('FOR UPDATE' IN v_definition) = 0
+     OR position('public.verification_documents' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: verification resubmission lacks row lock/document requirement';
   END IF;
 
   IF to_regclass('public.conversations_student_landlord_unique_idx') IS NULL THEN
