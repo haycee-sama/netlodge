@@ -8,10 +8,17 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
-import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+const querySchema = z.object({
+  q: z.string().trim().min(3).max(100).refine(
+    (value) => ![",", "(", ")", "%", "*", String.fromCharCode(92), '"'].some((character) => value.includes(character)),
+    "Search contains unsupported characters",
+  ),
+}).strict();
 
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
@@ -19,11 +26,9 @@ export async function GET(request: Request) {
     const rl = await enforceRateLimit(`${profileId}:landlord:agents:search`, "read");
     if (rl) return rl;
 
-    const url = new URL(request.url);
-    const q = url.searchParams.get("q")?.trim();
-    if (!q || q.length < 3) return fail("invalid_request", "Query must be at least 3 characters");
-
-    const supabase = await createTypedClient();
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid agent search", { details: parsed.error.issues });
+    const q = parsed.data.q;
     const svc = serviceClient();
 
     // Search profiles by email or name — use service client because RLS
@@ -32,6 +37,7 @@ export async function GET(request: Request) {
     const { data: profiles, error } = await svc
       .from("profiles")
       .select("id, first_name, last_name, email, account_status")
+      .eq("account_status", "active")
       .or(`email.ilike.%${q}%,first_name.ilike.%${q}%,last_name.ilike.%${q}%`)
       .limit(20);
 
@@ -39,21 +45,23 @@ export async function GET(request: Request) {
     if (!profiles || profiles.length === 0) return ok([]);
 
     // Get the agent role ID
-    const { data: agentRole } = await svc
+    const { data: agentRole, error: roleError } = await svc
       .from("roles")
       .select("id")
       .eq("name", "agent")
       .maybeSingle();
+    if (roleError) return fail("internal_error", "Could not resolve agent role");
     if (!agentRole) return ok([]);
 
     // Filter to users who have the agent role active
     const profileIds = profiles.map(p => p.id);
-    const { data: agentUsers } = await svc
+    const { data: agentUsers, error: agentUsersError } = await svc
       .from("user_roles")
       .select("user_id")
       .eq("role_id", agentRole.id)
       .eq("status", "active")
       .in("user_id", profileIds);
+    if (agentUsersError) return fail("internal_error", "Could not verify agent accounts");
 
     const agentUserIds = new Set((agentUsers ?? []).map(u => u.user_id));
     const results = profiles
