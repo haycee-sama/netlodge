@@ -67,6 +67,7 @@ export default function StudentBankDetailsPage() {
   const [refunds, setRefunds] = React.useState<RefundTicket[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
     (async () => {
@@ -78,7 +79,7 @@ export default function StudentBankDetailsPage() {
       } catch { setError("Network error"); }
       setLoading(false);
     })();
-  }, []);
+  }, [reloadKey]);
 
   if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading bank details" />;
 
@@ -93,7 +94,7 @@ export default function StudentBankDetailsPage() {
       <PageHeader eyebrow="Finance" title="Bank details" description="Where refunds owed to you are sent." />
 
       {error && (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-5 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       )}
 
 
@@ -104,9 +105,6 @@ export default function StudentBankDetailsPage() {
             <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
             <div className="space-y-1">
               <p className="text-sm font-medium">{refundsPending.length} refund request{refundsPending.length === 1 ? "" : "s"} in progress</p>
-              <p className="text-xs text-muted-foreground">
-                Bank details for in-progress refunds are being reviewed by the finance team. You&apos;ll be notified when the refund is processed.
-              </p>
             </div>
           </CardContent>
         </Card>
@@ -185,9 +183,9 @@ export default function StudentBankDetailsPage() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <Wallet className="mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
-            <p className="text-sm font-medium">No bank details on file</p>
+            <p className="text-sm font-medium">No refund bank details yet</p>
             <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-              Add your bank details when submitting a refund request.
+              Provide your bank details in your refund request.
             </p>
             <Button asChild variant="outline" size="sm" className="mt-4">
               <Link href="/student/refunds">Request a refund <ArrowRight className="ml-2 h-4 w-4" aria-hidden /></Link>
