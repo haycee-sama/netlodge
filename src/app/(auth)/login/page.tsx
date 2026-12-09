@@ -57,11 +57,11 @@ export default function LoginPage() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-center text-xl">Sign in to NetLodge</CardTitle>
+    <Card className="rounded-[1.5rem] border-border/70 bg-background/95 shadow-[0_24px_70px_-38px_rgba(8,38,31,.35)]">
+      <CardHeader className="space-y-2 p-6 pb-3 sm:p-8 sm:pb-4">
+        <><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Welcome back</p><CardTitle className="font-display text-left text-2xl tracking-tight sm:text-3xl">Sign in to NetLodge</CardTitle><p className="text-sm leading-6 text-muted-foreground">Continue to your bookings, property workspace and conversations.</p></>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-6 pt-2 sm:p-8 sm:pt-2">
         <form onSubmit={handleSubmit} className="space-y-4">
           {error ? (
             <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
