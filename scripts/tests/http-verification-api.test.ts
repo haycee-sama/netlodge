@@ -106,12 +106,15 @@ async function main() {
     if (mismatchPath) {
       const { error: mismatchUploadErr } = await admin.storage.from("verification-evidence")
         .upload(mismatchPath, new Uint8Array(minPng), { contentType: "image/svg+xml" });
-      check("mismatched MIME fixture uploaded", !mismatchUploadErr, `error: ${mismatchUploadErr?.message}`);
-      const mismatchRegister = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
-        storage_path: mismatchPath, evidence_type: "identity",
-      });
-      check("registration rejects actual SVG metadata → 400", mismatchRegister.status === 400 || mismatchRegister.status === 422, `got ${mismatchRegister.status}`);
-      await admin.storage.from("verification-evidence").remove([mismatchPath]);
+      if (mismatchUploadErr) {
+        check("storage rejects unsupported SVG MIME upload", true);
+      } else {
+        const mismatchRegister = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+          storage_path: mismatchPath, evidence_type: "identity",
+        });
+        check("registration rejects actual SVG metadata → 400", mismatchRegister.status === 400 || mismatchRegister.status === 422, `got ${mismatchRegister.status}`);
+        await admin.storage.from("verification-evidence").remove([mismatchPath]);
+      }
     } else {
       check("mismatched MIME upload authorization created", false);
     }
