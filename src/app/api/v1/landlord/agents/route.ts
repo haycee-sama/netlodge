@@ -76,7 +76,9 @@ export async function POST(request: Request) {
         p_agent_user_id: p.data.agent_user_id,
         p_scope: "listing_agent",
         p_starts_at: p.data.starts_at ?? new Date().toISOString().slice(0, 10),
-        ...(p.data.expires_at !== undefined ? { p_expires_at: p.data.expires_at } : {}),
+        // PostgREST's generated RPC type models this nullable SQL date as string.
+        // The function explicitly accepts NULL to represent an assignment with no expiry.
+        p_expires_at: (p.data.expires_at ?? null) as unknown as string,
       },
     );
     if (assignmentError) {
