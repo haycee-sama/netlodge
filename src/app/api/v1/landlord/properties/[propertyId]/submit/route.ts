@@ -24,71 +24,27 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pr
     if (rl) return rl;
 
     const supabase = await createTypedClient();
-    const { data: prop, error: fetchErr } = await supabase
-      .from("properties")
-      .select("id, status")
-      .eq("id", parsedId.data)
-      .maybeSingle();
-    if (fetchErr) return fail("internal_error", "Could not load property");
-    if (!prop) return fail("not_found", "Resource not available");
-    if (prop.status !== "draft") {
-      return fail("conflict", "Only draft properties can be submitted for verification");
-    }
-
-    // Check that the conditional update actually changed a row; PostgREST
-    // reports zero affected rows without treating it as a database error.
-    const { data: updated, error: updateErr } = await supabase
-      .from("properties")
-      .update({ status: "pending_verification", updated_at: new Date().toISOString() })
-      .eq("id", parsedId.data)
-      .eq("status", "draft")
-      .select("id")
-      .maybeSingle();
-    if (updateErr) return fail("internal_error", "Property submission failed");
-    if (!updated) return fail("conflict", "Property status changed; reload and try again");
-
-    // Property cases reference the property only. The schema's CHECK constraint
-    // explicitly forbids setting entity_user_id and entity_property_id together.
-    const { data: caseRow, error: caseErr } = await supabase
-      .from("verification_cases")
-      .insert({
-        entity_type: "property",
-        entity_property_id: parsedId.data,
-        status: "pending",
-        submitted_at: new Date().toISOString(),
-      })
-      .select("id")
-      .single();
-
-    if (caseErr || !caseRow) {
-      // Compensate the preceding status transition. The status predicate
-      // prevents overwriting a subsequent legitimate state change.
-      const { error: rollbackErr } = await supabase
-        .from("properties")
-        .update({ status: prop.status, updated_at: new Date().toISOString() })
-        .eq("id", parsedId.data)
-        .eq("status", "pending_verification");
-      if (rollbackErr) {
-        console.error("Property submission rollback failed", {
-          propertyId: parsedId.data,
-          error: rollbackErr.message,
-        });
+    const { data: verificationCaseId, error: submitError } = await supabase.rpc(
+      "submit_property_for_verification",
+      { p_property_id: parsedId.data },
+    );
+    if (submitError) {
+      if (submitError.code === "P0001") {
+        return fail("conflict", "Property is not eligible for verification submission");
       }
-      return fail("internal_error", "Could not create verification case; property submission was not completed");
+      console.error("Landlord property submission RPC failed", {
+        propertyId: parsedId.data,
+        error: submitError.message,
+      });
+      return fail("internal_error", "Property submission failed");
     }
-
-    await supabase.rpc("log_audit_event", {
-      p_action: "property.submitted_for_verification",
-      p_resource_type: "property",
-      p_resource_id: parsedId.data,
-      p_severity: "info",
-    });
+    if (!verificationCaseId) return fail("conflict", "Property is not eligible for verification submission");
 
     return ok({
       submitted: true,
       property_id: parsedId.data,
       status: "pending_verification",
-      verification_case_id: caseRow.id,
+      verification_case_id: verificationCaseId,
     });
   });
 }

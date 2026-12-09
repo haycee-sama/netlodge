@@ -21,65 +21,27 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     if (rl) return rl;
 
     const supabase = await createTypedClient();
-    const { data: prop, error: fetchErr } = await supabase
-      .from("properties")
-      .select("id, status")
-      .eq("id", parsedId.data)
-      .maybeSingle();
-    if (fetchErr) return fail("internal_error", "Could not load property");
-    if (!prop) return fail("not_found", "Resource not available");
-    if (prop.status !== "draft" && prop.status !== "unpublished") {
-      return fail("conflict", "Only draft or unpublished properties can be submitted");
-    }
-
-    const { data: updated, error: updateErr } = await supabase
-      .from("properties")
-      .update({ status: "pending_verification", updated_at: new Date().toISOString() })
-      .eq("id", parsedId.data)
-      .in("status", ["draft", "unpublished"])
-      .select("id")
-      .maybeSingle();
-    if (updateErr) return fail("internal_error", "Property submission failed");
-    if (!updated) return fail("conflict", "Property status changed; reload and try again");
-
-    const { data: caseRow, error: caseErr } = await supabase
-      .from("verification_cases")
-      .insert({
-        entity_type: "property",
-        entity_property_id: parsedId.data,
-        status: "pending",
-        submitted_at: new Date().toISOString(),
-      })
-      .select("id")
-      .single();
-
-    if (caseErr || !caseRow) {
-      const { error: rollbackErr } = await supabase
-        .from("properties")
-        .update({ status: prop.status, updated_at: new Date().toISOString() })
-        .eq("id", parsedId.data)
-        .eq("status", "pending_verification");
-      if (rollbackErr) {
-        console.error("Agent property submission rollback failed", {
-          propertyId: parsedId.data,
-          error: rollbackErr.message,
-        });
+    const { data: verificationCaseId, error: submitError } = await supabase.rpc(
+      "submit_property_for_verification",
+      { p_property_id: parsedId.data },
+    );
+    if (submitError) {
+      if (submitError.code === "P0001") {
+        return fail("conflict", "Property is not eligible for verification submission");
       }
-      return fail("internal_error", "Could not create verification case; property submission was not completed");
+      console.error("Agent property submission RPC failed", {
+        propertyId: parsedId.data,
+        error: submitError.message,
+      });
+      return fail("internal_error", "Property submission failed");
     }
-
-    await supabase.rpc("log_audit_event", {
-      p_action: "property.submitted_for_verification",
-      p_resource_type: "property",
-      p_resource_id: parsedId.data,
-      p_severity: "info",
-    });
+    if (!verificationCaseId) return fail("conflict", "Property is not eligible for verification submission");
 
     return ok({
       submitted: true,
       property_id: parsedId.data,
       status: "pending_verification",
-      verification_case_id: caseRow.id,
+      verification_case_id: verificationCaseId,
     });
   });
 }

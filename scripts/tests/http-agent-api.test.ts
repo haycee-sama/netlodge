@@ -145,6 +145,64 @@ async function main() {
   // PATCH with no body → fail
   check("PATCH with no body → 400", rPatch.status === 400);
 
+  console.log("\n=== Assignment acceptance ===");
+  const { data: pendingA } = await admin.from("property_agent_assignments").insert({
+    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date().toISOString().split("T")[0],
+  }).select("id").single();
+  const { data: pendingNonAgent } = await admin.from("property_agent_assignments").insert({
+    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[nonAg.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date().toISOString().split("T")[0],
+  }).select("id").single();
+  const { data: pendingSuspended } = await admin.from("property_agent_assignments").insert({
+    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[susp.email],
+    scope: "listing_agent", status: "pending",
+    starts_at: new Date().toISOString().split("T")[0],
+  }).select("id").single();
+  if (pendingA?.id) {
+    const accepted = await req("POST", `/api/v1/agent/assignments/${pendingA.id}/accept`, cA);
+    check("invited agent accepts pending assignment → 200", accepted.status === 200, `got ${accepted.status}`);
+    const { data: acceptedRow } = await admin.from("property_agent_assignments").select("status").eq("id", pendingA.id).single();
+    check("acceptance changes pending row to approved", acceptedRow?.status === "approved");
+    check("second acceptance is rejected → 409", (await req("POST", `/api/v1/agent/assignments/${pendingA.id}/accept`, cA)).status === 409);
+  } else {
+    check("pending agent assignment fixture created", false);
+  }
+  if (pendingNonAgent?.id) {
+    check("non-agent cannot accept an invitation → 403", (await req("POST", `/api/v1/agent/assignments/${pendingNonAgent.id}/accept`, cN)).status === 403);
+  }
+  if (pendingSuspended?.id) {
+    check("suspended agent cannot accept an invitation → 403", (await req("POST", `/api/v1/agent/assignments/${pendingSuspended.id}/accept`, cS)).status === 403);
+  }
+
+  console.log("\n=== Atomic property verification submission ===");
+  const { data: propDraft } = await admin.from("properties").insert({
+    name: "AgentDraftSubmit", property_type: "hostel_block", status: "draft",
+  }).select().single();
+  if (propDraft?.id && llProf?.id) {
+    await admin.from("property_ownerships").insert({ property_id: propDraft.id, landlord_user_id: llProf.id });
+    await admin.from("property_agent_assignments").insert({
+      property_id: propDraft.id, landlord_user_id: llProf.id, agent_user_id: profiles[agA.email],
+      scope: "listing_agent", status: "approved",
+      starts_at: new Date().toISOString().split("T")[0],
+    });
+    const submitted = await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA);
+    check("assigned listing agent submits draft → 200", submitted.status === 200, `got ${submitted.status}`);
+    const caseId = (submitted.json as { data?: { verification_case_id?: string } })?.data?.verification_case_id;
+    const { data: statusRow } = await admin.from("properties").select("status").eq("id", propDraft.id).single();
+    const { data: caseRow } = caseId
+      ? await admin.from("verification_cases").select("id, entity_property_id, entity_user_id").eq("id", caseId).single()
+      : { data: null };
+    check("property and case are committed consistently", statusRow?.status === "pending_verification" && caseRow?.entity_property_id === propDraft.id && caseRow?.entity_user_id == null);
+    check("duplicate property submission rejected → 409", (await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA)).status === 409);
+    if (caseId) await admin.from("verification_cases").delete().eq("id", caseId);
+    await admin.from("properties").delete().eq("id", propDraft.id);
+  } else {
+    check("draft property fixture created", false);
+  }
+
   // Cleanup
   await admin.from("properties").delete().eq("id", propA?.id);
   await admin.from("properties").delete().eq("id", propB?.id);
