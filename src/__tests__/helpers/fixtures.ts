@@ -1,7 +1,7 @@
 /**
  * Auth fixture factory for Vitest unit tests.
  * ===========================================================================
- * Generates the mock return values that the SQL SECURITY DEFINER RPCs would
+ * Generates the mock return values that the SQL authorization RPCs would
  * return for various user states. These mirror the REAL database behaviour
  * documented in API_DATABASE_DEPENDENCY_MAP.md — they do NOT invent roles or
  * permissions.
