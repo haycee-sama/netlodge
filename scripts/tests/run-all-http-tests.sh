@@ -5,9 +5,17 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
 source scripts/tests/require-test-env.sh
 
-mapfile -t RUNNERS < <(find scripts/tests -maxdepth 1 -type f -name 'run-*.sh' ! -name 'run-all-http-tests.sh' | sort)
+# This is the HTTP-suite orchestrator. The Phase 5.6 runner is a separate
+# full DB+HTTP regression orchestrator and must not be nested here (it would
+# rerun suites and compete for the same local server port).
+mapfile -t RUNNERS < <(
+  find scripts/tests -maxdepth 1 -type f -name 'run-*.sh' \
+    ! -name 'run-all-http-tests.sh' \
+    ! -name 'run-phase56-regression.sh' \
+    | sort
+)
 if [[ ${#RUNNERS[@]} -eq 0 ]]; then
-  echo "ERROR: no scripts/tests/run-*.sh runners found." >&2
+  echo "ERROR: no HTTP suite runners found." >&2
   exit 2
 fi
 
