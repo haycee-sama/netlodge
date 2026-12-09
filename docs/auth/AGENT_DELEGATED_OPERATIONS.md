@@ -269,3 +269,13 @@ Authenticated TEST results:
 - The Agent's booking-coordination check returned false when only property-update and maintenance-read capabilities were delegated.
 
 The three migrations are recorded on TEST as `20261209121410`, `20261209121638` and `20261209121802` respectively. The Agent rollout now has **seventeen** remote/local migration-version mismatches.
+
+
+### Latest code CI result
+
+GitHub Actions run **#341** completed successfully on the latest application code:
+- TypeScript typecheck: PASS
+- ESLint: PASS
+- Vitest unit tests: PASS
+
+The database structural suite is separate from GitHub Actions and was executed directly against TEST: **79/79 PASS**, with both targeted retention controls also PASS. Vercel preview remains quota-blocked and deferred to the deployment phase.
