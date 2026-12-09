@@ -65,6 +65,11 @@ interface VerifyTxnResponse {
 export async function initializeTransaction(
   params: InitializeTxnParams,
 ): Promise<{ success: boolean; authorizationUrl?: string; reference?: string; error?: string }> {
+  if (!Number.isSafeInteger(params.amountKobo) || params.amountKobo <= 0 ||
+      !/^\S+@\S+\.\S+$/.test(params.email) ||
+      !params.reference || params.reference.length > 100) {
+    return { success: false, error: "Invalid Paystack checkout input" };
+  }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
     return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
@@ -117,6 +122,9 @@ export async function initializeTransaction(
 export async function verifyTransaction(
   reference: string,
 ): Promise<{ success: boolean; data?: VerifyTxnResponse["data"]; error?: string }> {
+  if (!reference || reference.length > 200) {
+    return { success: false, error: "Invalid Paystack transaction reference" };
+  }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
     return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
@@ -177,6 +185,10 @@ export async function refundTransaction(
   refundReference?: string;
   error?: string;
 }> {
+  if (!reference || reference.length > 200 ||
+      (amountKobo !== undefined && (!Number.isSafeInteger(amountKobo) || amountKobo <= 0))) {
+    return { success: false, error: "Invalid Paystack refund reference or amount" };
+  }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
     return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
@@ -184,7 +196,7 @@ export async function refundTransaction(
 
   try {
     const body: Record<string, unknown> = { transaction: reference };
-    if (amountKobo !== undefined && amountKobo > 0) {
+    if (amountKobo !== undefined) {
       body.amount = amountKobo;
     }
 
@@ -234,6 +246,7 @@ export function verifyWebhookSignature(
   secret: string,
 ): boolean {
   try {
+    if (!/^[a-f0-9]{128}$/i.test(signature)) return false;
     const expectedSignature = createHmac("sha512", secret)
       .update(rawBody)
       .digest("hex")
@@ -300,6 +313,10 @@ export async function createTransferRecipient(params: {
   accountNumber: string;
   bankCode: string;
 }): Promise<{ data: CreateRecipientResult | null; error: string | null }> {
+  if (!params.accountName?.trim() || params.accountName.trim().length > 100 ||
+      !/^\d{10}$/.test(params.accountNumber) || !/^\d{2,6}$/.test(params.bankCode)) {
+    return { data: null, error: "Invalid transfer recipient details" };
+  }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
 
@@ -344,6 +361,12 @@ export async function initiateTransfer(params: {
   reference: string;
   reason?: string;
 }): Promise<{ data: { transferCode: string; status: string } | null; error: string | null }> {
+  if (!Number.isSafeInteger(params.amountKobo) || params.amountKobo <= 0 ||
+      !params.recipientCode || params.recipientCode.length > 100 ||
+      !params.reference || params.reference.length > 100 ||
+      (params.reason !== undefined && params.reason.length > 500)) {
+    return { data: null, error: "Invalid Paystack transfer input" };
+  }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
 
