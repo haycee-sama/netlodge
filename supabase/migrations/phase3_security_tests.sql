@@ -1013,3 +1013,18 @@ END AS result
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='public'
   AND p.proname IN ('transition_property_inspection','transition_tenant_complaint','transition_property_team_task');
+
+
+-- G53: maintenance attachments are private, property-scoped and immutable to authenticated clients.
+SELECT CASE WHEN count(*)=1 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
+  AND (SELECT count(*) FROM information_schema.role_table_grants
+    WHERE table_schema='public' AND table_name='maintenance_attachments'
+      AND grantee='authenticated' AND privilege_type IN ('UPDATE','DELETE','TRUNCATE'))=0
+  AND (SELECT count(*) FROM pg_policies WHERE schemaname='public'
+    AND tablename='maintenance_attachments'
+    AND policyname IN ('maintenance_attachments_select_authorized','maintenance_attachments_insert_authorized'))=2
+  THEN 'PASS — maintenance attachment metadata is forced-RLS, scoped and immutable'
+  ELSE 'FAIL — maintenance attachment security controls are incomplete'
+END AS result
+FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='public' AND c.relname='maintenance_attachments';
