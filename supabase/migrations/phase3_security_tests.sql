@@ -631,3 +631,21 @@ WHERE n.nspname='public'
   AND NOT p.prosecdef
   AND pg_get_functiondef(p.oid) LIKE '%a.agent_user_id = public.self_profile_id()%'
   AND pg_get_functiondef(p.oid) LIKE '%private.agent_assignment_is_current(a.id, a.property_id, ap.granted_by)%';
+
+
+-- G23: Assignment creation and permission replacement use the private
+-- active-Agent predicate rather than the self-only public role/account probes.
+SELECT CASE WHEN count(*) = 2 THEN 'PASS — both assignment RPCs use private active-Agent validation'
+            ELSE 'FAIL — target Agent validation uses self-only public probes or is missing' END AS result
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public'
+  AND p.proname IN ('create_property_agent_assignment','replace_agent_assignment_permissions')
+  AND pg_get_functiondef(p.oid) LIKE '%private.agent_profile_is_active_agent%'
+  AND (
+    (p.proname='create_property_agent_assignment'
+      AND pg_get_functiondef(p.oid) NOT LIKE '%public.has_role(p_agent_user_id%')
+    OR
+    (p.proname='replace_agent_assignment_permissions'
+      AND pg_get_functiondef(p.oid) NOT LIKE '%public.has_role(a.agent_user_id%')
+  );
