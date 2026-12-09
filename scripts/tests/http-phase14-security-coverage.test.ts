@@ -102,13 +102,13 @@ async function main() {
       const rSupApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cSup, {});
 
       check("support_admin payout approve → 403 (not 200)", rSupApprove.status === 403, `got ${rSupApprove.status}`);
-      check("support_admin lacks finance.payout.review", (rSupApprove.json as any)?.error?.code === "missing_permission" || rSupApprove.status === 403);
+      check("support_admin lacks finance.payouts.approve", (rSupApprove.json as any)?.error?.code === "missing_permission" || rSupApprove.status === 403);
     } else {
       // If payout request failed (e.g. insufficient balance), still test
       // that support_admin can't even access the finance endpoint
       const cSup = await signIn(supportAdm.email, supportAdm.password);
       const rSupList = await req("GET", "/api/v1/admin/finance/payouts", cSup);
-      check("support_admin payout list → 403 (no finance.payout.review)", rSupList.status === 403, `got ${rSupList.status}`);
+      check("support_admin payout list → 403 (no finance.payouts.read)", rSupList.status === 403, `got ${rSupList.status}`);
     }
 
     // ===================================================================
