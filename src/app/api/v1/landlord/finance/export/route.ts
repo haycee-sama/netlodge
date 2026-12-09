@@ -14,12 +14,12 @@ export const dynamic = "force-dynamic";
 
 function escapeCSV(value: string): string {
   // Neutralize spreadsheet formulas before applying CSV quoting.
-  const safe = /^[\\s]*[=+@-]/.test(value) || /^[\\t\\r]/.test(value)
+  const firstNonWhitespace = value.trimStart()[0];
+  const safe = ["=", "+", "@", "-", "\t", "\r"].includes(firstNonWhitespace ?? "")
     ? "'" + value
     : value;
-  return /[,\"\\r\\n]/.test(safe)
-    ? '\"' + safe.replace(/\"/g, '\"\"') + '\"'
-    : safe;
+  const needsQuotes = safe.includes(",") || safe.includes('"') || safe.includes(String.fromCharCode(10)) || safe.includes(String.fromCharCode(13));
+  return needsQuotes ? '"' + safe.replace(/"/g, '""') + '"' : safe;
 }
 
 export async function GET() {

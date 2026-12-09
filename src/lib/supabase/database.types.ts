@@ -1159,6 +1159,9 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "accept_property_agent_assignment":
+{ Args: { "p_assignment_id": string }; Returns: boolean
+                           },
             "can_manage_property":
 { Args: { "p_property_id": string,"p_user": string }; Returns: boolean
                            },
