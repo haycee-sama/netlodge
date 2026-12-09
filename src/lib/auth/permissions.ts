@@ -398,7 +398,6 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
           { href: "/student/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
         ]},
         { label: "Account", items: [
-          { href: "/student/profile", label: "Profile", icon: "User", tKey: "nav.student.profile" },
           { href: "/student/security", label: "Security", icon: "ShieldCheck", tKey: "nav.student.security" },
           { href: "/student/settings", label: "Settings", icon: "Settings", tKey: "nav.student.settings" },
         ]},
@@ -440,7 +439,6 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
           { href: "/landlord/support", label: "Support", icon: "LifeBuoy", tKey: "nav.landlord.support" },
           { href: "/landlord/notifications", label: "Notifications", icon: "Bell", tKey: "nav.landlord.notifications" },
           { href: "/landlord/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.landlord.referrals" },
-          { href: "/landlord/profile", label: "Profile", icon: "User", tKey: "nav.landlord.profile" },
           { href: "/landlord/settings", label: "Settings", icon: "Settings", tKey: "nav.landlord.settings" },
         ]},
       ];
@@ -469,7 +467,6 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
           { href: "/agent/referrals", label: "Referrals", icon: "Share2", tKey: "nav.agent.referrals" },
         ]},
         { label: "Account", items: [
-          { href: "/agent/profile", label: "Profile", icon: "User", tKey: "nav.agent.profile" },
           { href: "/agent/settings", label: "Settings", icon: "Settings", tKey: "nav.agent.settings" },
         ]},
       ];
