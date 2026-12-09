@@ -928,11 +928,12 @@ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='public'
   AND p.proname IN ('assign_maintenance_request','transition_maintenance_request');
 
--- G46: assignment RPC requires the exact delegated assignment capability.
+-- G46: assignment RPC requires actor assignment authority and target work capabilities.
 SELECT CASE WHEN pg_get_functiondef(p.oid) LIKE '%agent.maintenance.assign_assigned%'
-  AND pg_get_functiondef(p.oid) LIKE '%has_active_assignment%'
-  THEN 'PASS — assignment RPC checks delegated capability and same-property active Agent assignment'
-  ELSE 'FAIL — assignment RPC scope checks are missing'
+  AND pg_get_functiondef(p.oid) LIKE '%agent.maintenance.read_assigned%'
+  AND pg_get_functiondef(p.oid) LIKE '%agent.maintenance.update_assigned%'
+  THEN 'PASS — actor and target Agent both require exact property-scoped maintenance capabilities'
+  ELSE 'FAIL — maintenance assignment capability checks are incomplete'
 END AS result
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='public' AND p.proname='assign_maintenance_request';
