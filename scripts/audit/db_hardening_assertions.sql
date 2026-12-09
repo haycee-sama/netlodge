@@ -148,6 +148,9 @@ BEGIN
   ) OR NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations
     WHERE name = '0140_fix_admin_invitation_email_validation'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations
+    WHERE name = '0141_harden_booking_hold_and_ticket_payout_rpcs'
   ) THEN
     RAISE EXCEPTION 'FAIL: latest authorization hardening migrations missing from migration ledger';
   END IF;
@@ -174,6 +177,25 @@ BEGIN
   IF position('p_expires_after_days IS NULL' IN v_definition) = 0
      OR position('[.]' IN v_definition) = 0 THEN
     RAISE EXCEPTION 'FAIL: admin invitation expiry/email validation guards missing';
+  END IF;
+
+  -- Booking holds must use the active database configuration, not a caller-supplied duration.
+  v_definition := pg_get_functiondef('public.create_booking(uuid,uuid,date,date,public.rental_period,text,text,integer)'::regprocedure);
+  IF position('get_active_config_value(''booking.hold_duration_minutes'')' IN v_definition) = 0
+     OR position('make_interval(mins => v_hold_minutes)' IN v_definition) = 0
+     OR position('p_hold_minutes ||' IN v_definition) > 0
+     OR position('p_request_hash !~' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: booking hold or idempotency boundary missing';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.reject_payout_request(uuid,text,text,uuid)'::regprocedure);
+  IF position('Cannot reject your own payout request' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: payout self-review guard missing';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.change_ticket_status(uuid,public.ticket_status,text)'::regprocedure);
+  IF position('support.tickets.update' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: staff ticket reopen permission guard missing';
   END IF;
 
   IF to_regclass('public.conversations_student_landlord_unique_idx') IS NULL THEN
