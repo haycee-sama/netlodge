@@ -6,7 +6,7 @@ import { Loader2, AlertCircle, Building2, Calendar, MessageSquare, Star, Bell, B
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/shared/page-components";
+import { WorkspaceHero } from "@/components/shared/workspace-hero";
 
 interface Overview {
   properties: { total: number; published: number; draft: number; pending_verification: number; unpublished: number };
@@ -51,8 +51,8 @@ export default function LandlordDashboardPage() {
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader eyebrow="Dashboard" title="Landlord dashboard" description="Your property portfolio overview." />
+    <div className="mx-auto max-w-7xl space-y-8">
+      <WorkspaceHero eyebrow="Landlord workspace" title="Your property portfolio, under control" description="Manage your listings, occupancy, bookings and the people you trust to help run your properties." note="Delegate operational work to Agents without giving away ownership or financial control." action={<Link href="/landlord/properties" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Manage properties</Link>} />
 
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
