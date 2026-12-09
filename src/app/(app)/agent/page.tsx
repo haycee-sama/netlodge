@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Loader2, AlertCircle, Briefcase, Building2, DoorOpen, Calendar, MessageSquare, Star, Bell, LifeBuoy, BadgeCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { PageHeader } from "@/components/shared/page-components";
+import { WorkspaceHero } from "@/components/shared/workspace-hero";
 
 interface Overview {
   agent_profile: { verification_status: string | null; verified_at: string | null; professional_title: string | null; agency_name: string | null } | null;
@@ -34,8 +34,8 @@ export default function AgentDashboardPage() {
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader eyebrow="Dashboard" title="Agent dashboard" description="Your property assignments and activity overview." />
+    <div className="mx-auto max-w-7xl space-y-8">
+      <WorkspaceHero eyebrow="Agent workspace" title="Keep every assigned property moving" description="A focused view of the properties, bookings and operational work delegated to you by their owners." note="Your access stays limited to the properties and capabilities assigned to your account." action={<Link href="/agent/assignments" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">View assignments</Link>} />
       {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : data ? (
         <>
           <Card>
