@@ -14,6 +14,67 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_deletion_requests: {
+        Row: {
+          cancelled_at: string | null
+          cancelled_reason: string | null
+          created_at: string
+          id: string
+          reason: string
+          requested_at: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          scheduled_deletion_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_at?: string | null
+          cancelled_reason?: string | null
+          created_at?: string
+          id?: string
+          reason: string
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          scheduled_deletion_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          cancelled_at?: string | null
+          cancelled_reason?: string | null
+          created_at?: string
+          id?: string
+          reason?: string
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          scheduled_deletion_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "account_deletion_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "account_deletion_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       admin_action_approvals: {
         Row: {
           approver_user_id: string | null
@@ -1214,6 +1275,55 @@ export type Database = {
           },
         ]
       }
+      inspection_checklist_items: {
+        Row: {
+          area: string
+          condition: string
+          created_at: string
+          created_by_profile_id: string
+          id: string
+          inspection_id: string
+          item: string
+          notes: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          area: string
+          condition: string
+          created_at?: string
+          created_by_profile_id: string
+          id?: string
+          inspection_id: string
+          item: string
+          notes?: string | null
+        }
+        Update: {
+          area?: string
+          condition?: string
+          created_at?: string
+          created_by_profile_id?: string
+          id?: string
+          inspection_id?: string
+          item?: string
+          notes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inspection_checklist_items_created_by_profile_id_fkey"
+            columns: ["created_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inspection_checklist_items_inspection_id_fkey"
+            columns: ["inspection_id"]
+            isOneToOne: false
+            referencedRelation: "property_inspections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       landlord_profiles: {
         Row: {
           company_name: string | null
@@ -1279,6 +1389,255 @@ export type Database = {
             columns: ["state_id"]
             isOneToOne: false
             referencedRelation: "states"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maintenance_assignments: {
+        Row: {
+          assigned_agent_profile_id: string
+          assigned_at: string
+          assigned_by_profile_id: string
+          assignment_note: string | null
+          id: string
+          request_id: string
+          unassigned_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_agent_profile_id: string
+          assigned_at?: string
+          assigned_by_profile_id: string
+          assignment_note?: string | null
+          id?: string
+          request_id: string
+          unassigned_at?: string | null
+        }
+        Update: {
+          assigned_agent_profile_id?: string
+          assigned_at?: string
+          assigned_by_profile_id?: string
+          assignment_note?: string | null
+          id?: string
+          request_id?: string
+          unassigned_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maintenance_assignments_assigned_agent_profile_id_fkey"
+            columns: ["assigned_agent_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_assignments_assigned_by_profile_id_fkey"
+            columns: ["assigned_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_assignments_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "maintenance_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maintenance_attachments: {
+        Row: {
+          cloudinary_public_id: string
+          content_type: string
+          created_at: string
+          id: string
+          original_filename: string
+          request_id: string
+          resource_type: string
+          size_bytes: number
+          uploaded_by_profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cloudinary_public_id: string
+          content_type: string
+          created_at?: string
+          id?: string
+          original_filename: string
+          request_id: string
+          resource_type?: string
+          size_bytes: number
+          uploaded_by_profile_id: string
+        }
+        Update: {
+          cloudinary_public_id?: string
+          content_type?: string
+          created_at?: string
+          id?: string
+          original_filename?: string
+          request_id?: string
+          resource_type?: string
+          size_bytes?: number
+          uploaded_by_profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maintenance_attachments_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "maintenance_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_attachments_uploaded_by_profile_id_fkey"
+            columns: ["uploaded_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maintenance_requests: {
+        Row: {
+          booking_id: string | null
+          category: string
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          priority: string
+          property_id: string
+          requested_access_end: string | null
+          requested_access_start: string | null
+          requester_profile_id: string
+          status: string
+          title: string
+          unit_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id?: string | null
+          category: string
+          created_at?: string
+          created_by: string
+          description: string
+          id?: string
+          priority?: string
+          property_id: string
+          requested_access_end?: string | null
+          requested_access_start?: string | null
+          requester_profile_id: string
+          status?: string
+          title: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          booking_id?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          priority?: string
+          property_id?: string
+          requested_access_end?: string | null
+          requested_access_start?: string | null
+          requester_profile_id?: string
+          status?: string
+          title?: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maintenance_request_unit_property_fk"
+            columns: ["unit_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id", "property_id"]
+          },
+          {
+            foreignKeyName: "maintenance_requests_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_requests_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_requests_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_requests_requester_profile_id_fkey"
+            columns: ["requester_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_requests_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maintenance_work_updates: {
+        Row: {
+          actor_profile_id: string
+          created_at: string
+          id: string
+          message: string
+          request_id: string
+          update_type: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_profile_id: string
+          created_at?: string
+          id?: string
+          message: string
+          request_id: string
+          update_type: string
+          visibility?: string
+        }
+        Update: {
+          actor_profile_id?: string
+          created_at?: string
+          id?: string
+          message?: string
+          request_id?: string
+          update_type?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maintenance_work_updates_actor_profile_id_fkey"
+            columns: ["actor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_work_updates_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "maintenance_requests"
             referencedColumns: ["id"]
           },
         ]
@@ -2430,6 +2789,87 @@ export type Database = {
           },
         ]
       }
+      property_inspections: {
+        Row: {
+          assigned_agent_profile_id: string | null
+          completed_at: string | null
+          created_at: string
+          created_by_profile_id: string
+          id: string
+          inspection_type: string
+          instructions: string | null
+          outcome: string | null
+          property_id: string
+          scheduled_at: string
+          status: string
+          title: string
+          unit_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_agent_profile_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by_profile_id: string
+          id?: string
+          inspection_type: string
+          instructions?: string | null
+          outcome?: string | null
+          property_id: string
+          scheduled_at: string
+          status?: string
+          title: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          assigned_agent_profile_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by_profile_id?: string
+          id?: string
+          inspection_type?: string
+          instructions?: string | null
+          outcome?: string | null
+          property_id?: string
+          scheduled_at?: string
+          status?: string
+          title?: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_inspection_unit_property_fk"
+            columns: ["unit_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id", "property_id"]
+          },
+          {
+            foreignKeyName: "property_inspections_assigned_agent_profile_id_fkey"
+            columns: ["assigned_agent_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_inspections_created_by_profile_id_fkey"
+            columns: ["created_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_inspections_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       property_ownership_transfers: {
         Row: {
           from_user_id: string
@@ -2532,6 +2972,120 @@ export type Database = {
           },
           {
             foreignKeyName: "property_ownerships_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_team_task_updates: {
+        Row: {
+          actor_profile_id: string
+          created_at: string
+          from_status: string
+          id: string
+          message: string
+          task_id: string
+          to_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_profile_id: string
+          created_at?: string
+          from_status: string
+          id?: string
+          message: string
+          task_id: string
+          to_status: string
+        }
+        Update: {
+          actor_profile_id?: string
+          created_at?: string
+          from_status?: string
+          id?: string
+          message?: string
+          task_id?: string
+          to_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_team_task_updates_actor_profile_id_fkey"
+            columns: ["actor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_team_task_updates_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "property_team_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_team_tasks: {
+        Row: {
+          assigned_agent_profile_id: string | null
+          completed_at: string | null
+          created_at: string
+          created_by_profile_id: string
+          description: string | null
+          due_at: string | null
+          id: string
+          priority: string
+          property_id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_agent_profile_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by_profile_id: string
+          description?: string | null
+          due_at?: string | null
+          id?: string
+          priority?: string
+          property_id: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_agent_profile_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by_profile_id?: string
+          description?: string | null
+          due_at?: string | null
+          id?: string
+          priority?: string
+          property_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_team_tasks_assigned_agent_profile_id_fkey"
+            columns: ["assigned_agent_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_team_tasks_created_by_profile_id_fkey"
+            columns: ["created_by_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_team_tasks_property_id_fkey"
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "properties"
@@ -3626,6 +4180,127 @@ export type Database = {
           },
         ]
       }
+      tenant_complaint_updates: {
+        Row: {
+          actor_profile_id: string
+          complaint_id: string
+          created_at: string
+          id: string
+          message: string
+          update_type: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_profile_id: string
+          complaint_id: string
+          created_at?: string
+          id?: string
+          message: string
+          update_type: string
+          visibility?: string
+        }
+        Update: {
+          actor_profile_id?: string
+          complaint_id?: string
+          created_at?: string
+          id?: string
+          message?: string
+          update_type?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_complaint_updates_actor_profile_id_fkey"
+            columns: ["actor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_complaint_updates_complaint_id_fkey"
+            columns: ["complaint_id"]
+            isOneToOne: false
+            referencedRelation: "tenant_complaints"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenant_complaints: {
+        Row: {
+          booking_id: string | null
+          category: string
+          created_at: string
+          description: string
+          id: string
+          priority: string
+          property_id: string
+          requester_profile_id: string
+          status: string
+          subject: string
+          unit_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_id?: string | null
+          category: string
+          created_at?: string
+          description: string
+          id?: string
+          priority?: string
+          property_id: string
+          requester_profile_id: string
+          status?: string
+          subject: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          booking_id?: string | null
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          priority?: string
+          property_id?: string
+          requester_profile_id?: string
+          status?: string
+          subject?: string
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_complaint_unit_property_fk"
+            columns: ["unit_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id", "property_id"]
+          },
+          {
+            foreignKeyName: "tenant_complaints_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_complaints_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tenant_complaints_requester_profile_id_fkey"
+            columns: ["requester_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ticket_assignments: {
         Row: {
           assigned_by: string
@@ -4357,9 +5032,12 @@ export type Database = {
           created_at: string
           event_type: string
           id: string
+          last_processing_error: string | null
           payment_attempt_id: string | null
           processed_at: string | null
+          processing_attempts: number
           processing_result: string | null
+          processing_started_at: string | null
           provider_event_id: string | null
           raw_payload: NonNullable<Json>
           reference: string | null
@@ -4370,9 +5048,12 @@ export type Database = {
           created_at?: string
           event_type: string
           id?: string
+          last_processing_error?: string | null
           payment_attempt_id?: string | null
           processed_at?: string | null
+          processing_attempts?: number
           processing_result?: string | null
+          processing_started_at?: string | null
           provider_event_id?: string | null
           raw_payload: NonNullable<Json>
           reference?: string | null
@@ -4382,9 +5063,12 @@ export type Database = {
           created_at?: string
           event_type?: string
           id?: string
+          last_processing_error?: string | null
           payment_attempt_id?: string | null
           processed_at?: string | null
+          processing_attempts?: number
           processing_result?: string | null
+          processing_started_at?: string | null
           provider_event_id?: string | null
           raw_payload?: NonNullable<Json>
           reference?: string | null
@@ -4547,6 +5231,14 @@ export type Database = {
         Args: { p_case_id: string; p_decision_notes?: string }
         Returns: undefined
       }
+      assign_maintenance_request: {
+        Args: {
+          p_assigned_agent_profile_id: string
+          p_assignment_note?: string
+          p_request_id: string
+        }
+        Returns: string
+      }
       assign_marketplace_role: {
         Args: { p_profile_id: string; p_user_meta: Json }
         Returns: undefined
@@ -4621,6 +5313,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      cancel_account_deletion: {
+        Args: { p_cancelled_reason?: string }
+        Returns: string
+      }
       cancel_booking: {
         Args: { p_booking_id: string; p_reason: string }
         Returns: string
@@ -4660,6 +5356,13 @@ export type Database = {
           recipient_id: string
           resource_id: string
           resource_type: string
+        }[]
+      }
+      claim_paystack_webhook: {
+        Args: { p_event_type: string; p_raw_payload: Json; p_reference: string }
+        Returns: {
+          claimed: boolean
+          event_id: string
         }[]
       }
       complete_outbox_event: {
@@ -4817,6 +5520,14 @@ export type Database = {
           total_kobo: number
         }[]
       }
+      get_effective_agent_assignment_permissions: {
+        Args: { p_assignment_ids: string[] }
+        Returns: {
+          assignment_id: string
+          granted_at: string
+          permission_code: string
+        }[]
+      }
       get_property_review_aggregate: {
         Args: { p_property_id: string }
         Returns: {
@@ -4859,14 +5570,6 @@ export type Database = {
           pending_payout_kobo: number
         }[]
       }
-      get_effective_agent_assignment_permissions: {
-        Args: { p_assignment_ids: string[] }
-        Returns: {
-          assignment_id: string
-          permission_code: string
-          granted_at: string
-        }[]
-      }
       has_active_assignment: {
         Args: { p_property_id: string; p_user: string }
         Returns: boolean
@@ -4875,14 +5578,6 @@ export type Database = {
         Args: {
           p_permission_code: string
           p_property_id: string
-          p_user: string
-        }
-        Returns: boolean
-      }
-      has_assignment_with_scope: {
-        Args: {
-          p_property_id: string
-          p_required_scope: Database["public"]["Enums"]["assignment_scope"]
           p_user: string
         }
         Returns: boolean
@@ -5073,6 +5768,7 @@ export type Database = {
         Args: { p_reason: string; p_review_id: string }
         Returns: string
       }
+      request_account_deletion: { Args: { p_reason: string }; Returns: string }
       request_payout: {
         Args: {
           p_amount_kobo: number
@@ -5182,6 +5878,36 @@ export type Database = {
           p_user_agent?: string
         }
         Returns: string
+      }
+      transition_maintenance_request: {
+        Args: {
+          p_message: string
+          p_request_id: string
+          p_to_status: string
+          p_visibility?: string
+        }
+        Returns: undefined
+      }
+      transition_property_inspection: {
+        Args: {
+          p_inspection_id: string
+          p_outcome?: string
+          p_to_status: string
+        }
+        Returns: undefined
+      }
+      transition_property_team_task: {
+        Args: { p_message: string; p_task_id: string; p_to_status: string }
+        Returns: undefined
+      }
+      transition_tenant_complaint: {
+        Args: {
+          p_complaint_id: string
+          p_message: string
+          p_to_status: string
+          p_visibility?: string
+        }
+        Returns: undefined
       }
     }
     Enums: {
