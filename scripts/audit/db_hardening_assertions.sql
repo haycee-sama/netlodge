@@ -151,6 +151,12 @@ BEGIN
   ) OR NOT EXISTS (
     SELECT 1 FROM supabase_migrations.schema_migrations
     WHERE name = '0141_harden_booking_hold_and_ticket_payout_rpcs'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0142_secure_ticket_attachment_registration_and_rls'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0143_harden_security_disposition_and_requester_context'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM supabase_migrations.schema_migrations WHERE name = '0144_validate_payout_rpc_inputs'
   ) THEN
     RAISE EXCEPTION 'FAIL: latest authorization hardening migrations missing from migration ledger';
   END IF;
@@ -196,6 +202,84 @@ BEGIN
   v_definition := pg_get_functiondef('public.change_ticket_status(uuid,public.ticket_status,text)'::regprocedure);
   IF position('support.tickets.update' IN v_definition) = 0 THEN
     RAISE EXCEPTION 'FAIL: staff ticket reopen permission guard missing';
+  END IF;
+
+  -- Ticket storage policy must rely on participant-scoped metadata RLS, not
+  -- a helper whose authenticated EXECUTE grant is intentionally revoked.
+  SELECT qual INTO v_definition FROM pg_policies
+  WHERE schemaname = 'storage' AND tablename = 'objects'
+    AND policyname = 'ticket_attachments_read_participant';
+  IF v_definition IS NULL
+     OR position('is_ticket_participant' IN v_definition) > 0
+     OR position('ticket_attachments' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: ticket attachment storage policy is not using participant RLS';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.register_ticket_attachment(uuid,text,text,text,integer)'::regprocedure);
+  IF position('storage.objects' IN v_definition) = 0
+     OR position('so.owner = auth.uid()' IN v_definition) = 0
+     OR position('so.bucket_id = ''ticket-attachments''' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: ticket attachment registration lacks object ownership validation';
+  END IF;
+
+  IF has_function_privilege('authenticated', 'public.is_ticket_participant(uuid,uuid)'::regprocedure, 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL: internal ticket participant helper unexpectedly exposed';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name = 'support_admin' AND p.code = 'support.tickets.read'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name = 'support_supervisor' AND p.code = 'support.tickets.update'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: support staff permission mappings incomplete';
+  END IF;
+
+  -- Security disposition is a write capability, distinct from feed read access.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.permissions WHERE code = 'admin.security.disposition'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name = 'risk_admin' AND p.code = 'admin.security.disposition'
+  ) OR EXISTS (
+    SELECT 1 FROM public.roles r
+    JOIN public.role_permissions rp ON rp.role_id = r.id
+    JOIN public.permissions p ON p.id = rp.permission_id
+    WHERE r.name IN ('operations_admin', 'support_supervisor')
+      AND p.code = 'admin.security.disposition'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: security disposition permission boundary incorrect';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.record_security_event_disposition(uuid,text,text)'::regprocedure);
+  IF position('admin.security.disposition' IN v_definition) = 0
+     OR position('Original security event not found' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: security disposition RPC lacks write permission or source-event validation';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.submit_verification_case(uuid)'::regprocedure);
+  IF position('public.is_account_active' IN v_definition) = 0
+     OR position('FOR UPDATE' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: verification submission active-account/concurrency guards missing';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.create_ticket(text,text,public.ticket_category,public.ticket_priority,text,uuid,uuid,uuid,uuid,uuid)'::regprocedure);
+  IF position('public.has_role(v_actor, p_requester_role)' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: support ticket requester role is not validated';
+  END IF;
+
+  v_definition := pg_get_functiondef('public.request_payout(bigint,public.payout_party_type,text,text)'::regprocedure);
+  IF position('length(p_bank_account_ref) > 200' IN v_definition) = 0
+     OR position('length(p_notes) > 500' IN v_definition) = 0
+     OR position('p_amount_kobo IS NULL' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'FAIL: payout RPC input bounds missing';
   END IF;
 
   IF to_regclass('public.conversations_student_landlord_unique_idx') IS NULL THEN
