@@ -13,6 +13,8 @@ interface Refund {
   id: string; booking_id: string; amount_kobo: number; status: string;
   reason: string; created_at: string; processed_at: string | null;
   support_ticket_id: string | null; payment_attempt_id: string | null;
+  provider_status: string | null; provider_refund_id: string | null;
+  provider_refund_reference: string | null; provider_updated_at: string | null;
   bookings: { reference: string; property_id: string } | null;
 }
 
@@ -80,6 +82,31 @@ export default function AdminRefundsPage() {
     setActionLoading(null);
   }
 
+  async function processRefund(id: string) {
+    if (!confirm("Submit this approved refund to Paystack TEST mode? This cannot be automatically undone.")) return;
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/process`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        toast.success("Refund submitted to Paystack", { description: `Provider status: ${json?.data?.provider_status ?? "pending"}` });
+        await load(statusFilter);
+      } else {
+        toast.error("Refund submission not confirmed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+        await load(statusFilter);
+      }
+    } catch {
+      toast.error("Network error. Do not submit again until the provider status is reconciled.");
+      await load(statusFilter);
+    }
+    setActionLoading(null);
+  }
+
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
@@ -112,6 +139,15 @@ export default function AdminRefundsPage() {
                  <p className="text-xs text-muted-foreground">{r.bookings?.reference ?? "Unknown booking"}</p>
                  <p className="text-xs text-muted-foreground">{r.reason}</p>
                  <p className="text-xs text-muted-foreground">{fmtDate(r.created_at)}</p>
+                 {r.provider_status && (
+                   <p className="text-xs text-muted-foreground">
+                     Paystack: <span className="font-medium">{r.provider_status}</span>
+                     {r.provider_refund_id ? ` · Ref ${r.provider_refund_id}` : ""}
+                   </p>
+                 )}
+                 {r.provider_status === "submission_unknown" && (
+                   <p className="text-xs text-amber-600">Provider outcome is unknown. Reconcile before attempting another submission.</p>
+                 )}
                </div>
                <div className="flex flex-col items-end gap-2">
                  {r.support_ticket_id && <Button size="sm" variant="outline" onClick={() => loadDestination(r.id)} disabled={destinationLoading === r.id}>
@@ -135,6 +171,12 @@ export default function AdminRefundsPage() {
                      </Button>
                    </div>
                  </>}
+                 {r.status === "approved" && (!r.provider_status || (r.provider_status === "failed" && !r.provider_refund_id)) && (
+                   <Button size="sm" onClick={() => processRefund(r.id)} disabled={actionLoading === r.id}>
+                     {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
+                     Submit to Paystack TEST
+                   </Button>
+                 )}
                </div>
              </CardContent>
            </Card>
