@@ -92,7 +92,8 @@ export default function BookingDetailPage() {
         const res = await fetch(`/api/v1/student/bookings/${params.id}`, { credentials: "include", headers: { Accept: "application/json" } });
         const json = (await res.json().catch(() => null)) as { data?: BookingDetail; error?: { message?: string } } | null;
         if (!res.ok) { if (active) setError(json?.error?.message ?? `HTTP ${res.status}`); }
-        else if (active) setBooking(json?.data ?? null);
+        else if (active && json?.data) setBooking(json.data);
+        else if (active) setError("Booking details are unavailable. The booking may have been removed or you may no longer have access.");
 
         // Fetch payment attempts for this booking
         const payRes = await fetch(`/api/v1/student/bookings/${params.id}/payment`, { credentials: "include", headers: { Accept: "application/json" } });
@@ -104,11 +105,13 @@ export default function BookingDetailPage() {
           data?: PaymentAttemptApiRow[] | { attempts?: PaymentAttemptApiRow[] };
         } | null;
         if (!payRes.ok) { if (active) setPaymentError("Payment history could not be loaded."); }
+        else if (payJson?.data == null && active) setPaymentError("Payment history is temporarily unavailable.");
         if (payRes.ok && payJson?.data && active) {
           const payload = payJson.data;
           const attempts: PaymentAttemptApiRow[] = Array.isArray(payload)
             ? payload
-            : payload.attempts ?? [];
+            : Array.isArray(payload.attempts) ? payload.attempts : [];
+          if (!Array.isArray(payload) && !Array.isArray(payload.attempts)) setPaymentError("Payment history returned an unexpected response.");
           setPayments(attempts
             .map((attempt) => ({ ...attempt, id: attempt.id ?? attempt.payment_attempt_id ?? "" }))
             .filter((attempt) => Boolean(attempt.id)));
@@ -201,7 +204,7 @@ export default function BookingDetailPage() {
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : booking ? (
         <>
-          <PageHeader eyebrow="Booking" title={booking.reference} description={`Booked on ${new Date(booking.created_at).toLocaleDateString()}`} />
+          <PageHeader eyebrow="Booking" title={booking.reference || "Booking details"} description={booking.created_at && Number.isFinite(Date.parse(booking.created_at)) ? `Booked on ${new Date(booking.created_at).toLocaleDateString()}` : "Booking date unavailable"} />
 
           {/* Status + actions */}
           <Card>
