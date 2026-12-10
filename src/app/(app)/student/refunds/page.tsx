@@ -23,6 +23,7 @@ interface RefundTicket {
   ticket_status: string | null;
   created_at: string;
   processed_at: string | null;
+  support_ticket_id: string | null;
   provider_status: string | null;
   provider_updated_at: string | null;
 }
@@ -104,7 +105,10 @@ export default function StudentRefundsPage() {
                     {r.provider_status === "pending" || r.provider_status === "processing" ? (
                       <p className="text-xs text-muted-foreground">Your refund has been submitted and is still being processed by the payment provider.</p>
                     ) : r.provider_status === "needs-attention" ? (
-                      <p className="text-xs text-amber-600">The payment provider needs additional bank details before it can continue processing this refund.</p>
+                      <div className="space-y-2">
+                        <p className="text-xs text-amber-600">The payment provider needs updated bank details before it can continue processing this refund.</p>
+                        {r.support_ticket_id && <Button asChild size="sm" variant="outline"><Link href={`/student/refunds/new?ticketId=${encodeURIComponent(r.support_ticket_id)}`}>Update bank details</Link></Button>}
+                      </div>
                     ) : r.provider_status === "submission_unknown" ? (
                       <p className="text-xs text-amber-600">We are reconciling the provider response. Please do not submit another refund request.</p>
                     ) : r.provider_status === "failed" ? (
