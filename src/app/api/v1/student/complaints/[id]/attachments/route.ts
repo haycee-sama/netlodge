@@ -86,7 +86,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }).select("id,file_name,content_type,size_bytes,created_at").single();
 
     if (error || !data) {
-      await deleteFromCloudinary(uploaded.data.publicId, uploaded.data.resourceType === "raw" ? "raw" : "image");
+      await deleteFromCloudinary(uploaded.data.publicId, uploaded.data.resourceType === "raw" ? "raw" : "image", { deliveryType: "authenticated" });
       return fail("internal_error", "Could not save evidence metadata");
     }
     return created(data);
