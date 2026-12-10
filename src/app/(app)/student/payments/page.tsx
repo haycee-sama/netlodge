@@ -99,8 +99,12 @@ export default function StudentPaymentsPage() {
   if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading payments" />;
 
   const successfulCount = payments.filter((p) => p.status === "success" || p.status === "successful").length;
+  const currentYear = new Date().getFullYear();
   const totalPaidKobo = payments
-    .filter((p) => p.status === "success" || p.status === "successful")
+    .filter((p) => (p.status === "success" || p.status === "successful")
+      && p.initiated_at
+      && Number.isFinite(Date.parse(p.initiated_at))
+      && new Date(p.initiated_at).getFullYear() === currentYear)
     .reduce((sum, p) => sum + (Number.isFinite(Number(p.amount_kobo)) ? Number(p.amount_kobo) : 0), 0);
 
   return (
