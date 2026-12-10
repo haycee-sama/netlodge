@@ -42,7 +42,6 @@ type WebhookEventUpdate = {
   processing_result?: string | null;
   processed_at?: string | null;
   last_processing_error?: string | null;
-  payment_attempt_id?: string | null;
 };
 
 async function updateWebhookEvent(
@@ -250,7 +249,6 @@ export async function POST(request: Request) {
         processing_result: "refund_mismatch",
         processed_at: new Date().toISOString(),
         last_processing_error: "Provider refund amount or currency did not match the approved refund",
-        payment_attempt_id: payment.id,
       });
       return NextResponse.json(
         { status: marked ? "refund_mismatch" : "retry" },
