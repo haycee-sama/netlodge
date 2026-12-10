@@ -74,9 +74,10 @@ export default function StudentNotificationsPage() {
       const json = await response.json().catch(() => null) as ApiResponse<Notification[]> | null;
       if (!response.ok) throw new Error(json?.error?.message ?? "Could not load more notifications");
       if (!Array.isArray(json?.data)) throw new Error("Notifications returned an unexpected response");
+      const nextItems = json.data;
       setNotifs(current => {
         const ids = new Set(current.map(item => item.id));
-        return [...current, ...json.data.filter(item => !ids.has(item.id))];
+        return [...current, ...nextItems.filter(item => !ids.has(item.id))];
       });
       setPage(nextPage);
       setHasMore(Boolean(json?.meta?.pagination?.hasMore));
