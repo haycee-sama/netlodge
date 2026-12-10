@@ -161,7 +161,7 @@ export default function StudentNotificationsPage() {
                     <div className="min-w-0">
                       <p className={cn("text-sm", !item.read_at && "font-semibold")}>{item.title ?? item.type.replace(/_/g, " ")}</p>
                       {item.body && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.body}</p>}
-                      <p className="mt-2 text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</p>
+                      <p className="mt-2 text-xs text-muted-foreground">{item.created_at && Number.isFinite(Date.parse(item.created_at)) ? new Date(item.created_at).toLocaleString() : "Date unavailable"}</p>
                     </div>
                     {!item.read_at && <Button type="button" size="icon" variant="ghost" aria-label="Mark as read" disabled={busyId === item.id} onClick={event => { event.preventDefault(); event.stopPropagation(); void markAsRead(item.id); }}><Check className="h-4 w-4" aria-hidden /></Button>}
                   </CardContent>
