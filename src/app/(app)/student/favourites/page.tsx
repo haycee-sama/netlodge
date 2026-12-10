@@ -60,7 +60,8 @@ export default function StudentFavouritesPage() {
         const res = await fetch("/api/v1/student/favourites?per_page=50", { credentials: "include", headers: { Accept: "application/json" } });
         const json = (await res.json().catch(() => null)) as { data?: Favourite[]; error?: { message?: string } } | null;
         if (!res.ok) { if (active) setError(json?.error?.message ?? `HTTP ${res.status}`); }
-        else if (active) setFavs(json?.data ?? []);
+        else if (active && Array.isArray(json?.data)) setFavs(json.data);
+        else if (active) setError("Saved properties returned an unexpected response. Please try again.");
       } catch { if (active) setError("Network error"); }
       finally { if (active) setLoading(false); }
     })();
@@ -114,6 +115,9 @@ export default function StudentFavouritesPage() {
               );
             }
             const p = f.property;
+            if (!p.slug) {
+              return <Card key={f.id}><CardContent className="space-y-2 p-4"><p className="text-sm font-medium">{p.name || "Saved property"}</p><p className="text-xs text-muted-foreground">This listing is missing its public address and cannot be opened.</p><Button size="sm" variant="ghost" onClick={() => remove(f.id)} disabled={removingId === f.id}>Remove saved property</Button></CardContent></Card>;
+            }
             const coverImg = (p.property_images ?? []).sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))[0];
             const coverUrl = coverImg?.cloudinary_public_id
               ? buildCloudinaryUrl(coverImg.cloudinary_public_id)
@@ -123,19 +127,19 @@ export default function StudentFavouritesPage() {
                 <Link href={`/properties/${p.slug}`} className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <div className="relative aspect-[4/3] overflow-hidden bg-muted">
                     {coverUrl ? (
-                      <SafeImage src={coverUrl} alt={p.name} fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
+                      <SafeImage src={coverUrl} alt={p.name || "Property image"} fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
                     ) : (
                       <div className="flex h-full items-center justify-center text-muted-foreground"><DoorOpen className="h-8 w-8" aria-hidden /></div>
                     )}
                     {p.available_units > 0 && (
-                      <Badge className="absolute left-3 top-3 bg-background/90 text-foreground">{p.available_units} available</Badge>
+                      <Badge className="absolute left-3 top-3 bg-background/90 text-foreground">{Number(p.available_units) || 0} available</Badge>
                     )}
                   </div>
                 </Link>
                 <CardContent className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <Link href={`/properties/${p.slug}`} className="font-display text-base font-semibold leading-tight tracking-tight hover:text-primary hover:underline">
-                      {p.name}
+                      {p.name || "Property details unavailable"}
                     </Link>
                     <Price minKobo={p.price_from_kobo} maxKobo={p.price_to_kobo || p.price_from_kobo} compact fromLabel suppressFromOnRange period="/yr" className="shrink-0" />
                   </div>
