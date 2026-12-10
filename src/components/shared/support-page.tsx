@@ -107,12 +107,12 @@ const CATEGORIES = [
 
 function statusBadge(status: string) {
   const variant = status === "open" ? "secondary" : status === "resolved" || status === "closed" ? "outline" : status === "escalated" ? "destructive" : "default";
-  return <Badge variant={variant as "default" | "secondary" | "outline" | "destructive"}>{status.replace(/_/g, " ")}</Badge>;
+  return <Badge variant={variant as "default" | "secondary" | "outline" | "destructive"}>{(status || "status unavailable").replace(/_/g, " ")}</Badge>;
 }
 
 function priorityBadge(priority: string) {
   const variant = priority === "urgent" ? "destructive" : priority === "high" ? "default" : "secondary";
-  return <Badge variant={variant as "default" | "secondary" | "destructive"}>{priority}</Badge>;
+  return <Badge variant={variant as "default" | "secondary" | "destructive"}>{priority || "priority unavailable"}</Badge>;
 }
 
 export function SupportPage({ role }: { role: Role }) {
@@ -123,6 +123,7 @@ export function SupportPage({ role }: { role: Role }) {
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [detail, setDetail] = React.useState<TicketDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = React.useState(false);
+  const [detailError, setDetailError] = React.useState<string | null>(null);
   const [showCreate, setShowCreate] = React.useState(false);
 
   const loadList = React.useCallback(async () => {
@@ -130,7 +131,8 @@ export function SupportPage({ role }: { role: Role }) {
     setListError(null);
     const { data, error } = await apiGet<TicketListItem[]>(basePath);
     if (error) setListError(error);
-    else setTickets(data ?? []);
+    else if (!Array.isArray(data)) setListError("Support tickets returned an unexpected response. Please try again.");
+    else setTickets(data);
     setLoadingList(false);
   }, [basePath]);
 
@@ -139,9 +141,18 @@ export function SupportPage({ role }: { role: Role }) {
   const loadDetail = React.useCallback(async (id: string) => {
     setLoadingDetail(true);
     setSelectedId(id);
+    setDetailError(null);
     const { data, error } = await apiGet<TicketDetail>(`${basePath}/${id}`);
-    if (error) { toast.error("Could not load ticket", { description: error }); setDetail(null); }
-    else setDetail(data);
+    if (error || !data) {
+      setDetail(null);
+      setDetailError(error ?? "Ticket details are unavailable. Please try again.");
+    } else {
+      setDetail({
+        ...data,
+        messages: Array.isArray(data.messages) ? data.messages : [],
+        status_history: Array.isArray(data.status_history) ? data.status_history : [],
+      });
+    }
     setLoadingDetail(false);
   }, [basePath]);
 
@@ -171,6 +182,7 @@ export function SupportPage({ role }: { role: Role }) {
           basePath={basePath}
           ticketId={selectedId}
           detail={detail}
+          detailError={detailError}
           loading={loadingDetail}
           onBack={() => { setSelectedId(null); setDetail(null); loadList(); }}
           onRefresh={() => loadDetail(selectedId)}
@@ -215,7 +227,7 @@ function TicketList({ tickets, loading, error, onSelect, onRefresh }: {
                 {statusBadge(t.status)} {priorityBadge(t.priority)}
               </div>
               <p className="truncate text-sm">{t.subject}</p>
-              <p className="text-xs text-muted-foreground">{new Date(t.created_at).toLocaleDateString()} · {t.category.replace(/_/g, " ")}</p>
+              <p className="text-xs text-muted-foreground">{t.created_at && Number.isFinite(Date.parse(t.created_at)) ? new Date(t.created_at).toLocaleDateString() : "Date unavailable"} · {(t.category || "category unavailable").replace(/_/g, " ")}</p>
             </div>
             <Button size="sm" variant="ghost" onClick={() => onSelect(t.id)}>Open</Button>
           </CardContent>
@@ -284,8 +296,8 @@ function CreateTicketForm({ basePath, onClose, onCreated }: { basePath: string; 
   );
 }
 
-function TicketDetailPanel({ basePath, ticketId, detail, loading, onBack, onRefresh }: {
-  basePath: string; ticketId: string; detail: TicketDetail | null; loading: boolean;
+function TicketDetailPanel({ basePath, ticketId, detail, detailError, loading, onBack, onRefresh }: {
+  basePath: string; ticketId: string; detail: TicketDetail | null; detailError: string | null; loading: boolean;
   onBack: () => void; onRefresh: () => void;
 }) {
   const [reply, setReply] = React.useState("");
@@ -309,7 +321,10 @@ function TicketDetailPanel({ basePath, ticketId, detail, loading, onBack, onRefr
   }
 
   if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading ticket" />;
-  if (!detail) return <Card><CardContent className="p-6 text-sm text-muted-foreground">Ticket not available.</CardContent></Card>;
+  if (!detail) return <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm">
+    <p className="text-muted-foreground">{detailError || "Ticket details are unavailable."}</p>
+    <div className="flex gap-2"><Button size="sm" variant="outline" onClick={onRefresh}>Try again</Button><Button size="sm" variant="ghost" onClick={onBack}>Back to tickets</Button></div>
+  </CardContent></Card>;
 
   const t = detail.ticket;
   const canReopen = t.status === "resolved" || t.status === "closed";
@@ -340,7 +355,7 @@ function TicketDetailPanel({ basePath, ticketId, detail, loading, onBack, onRefr
               {detail.messages.map(m => (
                 <div key={m.id} className={`rounded-lg p-3 ${m.visibility === "internal" ? "border border-amber-500/30 bg-amber-500/5" : "bg-muted/40"}`}>
                   <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>{new Date(m.created_at).toLocaleString()}</span>
+                    <span>{m.created_at && Number.isFinite(Date.parse(m.created_at)) ? new Date(m.created_at).toLocaleString() : "Date unavailable"}</span>
                     {m.visibility === "internal" ? <Badge variant="outline">internal</Badge> : null}
                   </div>
                   <p className="mt-1 whitespace-pre-wrap break-words text-sm">{m.body}</p>
@@ -364,7 +379,7 @@ function TicketDetailPanel({ basePath, ticketId, detail, loading, onBack, onRefr
           <p className="text-sm font-semibold">Status history</p>
           {detail.status_history.map(h => (
             <div key={h.id} className="text-xs text-muted-foreground">
-              {h.from_status ? h.from_status : "created"} → <span className="font-medium text-foreground">{h.to_status}</span> · {new Date(h.created_at).toLocaleString()}
+              {h.from_status || "created"} → <span className="font-medium text-foreground">{h.to_status || "status unavailable"}</span> · {h.created_at && Number.isFinite(Date.parse(h.created_at)) ? new Date(h.created_at).toLocaleString() : "Date unavailable"}
               {h.reason ? <p className="text-foreground">{h.reason}</p> : null}
             </div>
           ))}
