@@ -19,7 +19,6 @@ export const API_ERROR_CODES = {
   STUDENT_VERIFICATION_REQUIRED: "student_verification_required",
   MISSING_PERMISSION: "missing_permission",
   NO_ACTIVE_ASSIGNMENT: "no_active_assignment",
-  STUDENT_VERIFICATION_REQUIRED: "student_verification_required",
   NOT_FOUND: "not_found",
   CONFLICT: "conflict",
   DUPLICATE: "duplicate",
@@ -64,7 +63,6 @@ export function statusFor(code: ApiErrorCode): number {
     case "student_verification_required":
     case "missing_permission":
     case "no_active_assignment":
-    case "student_verification_required":
       return 403;
     case "not_found":
       return 404;
