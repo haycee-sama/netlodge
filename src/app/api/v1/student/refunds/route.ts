@@ -17,7 +17,7 @@ export function GET() {
     const { data, error } = await (supabase as any).from("refunds")
       .select(`
         id, booking_id, payment_attempt_id, support_ticket_id, amount_kobo,
-        status, reason, created_at, processed_at,
+        status, reason, created_at, processed_at, provider_status, provider_updated_at,
         bookings(reference, status),
         support_tickets(reference, subject, description, status, priority)
       `)
@@ -43,6 +43,8 @@ export function GET() {
       reason: refund.reason,
       created_at: refund.created_at,
       processed_at: refund.processed_at,
+      provider_status: refund.provider_status,
+      provider_updated_at: refund.provider_updated_at,
     })));
   });
 }
