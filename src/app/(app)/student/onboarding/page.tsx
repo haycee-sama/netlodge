@@ -33,6 +33,8 @@ export default function StudentOnboardingPage() {
   const [student, setStudent] = React.useState<StudentData | null>(null);
   const [universities, setUniversities] = React.useState<University[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [loadKey, setLoadKey] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
 
   // Determine starting step from existing data completeness
@@ -53,45 +55,54 @@ export default function StudentOnboardingPage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
     (async () => {
       try {
         const [profRes, unisRes] = await Promise.all([
-          fetch("/api/v1/student/profile", { credentials: "include", headers: { Accept: "application/json" } }),
-          fetch("/api/public/universities", { credentials: "include", headers: { Accept: "application/json" } }),
+          fetch("/api/v1/student/profile", { credentials: "include", headers: { Accept: "application/json" }, cache: "no-store" }),
+          fetch("/api/public/universities", { credentials: "include", headers: { Accept: "application/json" }, cache: "no-store" }),
         ]);
-        const profJson = (await profRes.json().catch(() => null)) as { data?: { profile?: ProfileData; student_profile?: StudentData | null }; error?: { message?: string } } | null;
-        if (profRes.ok && profJson?.data) {
-          const p = profJson.data.profile;
-          const s = profJson.data.student_profile;
-          if (p) {
-            setProfile(p);
-            setFirstName(p.first_name ?? "");
-            setLastName(p.last_name ?? "");
-            setPhone(p.phone ?? "");
-            setAvatarUrl(p.avatar_url ?? null);
-          }
-          if (s) {
-            setStudent(s);
-            setUniversityId(s.university_id ?? "__none__");
-            setMatricNumber(s.matric_number ?? "");
-            setFaculty(s.faculty ?? "");
-            setDepartment(s.department ?? "");
-            setLevel(s.level ?? "__none__");
-          }
-          // Resume from the first incomplete step
-          if (!p?.first_name || !p?.last_name) setStep("personal");
-          else if (!s?.university_id) setStep("academic");
-          else if (!p?.avatar_url) setStep("photo");
-          else setStep("review");
+        const [profJson, unisJson] = await Promise.all([
+          profRes.json().catch(() => null) as Promise<{ data?: { profile?: ProfileData; student_profile?: StudentData | null }; error?: { message?: string } } | null>,
+          unisRes.json().catch(() => null) as Promise<{ data?: University[]; error?: { message?: string } } | null>,
+        ]);
+        if (!profRes.ok || !profJson?.data?.profile) {
+          throw new Error(profJson?.error?.message ?? "Could not load your student profile");
         }
-        if (unisRes.ok) {
-          const unisJson = (await unisRes.json().catch(() => null)) as { data?: University[] } | null;
-          if (unisJson?.data) setUniversities(unisJson.data);
+        if (!unisRes.ok || !Array.isArray(unisJson?.data)) {
+          throw new Error(unisJson?.error?.message ?? "Institution list is temporarily unavailable");
         }
-      } catch { /* ignore — stay on welcome */ }
-      setLoading(false);
+        if (!active) return;
+        const p = profJson.data.profile;
+        const s = profJson.data.student_profile ?? null;
+        setProfile(p);
+        setStudent(s);
+        setUniversities(unisJson.data);
+        setFirstName(p.first_name ?? "");
+        setLastName(p.last_name ?? "");
+        setPhone(p.phone ?? "");
+        setAvatarUrl(p.avatar_url ?? null);
+        if (s) {
+          setUniversityId(s.university_id ?? "__none__");
+          setMatricNumber(s.matric_number ?? "");
+          setFaculty(s.faculty ?? "");
+          setDepartment(s.department ?? "");
+          setLevel(s.level ?? "__none__");
+        }
+        if (!p.first_name || !p.last_name) setStep("personal");
+        else if (!s?.university_id) setStep("academic");
+        else if (!p.avatar_url) setStep("photo");
+        else setStep("review");
+      } catch (cause) {
+        if (active) setLoadError(cause instanceof Error ? cause.message : "Could not load onboarding information");
+      } finally {
+        if (active) setLoading(false);
+      }
     })();
-  }, []);
+    return () => { active = false; };
+  }, [loadKey]);
 
   async function saveProgress(body: Record<string, unknown>): Promise<boolean> {
     setSaving(true);
@@ -176,6 +187,13 @@ export default function StudentOnboardingPage() {
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader eyebrow="Onboarding" title="Welcome to NetLodge" description="Let's set up your student profile. This takes about 2 minutes." />
 
+      {loadError && (
+        <Card><CardContent className="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center">
+          <p role="alert" className="flex-1 text-sm text-destructive"><AlertCircle className="mr-2 inline h-4 w-4" aria-hidden />{loadError}</p>
+          <Button size="sm" variant="outline" onClick={() => setLoadKey(value => value + 1)}>Try again</Button>
+        </CardContent></Card>
+      )}
+
       {/* Step indicator */}
       <div className="flex items-center justify-between">
         {STEPS.map((s, i) => (
@@ -191,7 +209,7 @@ export default function StudentOnboardingPage() {
         ))}
       </div>
 
-      {step === "welcome" && (
+      {!loadError && step === "welcome" && (
         <Card><CardContent className="space-y-4 p-6 text-center">
           <GraduationCap className="mx-auto h-12 w-12 text-primary" aria-hidden />
           <h2 className="text-lg font-semibold">Welcome{firstName ? `, ${firstName}` : ""}!</h2>
@@ -203,7 +221,7 @@ export default function StudentOnboardingPage() {
         </CardContent></Card>
       )}
 
-      {step === "personal" && (
+      {!loadError && step === "personal" && (
         <Card><CardContent className="space-y-4 p-6">
           <div className="flex items-center gap-2"><GraduationCap className="h-5 w-5 text-primary" aria-hidden /><p className="text-sm font-semibold">Personal information</p></div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -218,7 +236,7 @@ export default function StudentOnboardingPage() {
         </CardContent></Card>
       )}
 
-      {step === "academic" && (
+      {!loadError && step === "academic" && (
         <Card><CardContent className="space-y-4 p-6">
           <div className="flex items-center gap-2"><Building2 className="h-5 w-5 text-primary" aria-hidden /><p className="text-sm font-semibold">Academic information</p></div>
           <p className="text-xs text-muted-foreground">Required for KYC verification and matching you with nearby accommodation.</p>
@@ -252,7 +270,7 @@ export default function StudentOnboardingPage() {
         </CardContent></Card>
       )}
 
-      {step === "photo" && (
+      {!loadError && step === "photo" && (
         <Card><CardContent className="space-y-4 p-6">
           <div className="flex items-center gap-2"><Camera className="h-5 w-5 text-primary" aria-hidden /><p className="text-sm font-semibold">Profile photograph (optional)</p></div>
           <p className="text-xs text-muted-foreground">A profile photo helps landlords and other students recognize you. You can skip this step.</p>
@@ -276,7 +294,7 @@ export default function StudentOnboardingPage() {
         </CardContent></Card>
       )}
 
-      {step === "review" && (
+      {!loadError && step === "review" && (
         <Card><CardContent className="space-y-4 p-6">
           <div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" aria-hidden /><p className="text-sm font-semibold">Review & complete</p></div>
           <dl className="space-y-2 text-sm">
