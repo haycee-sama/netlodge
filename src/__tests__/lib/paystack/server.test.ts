@@ -336,6 +336,29 @@ describe("Paystack TEST-mode enforcement", () => {
     expect(result.outcomeUnknown).toBe(false);
   });
 
+  it("marks a timed-out refund submission as ambiguous, not retryable", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network timeout")));
+    const result = await refundTransaction("NETLODGE-REFUND-AMBIGUOUS", 100_000);
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(true);
+  });
+
+  it("returns a provider refund id and pending status after accepted submission", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: true, data: { id: 12345, status: "pending", reference: "RF-123" } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const result = await refundTransaction("NETLODGE-REFUND-OK", 100_000);
+    expect(result).toMatchObject({
+      success: true,
+      refundId: "12345",
+      refundStatus: "pending",
+      refundReference: "RF-123",
+    });
+  });
+
   it("rejects zero/negative refund amounts instead of silently issuing a full refund", async () => {
     const fetchSpy = vi.fn();
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
