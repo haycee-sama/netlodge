@@ -191,6 +191,9 @@ export default function AdminRefundsPage() {
                      {r.provider_refund_id ? ` · Ref ${r.provider_refund_id}` : ""}
                    </p>
                  )}
+                 {r.provider_status === "failed" && r.provider_refund_id && (
+                   <p className="text-xs text-amber-600">Paystack reported a failed refund. Review the refund in the Paystack dashboard; NetLodge will not create another refund automatically.</p>
+                 )}
                  {(r.provider_status === "submission_unknown" || r.provider_status === "submitting") && (
                    <div className="space-y-2">
                      <p className="text-xs text-amber-600">
