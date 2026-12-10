@@ -92,6 +92,30 @@ export async function POST(
       return fail("internal_error", "Student email not found — cannot initialize Paystack payment");
     }
 
+    const svc = serviceClient();
+    const { data: existingAttempt, error: existingAttemptError } = await svc
+      .from("payment_attempts")
+      .select("status, paystack_authorization_url")
+      .eq("id", attemptId)
+      .maybeSingle();
+    if (existingAttemptError || !existingAttempt) {
+      return fail("internal_error", "Could not inspect the existing payment attempt");
+    }
+    // A repeated click after a successful initialization must reuse the
+    // saved checkout URL, not create another provider transaction.
+    if (existingAttempt.status === "pending" && existingAttempt.paystack_authorization_url) {
+      return ok({
+        authorization_url: existingAttempt.paystack_authorization_url,
+        reference,
+        amount_kobo: amountKobo,
+        currency: "NGN",
+        payment_attempt_id: attemptId,
+      });
+    }
+    if (existingAttempt.status === "processing") {
+      return fail("conflict", "This payment is already processing. Do not start another checkout.");
+    }
+
     // 2. Initialize the Paystack transaction.
     const initResult = await initializeTransaction({
       email: studentEmail,
@@ -124,7 +148,6 @@ export async function POST(
       }
 
       // Only a definitive provider rejection is safe to mark failed.
-      const svc = serviceClient();
       const { error: recordFailureError } = await svc.rpc("record_payment_failure", {
         p_attempt_id: attemptId,
         p_failure_reason: initResult.error || "Paystack initialization failed",
@@ -140,7 +163,6 @@ export async function POST(
     }
 
     // 3. Update the attempt with the authorization URL + status='pending'.
-    const svc = serviceClient();
     const { data: updatedAttempt, error: attemptUpdateError } = await svc
       .from("payment_attempts")
       .update({
