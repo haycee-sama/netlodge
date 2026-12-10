@@ -49,12 +49,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
 
     const claim = Array.isArray(claimRows) ? claimRows[0] : claimRows;
-    if (!claim?.refund_id || !claim?.payment_reference || !Number.isSafeInteger(Number(claim.amount_kobo)) ||
+    if (!claim?.refund_id || !claim?.payment_reference ||
+        !/^[A-Za-z0-9_-]{8,64}$/.test(String(claim.provider_refund_reference ?? "")) ||
+        !Number.isSafeInteger(Number(claim.amount_kobo)) ||
         Number(claim.amount_kobo) <= 0 || claim.currency !== "NGN") {
       return fail("internal_error", "Refund processing claim returned invalid payment details");
     }
 
-    const result = await refundTransaction(claim.payment_reference, Number(claim.amount_kobo));
+    const result = await refundTransaction(
+      claim.payment_reference,
+      Number(claim.amount_kobo),
+      String(claim.provider_refund_reference),
+    );
     if (!result.success) {
       if (result.outcomeUnknown) {
         const { error } = await svc.rpc("mark_paystack_refund_submission_unknown", {
@@ -89,11 +95,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { error: recordError } = await svc.rpc("record_paystack_refund_submission", {
       p_refund_id: parsedId.data,
       p_provider_refund_id: result.refundId ?? null,
-      p_provider_refund_reference: result.refundReference ?? null,
+      p_provider_refund_reference: result.refundReference ?? String(claim.provider_refund_reference),
       p_provider_status: result.refundStatus ?? "pending",
       p_provider_response: {
         id: result.refundId ?? null,
-        reference: result.refundReference ?? null,
+        reference: result.refundReference ?? String(claim.provider_refund_reference),
         status: result.refundStatus ?? "pending",
       },
     });
