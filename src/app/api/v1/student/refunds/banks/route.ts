@@ -11,7 +11,7 @@ export function GET() {
     const limited = await enforceRateLimit(profileId + ":student:refund-banks", "read");
     if (limited) return limited;
     const result = await listBanks();
-    if (result.error || !result.data) return fail("service_unavailable", "Bank directory is temporarily unavailable");
+    if (result.error || !result.data) return fail("internal_error", "Bank directory is temporarily unavailable");
     return ok(result.data.filter(bank => bank.active).map(bank => ({ name: bank.name, code: bank.code, longname: bank.longname })));
   });
 }

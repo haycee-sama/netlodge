@@ -58,7 +58,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!bank) return fail("validation_failed", "Select a supported Nigerian bank");
     let encrypted;
     try { encrypted = encryptRefundAccountNumber(resolved.data.accountNumber); }
-    catch { return fail("service_unavailable", "Secure refund destination storage is not configured"); }
+    catch { return fail("internal_error", "Secure refund destination storage is not configured"); }
     const svc = serviceClient() as any;
     const { error } = await svc.from("refund_destinations").insert({
       support_ticket_id: ticketId.data,
