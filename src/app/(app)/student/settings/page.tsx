@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/shared/page-components";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
-import { useI18n } from "@/lib/i18n/context";
 import { toast } from "sonner";
 
 /**
@@ -19,17 +18,7 @@ import { toast } from "sonner";
  * account pages.
  */
 
-const LOCALES: Array<{ code: string; label: string }> = [
-  { code: "en", label: "English" },
-  { code: "ig", label: "Igbo" },
-  { code: "yo", label: "Yorùbá" },
-  { code: "ha", label: "Hausa" },
-];
-
-
 export default function StudentSettingsPage() {
-  const { locale, setLocale } = useI18n();
-  const [savingLocale, setSavingLocale] = React.useState(false);
   const [notificationPrefs, setNotificationPrefs] = React.useState({ email_enabled: true, sms_enabled: false, push_enabled: true });
   const [prefsLoading, setPrefsLoading] = React.useState(true);
   const [prefsSaving, setPrefsSaving] = React.useState(false);
@@ -71,29 +60,10 @@ export default function StudentSettingsPage() {
     } finally { setPrefsSaving(false); }
   }
 
-  async function handleLocaleChange(code: string) {
-    if (code === locale) return;
-    setSavingLocale(true);
-    try {
-      // Locale is persisted client-side by the i18n context (localStorage).
-      // The profiles table does not yet carry a preferred_locale column, so
-      // we apply the change locally only — it still survives across
-      // sessions on the same device.
-      setLocale(code as typeof locale);
-      toast.success("Language preference updated");
-    } catch {
-      toast.error("Could not update language preference");
-    }
-    setSavingLocale(false);
-  }
-
-  
-
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader eyebrow="Settings" title="Account settings" description="Manage your preferences and account configuration." />
 
-      {/* Language / locale */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg"><Globe className="h-4 w-4" aria-hidden /> Language preference</CardTitle>
