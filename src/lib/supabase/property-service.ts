@@ -511,9 +511,6 @@ export async function createBooking(params: {
       // Map common server errors to user-friendly messages
       const code = json?.error?.code;
       const msg = json?.error?.message ?? `HTTP ${res.status}`;
-      if (code === "student_verification_required") {
-        return { data: null, error: "student_verification_required" };
-      }
       if (code === "conflict" && msg.includes("not bookable")) {
         return { data: null, error: "This unit is no longer available for booking." };
       }
