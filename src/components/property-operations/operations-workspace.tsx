@@ -58,7 +58,7 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
       const json = await response.json().catch(()=>null) as {data?:Operation[];error?:{message?:string}}|null;
       if(!response.ok) throw new Error(json?.error?.message ?? "Could not load " + titleText.toLowerCase());
       setItems(json?.data ?? []);
-      if(resource !== "complaints") {
+      {
         const propResponse = await fetch("/api/v1/" + role + "/properties?per_page=50",{credentials:"include",headers:{Accept:"application/json"}});
         const propJson = await propResponse.json().catch(()=>null) as {data?:Array<{id?:string;property_id?:string;name?:string;property?:{id?:string;name?:string}}>;error?:{message?:string}}|null;
         if (!propResponse.ok) throw new Error(propJson?.error?.message ?? "Could not load your properties");
@@ -158,7 +158,7 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
       const date=item.scheduled_at ?? item.due_at ?? item.created_at;
       return <Card key={item.id}><CardContent className="space-y-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1"><h3 className="font-medium">{heading}</h3><p className="text-xs text-muted-foreground">{item.category ? item.category.replace(/_/g," ") + " · " : ""}{new Date(date).toLocaleString()}</p><p className="text-sm text-muted-foreground">{item.description ?? item.instructions ?? ""}</p><p className="break-all font-mono text-[11px] text-muted-foreground">Property {item.property_id}</p></div>
+          <div className="min-w-0 space-y-1"><h3 className="font-medium">{heading}</h3><p className="text-xs text-muted-foreground">{item.category ? item.category.replace(/_/g," ") + " · " : ""}{new Date(date).toLocaleString()}</p><p className="text-sm text-muted-foreground">{item.description ?? item.instructions ?? ""}</p><p className="text-xs text-muted-foreground">{properties.find(property => property.id === item.property_id)?.name ?? "Property details unavailable"}</p></div>
           <div className="flex gap-2"><Badge variant={item.priority==="urgent"||item.priority==="high"?"destructive":"secondary"}>{item.priority ?? resource}</Badge><Badge variant={["completed","closed","resolved","cancelled","rejected"].includes(item.status)?"default":"outline"}>{item.status.replace(/_/g," ")}</Badge></div>
         </div>
         {resource==="inspections" && <section className="space-y-3 border-t pt-3">
