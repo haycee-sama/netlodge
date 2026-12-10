@@ -195,7 +195,7 @@ export default function AdminRefundsPage() {
                    <div className="space-y-2">
                      <p className="text-xs text-amber-600">Provider outcome is unknown. Reconcile before attempting another submission.</p>
                      <Button size="sm" variant="outline" onClick={() => reconcileRefund(r.id)} disabled={actionLoading === r.id}>
-                       {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
+                       {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
                        Reconcile with Paystack
                      </Button>
                    </div>
