@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 
 type Role = "student" | "landlord" | "agent";
@@ -149,7 +150,7 @@ export function SupportPage({ role }: { role: Role }) {
       <PageHeader
         eyebrow="Support"
         title="Help and support"
-        description="Get help with bookings, payments, properties, verification, or any other issue."
+        description="Tell us what you need help with."
         actions={
           <Button size="sm" onClick={() => setShowCreate(s => !s)}>
             <Plus className="mr-2 h-4 w-4" aria-hidden /> New ticket
@@ -192,7 +193,7 @@ function TicketList({ tickets, loading, error, onSelect, onRefresh }: {
   onSelect: (id: string) => void; onRefresh: () => void;
 }) {
   if (loading) {
-    return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+    return <WorkspaceLoadingScreen fullPage={false} message="Loading support tickets" />;
   }
   if (error) {
     return <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2">
@@ -263,7 +264,7 @@ function CreateTicketForm({ basePath, onClose, onCreated }: { basePath: string; 
             <option value="high">High (requires staff approval)</option>
             <option value="urgent">Urgent (requires staff approval)</option>
           </select>
-          <p className="text-xs text-muted-foreground">High and urgent priorities are capped to normal by the server unless you have staff authorization.</p>
+          <p className="text-xs text-muted-foreground">Staff may adjust priority when reviewing your ticket.</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="description">Description</Label>
@@ -307,7 +308,7 @@ function TicketDetailPanel({ basePath, ticketId, detail, loading, onBack, onRefr
     else { onRefresh(); toast.success("Ticket reopened"); }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading ticket" />;
   if (!detail) return <Card><CardContent className="p-6 text-sm text-muted-foreground">Ticket not available.</CardContent></Card>;
 
   const t = detail.ticket;
