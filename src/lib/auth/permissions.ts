@@ -386,18 +386,20 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
           { href: "/student/maintenance", label: "Maintenance", icon: "Wrench", tKey: "nav.student.maintenance" },
           { href: "/student/complaints", label: "Complaints", icon: "MessageSquareWarning" },
         ]},
-        { label: "Payments & help", items: [
+        { label: "Finance", items: [
           { href: "/student/payments", label: "Payments", icon: "CreditCard", tKey: "nav.student.payments" },
-          { href: "/student/bank-details", label: "Bank details", icon: "Banknote", tKey: "nav.student.bankDetails" },
           { href: "/student/refunds", label: "Refunds", icon: "RotateCcw", tKey: "nav.student.refunds" },
-          { href: "/student/kyc", label: "Verification", icon: "BadgeCheck", tKey: "nav.student.kyc" },
+          { href: "/student/bank-details", label: "Refund destination", icon: "Banknote", tKey: "nav.student.bankDetails" },
+        ]},
+        { label: "Communication", items: [
           { href: "/student/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
-          { href: "/student/reviews", label: "Reviews", icon: "Star" },
-          { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.agent.referrals" },
-          { href: "/student/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
           { href: "/student/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
+          { href: "/student/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
         ]},
         { label: "Account", items: [
+          { href: "/student/kyc", label: "Verification", icon: "BadgeCheck", tKey: "nav.student.kyc" },
+          { href: "/student/reviews", label: "Reviews", icon: "Star" },
+          { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.agent.referrals" },
           { href: "/student/security", label: "Security", icon: "ShieldCheck", tKey: "nav.student.security" },
           { href: "/student/settings", label: "Settings", icon: "Settings", tKey: "nav.student.settings" },
         ]},
