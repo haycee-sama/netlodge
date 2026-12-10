@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { TwoFactorCard } from "@/components/shared/two-factor-card";
 import { PageHeader } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -136,7 +137,7 @@ export default function StudentSecurityPage() {
     }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading account security" />;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
