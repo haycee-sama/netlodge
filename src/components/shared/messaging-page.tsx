@@ -123,6 +123,7 @@ async function apiSend<T>(
 function relativeTime(iso: string): string {
   try {
     const d = new Date(iso).getTime();
+    if (!Number.isFinite(d)) return "Date unavailable";
     const diff = Date.now() - d;
     const mins = Math.floor(diff / 60_000);
     if (mins < 1) return "just now";
@@ -334,20 +335,25 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
   const [searchQuery, setSearchQuery] = React.useState("");
   const [searchResults, setSearchResults] = React.useState<Array<{ id: string; name: string; address?: string | null; city?: string | null }>>([]);
   const [searching, setSearching] = React.useState(false);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
 
   async function searchProperties(q: string) {
     setSearchQuery(q);
-    if (q.trim().length < 2) { setSearchResults([]); return; }
+    if (q.trim().length < 2) { setSearchResults([]); setSearchError(null); return; }
     setSearching(true);
+    setSearchError(null);
     try {
       const res = await fetch(`/api/public/properties?q=${encodeURIComponent(q.trim())}&pageSize=10`, { headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: Array<{ id: string; name: string; address?: string | null; city?: string | null }> } | null;
       if (!res.ok) throw new Error("Property search is temporarily unavailable");
-      setSearchResults(Array.isArray(json?.data) ? json.data : []);
-    } catch {
+      if (!Array.isArray(json?.data)) throw new Error("Property search returned an unexpected response");
+      setSearchResults(json.data);
+    } catch (cause) {
       setSearchResults([]);
+      setSearchError(cause instanceof Error ? cause.message : "Property search is temporarily unavailable");
+    } finally {
+      setSearching(false);
     }
-    setSearching(false);
   }
 
   const selectedConv = conversations.find((c) => c.id === selectedId);
@@ -415,7 +421,8 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
           {searching && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Searching...</div>
           )}
-          {!searching && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
+          {searchError && <p role="alert" className="text-xs text-destructive">{searchError}</p>}
+          {!searching && !searchError && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
             <p className="text-xs text-muted-foreground">No properties found. Try a different search.</p>
           )}
           {searchResults.length > 0 && (
@@ -484,8 +491,8 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
             ) : (
               <ul className="divide-y divide-border">
                 {conversations.map((c) => {
-                  const propName = unwrap(c.properties)?.name ?? "—";
-                  const unread = c.unread_count ?? 0;
+                  const propName = unwrap(c.properties)?.name || "Property details unavailable";
+                  const unread = Number.isFinite(Number(c.unread_count)) ? Number(c.unread_count) : 0;
                   const cpName = c.counterparty
                     ? [c.counterparty.first_name, c.counterparty.last_name].filter(Boolean).join(" ").trim()
                     : "";
