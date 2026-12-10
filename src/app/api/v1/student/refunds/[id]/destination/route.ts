@@ -1,6 +1,6 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
 import { listBanks, resolveBankAccount } from "@/lib/paystack/server";
@@ -16,7 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const ticketId = uuidSchema.safeParse(id);
     if (!ticketId.success) return fail("invalid_uuid", "Invalid refund request");
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("student.refunds.read_own");
     const limited = await enforceRateLimit(profileId + ":student:refund-destination:read", "read");
     if (limited) return limited;
     const supabase = await createTypedClient();

@@ -1,6 +1,6 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { resolveBankAccount } from "@/lib/paystack/server";
 import { z } from "zod";
 
@@ -9,7 +9,7 @@ const schema = z.object({ account_number: z.string().regex(/^\d{10}$/), bank_cod
 
 export async function POST(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("student.refunds.read_own");
     const limited = await enforceRateLimit(profileId + ":student:refund-account-resolve", "mutation");
     if (limited) return limited;
     const body = await request.json().catch(() => null);

@@ -1,13 +1,13 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { listBanks } from "@/lib/paystack/server";
 
 export const dynamic = "force-dynamic";
 
 export function GET() {
   return withErrorHandling(async () => {
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("student.refunds.read_own");
     const limited = await enforceRateLimit(profileId + ":student:refund-banks", "read");
     if (limited) return limited;
     const result = await listBanks();

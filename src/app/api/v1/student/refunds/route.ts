@@ -1,7 +1,7 @@
 /** Student refund requests are linked to the finance refund queue and a support ticket. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive, requirePermission } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export function GET() {
   return withErrorHandling(async () => {
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("student.refunds.read_own");
     const rl = await enforceRateLimit(profileId + ":student:refunds:list", "read");
     if (rl) return rl;
     const supabase = await createTypedClient();
@@ -56,7 +56,7 @@ const createSchema = z.object({
 
 export async function POST(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("support.tickets.create");
+    const { profileId } = await requirePermission("student.refunds.read_own");
     const rl = await enforceRateLimit(profileId + ":student:refunds:create", "mutation");
     if (rl) return rl;
     const body = await request.json().catch(() => null);
