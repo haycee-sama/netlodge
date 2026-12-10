@@ -13,7 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
 type Booking = { id:string; reference:string; status:string; check_in_date:string; check_out_date:string; property?:{name:string}|null; unit?:{unit_name_snapshot?:string}|null };
-type Complaint = { id:string; subject:string; description:string; category:string; priority:string; status:string; created_at:string; tenant_complaint_updates?:Array<{id:string;visibility:string;message:string;created_at:string}> };\ntype ComplaintAttachment = { id:string; file_name:string; content_type:string; size_bytes:number; created_at:string };
+type Complaint = { id:string; subject:string; description:string; category:string; priority:string; status:string; created_at:string; tenant_complaint_updates?:Array<{id:string;visibility:string;message:string;created_at:string}> };
+type ComplaintAttachment = { id:string; file_name:string; content_type:string; size_bytes:number; created_at:string };
 const eligible = ["confirmed","checked_in","occupied","checked_out","completed"];
 
 export default function StudentComplaintsPage() {
@@ -27,7 +28,11 @@ export default function StudentComplaintsPage() {
   const [loading,setLoading]=React.useState(true);
   const [saving,setSaving]=React.useState(false);
   const [error,setError]=React.useState<string|null>(null);
-  const [expanded,setExpanded]=React.useState<string|null>(null);\n  const [evidenceFiles,setEvidenceFiles]=React.useState<File[]>([]);\n  const [attachments,setAttachments]=React.useState<Record<string,ComplaintAttachment[]>>({});\n  const [uploading,setUploading]=React.useState<string|null>(null);\n  const [downloading,setDownloading]=React.useState<string|null>(null);
+  const [expanded,setExpanded]=React.useState<string|null>(null);
+  const [evidenceFiles,setEvidenceFiles]=React.useState<File[]>([]);
+  const [attachments,setAttachments]=React.useState<Record<string,ComplaintAttachment[]>>({});
+  const [uploading,setUploading]=React.useState<string|null>(null);
+  const [downloading,setDownloading]=React.useState<string|null>(null);
 
   const load=React.useCallback(async()=>{
     setLoading(true);setError(null);
@@ -49,7 +54,22 @@ export default function StudentComplaintsPage() {
   },[]);
   React.useEffect(()=>{void load();},[load]);
 
-  async function loadAttachments(complaintId:string){\n    try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:ComplaintAttachment[];error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Could not load evidence");setAttachments(current=>({...current,[complaintId]:json?.data??[]}));}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not load evidence");}\n  }\n\n  async function uploadEvidence(complaintId:string,files:File[]){\n    if(files.length===0)return;setUploading(complaintId);let failed=0;\n    for(const file of files){const form=new FormData();form.append("file",file);try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{method:"POST",credentials:"include",body:form});const json=await response.json().catch(()=>null) as {error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Upload failed");}catch{failed++;}}\n    setUploading(null);await loadAttachments(complaintId);\n    if(failed===0)toast.success(`${files.length} evidence file${files.length===1?"":"s"} uploaded`);else toast.error(`${failed} file${failed===1?"":"s"} could not be uploaded. You can retry from this complaint.`);\n  }\n\n  async function openAttachment(complaintId:string,attachmentId:string){\n    setDownloading(attachmentId);try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments/${attachmentId}`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:{url:string};error?:{message?:string}}|null;if(!response.ok||!json?.data?.url)throw new Error(json?.error?.message??"Could not open evidence");window.location.assign(json.data.url);}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not open evidence");}finally{setDownloading(null);}\n  }\n\n  async function submit(event:React.FormEvent){
+  async function loadAttachments(complaintId:string){
+    try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:ComplaintAttachment[];error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Could not load evidence");setAttachments(current=>({...current,[complaintId]:json?.data??[]}));}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not load evidence");}
+  }
+
+  async function uploadEvidence(complaintId:string,files:File[]){
+    if(files.length===0)return;setUploading(complaintId);let failed=0;
+    for(const file of files){const form=new FormData();form.append("file",file);try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{method:"POST",credentials:"include",body:form});const json=await response.json().catch(()=>null) as {error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Upload failed");}catch{failed++;}}
+    setUploading(null);await loadAttachments(complaintId);
+    if(failed===0)toast.success(`${files.length} evidence file${files.length===1?"":"s"} uploaded`);else toast.error(`${failed} file${failed===1?"":"s"} could not be uploaded. You can retry from this complaint.`);
+  }
+
+  async function openAttachment(complaintId:string,attachmentId:string){
+    setDownloading(attachmentId);try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments/${attachmentId}`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:{url:string};error?:{message?:string}}|null;if(!response.ok||!json?.data?.url)throw new Error(json?.error?.message??"Could not open evidence");window.location.assign(json.data.url);}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not open evidence");}finally{setDownloading(null);}
+  }
+
+  async function submit(event:React.FormEvent){
     event.preventDefault();
     if(!bookingId){toast.error("Choose the booking related to this complaint.");return;}
     setSaving(true);
