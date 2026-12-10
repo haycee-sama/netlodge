@@ -96,7 +96,9 @@ export async function initializeTransaction(
     const data: InitializeTxnResponse = await response.json();
 
     if (!response.ok || !data.status) {
-      return { success: false, error: data.message || "Paystack initialization failed", outcomeUnknown: false };
+      const message = data.message || "Paystack initialization failed";
+      const duplicateReference = /reference.{0,40}(already|exist|duplicate)|(?:already|duplicate).{0,40}reference/i.test(message);
+      return { success: false, error: message, outcomeUnknown: duplicateReference };
     }
     if (!data.data?.authorization_url || !data.data?.access_code || data.data.reference !== params.reference) {
       // Paystack accepted the request but returned an unusable response. The
@@ -219,10 +221,12 @@ export async function refundTransaction(
     const data = await response.json();
 
     if (!response.ok || !data.status) {
+      const message = data.message || "Paystack refund failed";
+      const mayAlreadyExist = /already|duplicate|exists|pending/i.test(message);
       return {
         success: false,
-        error: data.message || "Paystack refund failed",
-        outcomeUnknown: false,
+        error: message,
+        outcomeUnknown: mayAlreadyExist,
       };
     }
 
