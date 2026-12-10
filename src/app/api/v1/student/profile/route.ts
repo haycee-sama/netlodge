@@ -28,17 +28,21 @@ export function GET() {
     const { profileId } = await requireAccountActive();
     const rl = await enforceRateLimit(`${profileId}:student:profile:read`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("id, email, first_name, last_name, phone, avatar_url, account_status, email_verified_at, phone_verified_at")
       .eq("id", profileId)
       .maybeSingle();
-    const { data: student } = await supabase
+    const { data: student, error: studentError } = await supabase
       .from("student_profiles")
       .select("university_id, matric_number, department, faculty, level, verification_status, verified_at")
       .eq("user_id", profileId)
       .maybeSingle();
-    return ok({ profile, student_profile: student });
+    if (profileError || studentError) {
+      return fail("internal_error", "Could not load student profile");
+    }
+    if (!profile) return fail("not_found", "Student profile is unavailable");
+    return ok({ profile, student_profile: student ?? null });
   });
 }
 
