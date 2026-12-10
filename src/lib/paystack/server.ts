@@ -334,7 +334,7 @@ export async function refundTransaction(
       success: true,
       refundId: String(refundId),
       refundStatus,
-      refundReference: String(data.data?.reference ?? refundReference ?? ""),
+      refundReference: refundReference ?? "",
     };
   } catch (err) {
     if (refundReference) {
