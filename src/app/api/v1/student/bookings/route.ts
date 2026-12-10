@@ -65,91 +65,94 @@ export function GET(request: Request) {
     const from = (parsed.data.page - 1) * parsed.data.per_page;
     const to = from + parsed.data.per_page - 1;
 
-    // RLS: bookings_select_own_or_manager — student sees only own rows.
-    let query = supabase
+    // Query the student's bookings independently from their related records.
+    // PostgREST embedded joins can fail as a whole when its relationship
+    // cache is stale or one related table has a schema-cache issue. Separate
+    // RLS-scoped reads keep the core booking list available and make failures
+    // attributable to the exact table.
+    let bookingsQuery = supabase
       .from("bookings")
-      .select(`
-        id, reference, status, check_in_date, check_out_date, rental_period,
-        hold_expires_at, created_at, updated_at, cancelled_at,
-        property_id,
-        properties!inner ( id, name, slug ),
-        booking_items ( unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
-        booking_cost_breakdowns ( total_kobo, currency )
-      `, { count: "exact" })
+      .select(
+        "id, reference, status, check_in_date, check_out_date, rental_period, hold_expires_at, created_at, updated_at, cancelled_at, property_id",
+        { count: "exact" },
+      )
       .eq("student_id", profileId)
       .order("created_at", { ascending: false })
       .range(from, to);
 
-    if (parsed.data.status) query = query.eq("status", parsed.data.status);
+    if (parsed.data.status) bookingsQuery = bookingsQuery.eq("status", parsed.data.status);
 
-    const { data, error, count } = await query;
-    if (error) {
-      console.error("[student/bookings] primary query failed", {
-        code: error.code,
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
+    const { data: bookings, error: bookingsError, count } = await bookingsQuery;
+    if (bookingsError) {
+      console.error("[student/bookings] booking rows query failed", {
+        code: bookingsError.code,
+        message: bookingsError.message,
+        details: bookingsError.details,
+        hint: bookingsError.hint,
       });
-      // The `properties!inner` join can fail when a booking references a
-      // missing/deleted property row, breaking the whole list. Retry with
-      // a LEFT join so the student still sees their bookings (property
-      // will simply be null). Surface the underlying message in dev so
-      // debugging is possible without server logs.
-      const fallbackQuery = supabase
-        .from("bookings")
-        .select(`
-          id, reference, status, check_in_date, check_out_date, rental_period,
-          hold_expires_at, created_at, updated_at, cancelled_at,
-          property_id,
-          properties ( id, name, slug ),
-          booking_items ( unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
-          booking_cost_breakdowns ( total_kobo, currency )
-        `, { count: "exact" })
-        .eq("student_id", profileId)
-        .order("created_at", { ascending: false })
-        .range(from, to);
-      if (parsed.data.status) fallbackQuery.eq("status", parsed.data.status);
-      const fb = await fallbackQuery;
-      if (fb.error) {
-        console.error("[student/bookings] fallback query failed", { code: fb.error.code, message: fb.error.message });
-        return fail("internal_error", "Could not load bookings. Please try again.");
-      }
-      const fallbackItems = (fb.data ?? []).map((b: any) => ({
-        id: b.id,
-        reference: b.reference,
-        status: b.status,
-        check_in_date: b.check_in_date,
-        check_out_date: b.check_out_date,
-        rental_period: b.rental_period,
-        hold_expires_at: b.hold_expires_at,
-        created_at: b.created_at,
-        cancelled_at: b.cancelled_at,
-        property: b.properties ? { id: b.properties.id, name: b.properties.name, slug: b.properties.slug } : null,
-        unit: b.booking_items?.[0] ?? null,
-        cost: b.booking_cost_breakdowns?.[0]
-          ? { total_kobo: b.booking_cost_breakdowns[0].total_kobo, currency: b.booking_cost_breakdowns[0].currency }
-          : null,
-      }));
-      return ok(fallbackItems, {
-        pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: fb.count ?? 0 },
+      return fail("internal_error", "Could not load bookings. Please try again.");
+    }
+
+    const rows = bookings ?? [];
+    if (rows.length === 0) {
+      return ok([], {
+        pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 },
       });
     }
 
-    const items = (data ?? []).map((b: any) => ({
-      id: b.id,
-      reference: b.reference,
-      status: b.status,
-      check_in_date: b.check_in_date,
-      check_out_date: b.check_out_date,
-      rental_period: b.rental_period,
-      hold_expires_at: b.hold_expires_at,
-      created_at: b.created_at,
-      cancelled_at: b.cancelled_at,
-      property: b.properties ? { id: b.properties.id, name: b.properties.name, slug: b.properties.slug } : null,
-      unit: b.booking_items?.[0] ?? null,
-      cost: b.booking_cost_breakdowns?.[0]
-        ? { total_kobo: b.booking_cost_breakdowns[0].total_kobo, currency: b.booking_cost_breakdowns[0].currency }
-        : null,
+    const bookingIds = rows.map((booking) => booking.id);
+    const propertyIds = [...new Set(rows.map((booking) => booking.property_id).filter(Boolean))];
+
+    const [propertiesResult, itemsResult, costsResult] = await Promise.all([
+      propertyIds.length
+        ? supabase.from("properties").select("id, name, slug").in("id", propertyIds)
+        : Promise.resolve({ data: [], error: null }),
+      supabase
+        .from("booking_items")
+        .select("booking_id, unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot")
+        .in("booking_id", bookingIds),
+      supabase
+        .from("booking_cost_breakdowns")
+        .select("booking_id, total_kobo, currency")
+        .in("booking_id", bookingIds),
+    ]);
+
+    const relatedError = propertiesResult.error ?? itemsResult.error ?? costsResult.error;
+    if (relatedError) {
+      console.error("[student/bookings] related booking data query failed", {
+        code: relatedError.code,
+        message: relatedError.message,
+        details: relatedError.details,
+        hint: relatedError.hint,
+      });
+      return fail("internal_error", "Could not load booking details. Please try again.");
+    }
+
+    const propertiesById = new Map(
+      (propertiesResult.data ?? []).map((property: any) => [property.id, property]),
+    );
+    const itemsByBookingId = new Map<string, any>();
+    for (const item of itemsResult.data ?? []) {
+      if (!itemsByBookingId.has(item.booking_id)) itemsByBookingId.set(item.booking_id, item);
+    }
+    const costsByBookingId = new Map<string, any>();
+    for (const cost of costsResult.data ?? []) {
+      if (!costsByBookingId.has(cost.booking_id)) costsByBookingId.set(cost.booking_id, cost);
+    }
+
+    const items = rows.map((booking) => ({
+      id: booking.id,
+      reference: booking.reference,
+      status: booking.status,
+      check_in_date: booking.check_in_date,
+      check_out_date: booking.check_out_date,
+      rental_period: booking.rental_period,
+      hold_expires_at: booking.hold_expires_at,
+      created_at: booking.created_at,
+      cancelled_at: booking.cancelled_at,
+      property: booking.property_id ? propertiesById.get(booking.property_id) ?? null : null,
+      unit: itemsByBookingId.get(booking.id) ?? null,
+      cost: costsByBookingId.get(booking.id) ?? null,
     }));
 
     return ok(items, {
