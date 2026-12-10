@@ -249,6 +249,80 @@ export async function refundTransaction(
 }
 
 /**
+ * Retry a Paystack refund that entered needs-attention, using the customer's
+ * verified Nigerian bank details. Paystack only accepts this endpoint for
+ * refunds in the needs-attention state.
+ */
+export async function retryRefundWithCustomerDetails(params: {
+  refundId: string;
+  accountNumber: string;
+  bankId: string;
+}): Promise<{
+  success: boolean;
+  refundId?: string;
+  refundStatus?: string;
+  error?: string;
+  outcomeUnknown?: boolean;
+}> {
+  if (!/^\\d+$/.test(params.refundId) ||
+      !/^\\d{10}$/.test(params.accountNumber) ||
+      !/^\\d+$/.test(params.bankId)) {
+    return { success: false, outcomeUnknown: false, error: "Invalid Paystack refund retry details" };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) {
+    return { success: false, outcomeUnknown: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  }
+
+  try {
+    const response = await fetch(
+      `${PAYSTACK_BASE_URL}/refund/retry_with_customer_details/${encodeURIComponent(params.refundId)}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          refund_account_details: {
+            currency: "NGN",
+            account_number: params.accountNumber,
+            bank_id: params.bankId,
+          },
+        }),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    const data = await response.json();
+    if (!response.ok || !data.status) {
+      return {
+        success: false,
+        outcomeUnknown: false,
+        error: data.message || "Paystack could not retry the refund",
+      };
+    }
+
+    const returnedId = data.data?.id;
+    const returnedStatus = String(data.data?.status ?? "");
+    if (returnedId === undefined || returnedId === null ||
+        !["pending", "processing", "needs-attention", "failed", "processed"].includes(returnedStatus)) {
+      return {
+        success: false,
+        outcomeUnknown: true,
+        error: "Paystack returned an incomplete refund retry response",
+      };
+    }
+    return { success: true, refundId: String(returnedId), refundStatus: returnedStatus };
+  } catch (err) {
+    return {
+      success: false,
+      outcomeUnknown: true,
+      error: err instanceof Error ? err.message : "Network error during Paystack refund retry",
+    };
+  }
+}
+
+/**
  * Verify a Paystack webhook signature.
  * Uses HMAC-SHA512 with the secret key against the raw body.
  *
@@ -284,6 +358,7 @@ export function verifyWebhookSignature(
 // ---------------------------------------------------------------------------
 
 export interface BankListItem {
+  id?: number;
   name: string;
   slug: string;
   code: string;
