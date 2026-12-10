@@ -57,9 +57,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .eq("support_ticket_id", claim.support_ticket_id)
       .maybeSingle();
     if (destinationError || !destination?.provider_bank_id) {
-      await svc.rpc("mark_paystack_refund_submission_unknown", {
+      await svc.rpc("record_paystack_refund_submission", {
         p_refund_id: parsedId.data,
-        p_failure_reason: "Verified refund bank details could not be loaded for retry",
+        p_provider_refund_id: String(claim.provider_refund_id),
+        p_provider_refund_reference: null,
+        p_provider_status: "needs-attention",
+        p_provider_response: { message: "Verified refund bank details could not be loaded for retry" },
       });
       return fail("internal_error", "Verified refund bank details are unavailable");
     }
@@ -72,9 +75,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         authTag: destination.account_number_auth_tag,
       });
     } catch {
-      await svc.rpc("mark_paystack_refund_submission_unknown", {
+      await svc.rpc("record_paystack_refund_submission", {
         p_refund_id: parsedId.data,
-        p_failure_reason: "Stored refund destination could not be decrypted",
+        p_provider_refund_id: String(claim.provider_refund_id),
+        p_provider_refund_reference: null,
+        p_provider_status: "needs-attention",
+        p_provider_response: { message: "Stored refund destination could not be decrypted" },
       });
       return fail("internal_error", "Refund destination could not be securely decrypted");
     }
