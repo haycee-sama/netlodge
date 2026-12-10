@@ -133,6 +133,7 @@ export default async function RootLayout({
           enableSystem
           disableTransitionOnChange
           storageKey="netlodge-theme"
+          nonce={nonce}
         >
           <QueryProvider>
             <I18nProvider>
