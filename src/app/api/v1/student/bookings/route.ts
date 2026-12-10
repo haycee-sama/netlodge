@@ -45,7 +45,7 @@ const createSchema = z.object({
   property_id: uuidSchema,
   check_in: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "check_in must be YYYY-MM-DD"),
   check_out: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "check_out must be YYYY-MM-DD"),
-  rental_period: z.enum(["annual", "quarterly", "semester", "monthly"]).default("annual"),
+  rental_period: z.enum(["annual", "biannual", "quarterly", "semester", "monthly"]).default("annual"),
 }).strict();
 
 /** GET /api/v1/student/bookings */
