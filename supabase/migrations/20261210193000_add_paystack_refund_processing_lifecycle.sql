@@ -196,9 +196,276 @@ BEGIN
      OR v_payment.status::text <> 'success' THEN
     RAISE EXCEPTION 'Refund does not reference a provider-verified successful payment';
   END IF;
-  IF v_refund.amount_kobo <= 0 OR v_refund.amount_kobo > v_payment.amount_kobo
-     AND v_refund.amount_kobo > coalesce(
-       CASE WHEN coalesce(v_payment.provider_response->>'amount','') ~ '^[0-9]+$'
+  IF v_refund.amount_kobo <= 0 OR v_refund.amount_kobo > coalesce(
+       CASE WHEN coalesce(v_payment.provider_response->>'amount','') ~ '^[0-9]+
+
+  UPDATE public.refunds
+  SET provider_status = 'submitting',
+      processing_started_at = now(),
+      processing_started_by = p_actor_id,
+      provider_attempt_count = provider_attempt_count + 1,
+      provider_failure_reason = NULL
+  WHERE id = p_refund_id;
+
+  INSERT INTO public.audit_logs (
+    action, actor_user_id, resource_type, resource_id, severity,
+    new_value, user_agent, correlation_id
+  ) VALUES (
+    'finance.reconciliation_exception', p_actor_id, 'refund', p_refund_id, 'warning',
+    jsonb_build_object('event','paystack_refund_submission_started',
+      'payment_reference',v_payment.reference,'amount_kobo',v_refund.amount_kobo),
+    p_user_agent, p_correlation_id
+  );
+
+  RETURN QUERY SELECT p_refund_id, v_payment.reference, v_refund.amount_kobo, v_refund.currency;
+END;
+$function$;
+
+-- Record a definitive provider response. If a webhook wins the race and has
+-- already advanced the refund, this function never rolls that state backward.
+CREATE OR REPLACE FUNCTION public.record_paystack_refund_submission(
+  p_refund_id uuid,
+  p_provider_refund_id text,
+  p_provider_refund_reference text,
+  p_provider_status text,
+  p_provider_response jsonb
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_refund public.refunds;
+BEGIN
+  IF p_refund_id IS NULL OR p_provider_status NOT IN ('pending','processing','needs-attention','failed','processed')
+     OR p_provider_response IS NULL OR jsonb_typeof(p_provider_response) <> 'object' THEN
+    RAISE EXCEPTION USING errcode='22023', message='Invalid Paystack refund response';
+  END IF;
+
+  SELECT * INTO v_refund FROM public.refunds WHERE id=p_refund_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Refund request not found'; END IF;
+
+  IF v_refund.provider_status IN ('pending','processing','needs-attention','failed','processed') THEN
+    RETURN p_refund_id;
+  END IF;
+  IF v_refund.provider_status <> 'submitting' THEN
+    RAISE EXCEPTION 'Refund submission is not currently claimed';
+  END IF;
+
+  UPDATE public.refunds
+  SET provider_status = p_provider_status,
+      provider_refund_id = coalesce(nullif(p_provider_refund_id,''), provider_refund_id),
+      provider_refund_reference = coalesce(nullif(p_provider_refund_reference,''), provider_refund_reference),
+      provider_response = p_provider_response,
+      provider_submitted_at = coalesce(provider_submitted_at, now()),
+      provider_updated_at = now(),
+      provider_failure_reason = CASE WHEN p_provider_status='failed'
+        THEN coalesce(p_provider_response->>'message', 'Paystack refund request failed')
+        ELSE NULL END,
+      status = CASE WHEN p_provider_status='processed' THEN 'processed' ELSE status END,
+      processed_at = CASE WHEN p_provider_status='processed' THEN now() ELSE processed_at END
+  WHERE id = p_refund_id;
+
+  IF p_provider_status = 'processed' THEN
+    UPDATE public.payment_attempts
+    SET status = 'reversed', updated_at = now()
+    WHERE id = v_refund.payment_attempt_id AND status::text = 'success';
+    INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
+    VALUES ('refund.processed',NULL,'refund',p_refund_id,'warning',
+      jsonb_build_object('provider_refund_id',p_provider_refund_id,'amount_kobo',v_refund.amount_kobo));
+  END IF;
+
+  RETURN p_refund_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.mark_paystack_refund_submission_unknown(
+  p_refund_id uuid,
+  p_failure_reason text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+BEGIN
+  IF p_refund_id IS NULL OR p_failure_reason IS NULL OR length(btrim(p_failure_reason))=0 THEN
+    RAISE EXCEPTION USING errcode='22023', message='Invalid unknown refund submission input';
+  END IF;
+  UPDATE public.refunds
+  SET provider_status='submission_unknown',
+      provider_failure_reason=left(p_failure_reason,1000),
+      provider_updated_at=now()
+  WHERE id=p_refund_id AND provider_status='submitting';
+  IF NOT FOUND THEN
+    IF EXISTS (SELECT 1 FROM public.refunds WHERE id=p_refund_id AND provider_status IN ('pending','processing','needs-attention','failed','processed')) THEN
+      RETURN p_refund_id;
+    END IF;
+    RAISE EXCEPTION 'Refund submission claim not found';
+  END IF;
+  INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
+  VALUES ('finance.reconciliation_exception',NULL,'refund',p_refund_id,'critical',
+    jsonb_build_object('event','paystack_refund_submission_unknown',
+      'reason',left(p_failure_reason,500)));
+  RETURN p_refund_id;
+END;
+$function$;
+
+-- Apply signed Paystack refund status notifications. The caller resolves the
+-- refund by the original transaction reference and checks amount/currency.
+CREATE OR REPLACE FUNCTION public.record_paystack_refund_webhook(
+  p_refund_id uuid,
+  p_provider_status text,
+  p_provider_refund_id text,
+  p_provider_refund_reference text,
+  p_amount_kobo bigint,
+  p_currency text,
+  p_provider_payload jsonb
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_refund public.refunds;
+BEGIN
+  IF p_refund_id IS NULL
+     OR p_provider_status NOT IN ('pending','processing','needs-attention','failed','processed')
+     OR p_amount_kobo IS NULL OR p_amount_kobo <= 0
+     OR upper(coalesce(p_currency,'')) <> 'NGN'
+     OR p_provider_payload IS NULL OR jsonb_typeof(p_provider_payload) <> 'object' THEN
+    RAISE EXCEPTION USING errcode='22023', message='Invalid Paystack refund webhook';
+  END IF;
+
+  SELECT * INTO v_refund FROM public.refunds WHERE id=p_refund_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Refund request not found'; END IF;
+  IF p_amount_kobo <> v_refund.amount_kobo OR upper(v_refund.currency) <> upper(p_currency) THEN
+    RAISE EXCEPTION USING errcode='22023', message='Paystack refund amount or currency mismatch';
+  END IF;
+
+  -- Processed is terminal; delayed pending/processing events cannot regress it.
+  IF v_refund.provider_status = 'processed' THEN RETURN p_refund_id; END IF;
+
+  UPDATE public.refunds
+  SET provider_status = p_provider_status,
+      provider_refund_id = coalesce(nullif(p_provider_refund_id,''), provider_refund_id),
+      provider_refund_reference = coalesce(nullif(p_provider_refund_reference,''), provider_refund_reference),
+      provider_response = p_provider_payload,
+      provider_updated_at = now(),
+      provider_failure_reason = CASE WHEN p_provider_status='failed'
+        THEN coalesce(p_provider_payload->>'message', 'Paystack reported refund failure')
+        ELSE NULL END,
+      status = CASE WHEN p_provider_status='processed' THEN 'processed' ELSE status END,
+      processed_at = CASE WHEN p_provider_status='processed' THEN now() ELSE processed_at END
+  WHERE id=p_refund_id;
+
+  IF p_provider_status='processed' THEN
+    UPDATE public.payment_attempts
+    SET status='reversed', updated_at=now()
+    WHERE id=v_refund.payment_attempt_id AND status::text='success';
+    INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
+    VALUES('refund.processed',NULL,'refund',p_refund_id,'warning',
+      jsonb_build_object('provider_refund_id',p_provider_refund_id,'amount_kobo',p_amount_kobo));
+  ELSIF p_provider_status='failed' THEN
+    INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
+    VALUES('finance.reconciliation_exception',NULL,'refund',p_refund_id,'critical',
+      jsonb_build_object('event','paystack_refund_failed','provider_refund_id',p_provider_refund_id));
+  END IF;
+
+  RETURN p_refund_id;
+END;
+$function$;
+
+-- Expand the recoverable webhook claim to cover Paystack refund notifications.
+CREATE OR REPLACE FUNCTION public.claim_paystack_webhook(
+  p_event_type text,
+  p_reference text,
+  p_raw_payload jsonb
+) RETURNS TABLE(event_id uuid, claimed boolean)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_id uuid;
+  v_claimed boolean := false;
+BEGIN
+  IF p_event_type NOT IN (
+      'charge.success','charge.failed',
+      'refund.pending','refund.processing','refund.needs-attention','refund.failed','refund.processed'
+    )
+     OR p_reference IS NULL
+     OR length(btrim(p_reference)) NOT BETWEEN 1 AND 200
+     OR p_raw_payload IS NULL
+     OR octet_length(p_raw_payload::text) > 262144 THEN
+    RAISE EXCEPTION USING errcode='22023', message='Invalid Paystack webhook claim';
+  END IF;
+
+  INSERT INTO public.webhook_events (
+    event_type, reference, raw_payload, signature_valid,
+    processing_result, processing_started_at, processing_attempts
+  ) VALUES (
+    p_event_type, p_reference, p_raw_payload, true, 'processing', now(), 1
+  )
+  ON CONFLICT (event_type, reference) DO UPDATE
+    SET raw_payload = EXCLUDED.raw_payload,
+        signature_valid = true,
+        processing_result = 'processing',
+        processing_started_at = now(),
+        processing_attempts = public.webhook_events.processing_attempts + 1,
+        processed_at = NULL,
+        last_processing_error = NULL
+    WHERE public.webhook_events.processed_at IS NULL
+      AND (
+        public.webhook_events.processing_started_at IS NULL
+        OR public.webhook_events.processing_started_at < now() - interval '5 minutes'
+      )
+  RETURNING id INTO v_id;
+
+  IF v_id IS NOT NULL THEN
+    v_claimed := true;
+  ELSE
+    SELECT w.id INTO v_id
+    FROM public.webhook_events w
+    WHERE w.event_type=p_event_type AND w.reference=p_reference;
+  END IF;
+
+  RETURN QUERY SELECT v_id, v_claimed;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.claim_paystack_webhook(text,text,jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_paystack_webhook(text,text,jsonb) TO service_role;
+
+REVOKE ALL ON FUNCTION public.claim_paystack_refund_initiation(uuid,uuid,text,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.record_paystack_refund_submission(uuid,text,text,text,jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.mark_paystack_refund_submission_unknown(uuid,text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.record_paystack_refund_webhook(uuid,text,text,text,bigint,text,jsonb) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.claim_paystack_refund_initiation(uuid,uuid,text,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.record_paystack_refund_submission(uuid,text,text,text,jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.mark_paystack_refund_submission_unknown(uuid,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.record_paystack_refund_webhook(uuid,text,text,text,bigint,text,jsonb) TO service_role;
+
+DO $assert$
+BEGIN
+  IF has_function_privilege('authenticated','public.claim_paystack_refund_initiation(uuid,uuid,text,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.record_paystack_refund_submission(uuid,text,text,text,jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.mark_paystack_refund_submission_unknown(uuid,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.record_paystack_refund_webhook(uuid,text,text,text,bigint,text,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated must not execute service-only refund lifecycle RPCs';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='refunds' AND column_name='provider_status'
+  ) THEN RAISE EXCEPTION 'Refund provider status column missing'; END IF;
+END
+$assert$;
+
+COMMIT;
+
          THEN (v_payment.provider_response->>'amount')::bigint END,
        v_payment.amount_kobo
      ) THEN
