@@ -98,6 +98,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       },
     });
     if (recordError) {
+      // Best-effort transition out of "submitting". If this also fails, the
+      // existing claim still blocks a duplicate external refund submission.
+      await svc.rpc("mark_paystack_refund_submission_unknown", {
+        p_refund_id: parsedId.data,
+        p_failure_reason: "Paystack accepted the refund but its provider reference could not be saved",
+      });
       console.error("[refund/process] provider accepted refund but local record failed", { code: recordError.code });
       return fail(
         "service_unavailable",
