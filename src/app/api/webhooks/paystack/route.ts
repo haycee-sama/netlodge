@@ -76,16 +76,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "error", reason: "TEST secret key required" }, { status: 500 });
   }
 
-  // 3. Get the signature header.
-  const signature = request.headers.get("x-paystack-signature") || "";
+  // 3. Prefer Paystack's modern signing-secret header. The legacy
+  // X-Paystack-Signature remains supported during TEST rollout.
+  const modernSignature = request.headers.get("paystack-signature") || "";
+  const legacySignature = request.headers.get("x-paystack-signature") || "";
+  const signature = modernSignature || legacySignature;
+  const signatureSecret = modernSignature ? process.env.PAYSTACK_WEBHOOK_SECRET : secret;
+  if (modernSignature && !signatureSecret) {
+    return NextResponse.json({ status: "error", reason: "Webhook signing secret is not configured" }, { status: 500 });
+  }
   if (!signature) {
     // Return non-2xx so a legitimate delivery is not silently discarded if
     // an intermediary strips the signature header.
     return NextResponse.json({ status: "unauthorized", reason: "missing signature" }, { status: 401 });
   }
 
-  // 4. Verify the signature using the Paystack TEST secret key.
-  const signatureValid = verifyWebhookSignature(rawBody, signature, secret);
+  // 4. Verify the raw request body with the matching secret.
+  const signatureValid = verifyWebhookSignature(rawBody, signature, signatureSecret || secret);
   if (!signatureValid) {
     return NextResponse.json({ status: "unauthorized", reason: "invalid signature" }, { status: 401 });
   }
