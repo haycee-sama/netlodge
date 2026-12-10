@@ -56,6 +56,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (banks.error || !banks.data || resolved.error || !resolved.data) return fail("validation_failed", "Could not verify the bank account. Check the details and try again.");
     const bank = banks.data.find(item => item.active && item.code === parsed.data.bank_code);
     if (!bank) return fail("validation_failed", "Select a supported Nigerian bank");
+    const providerBankId = Number(bank.id);
+    if (!Number.isSafeInteger(providerBankId) || providerBankId <= 0) {
+      return fail("validation_failed", "This bank is temporarily unavailable for automated refund processing. Select another supported bank.");
+    }
     let encrypted;
     try { encrypted = encryptRefundAccountNumber(resolved.data.accountNumber); }
     catch { return fail("internal_error", "Secure refund destination storage is not configured"); }
@@ -65,6 +69,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       requester_id: profileId,
       account_name: resolved.data.accountName,
       bank_code: bank.code,
+      provider_bank_id: String(providerBankId),
       bank_name: bank.name,
       account_number_ciphertext: encrypted.ciphertext,
       account_number_nonce: encrypted.nonce,
