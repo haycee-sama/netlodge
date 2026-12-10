@@ -46,6 +46,6 @@ export function GET(request: Request) {
       });
       byComplaint.set(attachment.complaint_id, current);
     }
-    return ok(visible.map(row => ({ ...row, tenant_complaint_attachments: byComplaint.get(row.id) ?? [] })));
+    return ok(visible.map(row => ({ ...row, tenant_complaint_attachments: byComplaint.get(row.id) ?? [] })), undefined, { headers: { "Cache-Control": "no-store" } });
   });
 }
