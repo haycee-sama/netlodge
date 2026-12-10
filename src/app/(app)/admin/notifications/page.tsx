@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, Bell, Check, CheckCheck, Loader2 } from "lucide-react";
+import { AlertCircle, Bell, Check, CheckCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 
@@ -93,7 +94,7 @@ export default function AdminNotificationsPage() {
         <div className="flex gap-2"><Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => setFilter("all")}>All ({items.length})</Button><Button size="sm" variant={filter === "unread" ? "default" : "outline"} onClick={() => setFilter("unread")}>Unread ({unreadCount})</Button></div>
         {unreadCount > 0 ? <Button size="sm" variant="ghost" onClick={() => void markAllRead()}><CheckCheck className="mr-2 h-4 w-4" />Mark all read</Button> : null}
       </div>
-      {loading ? <div className="flex items-center justify-center py-16"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div> : error ? <Card><CardContent className="flex items-center gap-2 p-5 text-sm text-destructive"><AlertCircle className="h-4 w-4" />{error}</CardContent></Card> : visible.length === 0 ? <EmptyState icon={<Bell className="h-5 w-5" />} title={filter === "unread" ? "You're all caught up" : "No notifications yet"} description="New updates for your account will appear here." /> : (
+      {loading ? <WorkspaceLoadingScreen fullPage={false} message="Loading notifications" /> : error ? <Card><CardContent className="flex items-center gap-2 p-5 text-sm text-destructive"><AlertCircle className="h-4 w-4" />{error}</CardContent></Card> : visible.length === 0 ? <EmptyState icon={<Bell className="h-5 w-5" />} title={filter === "unread" ? "You're all caught up" : "No notifications yet"} description="New updates for your account will appear here." /> : (
         <div className="space-y-2">
           {visible.map((item) => {
             const href = item.data?.href ?? TYPE_LINKS[item.type];
