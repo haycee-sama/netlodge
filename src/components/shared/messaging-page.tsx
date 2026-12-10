@@ -573,10 +573,12 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
                           {/* Render as plain text — React escapes by default. */}
                           <p className="whitespace-pre-wrap break-words">{m.body}</p>
                           {(m.message_attachments ?? []).map(file => (
-                            <button key={file.id} type="button" onClick={() => downloadAttachment(m.id, file.id)} className="mt-2 flex max-w-full items-center gap-2 rounded-md border border-current/20 px-2 py-1 text-left text-xs underline-offset-2 hover:underline">
-                              {file.content_type.startsWith("image/") ? <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-                              <span className="truncate">{file.file_name}</span>
-                            </button>
+                            role === "student" ? (
+                              <button key={file.id} type="button" onClick={() => downloadAttachment(m.id, file.id)} className="mt-2 flex max-w-full items-center gap-2 rounded-md border border-current/20 px-2 py-1 text-left text-xs underline-offset-2 hover:underline">
+                                {file.content_type.startsWith("image/") ? <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                                <span className="truncate">{file.file_name}</span>
+                              </button>
+                            ) : <span key={file.id} className="mt-2 flex items-center gap-2 text-xs opacity-80"><FileText className="h-3.5 w-3.5" aria-hidden />{file.file_name}</span>
                           ))}
                           <p className={"mt-1 text-xs " + (isMe ? "text-primary-foreground/70" : "text-muted-foreground")}>{relativeTime(m.created_at)}</p>
                           {!isMe && role === "student" && (
@@ -598,12 +600,12 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
               </div>
 
               <div className="border-t border-border p-3">
-                {selectedFile && <div className="mb-2 flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-xs"><span className="truncate">{selectedFile.name} · {(selectedFile.size / 1024 / 1024).toFixed(1)} MB</span><button type="button" onClick={() => setSelectedFile(null)} className="ml-2 underline">Remove</button></div>}
+                {role === "student" && selectedFile && <div className="mb-2 flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-xs"><span className="truncate">{selectedFile.name} · {(selectedFile.size / 1024 / 1024).toFixed(1)} MB</span><button type="button" onClick={() => setSelectedFile(null)} className="ml-2 underline">Remove</button></div>}
                 <div className="flex items-end gap-2">
-                  <label className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md border hover:bg-muted" title="Attach a file">
+                  {role === "student" && <label className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md border hover:bg-muted" title="Attach a file">
                     <Paperclip className="h-4 w-4" aria-hidden />
                     <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={sending} onChange={event => setSelectedFile(event.target.files?.[0] ?? null)} />
-                  </label>
+                  </label>}
                   <textarea
                     aria-label="Type your message"
                     value={draft}
@@ -624,7 +626,7 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
                   <Button
                     size="icon"
                     onClick={handleSend}
-                    disabled={sending || (!draft.trim() && !selectedFile)}
+                    disabled={sending || (!draft.trim() && !(role === "student" && selectedFile))}
                     aria-label="Send message"
                   >
                     {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
