@@ -166,7 +166,6 @@ export function RoomDetailPage() {
           : room.id + "-" + checkIn + "-" + Date.now()
       );
       const result = await createBooking({
-        studentId: session.userId,
         unitId: room.id,
         propertyId: room.property_id,
         checkIn,
