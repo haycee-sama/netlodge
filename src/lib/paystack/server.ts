@@ -247,8 +247,8 @@ export async function getRefundByReference(
  * Paystack supports full and partial refunds. The amount is in kobo.
  * If amount is omitted, Paystack refunds the full transaction amount.
  *
- * Returns the Paystack refund reference (`data.id` as a string, plus
- * `data.status` which is usually `pending` immediately after creation).
+ * Returns the provider refund id and status. A NetLodge correlation marker is
+ * written to Paystack's supported `merchant_note` field for safe recovery.
  *
  * IMPORTANT: A successful return here means Paystack accepted the refund
  * request — the actual money movement may take time to settle. The
