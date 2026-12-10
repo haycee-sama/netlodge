@@ -113,7 +113,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         p_provider_response: { message: result.error || "Paystack could not retry this refund" },
       });
       if (error) return fail("internal_error", "Paystack retry failed and the result could not be saved");
-      return fail("internal_error", "Paystack could not retry this refund. Review the destination and provider response.");
+      return fail("internal_error", "Paystack could not retry this refund. Review the destination and provider response.", { status: 502 });
     }
 
     const { error: recordError } = await svc.rpc("record_paystack_refund_submission", {
