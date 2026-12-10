@@ -49,6 +49,7 @@ export default function LandlordPropertiesPage() {
   const [rows, setRows] = React.useState<PropertyRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   // Create-property dialog state
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -72,7 +73,7 @@ export default function LandlordPropertiesPage() {
     setLoading(false);
   }
 
-  React.useEffect(() => { loadProperties(); }, []);
+  React.useEffect(() => { loadProperties(); }, [reloadKey]);
 
   async function createProperty() {
     if (!form.name.trim()) { toast.error("Name is required"); return; }
@@ -111,12 +112,12 @@ export default function LandlordPropertiesPage() {
       <PageHeader
         eyebrow="Properties"
         title="Your properties"
-        description="Manage your accommodation listings."
+        description="Manage your listings."
         actions={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add property</Button>}
       />
 
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<Building2 className="h-5 w-5" aria-hidden />}
