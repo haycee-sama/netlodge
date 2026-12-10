@@ -1,0 +1,393 @@
+import "server-only";
+
+import { randomBytes } from "node:crypto";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { config as loadEnv } from "dotenv";
+import { createClient, type User } from "@supabase/supabase-js";
+
+loadEnv({ path: ".env.test.local" });
+
+const TEST_PROJECT_REF = "mmepornkpjfuvsmbzrlg";
+const CONFIRMATION = process.env.NETLODGE_TEST_PROVISION_CONFIRM;
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_SECRET =
+  process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+type Fixture = {
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  existingSyntheticIdentity?: boolean;
+  studentUniversity?: "University of Lagos" | "Enugu State University of Science and Technology";
+};
+
+const FIXTURES: Fixture[] = [
+  {
+    email: "phase2-owner-20261209@netlodge.invalid",
+    firstName: "TEST",
+    lastName: "Landlord",
+    role: "landlord",
+    existingSyntheticIdentity: true,
+  },
+  {
+    email: "phase2-coowner-20261209@netlodge.invalid",
+    firstName: "TEST",
+    lastName: "Co-Landlord",
+    role: "landlord",
+    existingSyntheticIdentity: true,
+  },
+  {
+    email: "phase2-agent-20261209@netlodge.invalid",
+    firstName: "TEST",
+    lastName: "Agent",
+    role: "agent",
+    existingSyntheticIdentity: true,
+  },
+  {
+    email: "qa-student-unilag@netlodge.invalid",
+    firstName: "QA Student",
+    lastName: "UNILAG",
+    role: "student",
+    studentUniversity: "University of Lagos",
+  },
+  {
+    email: "qa-student-esut@netlodge.invalid",
+    firstName: "QA Student",
+    lastName: "ESUT",
+    role: "student",
+    studentUniversity: "Enugu State University of Science and Technology",
+  },
+  {
+    email: "qa-support-admin@netlodge.invalid",
+    firstName: "QA Support",
+    lastName: "Administrator",
+    role: "support_admin",
+  },
+  {
+    email: "qa-finance-admin@netlodge.invalid",
+    firstName: "QA Finance",
+    lastName: "Administrator",
+    role: "finance_admin",
+  },
+  {
+    email: "qa-operations-admin@netlodge.invalid",
+    firstName: "QA Operations",
+    lastName: "Administrator",
+    role: "operations_admin",
+  },
+  {
+    email: "qa-verification-officer@netlodge.invalid",
+    firstName: "QA Verification",
+    lastName: "Officer",
+    role: "verification_officer",
+  },
+  {
+    email: "qa-risk-admin@netlodge.invalid",
+    firstName: "QA Risk",
+    lastName: "Administrator",
+    role: "risk_admin",
+  },
+  {
+    email: "qa-support-supervisor@netlodge.invalid",
+    firstName: "QA Support",
+    lastName: "Supervisor",
+    role: "support_supervisor",
+  },
+  {
+    email: "qa-super-admin@netlodge.invalid",
+    firstName: "QA Super",
+    lastName: "Administrator",
+    role: "super_admin",
+  },
+];
+
+function requireEnvironment(): void {
+  if (CONFIRMATION !== TEST_PROJECT_REF) {
+    throw new Error(
+      `Refusing to provision accounts. Set NETLODGE_TEST_PROVISION_CONFIRM=${TEST_PROJECT_REF} only after checking the TEST project.`,
+    );
+  }
+
+  if (!SUPABASE_URL || !SUPABASE_SECRET) {
+    throw new Error(
+      "Missing NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) in .env.test.local.",
+    );
+  }
+
+  const url = new URL(SUPABASE_URL);
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== `${TEST_PROJECT_REF}.supabase.co`
+  ) {
+    throw new Error(
+      `Refusing to use non-TEST Supabase URL: ${url.hostname}`,
+    );
+  }
+}
+
+async function listAllUsers(
+  supabase: ReturnType<typeof createClient>,
+): Promise<User[]> {
+  const users: User[] = [];
+  const perPage = 500;
+
+  for (let page = 1; ; page += 1) {
+    const { data, error } = await supabase.auth.admin.listUsers({
+      page,
+      perPage,
+    });
+    if (error) throw error;
+    users.push(...data.users);
+    if (data.users.length < perPage) break;
+  }
+
+  return users;
+}
+
+async function main(): Promise<void> {
+  requireEnvironment();
+
+  const supabase = createClient(SUPABASE_URL!, SUPABASE_SECRET!, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const [{ data: roleRows, error: roleError }, { data: universities, error: universityError }] =
+    await Promise.all([
+      supabase.from("roles").select("id, name"),
+      supabase
+        .from("universities")
+        .select("id, name")
+        .in("name", [
+          "University of Lagos",
+          "Enugu State University of Science and Technology",
+        ]),
+    ]);
+
+  if (roleError) throw roleError;
+  if (universityError) throw universityError;
+
+  const roleIds = new Map((roleRows ?? []).map((role) => [role.name, role.id]));
+  const universityIds = new Map(
+    (universities ?? []).map((university) => [university.name, university.id]),
+  );
+
+  for (const fixture of FIXTURES) {
+    if (!roleIds.has(fixture.role)) {
+      throw new Error(`Required role is missing from TEST: ${fixture.role}`);
+    }
+    if (
+      fixture.studentUniversity &&
+      !universityIds.has(fixture.studentUniversity)
+    ) {
+      throw new Error(
+        `Required TEST university is missing: ${fixture.studentUniversity}`,
+      );
+    }
+  }
+
+  const existingUsers = await listAllUsers(supabase);
+  const credentials: Array<{
+    email: string;
+    password: string;
+    role: string;
+    note: string;
+  }> = [];
+
+  for (const fixture of FIXTURES) {
+    let authUser = existingUsers.find(
+      (user) => user.email?.toLowerCase() === fixture.email.toLowerCase(),
+    );
+    const password = randomBytes(32).toString("base64url");
+
+    if (fixture.existingSyntheticIdentity && !authUser) {
+      throw new Error(
+        `Expected existing synthetic TEST identity is missing: ${fixture.email}. No replacement was created.`,
+      );
+    }
+
+    if (authUser && !fixture.existingSyntheticIdentity) {
+      if (authUser.app_metadata?.netlodge_test_fixture !== true) {
+        throw new Error(
+          `Refusing to modify an existing non-fixture Auth user: ${fixture.email}`,
+        );
+      }
+    }
+
+    if (!authUser) {
+      const { data, error } = await supabase.auth.admin.createUser({
+        email: fixture.email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          first_name: fixture.firstName,
+          last_name: fixture.lastName,
+        },
+        app_metadata: {
+          netlodge_test_fixture: true,
+          netlodge_test_project_ref: TEST_PROJECT_REF,
+        },
+      });
+      if (error) throw error;
+      authUser = data.user;
+    } else {
+      const { data: profileBeforeRotation, error: profileCheckError } =
+        await supabase
+          .from("profiles")
+          .select("id, account_status")
+          .eq("auth_user_id", authUser.id)
+          .maybeSingle();
+
+      if (profileCheckError) throw profileCheckError;
+      if (!profileBeforeRotation || profileBeforeRotation.account_status !== "active") {
+        throw new Error(
+          `Existing synthetic account is not linked to an active profile: ${fixture.email}`,
+        );
+      }
+
+      const { data: activeRole, error: activeRoleError } = await supabase
+        .from("user_roles")
+        .select("id, roles!inner(name)")
+        .eq("user_id", profileBeforeRotation.id)
+        .eq("status", "active")
+        .eq("roles.name", fixture.role)
+        .maybeSingle();
+
+      if (activeRoleError) throw activeRoleError;
+      if (!activeRole) {
+        throw new Error(
+          `Existing synthetic identity does not already hold expected role ${fixture.role}: ${fixture.email}`,
+        );
+      }
+
+      const { data, error } = await supabase.auth.admin.updateUserById(
+        authUser.id,
+        {
+          password,
+          email_confirm: true,
+          app_metadata: {
+            ...authUser.app_metadata,
+            netlodge_test_fixture: true,
+            netlodge_test_project_ref: TEST_PROJECT_REF,
+          },
+        },
+      );
+      if (error) throw error;
+      authUser = data.user;
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, account_status")
+      .eq("auth_user_id", authUser.id)
+      .single();
+
+    if (profileError) throw profileError;
+    if (profile.account_status !== "active") {
+      throw new Error(
+        `Auth profile is not active after provisioning: ${fixture.email}`,
+      );
+    }
+
+    const roleId = roleIds.get(fixture.role)!;
+    const { data: currentAssignment, error: assignmentReadError } =
+      await supabase
+        .from("user_roles")
+        .select("id")
+        .eq("user_id", profile.id)
+        .eq("role_id", roleId)
+        .eq("status", "active")
+        .maybeSingle();
+
+    if (assignmentReadError) throw assignmentReadError;
+
+    if (!currentAssignment) {
+      const { error } = await supabase.from("user_roles").insert({
+        user_id: profile.id,
+        role_id: roleId,
+        status: "active",
+        assigned_by: null,
+      });
+      if (error) throw error;
+    }
+
+    if (fixture.role === "student") {
+      const { error } = await supabase.from("student_profiles").upsert(
+        {
+          user_id: profile.id,
+          university_id: universityIds.get(fixture.studentUniversity!)!,
+          department: "TEST DATA — Mechanical Engineering",
+          faculty: "TEST DATA — Engineering",
+          level: "TEST",
+          verification_status: "not_submitted",
+        },
+        { onConflict: "user_id", ignoreDuplicates: true },
+      );
+      if (error) throw error;
+    } else if (fixture.role === "landlord") {
+      const { error } = await supabase.from("landlord_profiles").upsert(
+        { user_id: profile.id, company_name: "NetLodge TEST Landlord" },
+        { onConflict: "user_id", ignoreDuplicates: true },
+      );
+      if (error) throw error;
+    } else if (fixture.role === "agent") {
+      const { error } = await supabase.from("agent_profiles").upsert(
+        { user_id: profile.id, professional_title: "TEST Property Agent" },
+        { onConflict: "user_id", ignoreDuplicates: true },
+      );
+      if (error) throw error;
+    }
+
+    credentials.push({
+      email: fixture.email,
+      password,
+      role: fixture.role,
+      note: fixture.existingSyntheticIdentity
+        ? "Existing synthetic TEST identity; password rotated for this provisioning run."
+        : "Synthetic TEST-only identity; email confirmation is pre-confirmed and no email is sent.",
+    });
+  }
+
+  const outputDirectory = resolve(".local");
+  mkdirSync(outputDirectory, { recursive: true, mode: 0o700 });
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const outputPath = resolve(
+    outputDirectory,
+    `netlodge-test-accounts-${timestamp}.json`,
+  );
+
+  writeFileSync(
+    outputPath,
+    JSON.stringify(
+      {
+        environment: "TEST ONLY",
+        projectRef: TEST_PROJECT_REF,
+        generatedAt: new Date().toISOString(),
+        warning:
+          "Contains privileged test credentials. Never commit, upload, email, or reuse in Production.",
+        accounts: credentials,
+      },
+      null,
+      2,
+    ),
+    { mode: 0o600, flag: "wx" },
+  );
+  chmodSync(outputPath, 0o600);
+
+  console.info(`Provisioned and role-checked ${credentials.length} TEST accounts.`);
+  console.info(`Credential file written with owner-only permissions: ${outputPath}`);
+  console.info("No passwords were printed to the terminal.");
+  console.info("root_admin and service_worker were intentionally excluded.");
+}
+
+main().catch((error: unknown) => {
+  const message =
+    error instanceof Error ? error.message : "Unknown provisioning failure";
+  console.error(`TEST account provisioning failed: ${message}`);
+  process.exitCode = 1;
+});
