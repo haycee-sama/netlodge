@@ -64,7 +64,7 @@ interface VerifyTxnResponse {
  */
 export async function initializeTransaction(
   params: InitializeTxnParams,
-): Promise<{ success: boolean; authorizationUrl?: string; reference?: string; error?: string }> {
+): Promise<{ success: boolean; authorizationUrl?: string; reference?: string; error?: string; outcomeUnknown?: boolean }> {
   if (!Number.isSafeInteger(params.amountKobo) || params.amountKobo <= 0 ||
       !/^\S+@\S+\.\S+$/.test(params.email) ||
       !params.reference || params.reference.length > 100) {
@@ -99,7 +99,9 @@ export async function initializeTransaction(
       return { success: false, error: data.message || "Paystack initialization failed", outcomeUnknown: false };
     }
     if (!data.data?.authorization_url || !data.data?.access_code || data.data.reference !== params.reference) {
-      // Paystack accepted the request but returned an unusable response. The\n      // transaction may exist; retain the same attempt/reference for recovery.\n      return { success: false, error: "Paystack returned an invalid checkout reference or authorization URL", outcomeUnknown: true };
+      // Paystack accepted the request but returned an unusable response. The
+      // transaction may exist; retain the same attempt/reference for recovery.
+      return { success: false, error: "Paystack returned an invalid checkout reference or authorization URL", outcomeUnknown: true };
     }
 
     return {
@@ -110,6 +112,9 @@ export async function initializeTransaction(
   } catch (err) {
     return {
       success: false,
+      // A transport failure can happen after Paystack accepted the request.
+      // Keep this attempt alive and retry with the same reference.
+      outcomeUnknown: true,
       error: err instanceof Error ? err.message : "Network error during Paystack initialization",
     };
   }
@@ -184,6 +189,7 @@ export async function refundTransaction(
   refundStatus?: string;
   refundReference?: string;
   error?: string;
+  outcomeUnknown?: boolean;
 }> {
   if (!reference || reference.length > 200 ||
       (amountKobo !== undefined && (!Number.isSafeInteger(amountKobo) || amountKobo <= 0))) {
@@ -216,6 +222,7 @@ export async function refundTransaction(
       return {
         success: false,
         error: data.message || "Paystack refund failed",
+        outcomeUnknown: false,
       };
     }
 
