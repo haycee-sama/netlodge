@@ -8,7 +8,7 @@
 export function getPaymentCallbackUrl(
   requestUrl: string,
   bookingId: string,
-  env: Pick<NodeJS.ProcessEnv, "VERCEL_ENV" | "VERCEL_URL" | "NEXT_PUBLIC_SITE_URL"> = process.env,
+  env: { VERCEL_ENV?: string; VERCEL_URL?: string; NEXT_PUBLIC_SITE_URL?: string } = process.env,
 ): string {
   const previewOrigin =
     env.VERCEL_ENV === "preview" && env.VERCEL_URL
