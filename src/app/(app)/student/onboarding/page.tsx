@@ -249,6 +249,7 @@ export default function StudentOnboardingPage() {
                 {universities.map(u => <SelectItem key={u.id} value={u.id}>{u.name}{u.short_name ? ` (${u.short_name})` : ""}</SelectItem>)}
               </SelectContent>
             </Select>
+            {universities.length === 0 && <p className="text-xs text-muted-foreground">The institution directory has no available entries right now. Please try again later or contact support before completing this step.</p>}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5"><Label htmlFor="faculty">Faculty</Label><Input id="faculty" value={faculty} onChange={e => setFaculty(e.target.value)} disabled={saving} /></div>
