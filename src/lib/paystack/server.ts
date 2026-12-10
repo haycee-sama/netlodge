@@ -170,7 +170,10 @@ export async function verifyTransaction(
  * refund reference. This is the only safe way to decide whether a timed-out
  * refund request was accepted.
  */
-export async function getRefundByReference(reference: string): Promise<{
+export async function getRefundByReference(
+  paymentReference: string,
+  refundReference: string,
+): Promise<{
   success: boolean;
   refundId?: string;
   refundStatus?: string;
@@ -181,17 +184,26 @@ export async function getRefundByReference(reference: string): Promise<{
   notFound?: boolean;
   error?: string;
 }> {
-  if (!/^[A-Za-z0-9_-]{8,64}$/.test(reference)) {
-    return { success: false, error: "Invalid Paystack refund reference" };
+  if (!paymentReference || paymentReference.length > 200 ||
+      !/^[A-Za-z0-9_-]{8,64}$/.test(refundReference)) {
+    return { success: false, error: "Invalid Paystack refund reconciliation reference" };
   }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
     return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
   }
 
+  // Paystack's Refunds API does not expose a dedicated idempotency-reference
+  // query. We store a unique marker in merchant_note, then list refunds for the
+  // verified original transaction and match that marker exactly.
+  const verified = await verifyTransaction(paymentReference);
+  if (!verified.success || !verified.data?.id) {
+    return { success: false, error: verified.error || "Could not verify original transaction for refund lookup" };
+  }
+
   try {
     const response = await fetch(
-      `${PAYSTACK_BASE_URL}/refund?reference=${encodeURIComponent(reference)}`,
+      `${PAYSTACK_BASE_URL}/refund?transaction=${encodeURIComponent(String(verified.data.id))}&perPage=50&page=1`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
@@ -200,12 +212,15 @@ export async function getRefundByReference(reference: string): Promise<{
     );
     const data = await response.json();
     if (!response.ok || !data.status) {
-      return { success: false, notFound: response.status === 404, error: data.message || "Could not retrieve Paystack refund" };
+      return { success: false, notFound: response.status === 404, error: data.message || "Could not retrieve Paystack refunds" };
     }
-    const rows = Array.isArray(data.data) ? data.data : data.data ? [data.data] : [];
-    const refund = rows.find((row: any) => row?.reference === reference) ??
-      (rows.length === 1 ? rows[0] : undefined);
-    if (!refund) return { success: false, notFound: true, error: "Paystack has no refund with this reference yet" };
+
+    const rows = Array.isArray(data.data) ? data.data : [];
+    const marker = `NetLodge refund ${refundReference}`;
+    const refund = rows.find((row: any) => row?.merchant_note === marker);
+    if (!refund) {
+      return { success: false, notFound: true, error: "Paystack has no refund with this merchant reference yet" };
+    }
     const id = refund.id;
     const status = String(refund.status ?? "");
     if (id === undefined || id === null ||
@@ -216,10 +231,8 @@ export async function getRefundByReference(reference: string): Promise<{
       success: true,
       refundId: String(id),
       refundStatus: status,
-      // The endpoint is filtered by this unique reference; some older list
-      // responses omit the reference field from each returned row.
-      refundReference: String(refund.reference ?? reference),
-      transactionReference: String(refund.transaction?.reference ?? refund.transaction_reference ?? ""),
+      refundReference,
+      transactionReference: paymentReference,
       amountKobo: Number(refund.amount),
       currency: String(refund.currency ?? ""),
     };
@@ -270,7 +283,7 @@ export async function refundTransaction(
   try {
     const body: Record<string, unknown> = { transaction: reference };
     if (amountKobo !== undefined) body.amount = amountKobo;
-    if (refundReference) body.reference = refundReference;
+    if (refundReference) body.merchant_note = `NetLodge refund ${refundReference}`;
 
     const response = await fetch(`${PAYSTACK_BASE_URL}/refund`, {
       method: "POST",
@@ -288,7 +301,7 @@ export async function refundTransaction(
       const message = data.message || "Paystack refund failed";
       const mayAlreadyExist = /already|duplicate|exists|pending/i.test(message);
       if (mayAlreadyExist && refundReference) {
-        const recovered = await getRefundByReference(refundReference);
+        const recovered = await getRefundByReference(reference, refundReference);
         if (recovered.success) {
           return {
             success: true,
@@ -325,7 +338,7 @@ export async function refundTransaction(
     };
   } catch (err) {
     if (refundReference) {
-      const recovered = await getRefundByReference(refundReference);
+      const recovered = await getRefundByReference(reference, refundReference);
       if (recovered.success) {
         return {
           success: true,
