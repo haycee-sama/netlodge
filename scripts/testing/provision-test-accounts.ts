@@ -125,25 +125,6 @@ function requireEnvironment(): void {
   }
 }
 
-async function listAllUsers(
-  supabase: ReturnType<typeof createClient>,
-): Promise<User[]> {
-  const users: User[] = [];
-  const perPage = 500;
-
-  for (let page = 1; ; page += 1) {
-    const { data, error } = await supabase.auth.admin.listUsers({
-      page,
-      perPage,
-    });
-    if (error) throw error;
-    users.push(...data.users);
-    if (data.users.length < perPage) break;
-  }
-
-  return users;
-}
-
 async function main(): Promise<void> {
   requireEnvironment();
 
@@ -189,7 +170,17 @@ async function main(): Promise<void> {
     }
   }
 
-  const existingUsers = await listAllUsers(supabase);
+  const existingUsers: User[] = [];
+  const usersPerPage = 500;
+  for (let page = 1; ; page += 1) {
+    const { data, error } = await supabase.auth.admin.listUsers({
+      page,
+      perPage: usersPerPage,
+    });
+    if (error) throw error;
+    existingUsers.push(...data.users);
+    if (data.users.length < usersPerPage) break;
+  }
   const credentials: Array<{
     email: string;
     password: string;
