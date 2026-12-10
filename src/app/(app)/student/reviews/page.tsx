@@ -70,9 +70,11 @@ export default function StudentReviewsPage() {
     ]);
     if (e.error || r.error) {
       setError(e.error ?? r.error ?? "Could not load reviews.");
+    } else if (!Array.isArray(e.data) || !Array.isArray(r.data)) {
+      setError("Review information returned an incomplete response. Please try again.");
     } else {
-      setEligible(e.data ?? []);
-      setReviews(r.data ?? []);
+      setEligible(e.data);
+      setReviews(r.data);
     }
     setLoading(false);
   }, []);
