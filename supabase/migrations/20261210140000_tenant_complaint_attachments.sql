@@ -34,3 +34,44 @@ create policy tenant_complaint_attachments_service_role_all
 
 comment on table public.tenant_complaint_attachments is
   'Private complaint evidence metadata. File bytes are stored as authenticated Cloudinary assets; only authorized API routes may issue expiring download URLs.';
+
+-- Serialize attachment inserts on the parent complaint row so concurrent
+-- uploads cannot bypass the five-file limit enforced by the API.
+create or replace function public.enforce_tenant_complaint_attachment_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  existing_count integer;
+begin
+  perform 1
+  from public.tenant_complaints
+  where id = new.complaint_id
+  for update;
+
+  if not found then
+    raise exception 'Complaint not found';
+  end if;
+
+  select count(*)::integer
+    into existing_count
+  from public.tenant_complaint_attachments
+  where complaint_id = new.complaint_id;
+
+  if existing_count >= 5 then
+    raise exception 'A complaint can have up to five evidence files';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.enforce_tenant_complaint_attachment_limit() from public, anon, authenticated, service_role;
+
+drop trigger if exists tenant_complaint_attachment_limit
+  on public.tenant_complaint_attachments;
+create trigger tenant_complaint_attachment_limit
+  before insert on public.tenant_complaint_attachments
+  for each row execute function public.enforce_tenant_complaint_attachment_limit();
