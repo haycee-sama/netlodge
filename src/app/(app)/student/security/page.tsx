@@ -43,6 +43,7 @@ export default function StudentSecurityPage() {
   const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
   const [deletionLoading, setDeletionLoading] = React.useState(false);
   const [deletionLoaded, setDeletionLoaded] = React.useState(false);
+  const [deletionError, setDeletionError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     (async () => {
@@ -65,7 +66,7 @@ export default function StudentSecurityPage() {
         if (!response.ok) throw new Error(json?.error?.message ?? "Could not load deletion request");
         if (active) setDeletionRequest(json?.data ?? null);
       })
-      .catch(error => { if (active) toast.error(error instanceof Error ? error.message : "Could not load deletion request"); })
+      .catch(error => { if (active) setDeletionError(error instanceof Error ? error.message : "Could not load deletion request"); })
       .finally(() => { if (active) setDeletionLoaded(true); });
     return () => { active = false; };
   }, []);
@@ -231,10 +232,12 @@ export default function StudentSecurityPage() {
             <CardHeader><CardTitle className="text-base text-destructive">Account deletion</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">You can request account deletion. The request is reviewed before anything is scheduled; submitting it does not immediately delete your account.</p>
-              {!deletionLoaded ? <p className="text-sm text-muted-foreground">Checking request status…</p> : deletionRequest ? (
+              {!deletionLoaded ? <p className="text-sm text-muted-foreground">Checking request status…</p> : deletionError ? (
+                <div className="space-y-2 rounded-lg border border-destructive/20 p-3"><p className="text-sm text-destructive">{deletionError}</p><Button size="sm" variant="outline" onClick={() => window.location.reload()}>Try again</Button></div>
+              ) : deletionRequest ? (
                 <div className="space-y-3 rounded-lg border p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">Request status</span><Badge variant="secondary">{deletionRequest.status.replace(/_/g, " ")}</Badge></div>
-                  <p className="text-xs text-muted-foreground">Submitted {new Date(deletionRequest.requested_at).toLocaleString()}{deletionRequest.scheduled_deletion_at ? " · Scheduled " + new Date(deletionRequest.scheduled_deletion_at).toLocaleDateString() : ""}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">Request status</span><Badge variant="secondary">{(deletionRequest.status || "status unavailable").replace(/_/g, " ")}</Badge></div>
+                  <p className="text-xs text-muted-foreground">Submitted {deletionRequest.requested_at && Number.isFinite(Date.parse(deletionRequest.requested_at)) ? new Date(deletionRequest.requested_at).toLocaleString() : "Date unavailable"}{deletionRequest.scheduled_deletion_at ? " · Scheduled " + new Date(deletionRequest.scheduled_deletion_at).toLocaleDateString() : ""}</p>
                   {deletionRequest.status === "pending" && <Button variant="outline" size="sm" onClick={cancelDeletionRequest} disabled={deletionLoading}>{deletionLoading ? "Please wait…" : "Cancel request"}</Button>}
                 </div>
               ) : (
