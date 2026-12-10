@@ -135,7 +135,7 @@ export default function StudentBookingsPage() {
                   <p className="text-xs text-muted-foreground">
                     {b.check_in_date && Number.isFinite(Date.parse(b.check_in_date)) ? new Date(b.check_in_date).toLocaleDateString() : "Date unavailable"} to {b.check_out_date && Number.isFinite(Date.parse(b.check_out_date)) ? new Date(b.check_out_date).toLocaleDateString() : "Date unavailable"}
                   </p>
-                  {b.cost && <p className="text-xs font-medium">{Number.isFinite(Number(b.cost.total_kobo)) ? formatNgn(b.cost.total_kobo) : "Amount awaiting confirmation"}</p>}
+                  {b.cost && <p className="text-xs font-medium">{b.cost.total_kobo != null && Number.isFinite(Number(b.cost.total_kobo)) ? formatNgn(b.cost.total_kobo) : "Amount awaiting confirmation"}</p>}
                   {b.status === "pending_payment" && b.hold_expires_at && (
                     <p className="text-xs text-amber-600">Hold expires {new Date(b.hold_expires_at).toLocaleTimeString()}</p>
                   )}
