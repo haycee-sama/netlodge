@@ -344,7 +344,12 @@ export default function StudentProfilePage() {
             </Button>
           </div>
         </>
-      ) : null}
+      ) : (
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6">
+          <p className="text-sm text-muted-foreground">Your profile details are not available yet. Try loading them again.</p>
+          <Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button>
+        </CardContent></Card>
+      )}
     </div>
   );
 }
