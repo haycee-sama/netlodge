@@ -40,20 +40,25 @@ export default function StudentPaymentsPage() {
   const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
     (async () => {
       try {
-        const res = await fetch("/api/v1/student/payments", {
+        const res = await fetch("/api/v1/student/payments?page=1&per_page=50", {
           credentials: "include",
           headers: { Accept: "application/json" },
         });
         const json = (await res.json().catch(() => null)) as { data?: PaymentWithBooking[]; error?: { message?: string } } | null;
-        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setPayments(json?.data ?? []);
-      } catch {
-        setError(t("student.payments.couldNotLoad"));
+        if (!res.ok) throw new Error(json?.error?.message ?? `HTTP ${res.status}`);
+        if (active) setPayments(json?.data ?? []);
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : t("student.payments.couldNotLoad"));
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
     })();
+    return () => { active = false; };
   }, [t, reloadKey]);
 
   async function downloadReceipt(payment: PaymentWithBooking) {
