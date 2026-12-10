@@ -28,7 +28,9 @@ export async function GET(request: Request) {
     const rl = await enforceRateLimit(`${profileId}:student:notifications:list`, "read"); if (rl) return rl;
     const url = new URL(request.url);
     const filter = url.searchParams.get("filter");
-    const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 50);
+    const page = Math.max(1, parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
+    const limit = Math.min(Math.max(1, parseInt(url.searchParams.get("per_page") ?? "20", 10) || 20), 50);
+    const offset = (page - 1) * limit;
 
     const supabase = await createTypedClient();
     let query = supabase
@@ -36,7 +38,7 @@ export async function GET(request: Request) {
       .select("id, type, title, body, data, read_at, created_at", { count: "exact" })
       .eq("user_id", profileId)
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .range(offset, offset + limit - 1);
 
     if (filter === "unread") {
       query = query.is("read_at", null);
@@ -45,11 +47,17 @@ export async function GET(request: Request) {
     const { data, count, error } = await query;
     if (error) return fail("internal_error", "Could not load notifications");
 
-    const unreadCount = (data ?? []).filter((n: any) => n.read_at === null).length;
-
-    return ok(data ?? [], {
-      pagination: { page: 1, perPage: limit, total: count ?? 0 },
-      unread_count: unreadCount,
+    const { count: unreadCount, error: unreadError } = await supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", profileId)
+      .is("read_at", null);
+    if (unreadError) return fail("internal_error", "Could not load notification counts");
+    const total = count || 0;
+    const returned = data ? data.length : 0;
+    return ok(data || [], {
+      pagination: { page, perPage: limit, total, hasMore: offset + returned < total },
+      unread_count: unreadCount || 0,
     });
   });
 }
