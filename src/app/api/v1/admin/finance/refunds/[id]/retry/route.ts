@@ -99,9 +99,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         });
         if (error) return fail("internal_error", "Refund retry outcome is unknown and needs manual reconciliation");
         return fail(
-          "service_unavailable",
+          "internal_error",
           "Paystack may have accepted the refund retry, but the response was not confirmed. Do not retry again until reconciled.",
-          { refund_id: parsedId.data, provider_status: "submission_unknown" },
+          { status: 503, details: { refund_id: parsedId.data, provider_status: "submission_unknown" } },
         );
       }
 
@@ -113,7 +113,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         p_provider_response: { message: result.error || "Paystack could not retry this refund" },
       });
       if (error) return fail("internal_error", "Paystack retry failed and the result could not be saved");
-      return fail("bad_gateway", "Paystack could not retry this refund. Review the destination and provider response.");
+      return fail("internal_error", "Paystack could not retry this refund. Review the destination and provider response.");
     }
 
     const { error: recordError } = await svc.rpc("record_paystack_refund_submission", {
@@ -131,7 +131,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         p_refund_id: parsedId.data,
         p_failure_reason: "Paystack accepted refund retry but NetLodge could not persist the response",
       });
-      return fail("service_unavailable", "Paystack accepted the retry, but NetLodge could not save its status. Reconcile before retrying.");
+      return fail("internal_error", "Paystack accepted the retry, but NetLodge could not save its status. Reconcile before retrying.", { status: 503 });
     }
 
     return ok({
