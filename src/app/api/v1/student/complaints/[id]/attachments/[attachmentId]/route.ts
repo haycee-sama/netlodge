@@ -38,8 +38,8 @@ export async function GET(
     if (!data || data.uploaded_by !== profileId) return fail("not_found", "Attachment not available");
 
     const signedUrl = generateSignedUrl(data.storage_path, data.resource_type === "raw" ? "raw" : "image", 300, "authenticated");
-    return ok({ url: signedUrl, file_name: data.file_name, content_type: data.content_type, expires_in: 300 }, {
-      cache: "no-store",
-    } as never);
+    return ok({ url: signedUrl, file_name: data.file_name, content_type: data.content_type, expires_in: 300 }, undefined, {
+      headers: { "Cache-Control": "no-store" },
+    });
   });
 }
