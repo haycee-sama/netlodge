@@ -3,6 +3,7 @@ import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireRole } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
+import { generateSignedUrl } from "@/lib/cloudinary/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
@@ -26,14 +27,23 @@ export function GET(request: Request) {
     if (visible.length === 0) return ok([]);
     const { data: evidence, error: evidenceError } = await (serviceClient() as unknown as SupabaseClient)
       .from("tenant_complaint_attachments")
-      .select("id,complaint_id,file_name,content_type,size_bytes,created_at")
+      .select("id,complaint_id,file_name,content_type,size_bytes,created_at,storage_path")
       .in("complaint_id", visible.map(row => row.id))
       .order("created_at", { ascending: true });
     if (evidenceError) return fail("internal_error", "Could not load complaint evidence");
-    const byComplaint = new Map<string, Array<{id:string;complaint_id:string;file_name:string;content_type:string;size_bytes:number;created_at:string}>>();
+    const byComplaint = new Map<string, Array<{id:string;file_name:string;content_type:string;size_bytes:number;created_at:string;preview_url:string|null}>>();
     for (const attachment of evidence ?? []) {
       const current = byComplaint.get(attachment.complaint_id) ?? [];
-      current.push(attachment);
+      current.push({
+        id: attachment.id,
+        file_name: attachment.file_name,
+        content_type: attachment.content_type,
+        size_bytes: attachment.size_bytes,
+        created_at: attachment.created_at,
+        preview_url: attachment.content_type.startsWith("image/")
+          ? generateSignedUrl(attachment.storage_path, "image", 300, "authenticated")
+          : null,
+      });
       byComplaint.set(attachment.complaint_id, current);
     }
     return ok(visible.map(row => ({ ...row, tenant_complaint_attachments: byComplaint.get(row.id) ?? [] })));
