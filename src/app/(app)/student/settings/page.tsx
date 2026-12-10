@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Loader2, Globe, Sun, Bell, AlertCircle } from "lucide-react";
+import { Sun, Bell, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -13,7 +13,7 @@ import { toast } from "sonner";
  *
  * Previously the role-shell dropdown linked to /student/settings, but no
  * such page existed → 404. This page consolidates the user-facing settings
- * the role-shell dropdown promises: language/locale, theme, plus quick
+ * the role-shell dropdown promises: theme, plus quick
  * links to profile, security, notifications, and the other student
  * account pages.
  */
@@ -63,33 +63,6 @@ export default function StudentSettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader eyebrow="Settings" title="Account settings" description="Manage your preferences and account configuration." />
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg"><Globe className="h-4 w-4" aria-hidden /> Language preference</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">Choose the language NetLodge displays to you. This preference is saved on this device.</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {LOCALES.map((l) => (
-              <button
-                key={l.code}
-                onClick={() => handleLocaleChange(l.code)}
-                disabled={savingLocale}
-                className={`flex items-center justify-between rounded-lg border p-3 text-left text-sm transition-colors hover:bg-muted/40 disabled:opacity-50 ${
-                  locale === l.code ? "border-primary bg-primary/5" : "border-border"
-                }`}
-              >
-                <span className="font-medium">{l.label}</span>
-                {locale === l.code && (savingLocale
-                  ? <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />
-                  : <span className="text-xs text-primary">Active</span>)}
-              </button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Bell className="h-4 w-4" aria-hidden /> Notification delivery</CardTitle></CardHeader>
