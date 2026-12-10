@@ -389,7 +389,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { label: "Finance", items: [
           { href: "/student/payments", label: "Payments", icon: "CreditCard", tKey: "nav.student.payments" },
           { href: "/student/refunds", label: "Refunds", icon: "RotateCcw", tKey: "nav.student.refunds" },
-          { href: "/student/bank-details", label: "Refund destination", icon: "Banknote", tKey: "nav.student.bankDetails" },
+          { href: "/student/bank-details", label: "Refund destination", icon: "Banknote" },
         ]},
         { label: "Communication", items: [
           { href: "/student/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
