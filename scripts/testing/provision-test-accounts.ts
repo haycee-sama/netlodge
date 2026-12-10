@@ -1,5 +1,3 @@
-import "server-only";
-
 import { randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -252,10 +250,10 @@ async function main(): Promise<void> {
 
       const { data: activeRole, error: activeRoleError } = await supabase
         .from("user_roles")
-        .select("id, roles!inner(name)")
+        .select("id")
         .eq("user_id", profileBeforeRotation.id)
+        .eq("role_id", roleIds.get(fixture.role)!)
         .eq("status", "active")
-        .eq("roles.name", fixture.role)
         .maybeSingle();
 
       if (activeRoleError) throw activeRoleError;
