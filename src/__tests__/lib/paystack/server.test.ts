@@ -22,6 +22,7 @@ import {
   initializeTransaction,
   verifyTransaction,
   refundTransaction,
+  retryRefundWithCustomerDetails,
   initiateTransfer,
   namesMatch,
   classifyPaymentMethod,
@@ -357,6 +358,44 @@ describe("Paystack TEST-mode enforcement", () => {
       refundStatus: "pending",
       refundReference: "RF-123",
     });
+  });
+
+  it("retries a needs-attention refund using verified bank details", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: true, data: { id: 12345, status: "processing" } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await retryRefundWithCustomerDetails({
+      refundId: "12345",
+      accountNumber: "0123456789",
+      bankId: "9",
+    });
+    expect(result).toMatchObject({ success: true, refundId: "12345", refundStatus: "processing" });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/refund/retry_with_customer_details/12345"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          refund_account_details: { currency: "NGN", account_number: "0123456789", bank_id: "9" },
+        }),
+      }),
+    );
+  });
+
+  it("rejects malformed bank details before a refund retry request", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await retryRefundWithCustomerDetails({
+      refundId: "not-a-number",
+      accountNumber: "123",
+      bankId: "9",
+    });
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("rejects zero/negative refund amounts instead of silently issuing a full refund", async () => {
