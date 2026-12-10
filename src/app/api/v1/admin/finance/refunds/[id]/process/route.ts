@@ -89,7 +89,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         console.error("[refund/process] definitive rejection could not be persisted", { code: error.code });
         return fail("internal_error", "Paystack rejected the refund and the result could not be saved");
       }
-      return fail("internal_error", "Paystack rejected the refund request. Review the provider response before retrying.");
+      return fail("internal_error", "Paystack rejected the refund request. Review the provider response before retrying.", { status: 502 });
     }
 
     const { error: recordError } = await svc.rpc("record_paystack_refund_submission", {
@@ -112,7 +112,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       });
       console.error("[refund/process] provider accepted refund but local record failed", { code: recordError.code });
       return fail(
-        "service_unavailable",
+        "internal_error",
         "Paystack accepted the refund, but NetLodge could not save the provider reference. Do not submit it again; reconcile the refund.",
         { status: 503, details: { refund_id: parsedId.data, provider_status: "submission_unknown" } },
       );
