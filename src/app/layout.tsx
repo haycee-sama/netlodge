@@ -11,6 +11,7 @@ import { ChatWidget } from "@/components/shared/chat-widget";
 import { GoogleAnalytics } from "@/components/shared/google-analytics";
 import { I18nProvider } from "@/lib/i18n/context";
 import { getSiteUrl } from "@/lib/config/site";
+import { headers } from "next/headers";
 
 const sans = Plus_Jakarta_Sans({
   variable: "--font-sans",
@@ -103,16 +104,21 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The proxy creates a fresh nonce per document request. Apply it to the
+  // explicit inline theme script as well as Next.js-generated scripts.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* Anti-flash theme script: resolves the persisted theme (including "system") and applies it before paint */}
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('netlodge-theme');var m=window.matchMedia('(prefers-color-scheme: dark)').matches;var d=t==='dark'||((t==='system'||!t)&&m);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
           }}
