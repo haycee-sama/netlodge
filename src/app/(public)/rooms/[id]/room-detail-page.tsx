@@ -179,7 +179,12 @@ export function RoomDetailPage() {
 
       if (result.error) {
         const errLower = result.error.toLowerCase();
-        if (errLower.includes("profile") || errLower.includes("onboarding") || errLower.includes("complete")) {
+        if (result.error === "student_verification_required") {
+          toast.error("Student verification required", {
+            description: "Complete your KYC verification and wait for approval before booking accommodation.",
+            action: { label: "Complete KYC", onClick: () => router.push("/student/kyc") },
+          });
+        } else if (errLower.includes("profile") || errLower.includes("onboarding") || errLower.includes("complete")) {
           toast.error("Complete your profile first", {
             description: "You need to complete your student profile before booking. It takes less than 2 minutes.",
             action: { label: "Go to onboarding", onClick: () => router.push("/student/onboarding") },
