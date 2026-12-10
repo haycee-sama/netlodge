@@ -106,14 +106,35 @@ export async function POST(
     });
 
     if (!initResult.success) {
-      // Record the failure via service-role.
+      // A transport timeout or malformed success response is ambiguous: the
+      // provider may have created the transaction even though this server did
+      // not receive a usable authorization URL. Keep the attempt initialized
+      // so the next request reuses the same reference instead of creating a
+      // second potentially chargeable transaction.
+      if (initResult.outcomeUnknown) {
+        console.error("[payment] Paystack initialization outcome is unknown", {
+          attemptId,
+          reference,
+        });
+        return fail(
+          "service_unavailable",
+          "We could not confirm whether checkout started. Retry this same payment; do not create another booking.",
+          { payment_attempt_id: attemptId, reference, retryable: true },
+        );
+      }
+
+      // Only a definitive provider rejection is safe to mark failed.
       const svc = serviceClient();
       const { error: recordFailureError } = await svc.rpc("record_payment_failure", {
         p_attempt_id: attemptId,
         p_failure_reason: initResult.error || "Paystack initialization failed",
       });
       if (recordFailureError) {
-        console.error("[payment] Failed to persist Paystack initialization failure");
+        console.error("[payment] Failed to persist Paystack initialization failure", {
+          code: recordFailureError.code,
+          attemptId,
+        });
+        return fail("internal_error", "Payment initialization failed and its status could not be saved");
       }
       return fail("internal_error", "Paystack payment initialization failed");
     }
