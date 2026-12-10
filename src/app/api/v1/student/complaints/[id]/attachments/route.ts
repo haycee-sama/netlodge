@@ -3,7 +3,7 @@ import { withErrorHandling, ok, fail, created } from "@/lib/api/response";
 import { serviceClient } from "@/lib/api/service-client";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { uploadToCloudinary, deleteFromCloudinary, validateFile } from "@/lib/cloudinary/server";
+import { uploadToCloudinary, deleteFromCloudinary, validateFile, generateSignedUrl } from "@/lib/cloudinary/server";
 import { uuidSchema } from "@/lib/api/validation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -28,10 +28,20 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (!complaint) return fail("not_found", "Complaint not available");
 
     const { data, error } = await adminDb().from("tenant_complaint_attachments")
-      .select("id,file_name,content_type,size_bytes,created_at")
+      .select("id,file_name,content_type,size_bytes,created_at,storage_path,resource_type")
       .eq("complaint_id", parsed.data).order("created_at", { ascending: true });
     if (error) return fail("internal_error", "Could not load complaint attachments");
-    return ok(data ?? []);
+    const items = (data ?? []).map(item => ({
+      id: item.id,
+      file_name: item.file_name,
+      content_type: item.content_type,
+      size_bytes: item.size_bytes,
+      created_at: item.created_at,
+      preview_url: item.content_type.startsWith("image/")
+        ? generateSignedUrl(item.storage_path, "image", 300, "authenticated")
+        : null,
+    }));
+    return ok(items, undefined, { headers: { "Cache-Control": "no-store" } });
   });
 }
 
