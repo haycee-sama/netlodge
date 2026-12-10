@@ -227,6 +227,9 @@ export async function POST(request: Request) {
         );
       }
       if (/missing permission/i.test(msg)) return fail("missing_permission", msg);
+      if (/student verification required before booking|complete your kyc verification/i.test(msg)) {
+        return fail("student_verification_required", "Complete your student identity verification (KYC) before booking accommodation.");
+      }
       if (/property not found/i.test(msg)) return fail("not_found", "Property not found");
       if (/property is not published/i.test(msg)) return fail("conflict", "Property is not bookable");
       if (/unit not found/i.test(msg)) return fail("not_found", "Unit not found");
