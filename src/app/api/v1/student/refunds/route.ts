@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) return fail("validation_failed", "Check the booking, payment and refund details", { details: parsed.error.issues });
     const supabase = await createTypedClient();
-    const { data, error } = await supabase.rpc("request_student_refund", {
+    const { data, error } = await (supabase as any).rpc("request_student_refund", {
       p_booking_id: parsed.data.booking_id,
       p_payment_attempt_id: parsed.data.payment_attempt_id,
       p_reason: parsed.data.reason,
