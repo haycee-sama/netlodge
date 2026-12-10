@@ -133,41 +133,19 @@ export function POST(request: Request) {
       if (unitError) return fail("internal_error", "Could not validate the selected unit");
       if (!unit) return fail("validation_failed", "Unit does not belong to the specified property");
     }
-    // Pre-check for existing favourite (NULL unit_id is distinct in PG UNIQUE,
-    // so the constraint alone doesn't dedupe property-level favourites).
-    const { data: existing, error: existingError } = await supabase
+    // Check the exact favourite key. A broad property-only maybeSingle()
+    // can fail when the student has multiple unit-specific favourites.
+    let duplicateQuery = supabase
       .from("favourites")
       .select("id")
       .eq("user_id", profileId)
-      .eq("property_id", parsed.data.property_id)
-      .maybeSingle() as { data: { id: string } | null };
+      .eq("property_id", parsed.data.property_id);
+    duplicateQuery = parsed.data.unit_id
+      ? duplicateQuery.eq("unit_id", parsed.data.unit_id)
+      : duplicateQuery.is("unit_id", null);
+    const { data: existing, error: existingError } = await duplicateQuery.maybeSingle();
     if (existingError) return fail("internal_error", "Could not check saved property status");
-    // For unit-specific favourites, check unit_id match too.
-    if (existing) {
-      // Re-check: if unit_id was provided, ensure the existing favourite has the same unit_id
-      if (parsed.data.unit_id) {
-        const { data: existingUnit, error: existingUnitError } = await supabase
-          .from("favourites")
-          .select("id")
-          .eq("user_id", profileId)
-          .eq("property_id", parsed.data.property_id)
-          .eq("unit_id", parsed.data.unit_id)
-          .maybeSingle();
-        if (existingUnitError) return fail("internal_error", "Could not check saved property status");
-        if (existingUnit) return fail("duplicate", "Already favourited", { status: 409 });
-      } else {
-        // property-level favourite (unit_id null) — check for an existing null-unit favourite
-        const { data: existingNull, error: existingNullError } = await supabase
-          .from("favourites")
-          .select("id")
-          .eq("user_id", profileId)
-          .eq("property_id", parsed.data.property_id)
-          .is("unit_id", null)
-          .maybeSingle();
-        if (existingNullError) return fail("internal_error", "Could not check saved property status");
-        if (existingNull) return fail("duplicate", "Already favourited", { status: 409 });
-      }
-    }
+    if (existing) return fail("duplicate", "Already favourited", { status: 409 });
     // Insert (RLS: self only).
     const { data, error } = await supabase
       .from("favourites")
