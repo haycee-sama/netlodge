@@ -68,6 +68,8 @@ export function RoomDetailPage() {
   const [pricingError, setPricingError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    // A route change to a different room starts a new booking intent.
+    bookingIdempotencyKey.current = null;
     if (!params.id) return;
     fetchRentableUnitById(params.id).then(async (res) => {
       if (res.error || !res.data) {
@@ -157,8 +159,8 @@ export function RoomDetailPage() {
         rp === "quarterly" ? 91 :
         rp === "semester" ? 152 :
         rp === "biannual" ? 183 : 30;
-      const checkOut = new Date(checkIn);
-      checkOut.setDate(checkOut.getDate() + periodDays);
+      const checkOut = new Date(`${checkIn}T00:00:00.000Z`);
+      checkOut.setUTCDate(checkOut.getUTCDate() + periodDays);
 
       // Generate once per booking intent and reuse on retries.
       bookingIdempotencyKey.current ??= (
