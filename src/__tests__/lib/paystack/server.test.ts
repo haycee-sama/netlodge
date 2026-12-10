@@ -307,6 +307,35 @@ describe("Paystack TEST-mode enforcement", () => {
   });
 
 
+  it("keeps an attempt recoverable when the provider request times out", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network timeout")));
+    const result = await initializeTransaction({
+      email: "test@example.com",
+      amountKobo: 100_000,
+      reference: "NETLODGE-AMBIGUOUS-REF",
+      callbackUrl: "https://example.invalid/callback",
+    });
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(true);
+  });
+
+  it("treats a definitive provider rejection as a safe failure", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: false, message: "Invalid email" }),
+      { status: 400, headers: { "content-type": "application/json" } },
+    )));
+    const result = await initializeTransaction({
+      email: "test@example.com",
+      amountKobo: 100_000,
+      reference: "NETLODGE-DEFINITE-FAIL",
+      callbackUrl: "https://example.invalid/callback",
+    });
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(false);
+  });
+
   it("rejects zero/negative refund amounts instead of silently issuing a full refund", async () => {
     const fetchSpy = vi.fn();
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
