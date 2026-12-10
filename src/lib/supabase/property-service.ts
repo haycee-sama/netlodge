@@ -247,8 +247,7 @@ export async function fetchProperties(params: {
     // Facilities filter (client-side — requires checking property_facilities array)
     if (params.facilities && params.facilities.length > 0) {
       items = items.filter((p) => {
-        const propFacs = (p.property_facilities ?? []).map((f) => f.facility);
-        return params.facilities!.every((f) => propFacs.includes(f));
+        const propFacs = (p.property_facilities ?? []).map((f) => f.facility);        return params.facilities!.every((f) => propFacs.includes(f));
       });
     }
 
@@ -497,8 +496,7 @@ export async function createBooking(params: {
       method: "POST",
       credentials: "include",
       headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": params.idempotencyKey ?? `${params.unitId}-${params.checkIn}-${params.checkOut}`,
+        "Content-Type": "application/json",        "Idempotency-Key": params.idempotencyKey ?? `${params.unitId}-${params.checkIn}-${params.checkOut}`,
       },
       body: JSON.stringify({
         unit_id: params.unitId,
@@ -513,6 +511,9 @@ export async function createBooking(params: {
       // Map common server errors to user-friendly messages
       const code = json?.error?.code;
       const msg = json?.error?.message ?? `HTTP ${res.status}`;
+      if (code === "student_verification_required") {
+        return { data: null, error: "student_verification_required" };
+      }
       if (code === "conflict" && msg.includes("not bookable")) {
         return { data: null, error: "This unit is no longer available for booking." };
       }
