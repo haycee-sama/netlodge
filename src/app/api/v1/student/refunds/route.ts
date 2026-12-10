@@ -56,7 +56,7 @@ const createSchema = z.object({
 
 export async function POST(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("student.refunds.read_own");
+    const { profileId } = await requirePermission("student.refunds.request_own");
     const rl = await enforceRateLimit(profileId + ":student:refunds:create", "mutation");
     if (rl) return rl;
     const body = await request.json().catch(() => null);
