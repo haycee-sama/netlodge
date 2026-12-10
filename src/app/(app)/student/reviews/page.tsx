@@ -144,11 +144,11 @@ export default function StudentReviewsPage() {
                             <Star key={i} className={`h-3.5 w-3.5 ${i < r.rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"}`} aria-hidden />
                           ))}
                         </div>
-                        <Badge variant={r.status === "published" ? "default" : "secondary"}>{r.status}</Badge>
+                        <Badge variant={r.status === "published" ? "default" : "secondary"}>{r.status || "Status unavailable"}</Badge>
                       </div>
                       {r.title ? <p className="text-sm font-medium">{r.title}</p> : null}
                       {r.body ? <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{r.body}</p> : null}
-                      <p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</p>
+                      <p className="text-xs text-muted-foreground">{r.created_at && Number.isFinite(Date.parse(r.created_at)) ? new Date(r.created_at).toLocaleDateString() : "Date unavailable"}</p>
                     </CardContent>
                   </Card>
                 ))}
