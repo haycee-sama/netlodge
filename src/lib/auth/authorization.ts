@@ -297,10 +297,12 @@ export async function requireMfaForRootAdminTarget(
  */
 export function authErrorResponse(err: unknown): Response {
   if (err instanceof AuthError) {
-    const body = { error: err.message };
-    // For 404, keep the message generic to avoid leaking existence.
+    // Never expose internal permission identifiers or authorization rules.
     const message =
-      err.status === 404 ? "Resource not available" : err.message;
+      err.status === 404 ? "Resource not available"
+      : err.status === 403 ? "You do not have access to this information."
+      : err.status === 401 ? "Authentication required"
+      : "The request could not be completed.";
     return new Response(JSON.stringify({ error: message }), {
       status: err.status,
       headers: { "content-type": "application/json" },
