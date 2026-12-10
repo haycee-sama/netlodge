@@ -45,7 +45,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       .maybeSingle();
     if (paymentError || !payment?.reference) return fail("internal_error", "Could not load original payment reference");
 
-    const provider = await getRefundByReference(refund.provider_refund_reference);
+    const provider = await getRefundByReference(payment.reference, refund.provider_refund_reference);
     if (!provider.success) {
       if (provider.notFound) {
         return fail(
