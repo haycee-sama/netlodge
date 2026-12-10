@@ -235,9 +235,13 @@ export function generateSignedUrl(
 export async function deleteFromCloudinary(
   publicId: string,
   resourceType: "image" | "raw" = "image",
+  options: { deliveryType?: "upload" | "authenticated" } = {},
 ): Promise<{ error: string | null }> {
   try {
-    await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+    await cloudinary.uploader.destroy(publicId, {
+      resource_type: resourceType,
+      ...(options.deliveryType ? { type: options.deliveryType } : {}),
+    });
     return { error: null };
   } catch (e: any) {
     return { error: `Cloudinary delete failed: ${e.message}` };
