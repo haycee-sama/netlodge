@@ -233,7 +233,7 @@ export default function BookingDetailPage() {
                   <>
                     <Button onClick={initiatePayment} disabled={actionLoading}>
                       {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <CreditCard className="mr-2 h-4 w-4" aria-hidden />}
-                      Pay now
+                      {payments[0]?.status === "failed" ? "Retry payment" : "Pay now"}
                     </Button>
                     <Button onClick={cancelBooking} disabled={actionLoading} variant="outline">
                       <XCircle className="mr-2 h-4 w-4" aria-hidden /> Cancel booking
