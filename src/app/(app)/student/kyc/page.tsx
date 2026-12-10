@@ -134,10 +134,10 @@ export default function StudentKycPage() {
 
   async function uploadDocument(evidenceType: string, file: File) {
     if (!activeCase) return;
-    const reqDocs = requirements?.student?.required_documents ?? [];
+    const reqDocs = Array.isArray(requirements?.student?.required_documents) ? requirements.student.required_documents : [];
     const docReq = reqDocs.find(d => d.evidence_type === evidenceType);
     if (!docReq) return;
-    const accepted = requirements?.student?.accepted_file_types ?? [];
+    const accepted = Array.isArray(requirements?.student?.accepted_file_types) ? requirements.student.accepted_file_types : [];
     if (!accepted.includes(file.type)) {
       toast.error("Unsupported file type", { description: `Accepted: ${accepted.join(", ")}` });
       return;
@@ -259,7 +259,7 @@ export default function StudentKycPage() {
   // review" to move the case into the review queue (status: pending).
   // Requires at least one uploaded document (the RPC enforces this too).
   const canResubmit = status === "rejected" || status === "resubmission_required";
-  const requiredDocs = requirements?.student?.required_documents ?? [];
+  const requiredDocs = Array.isArray(requirements?.student?.required_documents) ? requirements.student.required_documents : [];
   const allRequiredUploaded = requiredDocs.length > 0
     && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
   const canSubmitForReview = status === "not_submitted" && !!activeCase && allRequiredUploaded;
@@ -276,10 +276,10 @@ export default function StudentKycPage() {
           <Card><CardContent className="space-y-3 p-6">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold">Verification status</p>
-              <Badge variant={STATUS_VARIANT[status] ?? "secondary"}>{STATUS_LABEL[status] ?? status}</Badge>
+              <Badge variant={STATUS_VARIANT[status] ?? "secondary"}>{STATUS_LABEL[status] ?? (status || "Status unavailable")}</Badge>
             </div>
             {status === "approved" && activeCase?.reviewed_at && (
-              <p className="text-xs text-muted-foreground">Verified on {new Date(activeCase.reviewed_at).toLocaleDateString()}</p>
+              <p className="text-xs text-muted-foreground">Verified on {(Number.isFinite(Date.parse(activeCase.reviewed_at)) ? new Date(activeCase.reviewed_at).toLocaleDateString() : "Date unavailable")}</p>
             )}
             {status === "pending" && (
               <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> Your documents are being reviewed. This usually takes 1-2 business days.</p>
@@ -315,7 +315,7 @@ export default function StudentKycPage() {
           {requiredDocs.length > 0 && (canStartCase || canUpload) && (
             <Card><CardContent className="space-y-4 p-6">
               <p className="text-sm font-semibold">Required documents</p>
-              <p className="text-xs text-muted-foreground">Upload clear, legible copies. Accepted formats: {requirements?.student?.accepted_file_types.map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.student?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
+              <p className="text-xs text-muted-foreground">Upload clear, legible copies. Accepted formats: {(requirements?.student?.accepted_file_types ?? []).map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.student?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
               {!activeCase && canStartCase ? (
                 <Button onClick={startSubmission} disabled={submitting}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
@@ -354,7 +354,7 @@ export default function StudentKycPage() {
                         </div>
                         {doc && (
                           <p className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
-                            <FileText className="h-3 w-3" aria-hidden /> Uploaded {new Date(doc.created_at).toLocaleDateString()}
+                            <FileText className="h-3 w-3" aria-hidden /> Uploaded {(doc.created_at && Number.isFinite(Date.parse(doc.created_at)) ? new Date(doc.created_at).toLocaleDateString() : "Date unavailable")}
                           </p>
                         )}
                       </div>
