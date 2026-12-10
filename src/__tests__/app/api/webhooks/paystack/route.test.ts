@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHmac } from "node:crypto";
 import { POST } from "@/app/api/webhooks/paystack/route";
 import { serviceClient } from "@/lib/api/service-client";
+import * as paystack from "@/lib/paystack/server";
 
 const mocks = vi.hoisted(() => ({ serviceClient: vi.fn() }));
 
 vi.mock("@/lib/api/service-client", () => ({
   serviceClient: mocks.serviceClient,
 }));
+vi.mock("@/lib/notifications/notify", () => ({ notify: vi.fn() }));
 
 function signature(body: string, secret = "sk_test_webhook_route_test_secret"): string {
   return createHmac("sha512", secret).update(body).digest("hex");
@@ -31,6 +33,7 @@ describe("Paystack webhook ingress guard", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
 
@@ -76,6 +79,142 @@ describe("Paystack webhook ingress guard", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ status: "ignored", reason: "unsupported event" });
     expect(serviceClient).not.toHaveBeenCalled();
+  });
+
+  it("verifies a signed charge.success before invoking the settlement RPC", async () => {
+    const reference = "NL-PAY-2026-00000002";
+    vi.spyOn(paystack, "verifyTransaction").mockResolvedValue({
+      success: true,
+      data: {
+        id: 98765,
+        reference,
+        amount: 51500,
+        requested_amount: 50000,
+        currency: "NGN",
+        status: "success",
+        gateway_response: "Approved",
+        paid_at: "2026-12-10T12:00:00.000Z",
+        created_at: "2026-12-10T11:59:00.000Z",
+        channel: "card",
+        fees: 1500,
+        customer: { email: "student@example.test" },
+      },
+    });
+
+    const makeLookup = (data: unknown) => {
+      const q: any = {
+        select: vi.fn(() => q),
+        eq: vi.fn(() => q),
+        maybeSingle: vi.fn(async () => ({ data, error: null })),
+        update: vi.fn(() => q),
+      };
+      q.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve);
+      return q;
+    };
+    const attemptQuery = makeLookup({
+      id: "attempt-1",
+      booking_id: "booking-1",
+      status: "pending",
+      amount_kobo: 50000,
+      currency: "NGN",
+      student_id: "student-1",
+      bookings: { id: "booking-1", status: "pending_payment", reference: "NL-BOOK-1" },
+    });
+    const webhookQuery = makeLookup(null);
+    const bookingQuery = makeLookup({ student_id: "student-1" });
+    const svc = {
+      rpc: vi.fn(async (name: string) => {
+        if (name === "claim_paystack_webhook") return { data: [{ event_id: "webhook-2", claimed: true }], error: null };
+        if (name === "process_verified_payment") return { data: "booking-1", error: null };
+        return { data: null, error: null };
+      }),
+      from: vi.fn((table: string) => {
+        if (table === "payment_attempts") return attemptQuery;
+        if (table === "webhook_events") return webhookQuery;
+        if (table === "bookings") return bookingQuery;
+        throw new Error(`unexpected table: ${table}`);
+      }),
+    };
+    mocks.serviceClient.mockReturnValue(svc);
+
+    const body = JSON.stringify({ event: "charge.success", data: { reference } });
+    const response = await POST(request(body, signature(body)));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "ok" });
+    expect(paystack.verifyTransaction).toHaveBeenCalledWith(reference);
+    expect(svc.rpc).toHaveBeenCalledWith("process_verified_payment", expect.objectContaining({
+      p_attempt_id: "attempt-1",
+      p_provider_data: expect.objectContaining({
+        amount: 50000,
+        total_charged: 51500,
+        currency: "NGN",
+        reference,
+        status: "success",
+      }),
+    }));
+  });
+
+  it("records a verified success after cancellation as a late payment, not a booking confirmation", async () => {
+    const reference = "NL-PAY-2026-00000003";
+    vi.spyOn(paystack, "verifyTransaction").mockResolvedValue({
+      success: true,
+      data: {
+        id: 98766,
+        reference,
+        amount: 51500,
+        requested_amount: 50000,
+        currency: "NGN",
+        status: "success",
+        gateway_response: "Approved",
+        paid_at: "2026-12-10T12:00:00.000Z",
+        created_at: "2026-12-10T11:59:00.000Z",
+        channel: "card",
+        fees: 1500,
+        customer: { email: "student@example.test" },
+      },
+    });
+
+    const makeLookup = (data: unknown) => {
+      const q: any = {
+        select: vi.fn(() => q),
+        eq: vi.fn(() => q),
+        maybeSingle: vi.fn(async () => ({ data, error: null })),
+        update: vi.fn(() => q),
+      };
+      q.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve);
+      return q;
+    };
+    const attemptQuery = makeLookup({
+      id: "attempt-2",
+      booking_id: "booking-2",
+      status: "pending",
+      amount_kobo: 50000,
+      currency: "NGN",
+      student_id: "student-1",
+      bookings: { id: "booking-2", status: "cancelled", reference: "NL-BOOK-2" },
+    });
+    const webhookQuery = makeLookup(null);
+    const svc = {
+      rpc: vi.fn(async (name: string) => {
+        if (name === "claim_paystack_webhook") return { data: [{ event_id: "webhook-3", claimed: true }], error: null };
+        if (name === "process_verified_payment") return { data: "booking-2", error: null };
+        return { data: null, error: null };
+      }),
+      from: vi.fn((table: string) => {
+        if (table === "payment_attempts") return attemptQuery;
+        if (table === "webhook_events") return webhookQuery;
+        throw new Error(`unexpected table: ${table}`);
+      }),
+    };
+    mocks.serviceClient.mockReturnValue(svc);
+
+    const body = JSON.stringify({ event: "charge.success", data: { reference } });
+    const response = await POST(request(body, signature(body)));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "late_success_after_cancellation" });
+    expect(svc.rpc).toHaveBeenCalledWith("process_verified_payment", expect.objectContaining({
+      p_attempt_id: "attempt-2",
+    }));
   });
 
   it("binds a signed refund.processed event to its payment and approved refund", async () => {
