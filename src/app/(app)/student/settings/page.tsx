@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Loader2, Globe, Sun, Bell } from "lucide-react";
+import { Loader2, Globe, Sun, Bell, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -33,20 +33,28 @@ export default function StudentSettingsPage() {
   const [notificationPrefs, setNotificationPrefs] = React.useState({ email_enabled: true, sms_enabled: false, push_enabled: true });
   const [prefsLoading, setPrefsLoading] = React.useState(true);
   const [prefsSaving, setPrefsSaving] = React.useState(false);
+  const [prefsError, setPrefsError] = React.useState<string | null>(null);
+  const [prefsReloadKey, setPrefsReloadKey] = React.useState(0);
 
 
   React.useEffect(() => {
     let active = true;
+    setPrefsLoading(true);
+    setPrefsError(null);
     fetch("/api/v1/student/notification-preferences", { credentials: "include", cache: "no-store" })
       .then(async response => {
         const json = await response.json().catch(() => null);
-        if (!response.ok || !json?.data) throw new Error(json?.error?.message ?? "Could not load preferences");
-        if (active) setNotificationPrefs({ email_enabled: Boolean(json.data.email_enabled), sms_enabled: Boolean(json.data.sms_enabled), push_enabled: Boolean(json.data.push_enabled) });
+        if (!response.ok || !json?.data || typeof json.data !== "object") throw new Error(json?.error?.message ?? "Could not load preferences");
+        if (active) setNotificationPrefs({
+          email_enabled: Boolean(json.data.email_enabled),
+          sms_enabled: Boolean(json.data.sms_enabled),
+          push_enabled: Boolean(json.data.push_enabled),
+        });
       })
-      .catch(error => { if (active) toast.error(error instanceof Error ? error.message : "Could not load preferences"); })
+      .catch(error => { if (active) setPrefsError(error instanceof Error ? error.message : "Could not load preferences"); })
       .finally(() => { if (active) setPrefsLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [prefsReloadKey]);
 
   async function updateNotificationPref(key: "email_enabled" | "sms_enabled" | "push_enabled", value: boolean) {
     const previous = notificationPrefs;
@@ -117,7 +125,12 @@ export default function StudentSettingsPage() {
         <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Bell className="h-4 w-4" aria-hidden /> Notification delivery</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">Choose which channels may send account and booking updates. Your in-app inbox remains available.</p>
-          {prefsLoading ? <p className="text-sm text-muted-foreground">Loading preferences…</p> : (
+          {prefsLoading ? <p className="text-sm text-muted-foreground">Loading preferences…</p> : prefsError ? (
+            <div className="flex flex-col items-start gap-3 rounded-lg border border-destructive/20 p-3">
+              <p className="flex items-center gap-2 text-sm text-destructive"><AlertCircle className="h-4 w-4" aria-hidden />{prefsError}</p>
+              <Button size="sm" variant="outline" onClick={() => setPrefsReloadKey(value => value + 1)}>Try again</Button>
+            </div>
+          ) : (
             <div className="space-y-3">
               {([["email_enabled", "Email updates"], ["sms_enabled", "SMS updates"], ["push_enabled", "Push updates"]] as const).map(([key, label]) => (
                 <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3">
