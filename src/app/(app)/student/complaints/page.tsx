@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { AlertCircle, Loader2, MessageSquareWarning, RefreshCw, Send } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
@@ -82,7 +83,10 @@ export default function StudentComplaintsPage() {
         <div className="min-w-0 space-y-1"><h3 className="font-medium">{c.subject}</h3><p className="text-xs text-muted-foreground">{c.category.replace(/_/g," ")} · {new Date(c.created_at).toLocaleString()}</p></div>
         <div className="flex shrink-0 gap-2"><Badge variant={c.priority==="urgent"||c.priority==="high"?"destructive":"secondary"}>{c.priority}</Badge><Badge variant={["resolved","closed","rejected"].includes(c.status)?"default":"outline"}>{c.status}</Badge></div>
       </button>
-      {expanded===c.id&&<div className="space-y-3 border-t pt-3"><p className="whitespace-pre-wrap text-sm">{c.description}</p><h4 className="text-sm font-semibold">Property team response</h4>{(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").length===0?<p className="text-sm text-muted-foreground">No response has been posted yet.</p>:(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").map(u=><div key={u.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{new Date(u.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{u.message}</p></div>)}</div>}
+      {expanded===c.id&&<div className="space-y-3 border-t pt-3"><p className="whitespace-pre-wrap text-sm">{c.description}</p><h4 className="text-sm font-semibold">Property team response</h4>{(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").length===0?<p className="text-sm text-muted-foreground">No response has been posted yet.</p>:(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").map(u=><div key={u.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{new Date(u.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{u.message}</p></div>)}<div className="flex flex-wrap gap-2 pt-1">
+        <Button asChild size="sm" variant="outline"><Link href="/student/messages">Open messages</Link></Button>
+        <Button asChild size="sm" variant="outline"><Link href="/student/support">Contact support</Link></Button>
+      </div></div>}
     </CardContent></Card>)}</div>}
   </div>;
 }
