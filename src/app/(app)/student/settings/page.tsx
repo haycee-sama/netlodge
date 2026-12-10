@@ -1,7 +1,6 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { Loader2, Globe, Moon, Sun, ShieldCheck, User, Bell, CreditCard, Heart, Wrench, Wallet, MessageSquare, LifeBuoy } from "lucide-react";
+import { Loader2, Globe, Sun, Bell } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -27,7 +26,6 @@ const LOCALES: Array<{ code: string; label: string }> = [
   { code: "ha", label: "Hausa" },
 ];
 
-interface QuickLink { href: string; icon: React.ReactNode; label: string; description: string; }
 
 export default function StudentSettingsPage() {
   const { locale, setLocale } = useI18n();
@@ -81,17 +79,7 @@ export default function StudentSettingsPage() {
     setSavingLocale(false);
   }
 
-  const quickLinks: QuickLink[] = [
-    { href: "/student/profile", icon: <User className="h-4 w-4" aria-hidden />, label: "Profile", description: "Personal & academic information" },
-    { href: "/student/security", icon: <ShieldCheck className="h-4 w-4" aria-hidden />, label: "Security", description: "Password, 2FA, sessions" },
-    { href: "/student/notifications", icon: <Bell className="h-4 w-4" aria-hidden />, label: "Notifications", description: "Inbox and delivery preferences" },
-    { href: "/student/payments", icon: <CreditCard className="h-4 w-4" aria-hidden />, label: "Payment history", description: "Receipts and payment records" },
-    { href: "/student/bank-details", icon: <Wallet className="h-4 w-4" aria-hidden />, label: "Bank details", description: "Refund destination account" },
-    { href: "/student/maintenance", icon: <Wrench className="h-4 w-4" aria-hidden />, label: "Maintenance", description: "Report maintenance issues" },
-    { href: "/student/favourites", icon: <Heart className="h-4 w-4" aria-hidden />, label: "Saved properties", description: "Properties you've shortlisted" },
-    { href: "/student/messages", icon: <MessageSquare className="h-4 w-4" aria-hidden />, label: "Messages", description: "Conversations with landlords" },
-    { href: "/student/support", icon: <LifeBuoy className="h-4 w-4" aria-hidden />, label: "Support", description: "Help centre & support tickets" },
-  ];
+  
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -157,27 +145,7 @@ export default function StudentSettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Quick links */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Account</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-2 sm:grid-cols-2">
-          {quickLinks.map((q) => (
-            <Link
-              key={q.href}
-              href={q.href}
-              className="flex items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40"
-            >
-              <span className="mt-0.5 text-primary">{q.icon}</span>
-              <span className="min-w-0">
-                <span className="block text-sm font-medium">{q.label}</span>
-                <span className="block text-xs text-muted-foreground">{q.description}</span>
-              </span>
-            </Link>
-          ))}
-        </CardContent>
-      </Card>
+
     </div>
   );
 }
