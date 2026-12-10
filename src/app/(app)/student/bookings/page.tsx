@@ -49,7 +49,10 @@ export default function StudentBookingsPage() {
       const res = await fetch("/api/v1/student/bookings", { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: Booking[]; error?: { message?: string } } | null;
       if (!res.ok) throw new Error(json?.error?.message ?? `Could not load bookings (${res.status})`);
-      setBookings(Array.isArray(json?.data) ? json.data : []);
+      if (!Array.isArray(json?.data)) {
+        throw new Error("The booking service returned an unexpected response. Please try again.");
+      }
+      setBookings(json.data);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load bookings");
     } finally {
@@ -136,12 +139,12 @@ export default function StudentBookingsPage() {
                     {b.check_in_date && Number.isFinite(Date.parse(b.check_in_date)) ? new Date(b.check_in_date).toLocaleDateString() : "Date unavailable"} to {b.check_out_date && Number.isFinite(Date.parse(b.check_out_date)) ? new Date(b.check_out_date).toLocaleDateString() : "Date unavailable"}
                   </p>
                   {b.cost && <p className="text-xs font-medium">{b.cost.total_kobo != null && Number.isFinite(Number(b.cost.total_kobo)) ? formatNgn(b.cost.total_kobo) : "Amount awaiting confirmation"}</p>}
-                  {b.status === "pending_payment" && b.hold_expires_at && (
+                  {["pending_payment", "payment_processing"].includes(b.status) && b.hold_expires_at && Number.isFinite(Date.parse(b.hold_expires_at)) && (
                     <p className="text-xs text-amber-600">Hold expires {new Date(b.hold_expires_at).toLocaleTimeString()}</p>
                   )}
                 </Link>
                 <div className="flex shrink-0 gap-2">
-                  {b.status === "pending_payment" && (
+                  {["pending_payment", "payment_processing"].includes(b.status) && (
                     <Button size="sm" onClick={() => payNow(b.id)} disabled={payingId === b.id}>
                       {payingId === b.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <CreditCard className="mr-1 h-4 w-4" aria-hidden />}
                       Pay now
