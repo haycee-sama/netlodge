@@ -231,6 +231,23 @@ BEGIN
         updated_at = now()
     WHERE id = p_attempt_id;
 
+    -- The payment was captured but this booking cannot be confirmed. Release
+    -- its pending hold so it does not block the winning reservation or invite
+    -- the student to pay again.
+    UPDATE public.bookings
+    SET status='expired', hold_expires_at=NULL, updated_at=now()
+    WHERE id=v_attempt.booking_id
+      AND status IN ('pending_payment','payment_processing');
+
+    IF FOUND THEN
+      INSERT INTO public.booking_status_history(
+        booking_id, previous_status, new_status, changed_by, reason, source
+      ) VALUES (
+        v_attempt.booking_id, v_booking.status, 'expired', NULL,
+        'Payment received but unit reservation could not be confirmed', 'system'
+      );
+    END IF;
+
     INSERT INTO public.audit_logs(action, actor_user_id, resource_type, resource_id, severity, new_value)
     VALUES ('payment.late_success', NULL, 'payment_attempt', p_attempt_id, 'critical',
       jsonb_build_object('reconciliation_status', 'unit_unavailable',
