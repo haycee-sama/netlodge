@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, Calendar, MessageSquare, Star, Bell, Heart, CreditCard, ArrowUpRight } from "lucide-react";
+import { AlertCircle, Calendar, MessageSquare, Star, Bell, Heart, CreditCard, ArrowUpRight, Share2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -109,7 +109,7 @@ export default function StudentDashboardPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      <WorkspaceHero eyebrow="Student workspace" title="Your next stay, in one place" description="Keep track of bookings, payments and the details that make a place feel like home." action={<Link href="/search" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Explore stays</Link>} />
+      <WorkspaceHero eyebrow="Student workspace" title="Your next stay, in one place" description="Keep track of bookings, payments and the details that make a place feel like home." action={<div className="flex flex-wrap gap-2"><Link href="/search" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Explore stays</Link><Link href="/student/referrals" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5"><Share2 className="h-4 w-4" aria-hidden />Refer friends</Link></div>} />
 
       {error ? (
         <Card className="border-destructive/20"><CardContent className="flex flex-col items-start gap-3 p-6 text-sm text-destructive sm:flex-row sm:items-center"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>Try again</Button></CardContent></Card>
