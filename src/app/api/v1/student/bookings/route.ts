@@ -84,6 +84,12 @@ export function GET(request: Request) {
 
     const { data, error, count } = await query;
     if (error) {
+      console.error("[student/bookings] primary query failed", {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
       // The `properties!inner` join can fail when a booking references a
       // missing/deleted property row, breaking the whole list. Retry with
       // a LEFT join so the student still sees their bookings (property
