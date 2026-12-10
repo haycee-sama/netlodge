@@ -28,7 +28,7 @@ interface Overview {
 
 function statusBadge(s: string) {
   const v = s === "confirmed" ? "default" : s === "cancelled" ? "destructive" : s === "completed" || s === "checked_out" ? "outline" : "secondary";
-  return <Badge variant={v as "default" | "secondary" | "outline" | "destructive"}>{s.replace(/_/g, " ")}</Badge>;
+  return <Badge variant={v as "default" | "secondary" | "outline" | "destructive"}>{(s || "status unavailable").replace(/_/g, " ")}</Badge>;
 }
 
 export default function StudentDashboardPage() {
@@ -54,8 +54,39 @@ export default function StudentDashboardPage() {
         const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
         if (!active) return;
         if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else if (json?.data) setData(json.data);
-        else setError("The dashboard response was empty. Please try again.");
+        else if (json?.data && typeof json.data === "object") {
+          const raw = json.data as Overview;
+          const safeNumber = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : 0;
+          setData({
+            ...raw,
+            profile: {
+              name: raw.profile?.name ?? null,
+              email: raw.profile?.email ?? null,
+              account_status: raw.profile?.account_status ?? null,
+              email_verified: Boolean(raw.profile?.email_verified),
+            },
+            student_profile: raw.student_profile ?? null,
+            stats: {
+              ...raw.stats,
+              favourites_count: safeNumber(raw.stats?.favourites_count),
+              profile_completeness_pct: Math.max(0, Math.min(100, safeNumber(raw.stats?.profile_completeness_pct))),
+              payments_count: safeNumber(raw.stats?.payments_count),
+              conversations_count: safeNumber(raw.stats?.conversations_count),
+              reviews_count: safeNumber(raw.stats?.reviews_count),
+              support_tickets_count: safeNumber(raw.stats?.support_tickets_count),
+              unread_notifications: safeNumber(raw.stats?.unread_notifications),
+              bookings: {
+                total: safeNumber(raw.stats?.bookings?.total),
+                active: safeNumber(raw.stats?.bookings?.active),
+                completed: safeNumber(raw.stats?.bookings?.completed),
+                pending: safeNumber(raw.stats?.bookings?.pending),
+                cancelled: safeNumber(raw.stats?.bookings?.cancelled),
+              },
+            },
+            recent_bookings: Array.isArray(raw.recent_bookings) ? raw.recent_bookings : [],
+            upcoming_bookings: Array.isArray(raw.upcoming_bookings) ? raw.upcoming_bookings : [],
+          });
+        } else setError("The dashboard response was incomplete. Please try again.");
       } catch (cause) {
         if (!active) return;
         setError(cause instanceof Error && cause.name === "AbortError"
@@ -89,16 +120,16 @@ export default function StudentDashboardPage() {
             <Card>
               <CardContent className="space-y-2 p-4">
                 <p className="text-sm font-semibold">Profile</p>
-                <p className="font-display text-2xl font-semibold tracking-tight">{data.profile.name ?? "Welcome"}</p>
-                <p className="text-sm text-muted-foreground">{data.profile.email ?? "—"}</p>
+                <p className="font-display text-2xl font-semibold tracking-tight">{data.profile.name?.trim() || "Welcome"}</p>
+                <p className="text-sm text-muted-foreground">{data.profile.email || "Email unavailable"}</p>
                 <div className="flex items-center gap-2 pt-1">
-                  <Badge variant={data.profile.account_status === "active" ? "default" : "secondary"}>{data.profile.account_status?.replace(/_/g, " ")}</Badge>
+                  <Badge variant={data.profile.account_status === "active" ? "default" : "secondary"}>{data.profile.account_status ? data.profile.account_status.replace(/_/g, " ") : "Status unavailable"}</Badge>
                   {data.profile.account_status !== "active" && (
                     <p className="text-xs text-muted-foreground">Some features may be limited until your account is activated.</p>
                   )}
                   {data.student_profile?.verification_status ? (
                     <Badge variant={data.student_profile.verification_status === "approved" ? "default" : "secondary"}>
-                      KYC: {data.student_profile.verification_status}
+                      KYC: {data.student_profile.verification_status || "unavailable"}
                     </Badge>
                   ) : <Badge variant="outline">KYC: not started</Badge>}
                 </div>
@@ -131,8 +162,8 @@ export default function StudentDashboardPage() {
                   <Card key={b.id}>
                     <CardContent className="flex flex-col items-start justify-between gap-3 p-4 sm:flex-row sm:items-center">
                       <div>
-                        <p className="text-sm font-medium">{b.reference}</p>
-                        <p className="text-xs text-muted-foreground">{b.check_in_date} to {b.check_out_date}</p>
+                        <p className="text-sm font-medium">{b.reference || "Booking reference unavailable"}</p>
+                        <p className="text-xs text-muted-foreground">{b.check_in_date || "Date unavailable"} to {b.check_out_date || "Date unavailable"}</p>
                       </div>
                       {statusBadge(b.status)}
                     </CardContent>
