@@ -107,6 +107,30 @@ export default function AdminRefundsPage() {
     setActionLoading(null);
   }
 
+  async function retryRefund(id: string) {
+    if (!confirm("Retry this refund using the verified bank details supplied by the student?")) return;
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/retry`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        toast.success("Refund retry submitted", { description: `Provider status: ${json?.data?.provider_status ?? "processing"}` });
+      } else {
+        toast.error("Refund retry not confirmed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+      }
+      await load(statusFilter);
+    } catch {
+      toast.error("Network error. Do not retry again until the provider status is reconciled.");
+      await load(statusFilter);
+    }
+    setActionLoading(null);
+  }
+
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
@@ -175,6 +199,12 @@ export default function AdminRefundsPage() {
                    <Button size="sm" onClick={() => processRefund(r.id)} disabled={actionLoading === r.id}>
                      {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
                      Submit to Paystack TEST
+                   </Button>
+                 )}
+                 {r.status === "approved" && r.provider_status === "needs-attention" && (
+                   <Button size="sm" onClick={() => retryRefund(r.id)} disabled={actionLoading === r.id}>
+                     {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
+                     Retry with verified bank details
                    </Button>
                  )}
                </div>
