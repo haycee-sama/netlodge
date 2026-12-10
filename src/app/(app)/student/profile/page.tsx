@@ -154,12 +154,12 @@ export default function StudentProfilePage() {
         first_name: firstName,
         last_name: lastName,
       };
-      if (phone.trim()) body.phone = phone.trim();
+      body.phone = phone.trim() || null;
       // Student-profile fields
-      if (matricNumber.trim()) body.matric_number = matricNumber.trim();
-      if (faculty.trim()) body.faculty = faculty.trim();
-      if (department.trim()) body.department = department.trim();
-      if (level !== "__none__") body.level = level;
+      body.matric_number = matricNumber.trim() || null;
+      body.faculty = faculty.trim() || null;
+      body.department = department.trim() || null;
+      body.level = level === "__none__" ? null : level;
       body.university_id = universityId === "__none__" ? null : universityId;
 
       const res = await fetch("/api/v1/student/profile", {
