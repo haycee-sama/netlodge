@@ -152,7 +152,7 @@ BEGIN
   IF p_refund_id IS NULL OR p_failure_reason IS NULL OR length(btrim(p_failure_reason))=0 THEN RAISE EXCEPTION USING errcode='22023',message='Invalid unknown refund submission input'; END IF;
   UPDATE public.refunds SET provider_status='submission_unknown',provider_failure_reason=left(p_failure_reason,1000),provider_updated_at=now() WHERE id=p_refund_id AND provider_status='submitting';
   IF NOT FOUND THEN
-    IF EXISTS(SELECT 1 FROM public.refunds WHERE id=p_refund_id AND provider_status IN ('pending','processing','needs-attention','failed','processed')) THEN RETURN p_refund_id; END IF;
+    IF EXISTS(SELECT 1 FROM public.refunds WHERE id=p_refund_id AND provider_status IN ('submission_unknown','pending','processing','needs-attention','failed','processed')) THEN RETURN p_refund_id; END IF;
     RAISE EXCEPTION 'Refund submission claim not found';
   END IF;
   INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value) VALUES('finance.reconciliation_exception',NULL,'refund',p_refund_id,'critical',jsonb_build_object('event','paystack_refund_submission_unknown','reason',left(p_failure_reason,500)));
