@@ -187,6 +187,7 @@ function ReviewSubmitDialog({
   const [body, setBody] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [selectedImages, setSelectedImages] = React.useState<File[]>([]);
 
   async function submit() {
     if (title.length > 200) { setError("Title must be 200 characters or fewer."); return; }
@@ -194,6 +195,31 @@ function ReviewSubmitDialog({
     setSubmitting(true);
     setError(null);
     try {
+
+      const imagePublicIds: string[] = [];
+      for (const file of selectedImages) {
+        const authResponse = await fetch("/api/v1/student/reviews/images/upload-auth", {
+          method: "POST", credentials: "include",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ content_type: file.type, file_size: file.size }),
+        });
+        const authJson = await authResponse.json().catch(() => null);
+        if (!authResponse.ok || !authJson?.data?.upload_url) throw new Error(authJson?.error?.message ?? "Could not authorize review image upload");
+        const signed = authJson.data;
+        const form = new FormData();
+        form.append("file", file);
+        form.append("api_key", String(signed.api_key));
+        form.append("timestamp", String(signed.timestamp));
+        form.append("public_id", String(signed.public_id));
+        form.append("folder", String(signed.folder));
+        form.append("signature", String(signed.signature));
+        form.append("overwrite", String(signed.overwrite ?? "false"));
+        if (signed.allowed_formats) form.append("allowed_formats", String(signed.allowed_formats));
+        const uploadResponse = await fetch(String(signed.upload_url), { method: "POST", body: form });
+        const uploadJson = await uploadResponse.json().catch(() => null);
+        if (!uploadResponse.ok || !uploadJson?.public_id) throw new Error(uploadJson?.error?.message ?? "Review image upload failed");
+        imagePublicIds.push(String(uploadJson.public_id));
+      }
       const res = await fetch("/api/v1/student/reviews", {
         method: "POST",
         credentials: "include",
@@ -204,6 +230,7 @@ function ReviewSubmitDialog({
           rating,
           title: title.trim() || undefined,
           body: body.trim() || undefined,
+          ...(imagePublicIds.length ? { image_public_ids: imagePublicIds } : {}),
         }),
       });
       const json = (await res.json().catch(() => null)) as { data?: { review_id: string }; error?: { code?: string; message?: string } } | null;
@@ -255,6 +282,22 @@ function ReviewSubmitDialog({
             <Label htmlFor="review-body">Your review (optional)</Label>
             <Textarea id="review-body" value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={5000} placeholder="What was your experience like?" disabled={submitting} />
             <p className="text-xs text-muted-foreground">{body.length}/5000</p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="review-images">Photos (optional, up to 5)</Label>
+            <Input id="review-images" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={submitting} onChange={event => {
+              const files = Array.from(event.target.files ?? []);
+              if (files.length > 5) { setError("Choose no more than five photos."); event.target.value = ""; return; }
+              if (files.some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+                setError("Photos must be JPEG, PNG or WebP and no larger than 5 MB each.");
+                event.target.value = "";
+                return;
+              }
+              setError(null);
+              setSelectedImages(files);
+            }} />
+            {selectedImages.length > 0 && <p className="text-xs text-muted-foreground">{selectedImages.length} photo(s) selected · {selectedImages.map(file => file.name).join(", ")}</p>}
           </div>
           {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
           <div className="flex justify-end gap-2">
