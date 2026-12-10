@@ -182,7 +182,12 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
       setLoadingList(false);
       return;
     }
-    setConversations(data ?? []);
+    if (!Array.isArray(data)) {
+      setListError("Your inbox returned an unexpected response. Please try again.");
+      setLoadingList(false);
+      return;
+    }
+    setConversations(data);
     setListError(null);
     setLoadingList(false);
   }, [basePath]);
@@ -201,8 +206,10 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
     const { data, error } = await apiGet<Message[]>(`${basePath}/${convId}/messages`);
     if (error) {
       setMessagesError(error);
+    } else if (Array.isArray(data)) {
+      setMessages(data);
     } else {
-      setMessages(data ?? []);
+      setMessagesError("Messages returned an unexpected response. Please try again.");
     }
     setLoadingMessages(false);
     // Mark as read (student role only — landlord/agent read state is via
@@ -335,7 +342,8 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
     try {
       const res = await fetch(`/api/public/properties?q=${encodeURIComponent(q.trim())}&pageSize=10`, { headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: Array<{ id: string; name: string; address?: string | null; city?: string | null }> } | null;
-      setSearchResults(json?.data ?? []);
+      if (!res.ok) throw new Error("Property search is temporarily unavailable");
+      setSearchResults(Array.isArray(json?.data) ? json.data : []);
     } catch {
       setSearchResults([]);
     }
