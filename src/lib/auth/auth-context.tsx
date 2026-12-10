@@ -68,16 +68,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function init() {
       try {
-        const { getCurrentSession } = await import("@/lib/supabase/auth-service");
-        const supabaseSession = await Promise.race([
-          getCurrentSession(),
-          new Promise<never>((_, reject) => {
-            timeoutId = setTimeout(
-              () => reject(new Error("Authentication is taking longer than expected. Check your connection and try again.")),
-              12_000,
-            );
-          }),
-        ]);
+        // Start the deadline before loading the auth service itself, so even
+        // a stalled dynamic import cannot keep the route on a splash screen.
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(
+            () => reject(new Error("Authentication is taking longer than expected. Check your connection and try again.")),
+            12_000,
+          );
+        });
+        const sessionPromise = (async () => {
+          const { getCurrentSession } = await import("@/lib/supabase/auth-service");
+          return getCurrentSession();
+        })();
+        const supabaseSession = await Promise.race([sessionPromise, timeoutPromise]);
         if (!cancelled) {
           setSession(supabaseSession ? { ...supabaseSession, authenticated: true } : null);
           setAuthError(null);
