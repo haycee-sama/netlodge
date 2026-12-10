@@ -37,7 +37,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         properties ( id, name, slug, public_address_line, address, city, state ),
         booking_items ( unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
         booking_cost_breakdowns ( rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency ),
-        payment_attempts ( id, reference, gateway_reference, status, amount_kobo, fee_kobo, currency, channel, provider_verified_at, provider_response, created_at, updated_at )
+        payment_attempts ( id, reference, gateway_reference, status, amount_kobo, fee_kobo, currency, channel, provider_verified_at, created_at, updated_at )
       `)
       .eq("id", parsed.data)
       .eq("student_id", profileId)
@@ -50,15 +50,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       return fail("conflict", "Receipt only available for confirmed bookings");
     }
 
-    // Pick the successful payment attempt — there should be exactly one for
-    // a confirmed booking. Fall back to the most recent attempt if none are
-    // marked success (defensive — shouldn't happen in practice).
+    // A receipt is proof of a verified payment, not merely a confirmed
+    // booking or an initialized/failed attempt. Never fabricate one from the
+    // latest attempt when the successful provider-verification record is absent.
     const attempts: any[] = booking.payment_attempts ?? [];
-    const successPayment =
-      attempts.find((a) => a.status === "success") ??
-      attempts.find((a) => a.status === "successful") ??
-      attempts[0] ??
-      null;
+    const successPayment = attempts.find(
+      (attempt) => attempt.status === "success" && attempt.provider_verified_at != null,
+    ) ?? null;
+    if (!successPayment) {
+      return fail("conflict", "A verified payment record is not available for this booking.");
+    }
 
     const cost = booking.booking_cost_breakdowns?.[0] ?? null;
     const unit = booking.booking_items?.[0] ?? null;
