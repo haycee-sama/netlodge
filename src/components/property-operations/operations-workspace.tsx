@@ -18,7 +18,8 @@ type Operation = {
   title?: string; subject?: string; description?: string | null; instructions?: string | null;
   outcome?: string | null; category?: string; priority?: string; scheduled_at?: string;
   due_at?: string | null; created_at: string; assigned_agent_profile_id?: string | null;
-  tenant_complaint_updates?: Array<{id:string;visibility:string;message:string;created_at:string}>;\n  tenant_complaint_attachments?: Array<{id:string;file_name:string;content_type:string;size_bytes:number;created_at:string}>;
+  tenant_complaint_updates?: Array<{id:string;visibility:string;message:string;created_at:string}>;
+  tenant_complaint_attachments?: Array<{id:string;file_name:string;content_type:string;size_bytes:number;created_at:string}>;
   inspection_checklist_items?: Array<{id:string;area:string;item:string;condition:string;notes:string|null;created_at:string}>;
   property_team_task_updates?: Array<{id:string;actor_profile_id:string;from_status:string;to_status:string;message:string;created_at:string}>;
 };
@@ -46,7 +47,8 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
   const [creating,setCreating] = React.useState(false);
   const [checklistDrafts,setChecklistDrafts] = React.useState<Record<string,{area:string;item:string;condition:string;notes:string}>>({});
   const [checklistSaving,setChecklistSaving] = React.useState<string|null>(null);
-  const [error,setError] = React.useState<string|null>(null);\n  const [downloadingEvidence,setDownloadingEvidence] = React.useState<string|null>(null);
+  const [error,setError] = React.useState<string|null>(null);
+  const [downloadingEvidence,setDownloadingEvidence] = React.useState<string|null>(null);
   const base = "/api/v1/" + role + "/" + resource;
   const titleText = resource === "inspections" ? "Property inspections" : resource === "complaints" ? "Tenant complaints" : "Team tasks";
   const Icon = resource === "inspections" ? ClipboardCheck : resource === "complaints" ? MessageSquareWarning : ListTodo;
@@ -109,7 +111,18 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
     });
   }
 
-  async function openEvidence(complaintId:string,attachmentId:string) {\n    setDownloadingEvidence(attachmentId);\n    try {\n      const response=await fetch(`/api/v1/${role}/complaints/${complaintId}/attachments/${attachmentId}`,{credentials:"include",headers:{Accept:"application/json"}});\n      const json=await response.json().catch(()=>null) as {data?:{url:string};error?:{message?:string}}|null;\n      if(!response.ok||!json?.data?.url) throw new Error(json?.error?.message??"Could not open complaint evidence");\n      window.location.assign(json.data.url);\n    } catch(cause) {toast.error(cause instanceof Error?cause.message:"Could not open evidence");}\n    finally {setDownloadingEvidence(null);}\n  }\n\n  async function transition(item:Operation) {
+  async function openEvidence(complaintId:string,attachmentId:string) {
+    setDownloadingEvidence(attachmentId);
+    try {
+      const response=await fetch(`/api/v1/${role}/complaints/${complaintId}/attachments/${attachmentId}`,{credentials:"include",headers:{Accept:"application/json"}});
+      const json=await response.json().catch(()=>null) as {data?:{url:string};error?:{message?:string}}|null;
+      if(!response.ok||!json?.data?.url) throw new Error(json?.error?.message??"Could not open complaint evidence");
+      window.location.assign(json.data.url);
+    } catch(cause) {toast.error(cause instanceof Error?cause.message:"Could not open evidence");}
+    finally {setDownloadingEvidence(null);}
+  }
+
+  async function transition(item:Operation) {
     const choices=transitions[resource][item.status] ?? [];
     const status=statuses[item.id] && choices.includes(statuses[item.id]) ? statuses[item.id] : choices[0];
     if(!status) return;
@@ -167,7 +180,8 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
           <div className="grid gap-2 sm:grid-cols-2"><Input placeholder="Area (e.g. Kitchen)" value={checklistDrafts[item.id]?.area??""} onChange={e=>updateChecklistDraft(item.id,{area:e.target.value})}/><Input placeholder="Checklist item" value={checklistDrafts[item.id]?.item??""} onChange={e=>updateChecklistDraft(item.id,{item:e.target.value})}/></div>
           <div className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={checklistDrafts[item.id]?.condition??"not_checked"} onChange={e=>updateChecklistDraft(item.id,{condition:e.target.value})}>{["good","fair","poor","not_applicable","not_checked"].map(v=><option key={v} value={v}>{v.replace(/_/g," ")}</option>)}</select><Input placeholder="Notes (optional)" value={checklistDrafts[item.id]?.notes??""} onChange={e=>updateChecklistDraft(item.id,{notes:e.target.value})}/><Button size="sm" variant="outline" onClick={()=>void addChecklistItem(item)} disabled={checklistSaving===item.id}>{checklistSaving===item.id?<Loader2 className="h-4 w-4 animate-spin" aria-hidden/>:"Add item"}</Button></div>
         </section>}
-        {resource==="complaints" && <section className="space-y-2 border-t pt-3"><h4 className="text-sm font-semibold">Tenant evidence</h4>{(item.tenant_complaint_attachments??[]).length===0?<p className="text-xs text-muted-foreground">No evidence attached.</p>:<ul className="space-y-1">{(item.tenant_complaint_attachments??[]).map(file=><li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-3 py-2"><span className="min-w-0 truncate text-xs">{file.file_name} · {(file.size_bytes/1024/1024).toFixed(1)} MB</span><Button size="sm" variant="ghost" disabled={downloadingEvidence===file.id} onClick={()=>void openEvidence(item.id,file.id)}>{downloadingEvidence===file.id?<Loader2 className="h-4 w-4 animate-spin" aria-hidden/>:"Open evidence"}</Button></li>)}</ul>}</section>}\n        {resource==="complaints" && (item.tenant_complaint_updates ?? []).filter(u=>u.visibility==="tenant_visible" || role==="landlord" || role==="agent").map(u=><div key={u.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{u.visibility==="internal"?"Internal":"Tenant visible"} · {new Date(u.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{u.message}</p></div>)}
+        {resource==="complaints" && <section className="space-y-2 border-t pt-3"><h4 className="text-sm font-semibold">Tenant evidence</h4>{(item.tenant_complaint_attachments??[]).length===0?<p className="text-xs text-muted-foreground">No evidence attached.</p>:<ul className="space-y-1">{(item.tenant_complaint_attachments??[]).map(file=><li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-3 py-2"><span className="min-w-0 truncate text-xs">{file.file_name} · {(file.size_bytes/1024/1024).toFixed(1)} MB</span><Button size="sm" variant="ghost" disabled={downloadingEvidence===file.id} onClick={()=>void openEvidence(item.id,file.id)}>{downloadingEvidence===file.id?<Loader2 className="h-4 w-4 animate-spin" aria-hidden/>:"Open evidence"}</Button></li>)}</ul>}</section>}
+        {resource==="complaints" && (item.tenant_complaint_updates ?? []).filter(u=>u.visibility==="tenant_visible" || role==="landlord" || role==="agent").map(u=><div key={u.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{u.visibility==="internal"?"Internal":"Tenant visible"} · {new Date(u.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{u.message}</p></div>)}
         {resource==="team-tasks" && (item.property_team_task_updates ?? []).map(update=><div key={update.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{update.from_status.replace(/_/g," ")} → {update.to_status.replace(/_/g," ")} · {new Date(update.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{update.message}</p></div>)}
         {choices.length>0 && <div className="space-y-2 border-t pt-3">
           <label className="block space-y-1 text-sm"><span>Next status</span><select className="h-9 w-full rounded-md border bg-background px-3" value={statuses[item.id] && choices.includes(statuses[item.id])?statuses[item.id]:choices[0]} onChange={e=>setStatuses(current=>({...current,[item.id]:e.target.value}))}>{choices.map(s=><option key={s} value={s}>{s.replace(/_/g," ")}</option>)}</select></label>
