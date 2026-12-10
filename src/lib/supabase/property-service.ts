@@ -107,6 +107,8 @@ export interface FloorWithCounts {
 export interface ServiceResult<T> {
   data: T | null;
   error: string | null;
+  /** Stable API error code for actionable client-side handling. */
+  errorCode?: string;
 }
 
 /**
@@ -518,7 +520,7 @@ export async function createBooking(params: {
         return { data: null, error: "This unit is not available for the selected dates." };
       }
       if (code === "student_verification_required") {
-        return { data: null, error: "student_verification_required" };
+        return { data: null, error: msg, errorCode: code };
       }
       if (code === "account_suspended") {
         return { data: null, error: "Your account is not active. Please verify your email." };
