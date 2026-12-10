@@ -517,6 +517,9 @@ export async function createBooking(params: {
       if (code === "conflict" && msg.includes("not available")) {
         return { data: null, error: "This unit is not available for the selected dates." };
       }
+      if (code === "student_verification_required") {
+        return { data: null, error: "student_verification_required" };
+      }
       if (code === "account_suspended") {
         return { data: null, error: "Your account is not active. Please verify your email." };
       }
