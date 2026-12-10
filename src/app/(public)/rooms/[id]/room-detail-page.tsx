@@ -81,6 +81,7 @@ export function RoomDetailPage() {
       // legal) already paid for this property (same-property renewal rule).
       const priceRes = await getBookingPricing({
         unitId: res.data.id,
+        rentalPeriod: res.data.rental_period ?? "annual",
         studentId: session?.userId,
       });
       if (priceRes.data) {
