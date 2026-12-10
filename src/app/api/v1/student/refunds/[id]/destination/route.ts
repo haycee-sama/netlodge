@@ -4,7 +4,7 @@ import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
 import { listBanks, resolveBankAccount } from "@/lib/paystack/server";
-import { encryptRefundAccountNumber } from "@/lib/finance/refund-destination-crypto";
+import { decryptRefundAccountNumber, encryptRefundAccountNumber } from "@/lib/finance/refund-destination-crypto";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
 
@@ -64,7 +64,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     try { encrypted = encryptRefundAccountNumber(resolved.data.accountNumber); }
     catch { return fail("internal_error", "Secure refund destination storage is not configured"); }
     const svc = serviceClient() as any;
-    const { error } = await svc.from("refund_destinations").insert({
+    const destinationValues = {
       support_ticket_id: ticketId.data,
       requester_id: profileId,
       account_name: resolved.data.accountName,
@@ -75,11 +75,52 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       account_number_nonce: encrypted.nonce,
       account_number_auth_tag: encrypted.authTag,
       account_number_last4: encrypted.last4,
-    });
-    if (error) {
-      if (error.code === "23505") return fail("conflict", "A refund destination has already been submitted for this request");
-      return fail("internal_error", "Could not securely save refund destination");
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data: existing, error: existingError } = await svc.from("refund_destinations")
+      .select("bank_code, account_number_ciphertext, account_number_nonce, account_number_auth_tag")
+      .eq("support_ticket_id", ticketId.data)
+      .eq("requester_id", profileId)
+      .maybeSingle();
+    if (existingError) return fail("internal_error", "Could not check the saved refund destination");
+
+    if (existing) {
+      let existingAccountNumber: string;
+      try {
+        existingAccountNumber = decryptRefundAccountNumber({
+          ciphertext: existing.account_number_ciphertext,
+          nonce: existing.account_number_nonce,
+          authTag: existing.account_number_auth_tag,
+        });
+      } catch {
+        return fail("internal_error", "The saved refund destination could not be verified");
+      }
+
+      // A repeated submission of the same details is idempotent. A changed
+      // destination is accepted only after Paystack explicitly requests it.
+      if (existing.bank_code === bank.code && existingAccountNumber === resolved.data.accountNumber) {
+        return ok({ account_name: resolved.data.accountName, bank_name: bank.name, account_number_last4: encrypted.last4, submitted: true });
+      }
+      const { data: refund, error: refundError } = await svc.from("refunds")
+        .select("provider_status")
+        .eq("support_ticket_id", ticketId.data)
+        .eq("requested_by", profileId)
+        .maybeSingle();
+      if (refundError) return fail("internal_error", "Could not check refund processing status");
+      if (refund?.provider_status !== "needs-attention") {
+        return fail("conflict", "Destination details can only be changed when Paystack requests updated bank information");
+      }
+      const { error: updateError } = await svc.from("refund_destinations")
+        .update(destinationValues)
+        .eq("support_ticket_id", ticketId.data)
+        .eq("requester_id", profileId);
+      if (updateError) return fail("internal_error", "Could not update refund destination");
+    } else {
+      const { error: insertError } = await svc.from("refund_destinations").insert(destinationValues);
+      if (insertError) return fail("internal_error", "Could not securely save refund destination");
     }
+
     return ok({ account_name: resolved.data.accountName, bank_name: bank.name, account_number_last4: encrypted.last4, submitted: true });
   });
 }
