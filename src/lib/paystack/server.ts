@@ -219,15 +219,30 @@ export async function refundTransaction(
       };
     }
 
+    const refundId = data.data?.id;
+    const refundStatus = String(data.data?.status ?? "");
+    if (refundId === undefined || refundId === null ||
+        !["pending", "processing", "needs-attention", "failed", "processed"].includes(refundStatus)) {
+      // Paystack may have accepted the refund even though its response is
+      // incomplete. Do not permit an automatic second refund request.
+      return {
+        success: false,
+        outcomeUnknown: true,
+        error: "Paystack returned an incomplete refund response",
+      };
+    }
     return {
       success: true,
-      refundId: String(data.data?.id ?? ""),
-      refundStatus: String(data.data?.status ?? "pending"),
+      refundId: String(refundId),
+      refundStatus,
       refundReference: String(data.data?.reference ?? ""),
     };
   } catch (err) {
     return {
       success: false,
+      // A timeout/connection reset can occur after Paystack accepted the
+      // refund. This is not safe to retry automatically.
+      outcomeUnknown: true,
       error: err instanceof Error ? err.message : "Network error during Paystack refund",
     };
   }
