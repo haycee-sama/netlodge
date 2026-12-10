@@ -8,7 +8,11 @@
 export function getPaymentCallbackUrl(
   requestUrl: string,
   bookingId: string,
-  env: { VERCEL_ENV?: string; VERCEL_URL?: string; NEXT_PUBLIC_SITE_URL?: string } = process.env,
+  env: { VERCEL_ENV?: string; VERCEL_URL?: string; NEXT_PUBLIC_SITE_URL?: string } = {
+    VERCEL_ENV: process.env.VERCEL_ENV,
+    VERCEL_URL: process.env.VERCEL_URL,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+  },
 ): string {
   const previewOrigin =
     env.VERCEL_ENV === "preview" && env.VERCEL_URL
