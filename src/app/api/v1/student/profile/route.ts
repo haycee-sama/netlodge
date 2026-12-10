@@ -12,13 +12,13 @@ export const dynamic = "force-dynamic";
 const profileUpdateSchema = z.object({
   first_name: z.string().min(1).max(100).optional(),
   last_name: z.string().min(1).max(100).optional(),
-  phone: z.string().max(30).optional(),
+  phone: z.string().max(30).nullable().optional(),
   avatar_url: z.string().url().max(500).optional(),
   // student-profile fields
-  matric_number: z.string().max(50).optional(),
-  department: z.string().max(200).optional(),
-  faculty: z.string().max(200).optional(),
-  level: z.string().max(50).optional(),
+  matric_number: z.string().max(50).nullable().optional(),
+  department: z.string().max(200).nullable().optional(),
+  faculty: z.string().max(200).nullable().optional(),
+  level: z.string().max(50).nullable().optional(),
   university_id: z.string().uuid().optional().nullable(),
 }).strict().refine((v) => Object.keys(v).length > 0, { message: "no updatable fields provided" });
 
@@ -55,14 +55,15 @@ export function PATCH(request: Request) {
     }
     const supabase = await createTypedClient();
     // Split into profiles vs student_profiles fields (typed).
-    type ProfileUpdate = { first_name?: string; last_name?: string; phone?: string; avatar_url?: string };
-    type StudentUpdate = { matric_number?: string; department?: string; faculty?: string; level?: string; university_id?: string | null };
+    type ProfileUpdate = { first_name?: string; last_name?: string; phone?: string | null; avatar_url?: string };
+    type StudentUpdate = { matric_number?: string | null; department?: string | null; faculty?: string | null; level?: string | null; university_id?: string | null };
     const profileFields: ProfileUpdate = {};
     const studentFields: StudentUpdate = {};
     for (const [k, v] of Object.entries(parsed.data)) {
-      if (k === "first_name" || k === "last_name" || k === "phone") (profileFields as Record<string, string>)[k] = v as string;
+      if (k === "first_name" || k === "last_name") (profileFields as Record<string, string>)[k] = v as string;
+      else if (k === "phone") profileFields.phone = v as string | null;
       else if (k === "avatar_url") profileFields.avatar_url = v as string;
-      else if (k === "matric_number" || k === "department" || k === "faculty" || k === "level") (studentFields as Record<string, string>)[k] = v as string;
+      else if (k === "matric_number" || k === "department" || k === "faculty" || k === "level") (studentFields as Record<string, string | null>)[k] = v as string | null;
       else if (k === "university_id") studentFields.university_id = (v as string | null) ?? null;
     }
     if (Object.keys(profileFields).length > 0) {
