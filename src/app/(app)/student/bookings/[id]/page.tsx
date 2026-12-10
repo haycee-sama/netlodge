@@ -222,7 +222,7 @@ export default function BookingDetailPage() {
                   <div>
                     <p className="font-medium text-amber-700 dark:text-amber-500">Payment required</p>
                     <p className="text-xs text-muted-foreground">
-                      Your hold expires on {new Date(booking.hold_expires_at).toLocaleString()}. Complete payment before then to secure your booking.
+                      Your hold expires on {Number.isFinite(Date.parse(booking.hold_expires_at)) ? new Date(booking.hold_expires_at).toLocaleString() : "a date that is currently unavailable"}. Complete payment before then to secure your booking.
                     </p>
                   </div>
                 </div>
@@ -279,7 +279,7 @@ export default function BookingDetailPage() {
               <Separator />
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-muted-foreground" aria-hidden />
-                <span>{new Date(booking.check_in_date).toLocaleDateString()} to {new Date(booking.check_out_date).toLocaleDateString()}</span>
+                <span>{booking.check_in_date && Number.isFinite(Date.parse(booking.check_in_date)) ? new Date(booking.check_in_date).toLocaleDateString() : "Date unavailable"} to {booking.check_out_date && Number.isFinite(Date.parse(booking.check_out_date)) ? new Date(booking.check_out_date).toLocaleDateString() : "Date unavailable"}</span>
               </div>
               <p className="text-xs text-muted-foreground">Rental period: <span className="capitalize">{booking.rental_period}</span></p>
             </CardContent>
@@ -297,7 +297,7 @@ export default function BookingDetailPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-sm font-medium capitalize">{entry.new_status.replace(/_/g, " ")}</p>
-                          <time className="text-xs text-muted-foreground">{new Date(entry.changed_at).toLocaleString()}</time>
+                          <time className="text-xs text-muted-foreground">{entry.changed_at && Number.isFinite(Date.parse(entry.changed_at)) ? new Date(entry.changed_at).toLocaleString() : "Date unavailable"}</time>
                         </div>
                         {entry.reason && <p className="mt-1 text-xs text-muted-foreground">{entry.reason}</p>}
                       </div>
@@ -390,7 +390,7 @@ export default function BookingDetailPage() {
             <Card>
               <CardContent className="p-4 space-y-1 text-sm">
                 <p className="font-medium text-destructive">Booking cancelled</p>
-                <p className="text-xs text-muted-foreground">Cancelled on {new Date(booking.cancelled_at).toLocaleDateString()}</p>
+                <p className="text-xs text-muted-foreground">Cancelled on {Number.isFinite(Date.parse(booking.cancelled_at)) ? new Date(booking.cancelled_at).toLocaleDateString() : "Date unavailable"}</p>
                 {booking.cancellation_reason && <p className="text-xs text-muted-foreground">Reason: {booking.cancellation_reason}</p>}
               </CardContent>
             </Card>
