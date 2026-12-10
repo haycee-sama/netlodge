@@ -30,7 +30,7 @@ interface Booking {
 
 function statusBadge(s: string) {
   const v = s === "confirmed" ? "default" : s === "cancelled" || s === "expired" ? "destructive" : s === "completed" || s === "checked_out" ? "outline" : "secondary";
-  return <Badge variant={v as "default" | "secondary" | "outline" | "destructive"}>{s.replace(/_/g, " ")}</Badge>;
+  return <Badge variant={v as "default" | "secondary" | "outline" | "destructive"}>{(s || "status unavailable").replace(/_/g, " ")}</Badge>;
 }
 
 export default function StudentBookingsPage() {
@@ -49,7 +49,7 @@ export default function StudentBookingsPage() {
       const res = await fetch("/api/v1/student/bookings", { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: Booking[]; error?: { message?: string } } | null;
       if (!res.ok) throw new Error(json?.error?.message ?? `Could not load bookings (${res.status})`);
-      setBookings(json?.data ?? []);
+      setBookings(Array.isArray(json?.data) ? json.data : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load bookings");
     } finally {
@@ -117,13 +117,13 @@ export default function StudentBookingsPage() {
               <CardContent className="flex items-center justify-between gap-3 p-4">
                 <Link href={`/student/bookings/${b.id}`} className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">{b.reference}</span>
+                    <span className="text-sm font-medium">{b.reference || "Booking reference unavailable"}</span>
                     {statusBadge(b.status)}
                   </div>
                   {b.property && (
                     <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
                       <Home className="h-3 w-3 shrink-0" aria-hidden />
-                      {b.property.name}
+                      {b.property.name || "Property details unavailable"}
                     </p>
                   )}
                   {b.unit?.unit_name_snapshot && (
@@ -133,9 +133,9 @@ export default function StudentBookingsPage() {
                     </p>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    {new Date(b.check_in_date).toLocaleDateString()} to {new Date(b.check_out_date).toLocaleDateString()}
+                    {b.check_in_date && Number.isFinite(Date.parse(b.check_in_date)) ? new Date(b.check_in_date).toLocaleDateString() : "Date unavailable"} to {b.check_out_date && Number.isFinite(Date.parse(b.check_out_date)) ? new Date(b.check_out_date).toLocaleDateString() : "Date unavailable"}
                   </p>
-                  {b.cost && <p className="text-xs font-medium">{formatNgn(b.cost.total_kobo)}</p>}
+                  {b.cost && <p className="text-xs font-medium">{Number.isFinite(Number(b.cost.total_kobo)) ? formatNgn(b.cost.total_kobo) : "Amount awaiting confirmation"}</p>}
                   {b.status === "pending_payment" && b.hold_expires_at && (
                     <p className="text-xs text-amber-600">Hold expires {new Date(b.hold_expires_at).toLocaleTimeString()}</p>
                   )}
