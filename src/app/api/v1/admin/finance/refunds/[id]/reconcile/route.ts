@@ -48,8 +48,11 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       return fail("service_unavailable", "Could not verify the refund with Paystack. Try reconciliation again later.");
     }
 
+    // The unique refund reference is the provider-side idempotency key and
+    // already binds this record to the original payment. If Paystack's list
+    // response includes a transaction reference, it must also match.
     if (provider.refundReference !== refund.provider_refund_reference ||
-        provider.transactionReference !== payment.reference ||
+        (provider.transactionReference && provider.transactionReference !== payment.reference) ||
         provider.amountKobo !== Number(refund.amount_kobo) ||
         provider.currency?.toUpperCase() !== String(refund.currency).toUpperCase()) {
       await svc.from("audit_logs").insert({
