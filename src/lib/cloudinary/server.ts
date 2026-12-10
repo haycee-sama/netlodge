@@ -214,12 +214,14 @@ export function generateSignedUrl(
   publicId: string,
   resourceType: "image" | "raw" = "image",
   expiresIn: number = 3600,
+  deliveryType?: "upload" | "authenticated",
 ): string {
   // Cloudinary v2 SDK: use cloudinary.utils.url() with sign_url: true.
   // The sign_url flag appends a signature derived from the API secret,
   // and expires_at sets the URL expiration (Unix timestamp).
   return cloudinary.utils.url(publicId, {
     resource_type: resourceType,
+    ...(deliveryType ? { type: deliveryType } : {}),
     sign_url: true,
     expires_at: Math.floor(Date.now() / 1000) + expiresIn,
     secure: true,
