@@ -3,6 +3,7 @@ import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireRole } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";\nimport { serviceClient } from "@/lib/api/service-client";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 export function GET(request: Request) {
