@@ -37,7 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const ticketId = uuidSchema.safeParse(id);
     if (!ticketId.success) return fail("invalid_uuid", "Invalid refund request");
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("student.refunds.read_own");
     const limited = await enforceRateLimit(profileId + ":student:refund-destination:write", "mutation");
     if (limited) return limited;
     const body = await request.json().catch(() => null);
