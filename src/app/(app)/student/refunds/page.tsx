@@ -91,7 +91,7 @@ export default function StudentRefundsPage() {
                     <Badge variant={(STATUS_COLORS[r.status] as any) ?? "secondary"}>{(r.status || "status unavailable").replace(/_/g, " ")}</Badge>
                   </div>
                 </div>
-                <p className="text-sm font-semibold">{Number.isFinite(Number(r.amount_kobo)) ? formatNgn(r.amount_kobo) : "Amount awaiting confirmation"}</p>
+                <p className="text-sm font-semibold">{r.amount_kobo != null && Number.isFinite(Number(r.amount_kobo)) ? formatNgn(r.amount_kobo) : "Amount awaiting confirmation"}</p>
                 {r.description && <p className="text-sm text-muted-foreground line-clamp-2">{r.description}</p>}
                 {r.ticket_status && r.ticket_status !== r.status && <p className="text-xs text-muted-foreground">Support ticket: {(r.ticket_status || "status unavailable").replace(/_/g, " ")}</p>}
                 {r.booking_reference && (
