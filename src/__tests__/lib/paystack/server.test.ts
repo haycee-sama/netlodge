@@ -22,6 +22,7 @@ import {
   initializeTransaction,
   verifyTransaction,
   refundTransaction,
+  getRefundByReference,
   retryRefundWithCustomerDetails,
   initiateTransfer,
   namesMatch,
@@ -374,6 +375,46 @@ describe("Paystack TEST-mode enforcement", () => {
       refundStatus: "pending",
       refundReference: "RF-123",
     });
+  });
+
+  it("recovers a timed-out refund by its unique Paystack reference", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const refundReference = "NLREF-0123456789abcdef0123456789abcdef";
+    const fetchSpy = vi.fn()
+      .mockRejectedValueOnce(new Error("network timeout"))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({
+          status: true,
+          data: [{
+            id: 12345,
+            reference: refundReference,
+            status: "pending",
+            amount: 100_000,
+            currency: "NGN",
+            transaction: { reference: "NETLODGE-PAY-REF" },
+          }],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ));
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await refundTransaction("NETLODGE-PAY-REF", 100_000, refundReference);
+    expect(result).toMatchObject({
+      success: true,
+      refundId: "12345",
+      refundStatus: "pending",
+      refundReference,
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(String(fetchSpy.mock.calls[1][0])).toContain(`/refund?reference=${refundReference}`);
+  });
+
+  it("looks up refunds only by a valid unique reference", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await getRefundByReference("invalid reference!");
+    expect(result.success).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("retries a needs-attention refund using verified bank details", async () => {
