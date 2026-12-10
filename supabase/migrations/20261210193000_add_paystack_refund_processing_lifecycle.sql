@@ -33,7 +33,7 @@ BEGIN
   IF NOT public.has_permission(v_actor,'support.tickets.create') THEN RAISE EXCEPTION 'Not authorized to request a refund'; END IF;
   IF p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 3 AND 80 THEN RAISE EXCEPTION 'Invalid refund reason'; END IF;
   IF p_details IS NULL OR length(btrim(p_details)) NOT BETWEEN 10 AND 3000 THEN RAISE EXCEPTION 'Refund details must be 10 to 3000 characters'; END IF;
-  SELECT b.reference,pa.reference,coalesce(nullif(pa.provider_response->>'amount','')::bigint,pa.amount_kobo),upper(coalesce(pa.provider_response->>'currency',pa.currency))
+  SELECT b.reference,pa.reference,coalesce(nullif(pa.provider_response->>'total_charged','')::bigint,nullif(pa.provider_response->>'amount','')::bigint,pa.amount_kobo),upper(coalesce(pa.provider_response->>'currency',pa.currency))
     INTO v_booking_reference,v_payment_reference,v_amount,v_currency
   FROM public.bookings b JOIN public.payment_attempts pa ON pa.booking_id=b.id
   WHERE b.id=p_booking_id AND b.student_id=v_actor AND pa.student_id=v_actor AND pa.id=p_payment_attempt_id
@@ -70,7 +70,7 @@ BEGIN
   IF v_refund.provider_status='failed' AND v_refund.provider_refund_id IS NOT NULL THEN RAISE EXCEPTION 'Provider refund failed; do not create another refund automatically'; END IF;
   SELECT * INTO v_payment FROM public.payment_attempts WHERE id=v_refund.payment_attempt_id FOR UPDATE;
   IF NOT FOUND OR v_payment.provider_verified_at IS NULL OR v_payment.status::text <> 'success' THEN RAISE EXCEPTION 'Refund does not reference a provider-verified successful payment'; END IF;
-  v_provider_amount := coalesce(nullif(v_payment.provider_response->>'amount','')::bigint,v_payment.amount_kobo);
+  v_provider_amount := coalesce(nullif(v_payment.provider_response->>'total_charged','')::bigint,nullif(v_payment.provider_response->>'amount','')::bigint,v_payment.amount_kobo);
   IF v_refund.amount_kobo <= 0 OR v_refund.amount_kobo > v_provider_amount THEN RAISE EXCEPTION 'Refund amount exceeds verified provider payment amount'; END IF;
   v_refund_reference := coalesce(v_refund.provider_refund_reference,'NLREF-'||replace(v_refund.id::text,'-',''));
   UPDATE public.refunds SET provider_status='submitting',provider_refund_reference=v_refund_reference,processing_started_at=now(),processing_started_by=p_actor_id,provider_attempt_count=provider_attempt_count+1,provider_failure_reason=NULL WHERE id=p_refund_id;
