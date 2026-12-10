@@ -295,7 +295,6 @@ export async function POST(request: Request) {
       processing_result: `refund_${providerStatus}`,
       processed_at: new Date().toISOString(),
       last_processing_error: null,
-      payment_attempt_id: payment.id,
     });
     return NextResponse.json(
       { status: marked ? `refund_${providerStatus}` : "retry" },
