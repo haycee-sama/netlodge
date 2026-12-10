@@ -129,7 +129,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               try {
                 const { getCurrentSession } = await import("@/lib/supabase/auth-service");
                 const refreshed = await getCurrentSession();
-                if (refreshed) setSession({ ...refreshed, authenticated: true });
+                if (refreshed) {
+                  setSession({ ...refreshed, authenticated: true });
+                  setAuthError(null);
+                }
               } catch {
                 // Keep the last known session on transient refresh errors.
               }
