@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { PageHeader } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -76,15 +77,21 @@ export default function BookingDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [actionLoading, setActionLoading] = React.useState(false);
+  const [reloadKey, setReloadKey] = React.useState(0);
+  const [paymentError, setPaymentError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!params.id) return;
+    let active = true;
+    setLoading(true);
+    setError(null);
+    setPaymentError(null);
     (async () => {
       try {
         const res = await fetch(`/api/v1/student/bookings/${params.id}`, { credentials: "include", headers: { Accept: "application/json" } });
         const json = (await res.json().catch(() => null)) as { data?: BookingDetail; error?: { message?: string } } | null;
-        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setBooking(json?.data ?? null);
+        if (!res.ok) { if (active) setError(json?.error?.message ?? `HTTP ${res.status}`); }
+        else if (active) setBooking(json?.data ?? null);
 
         // Fetch payment attempts for this booking
         const payRes = await fetch(`/api/v1/student/bookings/${params.id}/payment`, { credentials: "include", headers: { Accept: "application/json" } });
@@ -95,7 +102,8 @@ export default function BookingDetailPage() {
         const payJson = (await payRes.json().catch(() => null)) as {
           data?: PaymentAttemptApiRow[] | { attempts?: PaymentAttemptApiRow[] };
         } | null;
-        if (payRes.ok && payJson?.data) {
+        if (!payRes.ok) { if (active) setPaymentError("Payment history could not be loaded."); }
+        if (payRes.ok && payJson?.data && active) {
           const payload = payJson.data;
           const attempts: PaymentAttemptApiRow[] = Array.isArray(payload)
             ? payload
@@ -104,10 +112,11 @@ export default function BookingDetailPage() {
             .map((attempt) => ({ ...attempt, id: attempt.id ?? attempt.payment_attempt_id ?? "" }))
             .filter((attempt) => Boolean(attempt.id)));
         }
-      } catch { setError("Network error"); }
-      setLoading(false);
+      } catch { if (active) setError("Network error"); }
+      finally { if (active) setLoading(false); }
     })();
-  }, [params.id]);
+    return () => { active = false; };
+  }, [params.id, reloadKey]);
 
   async function initiatePayment() {
     if (!booking) return;
@@ -179,7 +188,7 @@ export default function BookingDetailPage() {
     setActionLoading(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading booking" />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -188,7 +197,7 @@ export default function BookingDetailPage() {
       </Button>
 
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : booking ? (
         <>
           <PageHeader eyebrow="Booking" title={booking.reference} description={`Booked on ${new Date(booking.created_at).toLocaleDateString()}`} />
@@ -318,6 +327,7 @@ export default function BookingDetailPage() {
           )}
 
           {/* Payment history */}
+          {paymentError && <Card><CardContent className="flex items-center justify-between gap-3 p-4 text-sm"><span className="text-destructive">{paymentError}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Retry</Button></CardContent></Card>}
           {payments.length > 0 && (
             <Card>
               <CardHeader><CardTitle className="text-base">Payment history</CardTitle></CardHeader>

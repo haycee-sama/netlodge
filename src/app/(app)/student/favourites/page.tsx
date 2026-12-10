@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Price } from "@/components/shared/price";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 import { buildCloudinaryUrl } from "@/lib/cloudinary/url";
 
@@ -48,18 +49,23 @@ export default function StudentFavouritesPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [removingId, setRemovingId] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
     (async () => {
       try {
         const res = await fetch("/api/v1/student/favourites?per_page=50", { credentials: "include", headers: { Accept: "application/json" } });
         const json = (await res.json().catch(() => null)) as { data?: Favourite[]; error?: { message?: string } } | null;
-        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setFavs(json?.data ?? []);
-      } catch { setError("Network error"); }
-      setLoading(false);
+        if (!res.ok) { if (active) setError(json?.error?.message ?? `HTTP ${res.status}`); }
+        else if (active) setFavs(json?.data ?? []);
+      } catch { if (active) setError("Network error"); }
+      finally { if (active) setLoading(false); }
     })();
-  }, []);
+    return () => { active = false; };
+  }, [reloadKey]);
 
   async function remove(id: string) {
     setRemovingId(id);
@@ -77,13 +83,13 @@ export default function StudentFavouritesPage() {
     setRemovingId(null);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading saved properties" />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader eyebrow="Favourites" title="Saved properties" description="Properties you've saved for later." />
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : favs.length === 0 ? (
         <EmptyState
           icon={<Heart className="h-5 w-5" aria-hidden />}

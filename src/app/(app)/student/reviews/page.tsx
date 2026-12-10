@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 
 interface EligibleBooking {
@@ -87,9 +88,7 @@ export default function StudentReviewsPage() {
       />
 
       {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden />
-        </div>
+        <WorkspaceLoadingScreen fullPage={false} message="Loading reviews" />
       ) : error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2">
           <AlertCircle className="h-4 w-4" aria-hidden /> {error}

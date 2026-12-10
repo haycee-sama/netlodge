@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 
 interface Requirements {
@@ -64,6 +65,7 @@ export default function StudentKycPage() {
 
   async function refresh() {
     setLoading(true);
+    setError(null);
     try {
       // Fetch requirements + any active student case in parallel
       const [reqRes, casesRes] = await Promise.all([
@@ -247,7 +249,7 @@ export default function StudentKycPage() {
     setSubmitting(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading verification" />;
 
   const status = activeCase?.status ?? "not_submitted";
   const canStartCase = status === "not_submitted" && !activeCase;
@@ -267,7 +269,7 @@ export default function StudentKycPage() {
       <PageHeader eyebrow="Verification" title="Student verification (KYC)" description="Verify your identity to unlock booking and payment features." />
 
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={refresh}>Try again</Button></CardContent></Card>
       ) : (
         <>
           {/* Status card */}
