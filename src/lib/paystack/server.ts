@@ -166,6 +166,66 @@ export async function verifyTransaction(
 }
 
 /**
+ * Recover a refund after an ambiguous create request using Paystack's unique
+ * refund reference. This is the only safe way to decide whether a timed-out
+ * refund request was accepted.
+ */
+export async function getRefundByReference(reference: string): Promise<{
+  success: boolean;
+  refundId?: string;
+  refundStatus?: string;
+  refundReference?: string;
+  transactionReference?: string;
+  amountKobo?: number;
+  currency?: string;
+  notFound?: boolean;
+  error?: string;
+}> {
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(reference)) {
+    return { success: false, error: "Invalid Paystack refund reference" };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) {
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  }
+
+  try {
+    const response = await fetch(
+      `${PAYSTACK_BASE_URL}/refund?reference=${encodeURIComponent(reference)}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    const data = await response.json();
+    if (!response.ok || !data.status) {
+      return { success: false, notFound: response.status === 404, error: data.message || "Could not retrieve Paystack refund" };
+    }
+    const rows = Array.isArray(data.data) ? data.data : data.data ? [data.data] : [];
+    const refund = rows.find((row: any) => row?.reference === reference);
+    if (!refund) return { success: false, notFound: true, error: "Paystack has no refund with this reference yet" };
+    const id = refund.id;
+    const status = String(refund.status ?? "");
+    if (id === undefined || id === null ||
+        !["pending", "processing", "needs-attention", "failed", "processed"].includes(status)) {
+      return { success: false, error: "Paystack returned an incomplete refund record" };
+    }
+    return {
+      success: true,
+      refundId: String(id),
+      refundStatus: status,
+      refundReference: String(refund.reference),
+      transactionReference: String(refund.transaction?.reference ?? refund.transaction_reference ?? ""),
+      amountKobo: Number(refund.amount),
+      currency: String(refund.currency ?? ""),
+    };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Network error retrieving Paystack refund" };
+  }
+}
+
+/**
  * Refund a Paystack transaction.
  *
  * Paystack supports full and partial refunds. The amount is in kobo.
@@ -185,6 +245,7 @@ export async function verifyTransaction(
 export async function refundTransaction(
   reference: string,
   amountKobo?: number,
+  refundReference?: string,
 ): Promise<{
   success: boolean;
   refundId?: string;
@@ -194,7 +255,8 @@ export async function refundTransaction(
   outcomeUnknown?: boolean;
 }> {
   if (!reference || reference.length > 200 ||
-      (amountKobo !== undefined && (!Number.isSafeInteger(amountKobo) || amountKobo <= 0))) {
+      (amountKobo !== undefined && (!Number.isSafeInteger(amountKobo) || amountKobo <= 0)) ||
+      (refundReference !== undefined && !/^[A-Za-z0-9_-]{8,64}$/.test(refundReference))) {
     return { success: false, error: "Invalid Paystack refund reference or amount" };
   }
   const secretKey = getPaystackTestSecretKey();
@@ -204,9 +266,8 @@ export async function refundTransaction(
 
   try {
     const body: Record<string, unknown> = { transaction: reference };
-    if (amountKobo !== undefined) {
-      body.amount = amountKobo;
-    }
+    if (amountKobo !== undefined) body.amount = amountKobo;
+    if (refundReference) body.reference = refundReference;
 
     const response = await fetch(`${PAYSTACK_BASE_URL}/refund`, {
       method: "POST",
@@ -223,6 +284,17 @@ export async function refundTransaction(
     if (!response.ok || !data.status) {
       const message = data.message || "Paystack refund failed";
       const mayAlreadyExist = /already|duplicate|exists|pending/i.test(message);
+      if (mayAlreadyExist && refundReference) {
+        const recovered = await getRefundByReference(refundReference);
+        if (recovered.success) {
+          return {
+            success: true,
+            refundId: recovered.refundId,
+            refundStatus: recovered.refundStatus,
+            refundReference: recovered.refundReference ?? refundReference,
+          };
+        }
+      }
       return {
         success: false,
         error: message,
@@ -249,10 +321,21 @@ export async function refundTransaction(
       refundReference: String(data.data?.reference ?? ""),
     };
   } catch (err) {
+    if (refundReference) {
+      const recovered = await getRefundByReference(refundReference);
+      if (recovered.success) {
+        return {
+          success: true,
+          refundId: recovered.refundId,
+          refundStatus: recovered.refundStatus,
+          refundReference: recovered.refundReference ?? refundReference,
+        };
+      }
+    }
     return {
       success: false,
       // A timeout/connection reset can occur after Paystack accepted the
-      // refund. This is not safe to retry automatically.
+      // refund. Do not retry unless the unique provider reference is reconciled.
       outcomeUnknown: true,
       error: err instanceof Error ? err.message : "Network error during Paystack refund",
     };
