@@ -79,9 +79,6 @@ describe("Paystack webhook ingress guard", () => {
   });
 
   it("binds a signed refund.processed event to its payment and approved refund", async () => {
-    const eqPromise = () => ({
-      then: (resolve: (value: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve),
-    });
     const makeLookup = (data: unknown) => {
       const q: any = {
         select: vi.fn(() => q),
