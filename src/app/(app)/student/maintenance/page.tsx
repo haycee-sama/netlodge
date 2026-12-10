@@ -121,7 +121,8 @@ export default function StudentMaintenancePage() {
       const json = await response.json().catch(() => null) as { data?: MaintenanceAttachment[]; error?: { message?: string } } | null;
       if (!response.ok) throw new Error(json?.error?.message ?? "Could not load attachments");
       if (!Array.isArray(json?.data)) throw new Error("Attachment list returned an unexpected response");
-      setAttachments(current => ({ ...current, [requestId]: json.data }));
+      const attachmentItems = json.data;
+      setAttachments(current => ({ ...current, [requestId]: attachmentItems }));
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : "Could not load attachments");
     }
