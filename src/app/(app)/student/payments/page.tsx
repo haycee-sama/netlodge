@@ -52,7 +52,8 @@ export default function StudentPaymentsPage() {
         });
         const json = (await res.json().catch(() => null)) as { data?: PaymentWithBooking[]; error?: { message?: string } } | null;
         if (!res.ok) throw new Error(json?.error?.message ?? `HTTP ${res.status}`);
-        if (active) setPayments(json?.data ?? []);
+        if (active && Array.isArray(json?.data)) setPayments(json.data);
+        else if (active) setError("Payment history returned an unexpected response. Please try again.");
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : t("student.payments.couldNotLoad"));
       } finally {
@@ -100,7 +101,7 @@ export default function StudentPaymentsPage() {
   const successfulCount = payments.filter((p) => p.status === "success" || p.status === "successful").length;
   const totalPaidKobo = payments
     .filter((p) => p.status === "success" || p.status === "successful")
-    .reduce((sum, p) => sum + p.amount_kobo, 0);
+    .reduce((sum, p) => sum + (Number.isFinite(Number(p.amount_kobo)) ? Number(p.amount_kobo) : 0), 0);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -160,17 +161,17 @@ export default function StudentPaymentsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium font-mono">{p.reference}</span>
+                        <span className="text-sm font-medium font-mono">{p.reference || "Payment reference unavailable"}</span>
                         {statusBadge(p.status)}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {formatNgn(p.amount_kobo)} · {formatDateTime(p.initiated_at)}
+                        {Number.isFinite(Number(p.amount_kobo)) ? formatNgn(p.amount_kobo) : "Amount awaiting confirmation"} · {p.initiated_at && Number.isFinite(Date.parse(p.initiated_at)) ? formatDateTime(p.initiated_at) : "Date unavailable"}
                       </p>
                       {p.bookings && (
                         <div className="mt-2 space-y-1 rounded-md border border-border bg-muted/20 p-2 text-xs">
                           <div className="flex items-center gap-1">
                             <Home className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="font-medium">{p.bookings.properties?.name ?? "—"}</span>
+                            <span className="font-medium">{p.bookings.properties?.name || "Property details unavailable"}</span>
                           </div>
                           {p.bookings.rentable_units?.identifier && (
                             <p className="pl-4 text-muted-foreground">
