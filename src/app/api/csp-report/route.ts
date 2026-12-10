@@ -38,11 +38,27 @@ export async function POST(request: Request) {
 
   let payload: unknown;
   try {
-    const rawBody = await request.text();
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_REPORT_BYTES) {
-      return new Response(null, { status: 413 });
+    const reader = request.body?.getReader();
+    if (!reader) return new Response(null, { status: 400 });
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_REPORT_BYTES) {
+        await reader.cancel();
+        return new Response(null, { status: 413 });
+      }
+      chunks.push(value);
     }
-    payload = JSON.parse(rawBody);
+    const bodyBytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bodyBytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    payload = JSON.parse(new TextDecoder().decode(bodyBytes));
   } catch {
     return new Response(null, { status: 400 });
   }
@@ -61,7 +77,7 @@ export async function POST(request: Request) {
       : report;
 
     console.warn("[csp] policy violation", {
-      directive: String(body["effective-directive"] ?? body["violated-directive"] ?? "unknown").slice(0, 100),
+      directive: String(body["effective-directive"] ?? body.effectiveDirective ?? body["violated-directive"] ?? "unknown").slice(0, 100),
       blockedOrigin: safeOrigin(body["blocked-uri"] ?? body["blockedURL"]),
       documentPath: safePath(body["document-uri"] ?? body["documentURL"]),
       disposition: String(body.disposition ?? "enforce").slice(0, 20),
