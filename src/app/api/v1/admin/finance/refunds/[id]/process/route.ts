@@ -72,9 +72,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           return fail("internal_error", "Refund outcome is unknown and needs manual reconciliation");
         }
         return fail(
-          "service_unavailable",
+          "internal_error",
           "Paystack may have accepted this refund, but the response was not confirmed. Do not retry it; reconcile the provider refund first.",
-          { refund_id: parsedId.data, provider_status: "submission_unknown" },
+          { status: 503, details: { refund_id: parsedId.data, provider_status: "submission_unknown" } },
         );
       }
 
@@ -89,7 +89,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         console.error("[refund/process] definitive rejection could not be persisted", { code: error.code });
         return fail("internal_error", "Paystack rejected the refund and the result could not be saved");
       }
-      return fail("bad_gateway", "Paystack rejected the refund request. Review the provider response before retrying.");
+      return fail("internal_error", "Paystack rejected the refund request. Review the provider response before retrying.");
     }
 
     const { error: recordError } = await svc.rpc("record_paystack_refund_submission", {
@@ -114,7 +114,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return fail(
         "service_unavailable",
         "Paystack accepted the refund, but NetLodge could not save the provider reference. Do not submit it again; reconcile the refund.",
-        { refund_id: parsedId.data, provider_status: "submission_unknown" },
+        { status: 503, details: { refund_id: parsedId.data, provider_status: "submission_unknown" } },
       );
     }
 
