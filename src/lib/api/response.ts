@@ -104,6 +104,20 @@ export async function withErrorHandling(fn: () => Promise<NextResponse>): Promis
         details: (err as { issues: unknown }).issues,
       });
     }
-    return fail(API_ERROR_CODES.INTERNAL, "Internal server error");
+    const id = correlationId();
+    // Preserve the public error contract while recording enough server-side
+    // context to diagnose unexpected Preview/Production 500s. Never return
+    // exception messages or stack traces to the client.
+    if (err instanceof Error) {
+      console.error("[api] unhandled route error", {
+        correlationId: id,
+        name: err.name,
+        message: err.message,
+        stack: process.env.NODE_ENV === "development" ? err.stack : undefined,
+      });
+    } else {
+      console.error("[api] unhandled route error", { correlationId: id, type: typeof err });
+    }
+    return fail(API_ERROR_CODES.INTERNAL, "Internal server error", { correlationId: id });
   }
 }
