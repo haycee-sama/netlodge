@@ -92,14 +92,14 @@ export default function StudentMaintenancePage() {
         if (!bookingsResponse.ok) {
           setError(bookingsJson?.error?.message ?? `Could not load bookings (${bookingsResponse.status})`);
         } else {
-          setBookings((bookingsJson?.data ?? []).filter(b =>
+          setBookings((Array.isArray(bookingsJson?.data) ? bookingsJson.data : []).filter(b =>
             ["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(b.status)
           ));
         }
         if (!maintenanceResponse.ok) {
           setError(maintenanceJson?.error?.message ?? `Could not load maintenance requests (${maintenanceResponse.status})`);
         } else {
-          setTickets(maintenanceJson?.data ?? []);
+          setTickets(Array.isArray(maintenanceJson?.data) ? maintenanceJson.data : []);
         }
       } catch {
         if (active) setError("Could not connect to load maintenance information. Try again.");
@@ -114,7 +114,7 @@ export default function StudentMaintenancePage() {
   async function loadAttachments(requestId: string) {
     const response = await fetch("/api/v1/student/maintenance/" + requestId + "/attachments", { credentials: "include", headers: { Accept: "application/json" } });
     const json = await response.json().catch(() => null) as { data?: MaintenanceAttachment[] } | null;
-    if (response.ok) setAttachments(current => ({ ...current, [requestId]: json?.data ?? [] }));
+    if (response.ok) setAttachments(current => ({ ...current, [requestId]: Array.isArray(json?.data) ? json.data : [] }));
   }
 
   async function uploadAttachment(requestId: string) {
@@ -260,12 +260,12 @@ export default function StudentMaintenancePage() {
                 <CardContent className="space-y-3 p-4">
                   <button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={() => { setExpandedTicket(isExpanded ? null : t.id); if (!isExpanded) void loadAttachments(t.id); }} aria-expanded={isExpanded}>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{t.title}</p>
+                      <p className="truncate text-sm font-medium">{t.title || "Maintenance request"}</p>
                       <p className="text-xs text-muted-foreground">{t.category.replace(/_/g, " ")} · {new Date(t.created_at).toLocaleDateString()}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <Badge variant={t.priority === "urgent" || t.priority === "high" ? "destructive" : "secondary"}>{t.priority}</Badge>
-                      <Badge variant={t.status === "resolved" || t.status === "closed" ? "default" : "outline"}>{t.status.replace(/_/g, " ")}</Badge>
+                      <Badge variant={t.status === "resolved" || t.status === "closed" ? "default" : "outline"}>{(t.status || "status unavailable").replace(/_/g, " ")}</Badge>
                     </div>
                   </button>
                   {isExpanded && <section className="space-y-2 border-t pt-3">
