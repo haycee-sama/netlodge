@@ -57,7 +57,9 @@ export function fail(
       message:
         code === API_ERROR_CODES.NOT_FOUND
           ? "Resource not available"
-          : message,
+          : code === API_ERROR_CODES.MISSING_PERMISSION || code === API_ERROR_CODES.UNAUTHORIZED
+            ? "You do not have access to this information."
+            : message,
       correlationId: cid,
       ...(opts?.details ? { details: opts.details } : {}),
     },
@@ -83,7 +85,18 @@ export async function withErrorHandling(fn: () => Promise<NextResponse>): Promis
               : status === 400
                 ? API_ERROR_CODES.INVALID_REQUEST
                 : API_ERROR_CODES.INTERNAL;
-      return fail(code, err instanceof Error ? err.message : "Request failed");
+      // Keep authorization implementation details (including permission codes)
+      // in server logs only; never return them to the caller.
+      if (status === 403 && err instanceof Error) {
+        console.warn("[api] authorization denied", { reason: err.message });
+      }
+      const publicMessage =
+        status === 401 ? "Your session could not be verified. Please sign in again."
+        : status === 403 ? "You do not have access to this information."
+        : status === 404 ? "Resource not available"
+        : status === 400 ? "The request could not be completed."
+        : "Something went wrong. Please try again.";
+      return fail(code, publicMessage);
     }
     // ZodError-like validation failure
     if (err && typeof err === "object" && "issues" in err) {
