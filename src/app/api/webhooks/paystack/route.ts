@@ -260,9 +260,8 @@ export async function POST(request: Request) {
       p_refund_id: refund.id,
       p_provider_status: providerStatus,
       p_provider_refund_id: payload?.data?.id == null ? null : String(payload.data.id),
-      p_provider_refund_reference: payload?.data?.refund_reference == null
-        ? null
-        : String(payload.data.refund_reference),
+      // Keep the internal merchant-note correlation token unchanged.
+      p_provider_refund_reference: null,
       p_amount_kobo: providerAmount,
       p_currency: providerCurrency,
       p_provider_payload: {
