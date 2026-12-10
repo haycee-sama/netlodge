@@ -200,7 +200,11 @@ BEGIN
     RAISE EXCEPTION 'Refund does not reference a provider-verified successful payment';
   END IF;
   IF v_refund.amount_kobo <= 0 OR v_refund.amount_kobo > coalesce(
-       CASE WHEN coalesce(v_payment.provider_response->>'amount','') ~ '^[0-9]+
+       nullif(v_payment.provider_response->>'amount', '')::bigint,
+       v_payment.amount_kobo
+     ) THEN
+    RAISE EXCEPTION 'Refund amount exceeds verified provider payment amount';
+  END IF;
 
   UPDATE public.refunds
   SET provider_status = 'submitting',
