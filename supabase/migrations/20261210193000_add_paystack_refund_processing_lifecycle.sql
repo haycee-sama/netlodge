@@ -50,6 +50,32 @@ BEGIN
   RETURN QUERY SELECT v_refund,v_ticket,v_amount;
 END;
 $function$;
+CREATE OR REPLACE FUNCTION public.mark_stale_paystack_refund_submission_unknown(p_refund_id uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog,public,auth AS $function$
+BEGIN
+  IF p_refund_id IS NULL THEN RAISE EXCEPTION USING errcode='22023',message='Refund id is required'; END IF;
+  UPDATE public.refunds
+  SET provider_status='submission_unknown',
+      provider_failure_reason='Refund submission claim expired; provider reference must be reconciled',
+      provider_updated_at=now()
+  WHERE id=p_refund_id
+    AND provider_status='submitting'
+    AND processing_started_at < now()-interval '5 minutes';
+  IF FOUND THEN
+    INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
+    VALUES('finance.reconciliation_exception',NULL,'refund',p_refund_id,'critical',
+      jsonb_build_object('event','stale_paystack_refund_submission_claim'));
+    RETURN p_refund_id;
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.refunds WHERE id=p_refund_id AND provider_status='submission_unknown') THEN
+    RETURN p_refund_id;
+  END IF;
+  RAISE EXCEPTION 'Refund submission claim is not stale';
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.mark_stale_paystack_refund_submission_unknown(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.mark_stale_paystack_refund_submission_unknown(uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.request_student_refund(uuid,uuid,text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.request_student_refund(uuid,uuid,text,text) TO authenticated;
 
