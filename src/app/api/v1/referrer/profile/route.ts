@@ -17,7 +17,6 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
 
 export const dynamic = "force-dynamic";
 
@@ -45,15 +44,23 @@ export function GET() {
         .select("id, code, created_at")
         .single();
       if (codeErr) {
-        // Fallback: use service client (in case RLS blocks insert)
-        const svc = serviceClient();
-        const { data: svcCode, error: svcErr } = await svc
-          .from("referral_codes")
-          .upsert({ user_id: profileId, code }, { onConflict: "user_id" })
-          .select("id, code, created_at")
-          .single();
-        if (svcErr) return fail("internal_error", "Could not create referral code");
-        codeRow = svcCode;
+        // A concurrent request may have created the unique user code first.
+        // Re-read under the same authenticated RLS context; never bypass RLS
+        // with a service-role fallback for a user-owned referral code.
+        if (codeErr.code === "23505") {
+          const { data: concurrentCode, error: concurrentReadError } = await supabase
+            .from("referral_codes")
+            .select("id, code, created_at")
+            .eq("user_id", profileId)
+            .maybeSingle();
+          if (concurrentReadError || !concurrentCode) {
+            return fail("internal_error", "Could not create referral code");
+          }
+          codeRow = concurrentCode;
+        } else {
+          console.error("[referrer/profile] referral code insert failed", { code: codeErr.code, message: codeErr.message });
+          return fail("internal_error", "Could not create referral code");
+        }
       } else {
         codeRow = newCode;
       }
