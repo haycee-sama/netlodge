@@ -351,7 +351,7 @@ export async function refundTransaction(
     return {
       success: false,
       // A timeout/connection reset can occur after Paystack accepted the
-      // refund. Do not retry unless the unique provider reference is reconciled.
+      // refund. Do not retry unless the merchant-note correlation marker is reconciled.
       outcomeUnknown: true,
       error: err instanceof Error ? err.message : "Network error during Paystack refund",
     };
