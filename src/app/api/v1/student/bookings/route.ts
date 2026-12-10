@@ -219,6 +219,13 @@ export async function POST(request: Request) {
       const msg = error.message || "";
       if (/not authenticated/i.test(msg)) return fail("unauthenticated", "Authentication required");
       if (/account not active/i.test(msg)) return fail("account_suspended", "Account not active");
+      if (/student verification required before booking|student.*verification required|complete your kyc verification/i.test(msg)) {
+        return fail(
+          "student_verification_required",
+          "You need to complete and pass Student KYC verification before booking. Open Student Dashboard → Verification, submit your required details and documents, and wait for approval. You can return here to book once your verification is approved.",
+          { details: { action: "complete_student_kyc", href: "/student/kyc" } },
+        );
+      }
       if (/missing permission/i.test(msg)) return fail("missing_permission", msg);
       if (/property not found/i.test(msg)) return fail("not_found", "Property not found");
       if (/property is not published/i.test(msg)) return fail("conflict", "Property is not bookable");
