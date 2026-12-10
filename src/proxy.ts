@@ -20,7 +20,12 @@ import { NextResponse, type NextRequest } from "next/server";
 function buildCsp(nonce: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com https://vercel.live`,
+    // script-src-elem deliberately has an explicit host allowlist: browsers
+    // ignore host allowlists in script-src when strict-dynamic is present.
+    // This keeps the nonce requirement for inline scripts while allowing the
+    // approved external scripts and Vercel's preview feedback overlay.
+    `script-src-elem 'self' 'nonce-${nonce}' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com https://vercel.live`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https: blob:",
     "font-src 'self' data:",
