@@ -199,7 +199,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "ignored_unknown_refund" }, { status: 200 });
     }
 
-    const { data: refund, error: refundError } = await svc
+    const { data: refund, error: refundError } = await (svc as any)
       .from("refunds")
       .select("id, amount_kobo, currency")
       .eq("payment_attempt_id", payment.id)
