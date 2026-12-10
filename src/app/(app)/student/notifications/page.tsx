@@ -53,10 +53,11 @@ export default function StudentNotificationsPage() {
       });
       const json = await response.json().catch(() => null) as ApiResponse<Notification[]> | null;
       if (!response.ok) throw new Error(json?.error?.message ?? "Could not load notifications");
-      setNotifs(Array.isArray(json?.data) ? json.data : []);
+      if (!Array.isArray(json?.data)) throw new Error("Notifications returned an unexpected response");
+      setNotifs(json.data);
       setPage(1);
       setHasMore(Boolean(json?.meta?.pagination?.hasMore));
-      setUnreadTotal(json?.meta?.unread_count ?? 0);
+      setUnreadTotal(Number.isFinite(Number(json?.meta?.unread_count)) ? Number(json?.meta?.unread_count) : 0);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load notifications");
     } finally { setLoading(false); }
@@ -72,9 +73,10 @@ export default function StudentNotificationsPage() {
       const response = await fetch("/api/v1/student/notifications?" + params.toString(), { credentials: "include", headers: { Accept: "application/json" }, cache: "no-store" });
       const json = await response.json().catch(() => null) as ApiResponse<Notification[]> | null;
       if (!response.ok) throw new Error(json?.error?.message ?? "Could not load more notifications");
+      if (!Array.isArray(json?.data)) throw new Error("Notifications returned an unexpected response");
       setNotifs(current => {
         const ids = new Set(current.map(item => item.id));
-        return [...current, ...(json?.data ?? []).filter(item => !ids.has(item.id))];
+        return [...current, ...json.data.filter(item => !ids.has(item.id))];
       });
       setPage(nextPage);
       setHasMore(Boolean(json?.meta?.pagination?.hasMore));
