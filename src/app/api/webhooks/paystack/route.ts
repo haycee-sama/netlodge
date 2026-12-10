@@ -7,7 +7,7 @@
  *   1. Read the raw request body (NOT parsed JSON — needed for signature).
  *   2. Verify the Paystack signature (HMAC-SHA512, timing-safe comparison).
  *   3. Parse the verified payload.
- *   4. Validate the event type (only process 'charge.success' and 'charge.failed').
+ *   4. Validate supported charge and refund lifecycle event types.
  *   5. Look up the payment_attempt by reference.
  *   6. Record the webhook event (idempotent — unique on (event_type, reference)).
  *   7. For 'charge.success':
@@ -99,15 +99,26 @@ export async function POST(request: Request) {
   }
 
   const eventType: string = payload?.event || "";
-  const txRef: string = payload?.data?.reference || "";
+  const isRefundEvent = typeof eventType === "string" && eventType.startsWith("refund.");
+  const txRef: string = isRefundEvent
+    ? String(payload?.data?.transaction_reference || "")
+    : String(payload?.data?.reference || "");
 
   if (!eventType || !txRef) {
     return NextResponse.json({ status: "ignored", reason: "missing fields" }, { status: 200 });
   }
 
-  // Only the two transaction lifecycle events below are supported. Do not
-  // persist arbitrary signed event payloads into the financial event ledger.
-  if (eventType !== "charge.success" && eventType !== "charge.failed") {
+  const supportedEvents = new Set([
+    "charge.success",
+    "charge.failed",
+    "refund.pending",
+    "refund.processing",
+    "refund.needs-attention",
+    "refund.failed",
+    "refund.processed",
+  ]);
+  // Do not persist arbitrary signed event payloads into the financial ledger.
+  if (!supportedEvents.has(eventType)) {
     return NextResponse.json({ status: "ignored", reason: "unsupported event" }, { status: 200 });
   }
 
@@ -153,6 +164,139 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "processing_retry" }, { status: 503 });
   }
   const webhookId: string = claim.event_id;
+
+  // Refund webhooks identify the original charge by transaction_reference,
+  // not data.reference. Resolve the exact payment attempt and its single
+  // NetLodge refund before accepting the provider state transition.
+  if (isRefundEvent) {
+    const { data: payment, error: paymentError } = await svc
+      .from("payment_attempts")
+      .select("id, reference")
+      .eq("reference", txRef)
+      .maybeSingle();
+
+    if (paymentError) {
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "error",
+        processed_at: null,
+        last_processing_error: "Refund payment lookup failed",
+      });
+      return NextResponse.json({ status: "retry" }, { status: 500 });
+    }
+
+    if (!payment) {
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "ignored_unknown_refund",
+        processed_at: new Date().toISOString(),
+        last_processing_error: "No NetLodge payment matches the refund transaction reference",
+      });
+      return NextResponse.json({ status: "ignored_unknown_refund" }, { status: 200 });
+    }
+
+    const { data: refund, error: refundError } = await svc
+      .from("refunds")
+      .select("id, amount_kobo, currency")
+      .eq("payment_attempt_id", payment.id)
+      .maybeSingle();
+
+    if (refundError) {
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "error",
+        processed_at: null,
+        last_processing_error: "Refund request lookup failed",
+      });
+      return NextResponse.json({ status: "retry" }, { status: 500 });
+    }
+
+    if (!refund) {
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "ignored_unmanaged_refund",
+        processed_at: new Date().toISOString(),
+        last_processing_error: "No approved NetLodge refund exists for this payment",
+      });
+      return NextResponse.json({ status: "ignored_unmanaged_refund" }, { status: 200 });
+    }
+
+    const providerStatus = eventType.slice("refund.".length);
+    const providerAmount = Number(payload?.data?.amount);
+    const providerCurrency = String(payload?.data?.currency || "").toUpperCase();
+
+    if (!Number.isSafeInteger(providerAmount) ||
+        providerAmount !== Number(refund.amount_kobo) ||
+        providerCurrency !== String(refund.currency || "NGN").toUpperCase()) {
+      await svc.from("audit_logs").insert({
+        action: "finance.reconciliation_exception",
+        actor_user_id: null,
+        resource_type: "refund",
+        resource_id: refund.id,
+        severity: "critical",
+        new_value: {
+          event: eventType,
+          transaction_reference: txRef,
+          expected_amount_kobo: refund.amount_kobo,
+          provider_amount_kobo: Number.isFinite(providerAmount) ? providerAmount : null,
+          expected_currency: refund.currency,
+          provider_currency: providerCurrency,
+        },
+      });
+      const marked = await updateWebhookEvent(svc, webhookId, {
+        processing_result: "refund_mismatch",
+        processed_at: new Date().toISOString(),
+        last_processing_error: "Provider refund amount or currency did not match the approved refund",
+        payment_attempt_id: payment.id,
+      });
+      return NextResponse.json(
+        { status: marked ? "refund_mismatch" : "retry" },
+        { status: marked ? 200 : 500 },
+      );
+    }
+
+    const { error: refundProcessError } = await (svc as any).rpc("record_paystack_refund_webhook", {
+      p_refund_id: refund.id,
+      p_provider_status: providerStatus,
+      p_provider_refund_id: payload?.data?.id == null ? null : String(payload.data.id),
+      p_provider_refund_reference: payload?.data?.refund_reference == null
+        ? null
+        : String(payload.data.refund_reference),
+      p_amount_kobo: providerAmount,
+      p_currency: providerCurrency,
+      p_provider_payload: {
+        event: eventType,
+        status: payload?.data?.status ?? providerStatus,
+        id: payload?.data?.id ?? null,
+        refund_reference: payload?.data?.refund_reference ?? null,
+        transaction_reference: txRef,
+        amount: providerAmount,
+        currency: providerCurrency,
+        expected_at: payload?.data?.expected_at ?? null,
+        refunded_at: payload?.data?.refunded_at ?? null,
+      },
+    });
+
+    if (refundProcessError) {
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "error",
+        processed_at: null,
+        last_processing_error: "Refund state transition failed",
+      });
+      console.error("[paystack-webhook] refund transition failed", {
+        code: refundProcessError.code,
+        refundId: refund.id,
+      });
+      return NextResponse.json({ status: "retry" }, { status: 500 });
+    }
+
+    const marked = await updateWebhookEvent(svc, webhookId, {
+      processing_result: `refund_${providerStatus}`,
+      processed_at: new Date().toISOString(),
+      last_processing_error: null,
+      payment_attempt_id: payment.id,
+    });
+    return NextResponse.json(
+      { status: marked ? `refund_${providerStatus}` : "retry" },
+      { status: marked ? 200 : 500 },
+    );
+  }
 
   // 7. Look up the payment attempt by reference, joined with the booking
   //    status so we can detect the late-success-after-cancellation case
