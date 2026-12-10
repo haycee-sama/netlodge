@@ -423,8 +423,9 @@ export async function retryRefundWithCustomerDetails(params: {
  * Verify a Paystack webhook signature.
  * Uses HMAC-SHA512 with the secret key against the raw body.
  *
- * Paystack sends the signature in the `x-paystack-signature` header.
- * The signature is computed as: HMAC-SHA512(secret, rawRequestBody)
+ * Paystack's modern `Paystack-Signature` header uses the dashboard signing
+ * secret. The deprecated `X-Paystack-Signature` uses the API secret key.
+ * Both signatures are HMAC-SHA512 over the exact raw request body.
  */
 export function verifyWebhookSignature(
   rawBody: string,
