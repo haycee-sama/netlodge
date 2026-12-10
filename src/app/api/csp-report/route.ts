@@ -38,7 +38,11 @@ export async function POST(request: Request) {
 
   let payload: unknown;
   try {
-    payload = await request.json();
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_REPORT_BYTES) {
+      return new Response(null, { status: 413 });
+    }
+    payload = JSON.parse(rawBody);
   } catch {
     return new Response(null, { status: 400 });
   }
