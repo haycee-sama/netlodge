@@ -101,6 +101,31 @@ export async function POST(
     if (existingAttemptError || !existingAttempt) {
       return fail("internal_error", "Could not inspect the existing payment attempt");
     }
+
+    const checkBookingPayable = async () => {
+      const { data: currentBooking, error: bookingError } = await svc
+        .from("bookings")
+        .select("status, hold_expires_at")
+        .eq("id", parsed.data)
+        .maybeSingle();
+      if (bookingError || !currentBooking) return { ok: false, reason: "booking_unavailable" as const };
+      const holdExpiry = currentBooking.hold_expires_at
+        ? Date.parse(currentBooking.hold_expires_at)
+        : Number.NaN;
+      const holdExpired = !Number.isFinite(holdExpiry) || holdExpiry <= Date.now();
+      const payable = ["pending_payment", "payment_processing"].includes(currentBooking.status);
+      return { ok: payable && !holdExpired, reason: "not_payable" as const };
+    };
+
+    const initialBookingCheck = await checkBookingPayable();
+    if (!initialBookingCheck.ok) {
+      await svc.rpc("record_payment_failure", {
+        p_attempt_id: attemptId,
+        p_failure_reason: "Booking was no longer payable before checkout was returned",
+      });
+      return fail("conflict", "This booking is cancelled, expired or no longer payable. No checkout link was returned.");
+    }
+
     // A repeated click after a successful initialization must reuse the
     // saved checkout URL, not create another provider transaction.
     if (existingAttempt.status === "pending" && existingAttempt.paystack_authorization_url) {
@@ -128,6 +153,19 @@ export async function POST(
         student_id: profileId,
       },
     });
+
+    if (initResult.success) {
+      // Cancellation/expiry may have won while the external provider request
+      // was in flight. Re-check immediately before exposing the checkout URL.
+      const finalBookingCheck = await checkBookingPayable();
+      if (!finalBookingCheck.ok) {
+        await svc.rpc("record_payment_failure", {
+          p_attempt_id: attemptId,
+          p_failure_reason: "Booking stopped being payable during checkout initialization",
+        });
+        return fail("conflict", "The booking changed while checkout was starting. No checkout link was returned.");
+      }
+    }
 
     if (!initResult.success) {
       // A transport timeout or malformed success response is ambiguous: the
