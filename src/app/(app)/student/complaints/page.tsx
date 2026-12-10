@@ -59,7 +59,7 @@ export default function StudentComplaintsPage() {
   React.useEffect(()=>{void load();},[load]);
 
   async function loadAttachments(complaintId:string){
-    try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:ComplaintAttachment[];error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Could not load evidence");if(!Array.isArray(json?.data))throw new Error("Evidence list returned an unexpected response");setAttachments(current=>({...current,[complaintId]:json.data}));}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not load evidence");}
+    try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:ComplaintAttachment[];error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Could not load evidence");if(!Array.isArray(json?.data))throw new Error("Evidence list returned an unexpected response");const attachmentItems=json.data;setAttachments(current=>({...current,[complaintId]:attachmentItems}));}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not load evidence");}
   }
 
   async function uploadEvidence(complaintId:string,files:File[]){
