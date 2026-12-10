@@ -48,15 +48,15 @@ export default function StudentComplaintsPage() {
       ]);
       if(!bookingResponse.ok) throw new Error(bookingJson?.error?.message??"Could not load bookings");
       if(!complaintResponse.ok) throw new Error(complaintJson?.error?.message??"Could not load complaints");
-      setBookings((bookingJson?.data??[]).filter(b=>eligible.includes(b.status)));
-      setComplaints(complaintJson?.data??[]);
+      setBookings((Array.isArray(bookingJson?.data) ? bookingJson.data : []).filter(b=>eligible.includes(b.status ?? "")));
+      setComplaints(Array.isArray(complaintJson?.data) ? complaintJson.data : []);
     }catch(cause){setError(cause instanceof Error?cause.message:"Could not load complaints");}
     finally{setLoading(false);}
   },[]);
   React.useEffect(()=>{void load();},[load]);
 
   async function loadAttachments(complaintId:string){
-    try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:ComplaintAttachment[];error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Could not load evidence");setAttachments(current=>({...current,[complaintId]:json?.data??[]}));}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not load evidence");}
+    try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:ComplaintAttachment[];error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Could not load evidence");setAttachments(current=>({...current,[complaintId]:Array.isArray(json?.data)?json.data:[]}));}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not load evidence");}
   }
 
   async function uploadEvidence(complaintId:string,files:File[]){
@@ -94,7 +94,7 @@ export default function StudentComplaintsPage() {
     {error&&<Card><CardContent className="flex flex-col items-start gap-3 p-4 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden/>{error}</span><Button size="sm" variant="outline" onClick={()=>void load()}>Try again</Button></CardContent></Card>}
     <Card><CardContent className="p-4 sm:p-5"><form onSubmit={submit} className="space-y-3">
       <h2 className="font-semibold">Submit a complaint</h2>
-      <label className="block space-y-1 text-sm"><span>Related booking</span><select required className="h-10 w-full rounded-md border bg-background px-3" value={bookingId} onChange={e=>setBookingId(e.target.value)}><option value="">Choose a booking</option>{bookings.map(b=><option key={b.id} value={b.id}>{b.reference} · {b.property?.name??"Property"} · {b.status.replace(/_/g," ")}</option>)}</select></label>
+      <label className="block space-y-1 text-sm"><span>Related booking</span><select required className="h-10 w-full rounded-md border bg-background px-3" value={bookingId} onChange={e=>setBookingId(e.target.value)}><option value="">Choose a booking</option>{bookings.map(b=><option key={b.id} value={b.id}>{b.reference || "Booking reference unavailable"} · {b.property?.name || "Property details unavailable"} · {(b.status || "status unavailable").replace(/_/g," ")}</option>)}</select></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 text-sm"><span>Category</span><select className="h-10 w-full rounded-md border bg-background px-3" value={category} onChange={e=>setCategory(e.target.value)}>{["noise","cleanliness","safety","utilities","staff_conduct","billing_query","neighbor_dispute","other"].map(v=><option key={v} value={v}>{v.replace(/_/g," ")}</option>)}</select></label>
         <label className="block space-y-1 text-sm"><span>Priority</span><select className="h-10 w-full rounded-md border bg-background px-3" value={priority} onChange={e=>setPriority(e.target.value)}>{["low","normal","high","urgent"].map(v=><option key={v} value={v}>{v}</option>)}</select></label>
