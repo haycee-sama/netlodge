@@ -29,15 +29,14 @@ import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
 import { initializeTransaction } from "@/lib/paystack/server";
+import { getPaymentCallbackUrl } from "@/lib/paystack/callback-url";
 import { uuidSchema } from "@/lib/api/validation";
 
 export const dynamic = "force-dynamic";
 
-const CALLBACK_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-
 /** POST /api/v1/student/bookings/[id]/payment */
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   return withErrorHandling(async () => {
@@ -98,7 +97,7 @@ export async function POST(
       email: studentEmail,
       amountKobo,
       reference,
-      callbackUrl: `${CALLBACK_URL}/bookings/${parsed.data}/payment/callback`,
+      callbackUrl: getPaymentCallbackUrl(request.url, parsed.data),
       metadata: {
         booking_id: parsed.data,
         payment_attempt_id: attemptId,
