@@ -37,6 +37,7 @@ import {
   Paperclip,
   Flag,
   FileText,
+  ArrowLeft,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -436,9 +437,9 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr] h-[600px]">
+      <div className="grid h-[min(720px,calc(100dvh-220px))] min-h-[480px] gap-4 lg:grid-cols-[320px_1fr]">
         {/* Conversation list */}
-        <Card className="flex flex-col overflow-hidden">
+        <Card className={"flex flex-col overflow-hidden " + (selectedId ? "hidden lg:flex" : "flex")}>
           <div className="border-b border-border p-3 flex items-center justify-between">
             <p className="text-sm font-semibold">Conversations</p>
             <Button variant="ghost" size="sm" onClick={loadInbox} disabled={loadingList} aria-label="Refresh">
@@ -522,11 +523,12 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
         </Card>
 
         {/* Message view */}
-        <Card className="flex flex-col overflow-hidden">
+        <Card className={"flex flex-col overflow-hidden " + (selectedId ? "flex" : "hidden lg:flex")}>
           {selectedId ? (
             <>
-              <div className="flex items-center justify-between border-b border-border p-3">
-                <div className="min-w-0">
+              <div className="flex items-center gap-2 border-b border-border p-3">
+                <Button size="icon" variant="ghost" className="shrink-0 lg:hidden" onClick={() => setSelectedId(null)} aria-label="Back to conversations"><ArrowLeft className="h-4 w-4" aria-hidden /></Button>
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{selectedPropertyName ?? "Conversation"}</p>
                   {selectedConv?.subject ? (
                     <p className="truncate text-xs text-muted-foreground">{selectedConv.subject}</p>
