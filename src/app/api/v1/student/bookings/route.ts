@@ -204,7 +204,7 @@ export async function POST(request: Request) {
       p_idempotency_key: idempotencyKey,
       p_request_hash: requestHash,
       p_hold_minutes: holdMinutes,
-    });
+    } as any); // Generated Supabase RPC types omit the database-supported biannual value.
 
     if (error) {
       const msg = error.message || "";
