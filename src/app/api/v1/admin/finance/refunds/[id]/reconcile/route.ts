@@ -51,10 +51,10 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         return fail(
           "conflict",
           "Paystack has not returned a refund record for this reference yet. The submission remains blocked; do not create another refund.",
-          { provider_status: "submission_unknown", provider_refund_reference: refund.provider_refund_reference },
+          { details: { provider_status: "submission_unknown", provider_refund_reference: refund.provider_refund_reference } },
         );
       }
-      return fail("service_unavailable", "Could not verify the refund with Paystack. Try reconciliation again later.");
+      return fail("internal_error", "Could not verify the refund with Paystack. Try reconciliation again later.", { status: 503 });
     }
 
     // The unique refund reference is the provider-side idempotency key and
