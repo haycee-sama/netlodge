@@ -67,7 +67,7 @@ describe("createBooking", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
       ok: false,
       status: 409,
-      json: async () => ({ error: { code: "conflict", message: "Unit is not available" } }),
+      json: async () => ({ error: { code: "internal_error", message: "Booking service unavailable" } }),
     }));
 
     const result = await createBooking({
@@ -79,7 +79,7 @@ describe("createBooking", () => {
     });
 
     expect(result.data).toBeNull();
-    expect(result.error).toBe("Unit is not available");
+    expect(result.error).toBe("Booking service unavailable");
   });
 
   it("preserves an idempotency key when the network rejects", async () => {
