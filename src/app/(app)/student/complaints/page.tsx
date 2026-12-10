@@ -48,15 +48,18 @@ export default function StudentComplaintsPage() {
       ]);
       if(!bookingResponse.ok) throw new Error(bookingJson?.error?.message??"Could not load bookings");
       if(!complaintResponse.ok) throw new Error(complaintJson?.error?.message??"Could not load complaints");
-      setBookings((Array.isArray(bookingJson?.data) ? bookingJson.data : []).filter(b=>eligible.includes(b.status ?? "")));
-      setComplaints(Array.isArray(complaintJson?.data) ? complaintJson.data : []);
+      if(!Array.isArray(bookingJson?.data) || !Array.isArray(complaintJson?.data)) {
+        throw new Error("Complaint information returned an incomplete response. Please try again.");
+      }
+      setBookings(bookingJson.data.filter(b=>eligible.includes(b.status ?? "")));
+      setComplaints(complaintJson.data);
     }catch(cause){setError(cause instanceof Error?cause.message:"Could not load complaints");}
     finally{setLoading(false);}
   },[]);
   React.useEffect(()=>{void load();},[load]);
 
   async function loadAttachments(complaintId:string){
-    try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:ComplaintAttachment[];error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Could not load evidence");setAttachments(current=>({...current,[complaintId]:Array.isArray(json?.data)?json.data:[]}));}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not load evidence");}
+    try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:ComplaintAttachment[];error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Could not load evidence");if(!Array.isArray(json?.data))throw new Error("Evidence list returned an unexpected response");setAttachments(current=>({...current,[complaintId]:json.data}));}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not load evidence");}
   }
 
   async function uploadEvidence(complaintId:string,files:File[]){
