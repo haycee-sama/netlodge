@@ -26,6 +26,7 @@ interface BookingDetail {
   created_at: string;
   cancelled_at: string | null;
   cancellation_reason: string | null;
+  status_history?: Array<{ previous_status: string | null; new_status: string; changed_at: string; reason: string | null; source: string }>;
   property: {
     id: string;
     name: string;
@@ -280,6 +281,39 @@ export default function BookingDetailPage() {
               <p className="text-xs text-muted-foreground">Rental period: <span className="capitalize">{booking.rental_period}</span></p>
             </CardContent>
           </Card>
+
+
+          {booking.status_history && booking.status_history.length > 0 && (
+            <Card>
+              <CardHeader><CardTitle className="text-base">Booking timeline</CardTitle></CardHeader>
+              <CardContent>
+                <ol className="space-y-4">
+                  {booking.status_history.map((entry, index) => (
+                    <li key={entry.changed_at + "-" + index} className="relative flex gap-3">
+                      <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-primary" aria-hidden />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-medium capitalize">{entry.new_status.replace(/_/g, " ")}</p>
+                          <time className="text-xs text-muted-foreground">{new Date(entry.changed_at).toLocaleString()}</time>
+                        </div>
+                        {entry.reason && <p className="mt-1 text-xs text-muted-foreground">{entry.reason}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </CardContent>
+            </Card>
+          )}
+
+          {["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(booking.status) && (
+            <Card>
+              <CardContent className="flex flex-wrap items-center gap-2 p-4">
+                <Button asChild size="sm" variant="outline"><Link href="/student/maintenance">Maintenance</Link></Button>
+                <Button asChild size="sm" variant="outline"><Link href="/student/complaints">Complaints</Link></Button>
+                <Button asChild size="sm" variant="outline"><Link href="/student/messages">Messages</Link></Button>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Cost breakdown */}
           {booking.cost && (
