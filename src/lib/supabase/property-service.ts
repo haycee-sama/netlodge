@@ -489,6 +489,7 @@ export async function createBooking(params: {
   checkIn: string;
   checkOut: string;
   rentalPeriod: string;
+  idempotencyKey?: string;
 }): Promise<ServiceResult<{ bookingId: string }>> {
   try {
     const res = await fetch("/api/v1/student/bookings", {
@@ -496,7 +497,7 @@ export async function createBooking(params: {
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        "Idempotency-Key": `${params.unitId}-${params.checkIn}-${Date.now()}`,
+        "Idempotency-Key": params.idempotencyKey ?? `${params.unitId}-${params.checkIn}-${params.checkOut}`,
       },
       body: JSON.stringify({
         unit_id: params.unitId,
