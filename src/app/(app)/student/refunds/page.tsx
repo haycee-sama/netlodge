@@ -23,6 +23,8 @@ interface RefundTicket {
   ticket_status: string | null;
   created_at: string;
   processed_at: string | null;
+  provider_status: string | null;
+  provider_updated_at: string | null;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -94,6 +96,24 @@ export default function StudentRefundsPage() {
                 <p className="text-sm font-semibold">{r.amount_kobo != null && Number.isFinite(Number(r.amount_kobo)) ? formatNgn(r.amount_kobo) : "Amount awaiting confirmation"}</p>
                 {r.description && <p className="text-sm text-muted-foreground line-clamp-2">{r.description}</p>}
                 {r.ticket_status && r.ticket_status !== r.status && <p className="text-xs text-muted-foreground">Support ticket: {(r.ticket_status || "status unavailable").replace(/_/g, " ")}</p>}
+                {r.provider_status && (
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">
+                      Paystack refund: <span className="font-medium">{r.provider_status.replace(/-/g, " ")}</span>
+                    </p>
+                    {r.provider_status === "pending" || r.provider_status === "processing" ? (
+                      <p className="text-xs text-muted-foreground">Your refund has been submitted and is still being processed by the payment provider.</p>
+                    ) : r.provider_status === "needs-attention" ? (
+                      <p className="text-xs text-amber-600">The payment provider needs additional bank details before it can continue processing this refund.</p>
+                    ) : r.provider_status === "submission_unknown" ? (
+                      <p className="text-xs text-amber-600">We are reconciling the provider response. Please do not submit another refund request.</p>
+                    ) : r.provider_status === "failed" ? (
+                      <p className="text-xs text-destructive">The payment provider could not complete this refund. Finance will review the next step.</p>
+                    ) : r.provider_status === "processed" ? (
+                      <p className="text-xs text-muted-foreground">The provider has processed the refund. Your bank may take up to 10 business days to credit it.</p>
+                    ) : null}
+                  </div>
+                )}
                 {r.booking_reference && (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span>Booking: {r.booking_reference}</span>
