@@ -282,10 +282,19 @@ async function main(): Promise<void> {
       .single();
 
     if (profileError) throw profileError;
+
+    // These accounts are deliberately synthetic and TEST-only. Activate their
+    // application profile so authenticated board tests can exercise real guards.
     if (profile.account_status !== "active") {
-      throw new Error(
-        `Auth profile is not active after provisioning: ${fixture.email}`,
-      );
+      const { error: activateError } = await supabase
+        .from("profiles")
+        .update({
+          account_status: "active",
+          email_verified_at: new Date().toISOString(),
+        })
+        .eq("id", profile.id)
+        .eq("auth_user_id", authUser.id);
+      if (activateError) throw activateError;
     }
 
     const roleId = roleIds.get(fixture.role)!;
