@@ -12,7 +12,7 @@
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { serviceClient } from "@/lib/api/service-client";
 import { uuidSchema } from "@/lib/api/validation";
 
@@ -23,7 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid booking id");
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("student.bookings.read_own");
     const rl = await enforceRateLimit(`${profileId}:student:booking:receipt`, "read"); if (rl) return rl;
 
     // Verify booking belongs to the requesting student (RLS also enforces
