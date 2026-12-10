@@ -15,7 +15,7 @@
  *    - created_at + resolved_at
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
@@ -39,7 +39,7 @@ export function GET() {
       .order("created_at", { ascending: false })
       .limit(50);
 
-    if (error) return ok([]);
+    if (error) return fail("internal_error", "Could not load refund requests");
 
     return ok((data ?? []).map((t: any) => ({
       id: t.id,
