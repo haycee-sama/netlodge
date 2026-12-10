@@ -102,10 +102,10 @@ export default function StudentPaymentsPage() {
   const currentYear = new Date().getFullYear();
   const totalPaidKobo = payments
     .filter((p) => (p.status === "success" || p.status === "successful")
-      && p.initiated_at
-      && Number.isFinite(Date.parse(p.initiated_at))
-      && new Date(p.initiated_at).getFullYear() === currentYear)
-    .reduce((sum, p) => sum + (Number.isFinite(Number(p.amount_kobo)) ? Number(p.amount_kobo) : 0), 0);
+      && (p.confirmed_at ?? p.initiated_at)
+      && Number.isFinite(Date.parse(p.confirmed_at ?? p.initiated_at ?? ""))
+      && new Date(p.confirmed_at ?? p.initiated_at ?? "").getFullYear() === currentYear)
+    .reduce((sum, p) => sum + (p.amount_kobo != null && Number.isFinite(Number(p.amount_kobo)) ? Number(p.amount_kobo) : 0), 0);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -170,7 +170,7 @@ export default function StudentPaymentsPage() {
                         {statusBadge(p.status)}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {Number.isFinite(Number(p.amount_kobo)) ? formatNgn(p.amount_kobo) : "Amount awaiting confirmation"} · {p.initiated_at && Number.isFinite(Date.parse(p.initiated_at)) ? formatDateTime(p.initiated_at) : "Date unavailable"}
+                        {p.amount_kobo != null && Number.isFinite(Number(p.amount_kobo)) ? formatNgn(p.amount_kobo) : "Amount awaiting confirmation"} · {p.initiated_at && Number.isFinite(Date.parse(p.initiated_at)) ? formatDateTime(p.initiated_at) : "Date unavailable"}
                       </p>
                       {p.bookings && (
                         <div className="mt-2 space-y-1 rounded-md border border-border bg-muted/20 p-2 text-xs">
