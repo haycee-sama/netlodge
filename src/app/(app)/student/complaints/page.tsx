@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
 type Booking = { id:string; reference:string; status:string; check_in_date:string; check_out_date:string; property?:{name:string}|null; unit?:{unit_name_snapshot?:string}|null };
 type Complaint = { id:string; subject:string; description:string; category:string; priority:string; status:string; created_at:string; tenant_complaint_updates?:Array<{id:string;visibility:string;message:string;created_at:string}> };
@@ -61,10 +62,10 @@ export default function StudentComplaintsPage() {
     finally{setSaving(false);}
   }
 
-  if(loading)return <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin" aria-hidden/></div>;
+  if(loading)return <WorkspaceLoadingScreen fullPage={false} message="Loading your complaints" />;
   return <div className="mx-auto max-w-4xl space-y-6">
     <PageHeader eyebrow="Student support" title="Complaints" description="Raise a concern about a property or your stay and follow the response from the property team." actions={<Button size="sm" variant="outline" onClick={()=>void load()}><RefreshCw className="mr-2 h-4 w-4" aria-hidden/>Refresh</Button>}/>
-    {error&&<Card><CardContent className="flex items-center gap-2 p-4 text-sm text-destructive"><AlertCircle className="h-4 w-4" aria-hidden/>{error}</CardContent></Card>}
+    {error&&<Card><CardContent className="flex flex-col items-start gap-3 p-4 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden/>{error}</span><Button size="sm" variant="outline" onClick={()=>void load()}>Try again</Button></CardContent></Card>}
     <Card><CardContent className="p-4 sm:p-5"><form onSubmit={submit} className="space-y-3">
       <h2 className="font-semibold">Submit a complaint</h2>
       <label className="block space-y-1 text-sm"><span>Related booking</span><select required className="h-10 w-full rounded-md border bg-background px-3" value={bookingId} onChange={e=>setBookingId(e.target.value)}><option value="">Choose a booking</option>{bookings.map(b=><option key={b.id} value={b.id}>{b.reference} · {b.property?.name??"Property"} · {b.status.replace(/_/g," ")}</option>)}</select></label>
