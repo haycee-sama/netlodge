@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, RefreshCw, Receipt } from "lucide-react";
+import { AlertCircle, RefreshCw, Receipt, Plus } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +61,7 @@ export default function StudentRefundsPage() {
         eyebrow="Student"
         title="Refund requests"
         description="Track refund enquiries linked to your bookings and payments."
-        actions={<Button size="sm" variant="ghost" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>}
+        actions={<div className="flex gap-2"><Button asChild size="sm"><Link href="/student/refunds/new"><Plus className="mr-2 h-4 w-4" aria-hidden />Request refund</Link></Button><Button size="sm" variant="ghost" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button></div>}
       />
 
       {loading ? (
@@ -73,7 +73,7 @@ export default function StudentRefundsPage() {
           icon={<Receipt className="h-5 w-5" aria-hidden />}
           title="No refund requests"
           description="Refund requests will appear here after you submit an enquiry."
-          action={<Button asChild size="sm"><Link href="/student/support">Contact support</Link></Button>}
+          action={<Button asChild size="sm"><Link href="/student/refunds/new">Request a refund</Link></Button>}
         />
       ) : (
         <div className="space-y-3">
