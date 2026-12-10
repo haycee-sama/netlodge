@@ -361,9 +361,9 @@ export async function retryRefundWithCustomerDetails(params: {
   error?: string;
   outcomeUnknown?: boolean;
 }> {
-  if (!/^\\d+$/.test(params.refundId) ||
-      !/^\\d{10}$/.test(params.accountNumber) ||
-      !/^\\d+$/.test(params.bankId)) {
+  if (!/^\d+$/.test(params.refundId) ||
+      !/^\d{10}$/.test(params.accountNumber) ||
+      !/^\d+$/.test(params.bankId)) {
     return { success: false, outcomeUnknown: false, error: "Invalid Paystack refund retry details" };
   }
   const secretKey = getPaystackTestSecretKey();
