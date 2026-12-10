@@ -191,9 +191,13 @@ export default function AdminRefundsPage() {
                      {r.provider_refund_id ? ` · Ref ${r.provider_refund_id}` : ""}
                    </p>
                  )}
-                 {r.provider_status === "submission_unknown" && (
+                 {(r.provider_status === "submission_unknown" || r.provider_status === "submitting") && (
                    <div className="space-y-2">
-                     <p className="text-xs text-amber-600">Provider outcome is unknown. Reconcile before attempting another submission.</p>
+                     <p className="text-xs text-amber-600">
+                       {r.provider_status === "submitting"
+                         ? "Refund submission is active. If it remains in this state for more than five minutes, reconcile it."
+                         : "Provider outcome is unknown. Reconcile before attempting another submission."}
+                     </p>
                      <Button size="sm" variant="outline" onClick={() => reconcileRefund(r.id)} disabled={actionLoading === r.id}>
                        {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
                        Reconcile with Paystack
