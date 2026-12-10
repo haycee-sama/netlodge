@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Logo } from "@/components/shared/logo";
+import { NetLodgeLoader } from "@/components/shared/netlodge-loader";
 import { cn } from "@/lib/utils";
 
 interface WorkspaceLoadingScreenProps {
@@ -8,7 +8,13 @@ interface WorkspaceLoadingScreenProps {
   className?: string;
 }
 
-/** One consistent NetLodge loading state for authenticated workspace transitions. */
+/**
+ * Shared authenticated-workspace loading surface.
+ *
+ * Always uses the same branded orbit animation and NetLodge mark as the
+ * public app-level loader. Keep page-specific loading states routed through
+ * this component so the brand and animation cannot drift between workspaces.
+ */
 export function WorkspaceLoadingScreen({
   message = "Loading your workspace",
   fullPage = true,
@@ -16,19 +22,14 @@ export function WorkspaceLoadingScreen({
 }: WorkspaceLoadingScreenProps) {
   return (
     <div
-      role="status"
-      aria-live="polite"
       className={cn(
         "flex flex-col items-center justify-center gap-5 text-center",
-        fullPage ? "min-h-screen bg-background px-6" : "min-h-[240px] py-12",
+        fullPage ? "min-h-screen bg-background px-6" : "min-h-[240px] px-4 py-12",
         className,
       )}
     >
-      <Logo variant="full" size="lg" />
-      <div className="flex flex-col items-center gap-2">
-        <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary/25 border-t-primary" aria-hidden />
-        <p className="text-sm text-muted-foreground">{message}</p>
-      </div>
+      <NetLodgeLoader size={96} label={message} />
+      <p className="text-sm text-muted-foreground" aria-live="polite">{message}</p>
     </div>
   );
 }
