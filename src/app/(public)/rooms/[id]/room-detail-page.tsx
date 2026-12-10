@@ -179,7 +179,7 @@ export function RoomDetailPage() {
 
       if (result.error) {
         const errLower = result.error.toLowerCase();
-        if (result.error === "student_verification_required") {
+        if (result.errorCode === "student_verification_required") {
           toast.error("Student verification required", {
             description: "Complete your KYC verification and wait for approval before booking accommodation.",
             action: { label: "Complete KYC", onClick: () => router.push("/student/kyc") },
