@@ -378,7 +378,7 @@ describe("Paystack TEST-mode enforcement", () => {
     });
   });
 
-  it("recovers a timed-out refund by its unique Paystack reference", async () => {
+  it("recovers a timed-out refund by its merchant-note correlation marker", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     const refundReference = "NLREF-0123456789abcdef0123456789abcdef";
     const fetchSpy = vi.fn()
@@ -425,7 +425,7 @@ describe("Paystack TEST-mode enforcement", () => {
     expect(String(fetchSpy.mock.calls[2][0])).toContain("/refund?transaction=98765");
   });
 
-  it("looks up refunds only by a valid unique reference", async () => {
+  it("rejects invalid merchant-note correlation markers", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
