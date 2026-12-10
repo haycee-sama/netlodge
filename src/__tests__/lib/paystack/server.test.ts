@@ -368,12 +368,13 @@ describe("Paystack TEST-mode enforcement", () => {
       JSON.stringify({ status: true, data: { id: 12345, status: "pending", reference: "RF-123" } }),
       { status: 200, headers: { "content-type": "application/json" } },
     )));
-    const result = await refundTransaction("NETLODGE-REFUND-OK", 100_000);
+    const refundReference = "NLREF-0123456789abcdef0123456789abcdef";
+    const result = await refundTransaction("NETLODGE-REFUND-OK", 100_000, refundReference);
     expect(result).toMatchObject({
       success: true,
       refundId: "12345",
       refundStatus: "pending",
-      refundReference: "RF-123",
+      refundReference,
     });
   });
 
@@ -385,13 +386,27 @@ describe("Paystack TEST-mode enforcement", () => {
       .mockResolvedValueOnce(new Response(
         JSON.stringify({
           status: true,
+          data: {
+            id: 98765,
+            reference: "NETLODGE-PAY-REF",
+            amount: 100_000,
+            requested_amount: 100_000,
+            currency: "NGN",
+            status: "success",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({
+          status: true,
           data: [{
             id: 12345,
-            reference: refundReference,
             status: "pending",
             amount: 100_000,
             currency: "NGN",
-            transaction: { reference: "NETLODGE-PAY-REF" },
+            merchant_note: `NetLodge refund ${refundReference}`,
+            transaction: 98765,
           }],
         }),
         { status: 200, headers: { "content-type": "application/json" } },
@@ -404,15 +419,17 @@ describe("Paystack TEST-mode enforcement", () => {
       refundStatus: "pending",
       refundReference,
     });
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
-    expect(String(fetchSpy.mock.calls[1][0])).toContain(`/refund?reference=${refundReference}`);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(String(fetchSpy.mock.calls[0][1]?.body)).toContain(`NetLodge refund ${refundReference}`);
+    expect(String(fetchSpy.mock.calls[1][0])).toContain("/transaction/verify/NETLODGE-PAY-REF");
+    expect(String(fetchSpy.mock.calls[2][0])).toContain("/refund?transaction=98765");
   });
 
   it("looks up refunds only by a valid unique reference", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
-    const result = await getRefundByReference("invalid reference!");
+    const result = await getRefundByReference("NETLODGE-PAY-REF", "invalid reference!");
     expect(result.success).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
