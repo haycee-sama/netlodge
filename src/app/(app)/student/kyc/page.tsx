@@ -403,7 +403,7 @@ export default function StudentKycPage() {
                   <li key={i} className="rounded-lg border border-border p-3 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-medium">{d.decision}</span>
-                      <span className="text-muted-foreground">{new Date(d.decided_at).toLocaleString()}</span>
+                      <span className="text-muted-foreground">{d.decided_at && Number.isFinite(Date.parse(d.decided_at)) ? new Date(d.decided_at).toLocaleString() : "Date unavailable"}</span>
                     </div>
                     {d.reason && <p className="mt-1 text-muted-foreground">{d.reason}</p>}
                   </li>
