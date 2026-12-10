@@ -19,7 +19,7 @@ export function GET(request: Request) {
     const svc: any = serviceClient();
     let query = svc
       .from("refunds")
-      .select(`id, booking_id, amount_kobo, status, reason, created_at, processed_at, bookings(reference, property_id)`, { count: "exact" })
+      .select(`id, booking_id, payment_attempt_id, support_ticket_id, amount_kobo, status, reason, created_at, processed_at, bookings(reference, property_id)`, { count: "exact" })
       .order("created_at", { ascending: false })
       .limit(50);
     if (status !== "all" && ["pending", "approved", "rejected", "processed"].includes(status)) {

@@ -60,7 +60,7 @@ export default function NewStudentRefundPage() {
     return () => { active = false; };
   }, []);
 
-  const linkedPayments = payments.filter(payment => payment.bookings?.id === bookingId);
+  const linkedPayments = payments.filter(payment => payment.bookings?.id === bookingId && ["success", "successful"].includes(payment.status));
   const selectedBank = banks.find(bank => bank.code === bankCode);
 
   async function verifyAccount() {
@@ -88,26 +88,17 @@ export default function NewStudentRefundPage() {
   }
 
   async function submitRequest() {
-    if (!ticketId && !bookingId) { toast.error("Select the booking related to this refund"); return; }
+    if (!ticketId && (!bookingId || !paymentId)) { toast.error("Select the booking and successful payment related to this refund"); return; }
     if (!ticketId && details.trim().length < 10) { toast.error("Add at least 10 characters explaining your request"); return; }
     if (!accountVerified || !selectedBank) { toast.error("Verify your refund destination account first"); return; }
     setSubmitting(true);
     try {
       let activeTicketId = ticketId;
       if (!activeTicketId) {
-        const booking = bookings.find(item => item.id === bookingId);
-        const payment = linkedPayments.find(item => item.id === paymentId);
-        const response = await fetch("/api/v1/student/support/tickets", {
+        const response = await fetch("/api/v1/student/refunds", {
           method: "POST", credentials: "include",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({
-            subject: "Refund request — " + (booking?.reference ?? "booking"),
-            description: "Reason: " + reason.replace(/_/g, " ") + "\n\n" + details.trim(),
-            category: "refund_enquiry",
-            priority: "normal",
-            booking_id: bookingId,
-            ...(payment ? { payment_attempt_id: payment.id } : {}),
-          }),
+          body: JSON.stringify({ booking_id: bookingId, payment_attempt_id: paymentId, reason, details: details.trim() }),
         });
         const json = await response.json().catch(() => null);
         if (!response.ok || !json?.data?.ticket_id) throw new Error(json?.error?.message ?? "Could not create refund request");
@@ -133,14 +124,14 @@ export default function NewStudentRefundPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <Button asChild variant="ghost" size="sm"><Link href="/student/refunds"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden />Back to refunds</Link></Button>
-      <PageHeader eyebrow="Finance" title="Request a refund" description="Choose the booking, explain the request and verify a destination account for this refund." />
+      <PageHeader eyebrow="Finance" title="Request a refund" description="Choose a successful payment, explain the request and verify a destination account for this refund." />
       {loadError ? <Card><CardContent className="space-y-3 p-5"><p className="text-sm text-destructive">{loadError}</p><Button variant="outline" onClick={() => window.location.reload()}>Try again</Button></CardContent></Card> : (
         <>
           {ticketId && <div className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 text-primary" aria-hidden /><span>Refund request created. Complete the destination details below to finish submission.</span></div>}
           <Card><CardContent className="space-y-4 p-5">
             <h2 className="font-semibold">Refund request</h2>
             <div className="space-y-1.5"><Label htmlFor="booking">Booking</Label><select id="booking" value={bookingId} onChange={event => { setBookingId(event.target.value); setPaymentId(""); }} disabled={Boolean(ticketId)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select booking</option>{bookings.map(booking => <option key={booking.id} value={booking.id}>{booking.reference} · {booking.property?.name ?? "Property"} · {booking.status}</option>)}</select></div>
-            <div className="space-y-1.5"><Label htmlFor="payment">Related payment (optional)</Label><select id="payment" value={paymentId} onChange={event => setPaymentId(event.target.value)} disabled={!bookingId || Boolean(ticketId)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select payment</option>{linkedPayments.map(payment => <option key={payment.id} value={payment.id}>{payment.reference} · {payment.status}</option>)}</select></div>
+            <div className="space-y-1.5"><Label htmlFor="payment">Successful payment</Label><select id="payment" value={paymentId} onChange={event => setPaymentId(event.target.value)} disabled={!bookingId || Boolean(ticketId)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select successful payment</option>{linkedPayments.map(payment => <option key={payment.id} value={payment.id}>{payment.reference} · {payment.status}</option>)}</select></div>
             <div className="space-y-1.5"><Label htmlFor="reason">Reason</Label><select id="reason" value={reason} onChange={event => setReason(event.target.value)} disabled={Boolean(ticketId)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="booking_cancelled">Booking cancelled</option><option value="duplicate_payment">Duplicate payment</option><option value="overpayment">Overpayment</option><option value="service_issue">Service issue</option><option value="other">Other</option></select></div>
             <div className="space-y-1.5"><Label htmlFor="details">Additional details</Label><Textarea id="details" value={details} onChange={event => setDetails(event.target.value)} rows={4} maxLength={3000} disabled={Boolean(ticketId)} placeholder="Explain why you are requesting a refund." /></div>
           </CardContent></Card>
@@ -151,7 +142,7 @@ export default function NewStudentRefundPage() {
             <Button type="button" variant="outline" onClick={verifyAccount} disabled={resolving || accountNumber.length !== 10 || !bankCode}>{resolving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Banknote className="mr-2 h-4 w-4" aria-hidden />}{resolving ? "Verifying…" : "Verify account"}</Button>
             {accountVerified && <div className="rounded-md bg-muted/50 p-3 text-sm"><p className="font-medium">{accountName}</p><p className="text-xs text-muted-foreground">{selectedBank?.name} · ending {accountNumber.slice(-4)}</p></div>}
           </CardContent></Card>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button asChild variant="outline"><Link href="/student/refunds">Cancel</Link></Button><Button onClick={submitRequest} disabled={submitting || !bookingId || !accountVerified}>{submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}{ticketId ? "Save destination details" : "Submit refund request"}</Button></div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button asChild variant="outline"><Link href="/student/refunds">Cancel</Link></Button><Button onClick={submitRequest} disabled={submitting || !bookingId || !paymentId || !accountVerified}>{submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}{ticketId ? "Save destination details" : "Submit refund request"}</Button></div>
         </>
       )}
     </div>

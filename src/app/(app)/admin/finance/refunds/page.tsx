@@ -5,12 +5,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { toast } from "sonner";
 
 interface Refund {
   id: string; booking_id: string; amount_kobo: number; status: string;
   reason: string; created_at: string; processed_at: string | null;
+  support_ticket_id: string | null; payment_attempt_id: string | null;
   bookings: { reference: string; property_id: string } | null;
 }
 
@@ -31,6 +33,9 @@ export default function AdminRefundsPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [statusFilter, setStatusFilter] = React.useState("pending");
   const [actionLoading, setActionLoading] = React.useState<string | null>(null);
+  const [decisionReasons, setDecisionReasons] = React.useState<Record<string, string>>({});
+  const [destinations, setDestinations] = React.useState<Record<string, { account_name: string; bank_name: string; bank_code: string; account_number: string } | null>>({});
+  const [destinationLoading, setDestinationLoading] = React.useState<string | null>(null);
 
   async function load(status: string) {
     setLoading(true); setError(null);
@@ -45,10 +50,20 @@ export default function AdminRefundsPage() {
 
   React.useEffect(() => { load(statusFilter); }, []);
 
+  async function loadDestination(id: string) {
+    setDestinationLoading(id);
+    try {
+      const response = await fetch("/api/v1/admin/finance/refunds/" + id + "/destination", { credentials: "include", headers: { Accept: "application/json" } });
+      const json = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not load bank details");
+      setDestinations(current => ({ ...current, [id]: json?.data ?? null }));
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not load bank details"); }
+    finally { setDestinationLoading(null); }
+  }
   async function approve(id: string) {
     setActionLoading(id);
     try {
-      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/approve`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/approve`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: decisionReasons[id]?.trim() || "Approved after finance review" }) });
       if (res.ok) { toast.success("Refund approved"); load(statusFilter); }
       else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Approve failed", { description: j?.error?.message }); }
     } catch { toast.error("Network error"); }
@@ -58,7 +73,7 @@ export default function AdminRefundsPage() {
   async function reject(id: string) {
     setActionLoading(id);
     try {
-      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/reject`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/reject`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: decisionReasons[id]?.trim() || "Rejected after finance review" }) });
       if (res.ok) { toast.success("Refund rejected"); load(statusFilter); }
       else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Reject failed", { description: j?.error?.message }); }
     } catch { toast.error("Network error"); }
@@ -98,18 +113,29 @@ export default function AdminRefundsPage() {
                  <p className="text-xs text-muted-foreground">{r.reason}</p>
                  <p className="text-xs text-muted-foreground">{fmtDate(r.created_at)}</p>
                </div>
-               {r.status === "pending" && (
-                 <div className="flex gap-2">
-                   <Button size="sm" onClick={() => approve(r.id)} disabled={actionLoading === r.id}>
-                     {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
-                     Approve
-                   </Button>
-                   <Button size="sm" variant="destructive" onClick={() => reject(r.id)} disabled={actionLoading === r.id}>
-                     {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <XCircle className="h-4 w-4" aria-hidden />}
-                     Reject
-                   </Button>
-                 </div>
-               )}
+               <div className="flex flex-col items-end gap-2">
+                 {r.support_ticket_id && <Button size="sm" variant="outline" onClick={() => loadDestination(r.id)} disabled={destinationLoading === r.id}>
+                   {destinationLoading === r.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+                   {destinations[r.id] ? "Refresh bank details" : "View bank details"}
+                 </Button>}
+                 {destinations[r.id] && <div className="rounded-md border bg-muted/30 p-3 text-xs">
+                   <p className="font-semibold">Verified refund destination</p>
+                   <p>{destinations[r.id]?.account_name}</p>
+                   <p>{destinations[r.id]?.bank_name} ({destinations[r.id]?.bank_code})</p>
+                   <p className="font-mono">{destinations[r.id]?.account_number}</p>
+                 </div>}
+                 {r.status === "pending" && <>
+                   <Input aria-label="Finance decision reason" placeholder="Decision reason" value={decisionReasons[r.id] ?? ""} onChange={event => setDecisionReasons(current => ({ ...current, [r.id]: event.target.value }))} className="w-48" />
+                   <div className="flex gap-2">
+                     <Button size="sm" onClick={() => approve(r.id)} disabled={actionLoading === r.id}>
+                       {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}Approve
+                     </Button>
+                     <Button size="sm" variant="destructive" onClick={() => reject(r.id)} disabled={actionLoading === r.id || (decisionReasons[r.id] ?? "").trim().length < 10}>
+                       {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <XCircle className="h-4 w-4" aria-hidden />}Reject
+                     </Button>
+                   </div>
+                 </>}
+               </div>
              </CardContent>
            </Card>
          ))}
