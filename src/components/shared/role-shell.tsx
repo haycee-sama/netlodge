@@ -123,7 +123,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useI18n();
-  const { session, isLoading, signOut } = useAuth();
+  const { session, isLoading, authError, retrySession, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
 
@@ -138,7 +138,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
   // can preview each other's sections (e.g., super_admin visiting
   // /admin/finance) since they share the /admin prefix.
   React.useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || authError) return;
     if (!session) {
       router.replace(`/login?redirect=${pathname}`);
       return;
@@ -159,7 +159,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
       const userHome = homeRouteForRole(session.role);
       router.replace(userHome);
     }
-  }, [isLoading, session, role, router, pathname]);
+  }, [isLoading, authError, session, role, router, pathname]);
 
   // Landlord-only: fetch whether the landlord's own verification_status is
   // 'approved', so the role-shell can hide the "Get started" onboarding nav
@@ -197,6 +197,19 @@ export function RoleShell({ role, children }: RoleShellProps) {
   }, [isLoading, session]);
 
   if (isLoading) return <WorkspaceLoadingScreen message="Preparing your workspace" />;
+
+  if (authError) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-5 py-12">
+        <section className="w-full max-w-md space-y-4 rounded-2xl border bg-card p-6 text-center shadow-sm" role="alert">
+          <AlertTriangle className="mx-auto h-8 w-8 text-destructive" aria-hidden />
+          <h1 className="text-lg font-semibold">We couldn’t verify your session</h1>
+          <p className="text-sm text-muted-foreground">{authError}</p>
+          <Button onClick={retrySession} className="w-full">Try again</Button>
+        </section>
+      </main>
+    );
+  }
 
   if (!session) {
     return null; // redirect in effect
