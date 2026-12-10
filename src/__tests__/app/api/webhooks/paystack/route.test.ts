@@ -73,6 +73,33 @@ describe("Paystack webhook ingress guard", () => {
     expect(serviceClient).not.toHaveBeenCalled();
   });
 
+  it("accepts the modern Paystack-Signature header with its dedicated TEST signing secret", async () => {
+    const body = JSON.stringify({ event: "transfer.success", data: { reference: "test-ref" } });
+    vi.stubEnv("PAYSTACK_WEBHOOK_SECRET", "test-signing-secret");
+    const modernRequest = new Request("http://localhost/api/webhooks/paystack", {
+      method: "POST",
+      headers: { "paystack-signature": signature(body, "test-signing-secret") },
+      body,
+    });
+    const response = await POST(modernRequest);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "ignored", reason: "unsupported event" });
+    expect(serviceClient).not.toHaveBeenCalled();
+  });
+
+  it("does not fall back to the legacy secret when the modern header has no signing secret", async () => {
+    const body = JSON.stringify({ event: "charge.success", data: { reference: "test-ref" } });
+    vi.stubEnv("PAYSTACK_WEBHOOK_SECRET", "");
+    const modernRequest = new Request("http://localhost/api/webhooks/paystack", {
+      method: "POST",
+      headers: { "paystack-signature": signature(body) },
+      body,
+    });
+    const response = await POST(modernRequest);
+    expect(response.status).toBe(500);
+    expect(serviceClient).not.toHaveBeenCalled();
+  });
+
   it("acknowledges a signed but unsupported event without claiming it", async () => {
     const body = JSON.stringify({ event: "transfer.success", data: { reference: "test-ref" } });
     const response = await POST(request(body, signature(body)));
