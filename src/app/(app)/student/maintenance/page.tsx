@@ -91,15 +91,19 @@ export default function StudentMaintenancePage() {
         if (!active) return;
         if (!bookingsResponse.ok) {
           setError(bookingsJson?.error?.message ?? `Could not load bookings (${bookingsResponse.status})`);
+        } else if (!Array.isArray(bookingsJson?.data)) {
+          setError("Booking information returned an incomplete response. Please try again.");
         } else {
-          setBookings((Array.isArray(bookingsJson?.data) ? bookingsJson.data : []).filter(b =>
+          setBookings(bookingsJson.data.filter(b =>
             ["confirmed", "checked_in", "occupied", "checked_out", "completed"].includes(b.status)
           ));
         }
         if (!maintenanceResponse.ok) {
           setError(maintenanceJson?.error?.message ?? `Could not load maintenance requests (${maintenanceResponse.status})`);
+        } else if (!Array.isArray(maintenanceJson?.data)) {
+          setError("Maintenance history returned an incomplete response. Please try again.");
         } else {
-          setTickets(Array.isArray(maintenanceJson?.data) ? maintenanceJson.data : []);
+          setTickets(maintenanceJson.data);
         }
       } catch {
         if (active) setError("Could not connect to load maintenance information. Try again.");
@@ -112,9 +116,15 @@ export default function StudentMaintenancePage() {
   }, [reloadKey]);
 
   async function loadAttachments(requestId: string) {
-    const response = await fetch("/api/v1/student/maintenance/" + requestId + "/attachments", { credentials: "include", headers: { Accept: "application/json" } });
-    const json = await response.json().catch(() => null) as { data?: MaintenanceAttachment[] } | null;
-    if (response.ok) setAttachments(current => ({ ...current, [requestId]: Array.isArray(json?.data) ? json.data : [] }));
+    try {
+      const response = await fetch("/api/v1/student/maintenance/" + requestId + "/attachments", { credentials: "include", headers: { Accept: "application/json" } });
+      const json = await response.json().catch(() => null) as { data?: MaintenanceAttachment[]; error?: { message?: string } } | null;
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not load attachments");
+      if (!Array.isArray(json?.data)) throw new Error("Attachment list returned an unexpected response");
+      setAttachments(current => ({ ...current, [requestId]: json.data }));
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Could not load attachments");
+    }
   }
 
   async function uploadAttachment(requestId: string) {
@@ -151,13 +161,14 @@ export default function StudentMaintenancePage() {
         }),
       });
       const json = (await res.json().catch(() => null)) as { data?: { id?: string }; error?: { message?: string } } | null;
-      if (!res.ok) { toast.error("Could not submit maintenance request", { description: json?.error?.message }); return; }
+      if (!res.ok || !json?.data?.id) { toast.error("Could not submit maintenance request", { description: json?.error?.message ?? "The server did not confirm the new request." }); return; }
       toast.success("Maintenance request submitted", { description: "Your property team can now review the request." });
       // Reset form and refresh tickets
       setSubject(""); setDescription(""); setPriority("normal"); setCategory("other"); setBookingId("");
       const tRes = await fetch("/api/v1/student/maintenance?per_page=50", { credentials: "include", headers: { Accept: "application/json" } });
       const tJson = (await tRes.json().catch(() => null)) as { data?: MaintenanceTicket[] } | null;
-      setTickets(tJson?.data ?? []);
+      if (tRes.ok && Array.isArray(tJson?.data)) setTickets(tJson.data);
+      else setReloadKey(value => value + 1);
     } catch { toast.error("Network error"); }
     setSubmitting(false);
   }
