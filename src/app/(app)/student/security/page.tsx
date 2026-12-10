@@ -51,7 +51,8 @@ export default function StudentSecurityPage() {
         const res = await fetch("/api/v1/me", { credentials: "include", headers: { Accept: "application/json" } });
         const json = (await res.json().catch(() => null)) as MeResponse | null;
         if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setMe(json?.data ?? null);
+        else if (json?.data) setMe(json.data);
+        else setError("Account security details are unavailable. Please try again.");
       } catch { setError("Network error"); }
       setLoading(false);
     })();
@@ -145,7 +146,7 @@ export default function StudentSecurityPage() {
       <PageHeader eyebrow="Security" title="Account security" description="Manage your password, two-factor authentication, and session." />
 
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => window.location.reload()}>Try again</Button></CardContent></Card>
       ) : me ? (
         <>
           {/* Account status */}
