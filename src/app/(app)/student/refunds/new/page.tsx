@@ -36,6 +36,11 @@ export default function NewStudentRefundPage() {
   const [ticketId, setTicketId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    const existingTicketId = new URLSearchParams(window.location.search).get("ticketId");
+    if (existingTicketId) setTicketId(existingTicketId);
+  }, []);
+
+  React.useEffect(() => {
     let active = true;
     (async () => {
       try {
@@ -126,10 +131,10 @@ export default function NewStudentRefundPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <Button asChild variant="ghost" size="sm"><Link href="/student/refunds"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden />Back to refunds</Link></Button>
-      <PageHeader eyebrow="Finance" title="Request a refund" description="Choose a successful payment, explain the request and verify a destination account for this refund." />
+      <PageHeader eyebrow="Finance" title={ticketId ? "Update refund destination" : "Request a refund"} description={ticketId ? "Verify the updated bank account requested by the payment provider." : "Choose a successful payment, explain the request and verify a destination account for this refund."} />
       {loadError ? <Card><CardContent className="space-y-3 p-5"><p className="flex items-center gap-2 text-sm text-destructive"><AlertCircle className="h-4 w-4" aria-hidden />{loadError}</p><Button variant="outline" onClick={() => window.location.reload()}>Try again</Button></CardContent></Card> : (
         <>
-          {ticketId && <div className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 text-primary" aria-hidden /><span>Refund request created. Complete the destination details below to finish submission.</span></div>}
+          {ticketId && <div className="flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 text-primary" aria-hidden /><span>Refund request selected. Verify the updated destination below; it will replace the previous details only because the provider requested an update.</span></div>}
           <Card><CardContent className="space-y-4 p-5">
             <h2 className="font-semibold">Refund request</h2>
             <div className="space-y-1.5"><Label htmlFor="booking">Booking</Label><select id="booking" value={bookingId} onChange={event => { setBookingId(event.target.value); setPaymentId(""); }} disabled={Boolean(ticketId)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select booking</option>{bookings.map(booking => <option key={booking.id} value={booking.id}>{booking.reference || "Booking reference unavailable"} · {booking.property?.name || "Property details unavailable"} · {booking.status || "Status unavailable"}</option>)}</select>
@@ -150,7 +155,7 @@ export default function NewStudentRefundPage() {
             <Button type="button" variant="outline" onClick={verifyAccount} disabled={resolving || accountNumber.length !== 10 || !bankCode}>{resolving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Banknote className="mr-2 h-4 w-4" aria-hidden />}{resolving ? "Verifying…" : "Verify account"}</Button>
             {accountVerified && <div className="rounded-md bg-muted/50 p-3 text-sm"><p className="font-medium">{accountName}</p><p className="text-xs text-muted-foreground">{selectedBank?.name} · ending {accountNumber.slice(-4)}</p></div>}
           </CardContent></Card>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button asChild variant="outline"><Link href="/student/refunds">Cancel</Link></Button><Button onClick={submitRequest} disabled={submitting || !bookingId || !paymentId || !accountVerified}>{submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}{ticketId ? "Save destination details" : "Submit refund request"}</Button></div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button asChild variant="outline"><Link href="/student/refunds">Cancel</Link></Button><Button onClick={submitRequest} disabled={submitting || (!ticketId && (!bookingId || !paymentId)) || !accountVerified}>{submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}{ticketId ? "Update destination details" : "Submit refund request"}</Button></div>
         </>
       )}
     </div>
