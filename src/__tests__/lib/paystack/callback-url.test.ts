@@ -13,7 +13,7 @@ describe("getPaymentCallbackUrl", () => {
         VERCEL_URL: "netlodge-git-feature-preview.vercel.app",
         NEXT_PUBLIC_SITE_URL: "https://netlodge.com",
       },
-    )).toBe(`https://netlodge-git-feature-preview.vercel.app/bookings/${bookingId}/payment/callback`);
+    )).toBe(`https://netlodge-git-feature-preview.vercel.app/student/bookings/${bookingId}/payment/callback`);
   });
 
   it("uses the configured canonical origin in Production", () => {
@@ -25,7 +25,7 @@ describe("getPaymentCallbackUrl", () => {
         VERCEL_URL: "netlodge.vercel.app",
         NEXT_PUBLIC_SITE_URL: "https://www.netlodge.com/",
       },
-    )).toBe(`https://www.netlodge.com/bookings/${bookingId}/payment/callback`);
+    )).toBe(`https://www.netlodge.com/student/bookings/${bookingId}/payment/callback`);
   });
 
   it("falls back to the incoming origin during local development", () => {
@@ -33,6 +33,6 @@ describe("getPaymentCallbackUrl", () => {
       "http://localhost:3000/api/v1/student/bookings/123/payment",
       bookingId,
       {},
-    )).toBe(`http://localhost:3000/bookings/${bookingId}/payment/callback`);
+    )).toBe(`http://localhost:3000/student/bookings/${bookingId}/payment/callback`);
   });
 });
