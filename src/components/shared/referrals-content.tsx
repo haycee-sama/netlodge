@@ -167,18 +167,22 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
     );
   }
 
+  const safeAmount = (value: unknown) => {
+    const amount = Number(value);
+    return Number.isFinite(amount) && amount >= 0 ? amount : 0;
+  };
   const commission = {
-    gross_allocated_kobo: Number(profile?.commission?.gross_allocated_kobo ?? 0),
-    pending_payout_kobo: Number(profile?.commission?.pending_payout_kobo ?? 0),
-    approved_payout_kobo: Number(profile?.commission?.approved_payout_kobo ?? 0),
-    paid_kobo: Number(profile?.commission?.paid_kobo ?? 0),
-    available_kobo: Number(profile?.commission?.available_kobo ?? 0),
+    gross_allocated_kobo: safeAmount(profile?.commission?.gross_allocated_kobo),
+    pending_payout_kobo: safeAmount(profile?.commission?.pending_payout_kobo),
+    approved_payout_kobo: safeAmount(profile?.commission?.approved_payout_kobo),
+    paid_kobo: safeAmount(profile?.commission?.paid_kobo),
+    available_kobo: safeAmount(profile?.commission?.available_kobo),
   };
 
   const stats = profile?.stats ?? { total_referrals: 0, qualified: 0, pending: 0 };
-  const qualifiedCount = Number(stats.qualified ?? 0);
+  const qualifiedCount = safeAmount(stats.qualified);
 
-  const referralRows: ReferralRow[] = (profile?.referrals ?? []).map((r) => ({
+  const referralRows: ReferralRow[] = (Array.isArray(profile?.referrals) ? profile.referrals : []).map((r) => ({
     id: r.id,
     status: r.status,
     signed_up_at: r.created_at,
@@ -220,7 +224,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
 
       {/* Stats overview */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Signups" value={Number(stats.total_referrals ?? 0)} icon={<UserPlus className="h-4 w-4" />} hint={`${Number(stats.pending ?? 0)} pending`} />
+        <StatCard label="Signups" value={safeAmount(stats.total_referrals)} icon={<UserPlus className="h-4 w-4" />} hint={`${safeAmount(stats.pending)} pending`} />
         <StatCard label="Qualified" value={qualifiedCount} icon={<TrendingUp className="h-4 w-4" />} hint="Qualified referrals" />
         <StatCard label="Gross earned" value={formatNgn(commission.gross_allocated_kobo)} icon={<Coins className="h-4 w-4" />} hint={`${formatNgn(commission.paid_kobo)} paid out`} />
         <StatCard label="Available" value={formatNgn(commission.available_kobo)} icon={<Wallet className="h-4 w-4" />} hint={`${formatNgn(commission.pending_payout_kobo)} pending`} />
@@ -375,7 +379,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
                         )}
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-medium">{formatNgn(p.amount_kobo)}</p>
+                        <p className="text-sm font-medium">{formatNgn(safeAmount(p.amount_kobo))}</p>
                         <p className="text-xs text-muted-foreground">{p.currency}</p>
                       </div>
                     </li>
