@@ -20,13 +20,22 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
     const svc = serviceClient() as any;
     const { data: refund, error: refundError } = await svc.from("refunds")
-      .select("id, payment_attempt_id, amount_kobo, currency, status, provider_status, provider_refund_reference")
+      .select("id, payment_attempt_id, amount_kobo, currency, status, provider_status, provider_refund_reference, processing_started_at")
       .eq("id", parsedId.data)
       .maybeSingle();
     if (refundError) return fail("internal_error", "Could not load refund reconciliation details");
     if (!refund) return fail("not_found", "Refund request not found");
-    if (refund.status !== "approved" || refund.provider_status !== "submission_unknown" ||
-        !refund.provider_refund_reference) {
+    if (refund.status !== "approved" || !refund.provider_refund_reference) {
+      return fail("conflict", "This refund does not have a provider submission to reconcile");
+    }
+    if (refund.provider_status === "submitting") {
+      const { error: staleError } = await svc.rpc("mark_stale_paystack_refund_submission_unknown", {
+        p_refund_id: parsedId.data,
+      });
+      if (staleError) {
+        return fail("conflict", "Refund submission is still active. Wait at least five minutes before reconciling it.");
+      }
+    } else if (refund.provider_status !== "submission_unknown") {
       return fail("conflict", "This refund does not have an uncertain provider submission to reconcile");
     }
 
