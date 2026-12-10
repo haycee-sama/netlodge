@@ -42,6 +42,8 @@ export function RoomDetailPage() {
   const [accept, setAccept] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  // Reuse a booking key after ambiguous network failures to prevent duplicates.
+  const bookingIdempotencyKey = React.useRef<string | null>(null);
   // Authoritative pricing fetched from the server (get_booking_pricing RPC).
   // The same function is called inside create_booking() to compute the stored
   // amounts, so the displayed summary and the stored total can never diverge.
@@ -114,7 +116,11 @@ export function RoomDetailPage() {
   const isSupabaseAuth = session?.authenticated === true;
 
   async function handleBooking() {
-    if (!room || !session) return;
+    if (submitting) return;
+    if (!room || !session) {
+      toast.error("Your session could not be verified. Please sign in again.");
+      return;
+    }
     if (!isStudent) {
       toast.error(t("roomDetail.signUpToBook"));
       setConfirmOpen(false);
@@ -122,12 +128,10 @@ export function RoomDetailPage() {
     }
     if (!checkIn) {
       toast.error(t("roomDetail.selectCheckIn"));
-      setConfirmOpen(false);
       return;
     }
     if (!accept) {
       toast.error(t("roomDetail.acceptTerms"));
-      setConfirmOpen(false);
       return;
     }
     if (!isSupabaseAuth) {
@@ -139,7 +143,6 @@ export function RoomDetailPage() {
       toast.error(t("roomDetail.pricingUnavailable"), {
         description: t("roomDetail.pricingUnavailable"),
       });
-      setConfirmOpen(false);
       return;
     }
 
@@ -156,6 +159,12 @@ export function RoomDetailPage() {
       const checkOut = new Date(checkIn);
       checkOut.setDate(checkOut.getDate() + periodDays);
 
+      // Generate once per booking intent and reuse on retries.
+      bookingIdempotencyKey.current ??= (
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : room.id + "-" + checkIn + "-" + Date.now()
+      );
       const result = await createBooking({
         studentId: session.userId,
         unitId: room.id,
@@ -163,6 +172,7 @@ export function RoomDetailPage() {
         checkIn,
         checkOut: checkOut.toISOString().slice(0, 10),
         rentalPeriod: rp,
+        idempotencyKey: bookingIdempotencyKey.current,
       });
 
       if (result.error) {
@@ -179,8 +189,9 @@ export function RoomDetailPage() {
         } else {
           toast.error(t("roomDetail.bookingFailed"), { description: result.error });
         }
-        setConfirmOpen(false);
+        // Keep the confirmation open so the student can see the error and retry safely.
       } else if (result.data) {
+        bookingIdempotencyKey.current = null;
         toast.success(t("roomDetail.holdPlaced.title"), {
           description: t("roomDetail.holdPlaced.description"),
         });
@@ -191,7 +202,7 @@ export function RoomDetailPage() {
       toast.error(t("roomDetail.couldNotCreateBooking"), {
         description: e instanceof Error ? e.message : t("common.retry"),
       });
-      setConfirmOpen(false);
+      // Keep the dialog open after unexpected/network failures; retries reuse the same key.
     } finally {
       setSubmitting(false);
     }
@@ -343,7 +354,10 @@ export function RoomDetailPage() {
                   type="date"
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                   value={checkIn}
-                  onChange={(e) => setCheckIn(e.target.value)}
+                  onChange={(e) => {
+                    setCheckIn(e.target.value);
+                    bookingIdempotencyKey.current = null;
+                  }}
                   min={new Date().toISOString().slice(0, 10)}
                   disabled={!isAvailable}
                 />
@@ -358,7 +372,7 @@ export function RoomDetailPage() {
 
               <AlertDialog open={confirmOpen} onOpenChange={(open) => { if (!submitting) setConfirmOpen(open); }}>
                 <AlertDialogTrigger asChild>
-                  <Button className="w-full" disabled={!isAvailable || !isStudent || !accept || submitting || !pricingReady} onClick={() => setConfirmOpen(true)}>
+                  <Button className="w-full" disabled={!isAvailable || !isStudent || !checkIn || !accept || submitting || !pricingReady} onClick={() => setConfirmOpen(true)}>
                     <Lock className="mr-2 h-4 w-4" aria-hidden />
                     {t("roomDetail.placeHold")}
                   </Button>
@@ -373,7 +387,13 @@ export function RoomDetailPage() {
                   <AlertDialogFooter>
                     <AlertDialogCancel disabled={submitting}>{t("common.cancel")}</AlertDialogCancel>
                     <Button
-                      onClick={handleBooking}
+                      type="button"
+                      data-testid="confirm-booking"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void handleBooking();
+                      }}
                       disabled={submitting}
                     >
                       {submitting ? "…" : t("roomDetail.confirmHold")}
