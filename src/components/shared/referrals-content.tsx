@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, StatCard, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { formatNgn, formatRelativeTime } from "@/lib/utils/format";
 import { toast } from "sonner";
 
@@ -74,6 +75,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
   const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
   const [tab, setTab] = React.useState<"referrals" | "ledger" | "payouts">("referrals");
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
     // Fetch profile, ledger, and payouts in parallel — each is an independent
@@ -105,7 +107,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
       setLoading(false);
     }
     load();
-  }, []);
+  }, [reloadKey]);
 
   const referralCode = profile?.referralCode ?? "";
   const referralLink = profile?.referralLink ?? "";
@@ -117,13 +119,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
     setTimeout(() => setCopied(false), 2000);
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading referral details" />;
 
   if (error) {
     return (
@@ -133,7 +129,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
           icon={<AlertCircle className="h-5 w-5" />}
           title="Could not load referral stats"
           description={error}
-          action={<Button variant="outline" onClick={() => window.location.reload()}>Retry</Button>}
+          action={<Button variant="outline" onClick={() => setReloadKey(value => value + 1)}>Retry</Button>}
         />
       </div>
     );
