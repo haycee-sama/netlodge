@@ -110,6 +110,21 @@ BEGIN
         updated_at = now()
     WHERE id = p_attempt_id;
 
+    -- A captured payment with an amount/currency mismatch cannot satisfy this
+    -- booking. Release its unpaid hold and block another checkout while
+    -- finance reconciles the captured funds.
+    IF v_booking.status IN ('pending_payment','payment_processing') THEN
+      UPDATE public.bookings
+      SET status='expired', hold_expires_at=NULL, updated_at=now()
+      WHERE id=v_attempt.booking_id;
+      INSERT INTO public.booking_status_history(
+        booking_id, previous_status, new_status, changed_by, reason, source
+      ) VALUES (
+        v_attempt.booking_id, v_booking.status, 'expired', NULL,
+        coalesce(v_recon_notes, 'Payment amount or currency did not match the booking'), 'system'
+      );
+    END IF;
+
     INSERT INTO public.audit_logs(action, actor_user_id, resource_type, resource_id, severity, new_value)
     VALUES ('payment.mismatch', NULL, 'payment_attempt', p_attempt_id, 'critical',
       jsonb_build_object('reconciliation_status', v_recon, 'notes', v_recon_notes));
