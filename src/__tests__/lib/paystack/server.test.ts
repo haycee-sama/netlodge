@@ -321,6 +321,22 @@ describe("Paystack TEST-mode enforcement", () => {
     expect(result.outcomeUnknown).toBe(true);
   });
 
+  it("keeps duplicate-reference initialization errors ambiguous", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: false, message: "Reference already exists" }),
+      { status: 400, headers: { "content-type": "application/json" } },
+    )));
+    const result = await initializeTransaction({
+      email: "test@example.com",
+      amountKobo: 100_000,
+      reference: "NETLODGE-EXISTING-REF",
+      callbackUrl: "https://example.invalid/callback",
+    });
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(true);
+  });
+
   it("treats a definitive provider rejection as a safe failure", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
