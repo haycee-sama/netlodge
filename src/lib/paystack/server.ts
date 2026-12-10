@@ -96,10 +96,10 @@ export async function initializeTransaction(
     const data: InitializeTxnResponse = await response.json();
 
     if (!response.ok || !data.status) {
-      return { success: false, error: data.message || "Paystack initialization failed" };
+      return { success: false, error: data.message || "Paystack initialization failed", outcomeUnknown: false };
     }
     if (!data.data?.authorization_url || !data.data?.access_code || data.data.reference !== params.reference) {
-      return { success: false, error: "Paystack returned an invalid checkout reference or authorization URL" };
+      // Paystack accepted the request but returned an unusable response. The\n      // transaction may exist; retain the same attempt/reference for recovery.\n      return { success: false, error: "Paystack returned an invalid checkout reference or authorization URL", outcomeUnknown: true };
     }
 
     return {
