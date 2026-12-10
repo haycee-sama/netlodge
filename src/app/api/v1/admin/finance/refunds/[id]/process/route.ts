@@ -39,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (claimError) {
       const message = claimError.message || "";
       if (/not found/i.test(message)) return fail("not_found", "Refund request not found");
-      if (/must be approved|already been submitted|requires reconciliation|not currently claimed/i.test(message)) {
+      if (/must be approved|already been submitted|requires reconciliation|not currently claimed|provider refund failed/i.test(message)) {
         return fail("conflict", "This refund is not eligible for another Paystack submission");
       }
       if (/missing permission|not authorized/i.test(message)) return fail("missing_permission", "Refund initiation is not permitted");
