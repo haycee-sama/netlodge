@@ -216,7 +216,7 @@ export default function BookingDetailPage() {
                 </div>
               </div>
 
-              {booking.status === "pending_payment" && booking.hold_expires_at && (
+              {["pending_payment", "payment_processing"].includes(booking.status) && booking.hold_expires_at && Number.isFinite(Date.parse(booking.hold_expires_at)) && (
                 <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
                   <div>
@@ -229,7 +229,7 @@ export default function BookingDetailPage() {
               )}
 
               <div className="flex flex-wrap gap-2">
-                {booking.status === "pending_payment" && (
+                {["pending_payment", "payment_processing"].includes(booking.status) && (
                   <>
                     <Button onClick={initiatePayment} disabled={actionLoading}>
                       {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <CreditCard className="mr-2 h-4 w-4" aria-hidden />}
