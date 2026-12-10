@@ -40,7 +40,7 @@ export interface ApiErrorBody {
 export interface ApiSuccessBody<T> {
   data: T;
   meta?: {
-    pagination?: { page: number; perPage: number; total: number };
+    pagination?: { page: number; perPage: number; total: number; hasMore?: boolean };
     [k: string]: unknown;
   };
 }
