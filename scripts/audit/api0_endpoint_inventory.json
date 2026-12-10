@@ -1969,10 +1969,10 @@
       "methods": [
         "GET"
       ],
-      "purpose": "return receipt data in the PaymentWithBooking shape that the client-side jsPDF generator (src/lib/utils/receipt-pdf.ts) consumes",
-      "auth": "session-active",
-      "authz": "rls-active-account + ownership-scope",
-      "db_access": "tables:bookings",
+      "purpose": "return receipt data only for a provider-verified successful payment",
+      "auth": "permission",
+      "authz": "student.bookings.read_own",
+      "db_access": "tables:bookings,payment_attempts",
       "validation": "parse (no schema name)",
       "error_handling": "withErrorHandling+json",
       "status": "complete"
