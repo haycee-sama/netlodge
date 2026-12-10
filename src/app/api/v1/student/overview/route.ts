@@ -56,6 +56,19 @@ export function GET() {
     };
     const bookingCountErrors = bookingCountQueries.map(result => result.error);
 
+    // Upcoming stays are queried independently from recent activity. An older
+    // booking can still have a future check-in date and must not disappear just
+    // because more recent booking records exist.
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: upcomingBookings, error: upcomingBookingsError } = await supabase
+      .from("bookings")
+      .select("id, reference, status, property_id, check_in_date, check_out_date, created_at")
+      .eq("student_id", profileId)
+      .in("status", ["confirmed", "checked_in", "occupied"])
+      .gte("check_in_date", today)
+      .order("check_in_date", { ascending: true })
+      .limit(5);
+
     // Payments summary
     const { count: paymentCount, error: paymentError } = await supabase
       .from("payment_attempts")
@@ -88,7 +101,7 @@ export function GET() {
       .is("read_at", null);
 
     const queryErrors = [
-      profileError, studentError, favError, bookingsError, ...bookingCountErrors, paymentError,
+      profileError, studentError, favError, bookingsError, ...bookingCountErrors, upcomingBookingsError, paymentError,
       convError, reviewError, ticketError, notificationError,
     ];
     if (queryErrors.some(Boolean)) {
@@ -98,12 +111,6 @@ export function GET() {
     // Profile completeness
     const fields = [profile?.first_name, profile?.last_name, profile?.email, student?.matric_number, student?.department, student?.university_id];
     const completeness = Math.round((fields.filter(Boolean).length / fields.length) * 100);
-
-    // Upcoming bookings (check-in date in future, confirmed+)
-    const upcoming = (bookings ?? []).filter((b: { status: string; check_in_date: string }) =>
-      ["confirmed", "checked_in", "occupied"].includes(b.status) &&
-      new Date(b.check_in_date) >= new Date()
-    );
 
     return ok({
       profile: {
@@ -124,7 +131,7 @@ export function GET() {
         unread_notifications: unreadNotifs ?? 0,
       },
       recent_bookings: bookings ?? [],
-      upcoming_bookings: upcoming,
+      upcoming_bookings: upcomingBookings ?? [],
     });
   });
 }
