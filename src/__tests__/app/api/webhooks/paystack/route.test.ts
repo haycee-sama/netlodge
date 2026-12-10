@@ -3,10 +3,10 @@ import { createHmac } from "node:crypto";
 import { POST } from "@/app/api/webhooks/paystack/route";
 import { serviceClient } from "@/lib/api/service-client";
 
+const mocks = vi.hoisted(() => ({ serviceClient: vi.fn() }));
+
 vi.mock("@/lib/api/service-client", () => ({
-  serviceClient: vi.fn(() => {
-    throw new Error("service client must not be created for rejected/ignored events");
-  }),
+  serviceClient: mocks.serviceClient,
 }));
 
 function signature(body: string, secret = "sk_test_webhook_route_test_secret"): string {
@@ -25,6 +25,9 @@ describe("Paystack webhook ingress guard", () => {
   beforeEach(() => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_webhook_route_test_secret");
     vi.clearAllMocks();
+    mocks.serviceClient.mockImplementation(() => {
+      throw new Error("service client must not be created for rejected/ignored events");
+    });
   });
 
   afterEach(() => {
@@ -73,5 +76,64 @@ describe("Paystack webhook ingress guard", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ status: "ignored", reason: "unsupported event" });
     expect(serviceClient).not.toHaveBeenCalled();
+  });
+
+  it("binds a signed refund.processed event to its payment and approved refund", async () => {
+    const eqPromise = () => ({
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve),
+    });
+    const makeLookup = (data: unknown) => {
+      const q: any = {
+        select: vi.fn(() => q),
+        eq: vi.fn(() => q),
+        maybeSingle: vi.fn(async () => ({ data, error: null })),
+        update: vi.fn(() => q),
+      };
+      q.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ error: null }).then(resolve);
+      return q;
+    };
+
+    const paymentQuery = makeLookup({ id: "payment-attempt-1", reference: "NL-PAY-2026-00000001" });
+    const refundQuery = makeLookup({ id: "refund-1", amount_kobo: 50000, currency: "NGN" });
+    const webhookQuery = makeLookup(null);
+    const svc = {
+      rpc: vi.fn(async (name: string) => {
+        if (name === "claim_paystack_webhook") {
+          return { data: [{ event_id: "webhook-1", claimed: true }], error: null };
+        }
+        if (name === "record_paystack_refund_webhook") return { data: "refund-1", error: null };
+        return { data: null, error: null };
+      }),
+      from: vi.fn((table: string) => {
+        if (table === "payment_attempts") return paymentQuery;
+        if (table === "refunds") return refundQuery;
+        if (table === "webhook_events") return webhookQuery;
+        throw new Error(`unexpected table: ${table}`);
+      }),
+    };
+    mocks.serviceClient.mockReturnValue(svc);
+
+    const body = JSON.stringify({
+      event: "refund.processed",
+      data: {
+        id: 12345,
+        refund_reference: "RF-12345",
+        transaction_reference: "NL-PAY-2026-00000001",
+        amount: "50000",
+        currency: "NGN",
+        status: "processed",
+      },
+    });
+    const response = await POST(request(body, signature(body)));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "refund_processed" });
+    expect(svc.rpc).toHaveBeenCalledWith("record_paystack_refund_webhook", expect.objectContaining({
+      p_refund_id: "refund-1",
+      p_provider_status: "processed",
+      p_amount_kobo: 50000,
+      p_currency: "NGN",
+    }));
+    expect(serviceClient).toHaveBeenCalledTimes(1);
   });
 });
