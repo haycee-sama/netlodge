@@ -13,7 +13,7 @@ This utility provisions synthetic sign-in accounts in the isolated Supabase TEST
 - Existing newly introduced QA identities are only rotated when their protected `app_metadata.netlodge_test_fixture` flag is present.
 - All new users are pre-confirmed synthetic accounts; no email is sent.
 - Credentials are generated independently with cryptographically secure randomness.
-- Credentials are written to a local `.local/` JSON file with owner-only permissions. The script does not print passwords.
+- Credentials are encrypted with AES-256-GCM and written to a local `.local/` JSON envelope with owner-only permissions. The script does not print passwords.
 - `root_admin` and `service_worker` are intentionally excluded. A TEST `super_admin` fixture is included to test the highest ordinary administrative board without creating a root break-glass identity.
 - Do not commit, upload, email, or reuse the generated credentials. Do not run this script against Production.
 
@@ -36,7 +36,20 @@ This utility provisions synthetic sign-in accounts in the isolated Supabase TEST
 
 All accounts use the synthetic `@netlodge.invalid` domain. They are for direct password sign-in in the TEST deployment; password-reset email delivery is not expected.
 
-## One-time setup
+## GitHub Actions setup (recommended)
+
+The repository workflow is `.github/workflows/provision-test-accounts.yml`. It is manually triggered, restricted to `feature/agent-delegated-operations`, requires the exact confirmation phrase, and targets the GitHub Environment named `netlodge-test`.
+
+Before running it, configure these **Environment secrets** under GitHub → Settings → Environments → `netlodge-test`:
+
+- `SUPABASE_SECRET_KEY`: the TEST project's secret/service-role key.
+- `NETLODGE_TEST_CREDENTIALS_ENCRYPTION_KEY`: a separate random secret of at least 32 characters. Generate it locally (for example, `openssl rand -base64 48`) and retain it securely. Never reuse the Supabase key for encryption.
+
+The workflow uploads only the AES-256-GCM encrypted credential envelope as a one-day artifact. Anyone with repository artifact access may download that encrypted file, but cannot decrypt it without the separate encryption secret. Keep repository access restricted.
+
+**Important:** GitHub only offers `workflow_dispatch` for a workflow after its workflow file exists on the repository's default branch. This branch's draft PR must be merged before the manual workflow will appear in the Actions UI. Do not merge the PR solely to provision accounts without reviewing the entire PR and explicitly deciding to merge it.
+
+## One-time local setup
 
 1. Obtain the TEST project's secret/service-role key from Supabase Dashboard → Project Settings → API Keys. Do not paste it into ChatGPT, source code, or a GitHub file.
 2. In the repository root, create `.env.test.local` (already ignored by Git) with:
@@ -55,7 +68,15 @@ If the project still uses the legacy service-role JWT, the variable name `SUPABA
 bun run test:provision-accounts
 ```
 
-4. Open the generated file under `.local/netlodge-test-accounts-*.json`. It contains a different random password for every account. Keep it private. Running the script again rotates passwords for the managed fixtures and writes a new credential file; old credentials will no longer work.
+4. For a local run, open the encrypted file under `.local/netlodge-test-accounts-*.json.enc`. To decrypt it, add the same `NETLODGE_TEST_CREDENTIALS_ENCRYPTION_KEY` to `.env.test.local` and run:
+
+```bash
+bun run test:decrypt-accounts -- .local/netlodge-test-accounts-<timestamp>.json.enc
+```
+
+The plaintext file is created as `.local/netlodge-test-accounts-decrypted.json` with owner-only permissions. Keep it private. Running provisioning again rotates passwords for managed fixtures and writes a new encrypted credential file; old credentials will no longer work.
+
+For a GitHub Actions run, download the one-day encrypted artifact from the completed run, place it under `.local/`, and use the same decrypt command.
 
 ## What the script does not do
 
