@@ -141,9 +141,9 @@ export async function POST(
           reference,
         });
         return fail(
-          "service_unavailable",
+          "internal_error",
           "We could not confirm whether checkout started. Retry this same payment; do not create another booking.",
-          { payment_attempt_id: attemptId, reference, retryable: true },
+          { status: 503, details: { payment_attempt_id: attemptId, reference, retryable: true } },
         );
       }
 
