@@ -20,5 +20,5 @@ export function getPaymentCallbackUrl(
   const requestOrigin = new URL(requestUrl).origin;
   const origin = previewOrigin ?? configuredOrigin ?? requestOrigin;
 
-  return new URL(`/bookings/${encodeURIComponent(bookingId)}/payment/callback`, origin).toString();
+  return new URL(`/student/bookings/${encodeURIComponent(bookingId)}/payment/callback`, origin).toString();
 }
