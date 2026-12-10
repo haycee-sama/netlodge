@@ -18,6 +18,7 @@ CREATE INDEX IF NOT EXISTS refunds_provider_status_idx ON public.refunds(provide
 CREATE UNIQUE INDEX IF NOT EXISTS refunds_provider_refund_reference_uidx ON public.refunds(provider_refund_reference) WHERE provider_refund_reference IS NOT NULL;
 COMMENT ON COLUMN public.refunds.provider_status IS 'Paystack processor state; refunds.status remains the internal approval state.';
 COMMENT ON COLUMN public.refunds.provider_response IS 'Filtered provider response/event payload; never expose through Student APIs.';
+COMMENT ON COLUMN public.refunds.provider_refund_reference IS 'Unique NetLodge correlation marker stored in Paystack merchant_note; not a Paystack-generated reference.';
 
 -- A refund is allowed only for a provider-verified successful NGN payment.
 -- Use the amount reported by Paystack, not a client-supplied amount.
