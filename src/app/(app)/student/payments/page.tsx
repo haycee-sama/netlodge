@@ -116,30 +116,31 @@ export default function StudentPaymentsPage() {
       />
 
       {payments.length > 0 && (
+        <>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Card>
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">
-                {successfulCount === 1
-                  ? t("student.payments.successfulPayments.singular", { n: successfulCount })
-                  : t("student.payments.successfulPayments.plural", { n: successfulCount })}
+                Successful payments shown
               </p>
               <p className="mt-1 text-xl font-semibold">{successfulCount}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">{t("student.payments.paidThisYear")}</p>
+              <p className="text-xs text-muted-foreground">Paid this year (shown)</p>
               <p className="mt-1 text-xl font-semibold">{formatNgn(totalPaidKobo)}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">Total transactions</p>
+              <p className="text-xs text-muted-foreground">Transactions shown</p>
               <p className="mt-1 text-xl font-semibold">{payments.length}</p>
             </CardContent>
           </Card>
         </div>
+          <p className="text-xs text-muted-foreground">Summary figures are based on the latest 50 transactions loaded on this page.</p>
+        </>
       )}
 
       {error ? (
