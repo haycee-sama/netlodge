@@ -385,8 +385,18 @@ BEGIN
     RAISE EXCEPTION USING errcode='22023', message='Paystack refund amount or currency mismatch';
   END IF;
 
-  -- Processed is terminal; delayed pending/processing events cannot regress it.
+  -- Provider events can arrive out of order. Never let an older pending
+  -- event regress processing/needs-attention/failed/processed. A later
+  -- processed event is still authoritative and may supersede a prior failed
+  -- notification after provider reconciliation.
   IF v_refund.provider_status = 'processed' THEN RETURN p_refund_id; END IF;
+  IF v_refund.provider_status = 'failed' AND p_provider_status <> 'processed' THEN
+    RETURN p_refund_id;
+  END IF;
+  IF v_refund.provider_status IN ('processing','needs-attention')
+     AND p_provider_status = 'pending' THEN
+    RETURN p_refund_id;
+  END IF;
 
   UPDATE public.refunds
   SET provider_status = p_provider_status,
