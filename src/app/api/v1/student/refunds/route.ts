@@ -32,7 +32,7 @@ export function GET() {
       .select(`
         id, reference, subject, description, status, priority,
         booking_id, created_at, resolved_at, closed_at,
-        bookings!inner(reference, status)
+        bookings(reference, status)
       `)
       .eq("requester_id", profileId)
       .eq("category", "refund_enquiry")

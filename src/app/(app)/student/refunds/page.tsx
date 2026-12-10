@@ -60,7 +60,7 @@ export default function StudentRefundsPage() {
       <PageHeader
         eyebrow="Student"
         title="Refund requests"
-        description="View your refund enquiries and their status."
+        description="Track refund enquiries linked to your bookings and payments."
         actions={<Button size="sm" variant="ghost" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>}
       />
 
@@ -72,8 +72,8 @@ export default function StudentRefundsPage() {
         <EmptyState
           icon={<Receipt className="h-5 w-5" aria-hidden />}
           title="No refund requests"
-          description="No refund enquiries yet. Contact support to start a request."
-          action={<Button asChild size="sm"><Link href="/student/support">Open support ticket</Link></Button>}
+          description="Refund requests will appear here after you submit an enquiry."
+          action={<Button asChild size="sm"><Link href="/student/support">Contact support</Link></Button>}
         />
       ) : (
         <div className="space-y-3">
