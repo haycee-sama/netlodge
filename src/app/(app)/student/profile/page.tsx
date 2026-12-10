@@ -146,13 +146,35 @@ export default function StudentProfilePage() {
     }
   }
 
+  const hasChanges = !!profile && (
+    firstName !== profile.first_name || lastName !== profile.last_name ||
+    phone !== (profile.phone ?? "") || avatarUrl !== profile.avatar_url ||
+    universityId !== (student?.university_id ?? "__none__") ||
+    matricNumber !== (student?.matric_number ?? "") ||
+    faculty !== (student?.faculty ?? "") || department !== (student?.department ?? "") ||
+    level !== (student?.level ?? "__none__")
+  );
+
+  function discardChanges() {
+    if (!profile) return;
+    setFirstName(profile.first_name ?? "");
+    setLastName(profile.last_name ?? "");
+    setPhone(profile.phone ?? "");
+    setAvatarUrl(profile.avatar_url ?? null);
+    setUniversityId(student?.university_id ?? "__none__");
+    setMatricNumber(student?.matric_number ?? "");
+    setFaculty(student?.faculty ?? "");
+    setDepartment(student?.department ?? "");
+    setLevel(student?.level ?? "__none__");
+  }
+
   async function save() {
     setSaving(true);
     try {
       // Build the PATCH body — only fields the user can edit.
       const body: Record<string, unknown> = {
-        first_name: firstName,
-        last_name: lastName,
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
       };
       body.phone = phone.trim() || null;
       // Student-profile fields
@@ -173,9 +195,9 @@ export default function StudentProfilePage() {
         setStudent((s) => s ? {
           ...s,
           university_id: universityId === "__none__" ? null : universityId,
-          matric_number: matricNumber || null,
-          faculty: faculty || null,
-          department: department || null,
+          matric_number: matricNumber.trim() || null,
+          faculty: faculty.trim() || null,
+          department: department.trim() || null,
           level: level === "__none__" ? null : level,
         } : s);
       } else {
@@ -268,7 +290,7 @@ export default function StudentProfilePage() {
           <Card>
             <CardContent className="space-y-4 p-6">
               <p className="text-sm font-semibold">Academic information</p>
-              <p className="text-xs text-muted-foreground">These details help us match you with accommodation near your institution and are required for KYC verification.</p>
+              <p className="text-xs text-muted-foreground">Add the academic details that apply to you. Verification may request separate supporting documents.</p>
               <div className="space-y-1.5">
                 <Label htmlFor="university">University / Institution</Label>
                 <Select value={universityId} onValueChange={setUniversityId} disabled={saving || universities.length === 0}>
@@ -314,8 +336,9 @@ export default function StudentProfilePage() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-end">
-            <Button onClick={save} disabled={saving}>
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" onClick={discardChanges} disabled={saving || !hasChanges}>Discard</Button>
+            <Button onClick={save} disabled={saving || !hasChanges || !firstName.trim() || !lastName.trim()}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Save className="mr-2 h-4 w-4" aria-hidden />}
               Save changes
             </Button>
