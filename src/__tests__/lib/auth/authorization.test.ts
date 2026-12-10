@@ -435,11 +435,12 @@ describe("authErrorResponse — structured error mapping", () => {
     expect(body.error).toBe("Resource not available");
   });
 
-  it("maps AuthError(403) → 403 with the original message", async () => {
+  it("maps AuthError(403) → 403 without exposing internal permission details", async () => {
     const res = authErrorResponse(new AuthError(403, "Missing permission: x"));
     expect(res.status).toBe(403);
     const body = await res.json();
-    expect(body.error).toBe("Missing permission: x");
+    expect(body.error).toBe("You do not have access to this information.");
+    expect(JSON.stringify(body)).not.toContain("Missing permission: x");
   });
 
   it("maps a non-AuthError → 500 internal_error (no leak)", async () => {
