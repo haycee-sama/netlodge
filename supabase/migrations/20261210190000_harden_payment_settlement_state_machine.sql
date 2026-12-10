@@ -185,6 +185,23 @@ BEGIN
   WHERE id = p_attempt_id;
 
   IF v_late THEN
+    -- Release an expired/unavailable pending hold so the Student UI cannot
+    -- offer another checkout against a payment that already needs review.
+    IF v_booking.status IN ('pending_payment', 'payment_processing')
+       AND v_recon IN ('late_payment', 'unit_unavailable') THEN
+      UPDATE public.bookings
+      SET status='expired', hold_expires_at=NULL, updated_at=now()
+      WHERE id=v_attempt.booking_id;
+
+      INSERT INTO public.booking_status_history(
+        booking_id, previous_status, new_status, changed_by, reason, source
+      ) VALUES (
+        v_attempt.booking_id, v_booking.status, 'expired', NULL,
+        coalesce(v_recon_notes, 'Payment was received after the booking could no longer be honored'),
+        'system'
+      );
+    END IF;
+
     INSERT INTO public.audit_logs(action, actor_user_id, resource_type, resource_id, severity, new_value)
     VALUES ('payment.late_success', NULL, 'payment_attempt', p_attempt_id, 'warning',
       jsonb_build_object('reconciliation_status', v_recon, 'notes', v_recon_notes));
