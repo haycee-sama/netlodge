@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { formatNgn } from "@/lib/utils/format";
 
 type Booking = { id: string; reference: string; status: string; property?: { name?: string } | null };
 type Payment = { id: string; reference: string; status: string; amount_kobo: number; bookings?: { id: string; reference: string } | null };
@@ -132,7 +133,7 @@ export default function NewStudentRefundPage() {
           <Card><CardContent className="space-y-4 p-5">
             <h2 className="font-semibold">Refund request</h2>
             <div className="space-y-1.5"><Label htmlFor="booking">Booking</Label><select id="booking" value={bookingId} onChange={event => { setBookingId(event.target.value); setPaymentId(""); }} disabled={Boolean(ticketId)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select booking</option>{bookings.map(booking => <option key={booking.id} value={booking.id}>{booking.reference} · {booking.property?.name ?? "Property"} · {booking.status}</option>)}</select></div>
-            <div className="space-y-1.5"><Label htmlFor="payment">Successful payment</Label><select id="payment" value={paymentId} onChange={event => setPaymentId(event.target.value)} disabled={!bookingId || Boolean(ticketId)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select successful payment</option>{linkedPayments.map(payment => <option key={payment.id} value={payment.id}>{payment.reference} · {payment.status}</option>)}</select></div>
+            <div className="space-y-1.5"><Label htmlFor="payment">Successful payment</Label><p className="text-xs text-muted-foreground">Refund requests cover the full successful payment amount.</p><select id="payment" value={paymentId} onChange={event => setPaymentId(event.target.value)} disabled={!bookingId || Boolean(ticketId)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">Select successful payment</option>{linkedPayments.map(payment => <option key={payment.id} value={payment.id}>{payment.reference} · {payment.status} · {formatNgn(payment.amount_kobo)}</option>)}</select></div>
             <div className="space-y-1.5"><Label htmlFor="reason">Reason</Label><select id="reason" value={reason} onChange={event => setReason(event.target.value)} disabled={Boolean(ticketId)} className="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="booking_cancelled">Booking cancelled</option><option value="duplicate_payment">Duplicate payment</option><option value="overpayment">Overpayment</option><option value="service_issue">Service issue</option><option value="other">Other</option></select></div>
             <div className="space-y-1.5"><Label htmlFor="details">Additional details</Label><Textarea id="details" value={details} onChange={event => setDetails(event.target.value)} rows={4} maxLength={3000} disabled={Boolean(ticketId)} placeholder="Explain why you are requesting a refund." /></div>
           </CardContent></Card>

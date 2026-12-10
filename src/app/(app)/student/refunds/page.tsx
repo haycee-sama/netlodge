@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
+import { formatNgn } from "@/lib/utils/format";
 
 interface RefundTicket {
   id: string;
@@ -18,20 +19,20 @@ interface RefundTicket {
   booking_id: string | null;
   booking_reference: string | null;
   booking_status: string | null;
+  amount_kobo: number;
+  ticket_status: string | null;
   created_at: string;
-  resolved_at: string | null;
-  closed_at: string | null;
+  processed_at: string | null;
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  open: "secondary",
-  assigned: "secondary",
-  in_progress: "secondary",
-  waiting_for_user: "secondary",
-  escalated: "destructive",
-  resolved: "default",
-  closed: "secondary",
-  reopened: "secondary",
+  pending: "secondary",
+  approved: "default",
+  processing: "secondary",
+  processed: "default",
+  rejected: "destructive",
+  failed: "destructive",
+  cancelled: "secondary",
 };
 
 export default function StudentRefundsPage() {
@@ -90,16 +91,16 @@ export default function StudentRefundsPage() {
                     <Badge variant={(STATUS_COLORS[r.status] as any) ?? "secondary"}>{r.status.replace(/_/g, " ")}</Badge>
                   </div>
                 </div>
+                <p className="text-sm font-semibold">{formatNgn(r.amount_kobo)}</p>
                 {r.description && <p className="text-sm text-muted-foreground line-clamp-2">{r.description}</p>}
+                {r.ticket_status && r.ticket_status !== r.status && <p className="text-xs text-muted-foreground">Support ticket: {r.ticket_status.replace(/_/g, " ")}</p>}
                 {r.booking_reference && (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span>Booking: {r.booking_reference}</span>
                     {r.booking_status && <Badge variant="outline">{r.booking_status}</Badge>}
                   </div>
                 )}
-                {r.resolved_at && (
-                  <p className="text-xs text-muted-foreground">Resolved: {new Date(r.resolved_at).toLocaleDateString()}</p>
-                )}
+                {r.processed_at && <p className="text-xs text-muted-foreground">Processed: {new Date(r.processed_at).toLocaleDateString()}</p>}
               </CardContent>
             </Card>
           ))}
