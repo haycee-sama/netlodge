@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, Loader2, MessageSquareWarning, RefreshCw, Send } from "lucide-react";
+import { AlertCircle, Download, FileText, Loader2, MessageSquareWarning, Paperclip, RefreshCw, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
 type Booking = { id:string; reference:string; status:string; check_in_date:string; check_out_date:string; property?:{name:string}|null; unit?:{unit_name_snapshot?:string}|null };
-type Complaint = { id:string; subject:string; description:string; category:string; priority:string; status:string; created_at:string; tenant_complaint_updates?:Array<{id:string;visibility:string;message:string;created_at:string}> };
+type Complaint = { id:string; subject:string; description:string; category:string; priority:string; status:string; created_at:string; tenant_complaint_updates?:Array<{id:string;visibility:string;message:string;created_at:string}> };\ntype ComplaintAttachment = { id:string; file_name:string; content_type:string; size_bytes:number; created_at:string };
 const eligible = ["confirmed","checked_in","occupied","checked_out","completed"];
 
 export default function StudentComplaintsPage() {
@@ -27,7 +27,7 @@ export default function StudentComplaintsPage() {
   const [loading,setLoading]=React.useState(true);
   const [saving,setSaving]=React.useState(false);
   const [error,setError]=React.useState<string|null>(null);
-  const [expanded,setExpanded]=React.useState<string|null>(null);
+  const [expanded,setExpanded]=React.useState<string|null>(null);\n  const [evidenceFiles,setEvidenceFiles]=React.useState<File[]>([]);\n  const [attachments,setAttachments]=React.useState<Record<string,ComplaintAttachment[]>>({});\n  const [uploading,setUploading]=React.useState<string|null>(null);\n  const [downloading,setDownloading]=React.useState<string|null>(null);
 
   const load=React.useCallback(async()=>{
     setLoading(true);setError(null);
@@ -49,7 +49,7 @@ export default function StudentComplaintsPage() {
   },[]);
   React.useEffect(()=>{void load();},[load]);
 
-  async function submit(event:React.FormEvent){
+  async function loadAttachments(complaintId:string){\n    try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:ComplaintAttachment[];error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Could not load evidence");setAttachments(current=>({...current,[complaintId]:json?.data??[]}));}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not load evidence");}\n  }\n\n  async function uploadEvidence(complaintId:string,files:File[]){\n    if(files.length===0)return;setUploading(complaintId);let failed=0;\n    for(const file of files){const form=new FormData();form.append("file",file);try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments`,{method:"POST",credentials:"include",body:form});const json=await response.json().catch(()=>null) as {error?:{message?:string}}|null;if(!response.ok)throw new Error(json?.error?.message??"Upload failed");}catch{failed++;}}\n    setUploading(null);await loadAttachments(complaintId);\n    if(failed===0)toast.success(`${files.length} evidence file${files.length===1?"":"s"} uploaded`);else toast.error(`${failed} file${failed===1?"":"s"} could not be uploaded. You can retry from this complaint.`);\n  }\n\n  async function openAttachment(complaintId:string,attachmentId:string){\n    setDownloading(attachmentId);try{const response=await fetch(`/api/v1/student/complaints/${complaintId}/attachments/${attachmentId}`,{credentials:"include",headers:{Accept:"application/json"}});const json=await response.json().catch(()=>null) as {data?:{url:string};error?:{message?:string}}|null;if(!response.ok||!json?.data?.url)throw new Error(json?.error?.message??"Could not open evidence");window.location.assign(json.data.url);}catch(cause){toast.error(cause instanceof Error?cause.message:"Could not open evidence");}finally{setDownloading(null);}\n  }\n\n  async function submit(event:React.FormEvent){
     event.preventDefault();
     if(!bookingId){toast.error("Choose the booking related to this complaint.");return;}
     setSaving(true);
@@ -79,11 +79,11 @@ export default function StudentComplaintsPage() {
       <div className="flex justify-end"><Button type="submit" size="sm" disabled={saving||!bookingId}>{saving?<Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden/>:<Send className="mr-2 h-4 w-4" aria-hidden/>}Submit complaint</Button></div>
     </form></CardContent></Card>
     {complaints.length===0?<EmptyState icon={<MessageSquareWarning className="h-5 w-5" aria-hidden/>} title="No complaints submitted" description="Your submitted concerns and responses will appear here."/>:<div className="space-y-3">{complaints.map(c=><Card key={c.id}><CardContent className="space-y-3 p-4">
-      <button type="button" className="flex w-full items-start justify-between gap-3 text-left" onClick={()=>setExpanded(expanded===c.id?null:c.id)} aria-expanded={expanded===c.id}>
+      <button type="button" className="flex w-full items-start justify-between gap-3 text-left" onClick={()=>{const next=expanded===c.id?null:c.id;setExpanded(next);if(next&&!attachments[next])void loadAttachments(next);}} aria-expanded={expanded===c.id}>
         <div className="min-w-0 space-y-1"><h3 className="font-medium">{c.subject}</h3><p className="text-xs text-muted-foreground">{c.category.replace(/_/g," ")} · {new Date(c.created_at).toLocaleString()}</p></div>
         <div className="flex shrink-0 gap-2"><Badge variant={c.priority==="urgent"||c.priority==="high"?"destructive":"secondary"}>{c.priority}</Badge><Badge variant={["resolved","closed","rejected"].includes(c.status)?"default":"outline"}>{c.status}</Badge></div>
       </button>
-      {expanded===c.id&&<div className="space-y-3 border-t pt-3"><p className="whitespace-pre-wrap text-sm">{c.description}</p><h4 className="text-sm font-semibold">Property team response</h4>{(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").length===0?<p className="text-sm text-muted-foreground">No response has been posted yet.</p>:(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").map(u=><div key={u.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{new Date(u.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{u.message}</p></div>)}<div className="flex flex-wrap gap-2 pt-1">
+      {expanded===c.id&&<div className="space-y-3 border-t pt-3"><p className="whitespace-pre-wrap text-sm">{c.description}</p><div className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Evidence</h4><label className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary"><Paperclip className="h-3.5 w-3.5" aria-hidden/>Add files<input className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" disabled={uploading===c.id} onChange={e=>{const picked=Array.from(e.target.files??[]);e.currentTarget.value="";void uploadEvidence(c.id,picked.slice(0,5));}}/></label></div>{uploading===c.id&&<p className="text-xs text-muted-foreground">Uploading evidence…</p>}{(attachments[c.id]??[]).length===0?<p className="text-xs text-muted-foreground">No evidence files attached.</p>:<ul className="space-y-1">{attachments[c.id].map(file=><li key={file.id} className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-2"><span className="min-w-0 truncate text-xs">{file.file_name} · {(file.size_bytes/1024/1024).toFixed(1)} MB</span><Button size="sm" variant="ghost" disabled={downloading===file.id} onClick={()=>void openAttachment(c.id,file.id)}><Download className="mr-1 h-3.5 w-3.5" aria-hidden/>{downloading===file.id?"Opening":"Open"}</Button></li>)}</ul>}</div><h4 className="text-sm font-semibold">Property team response</h4>{(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").length===0?<p className="text-sm text-muted-foreground">No response has been posted yet.</p>:(c.tenant_complaint_updates??[]).filter(u=>u.visibility==="tenant_visible").map(u=><div key={u.id} className="rounded-md bg-muted/40 p-3"><p className="text-xs text-muted-foreground">{new Date(u.created_at).toLocaleString()}</p><p className="whitespace-pre-wrap text-sm">{u.message}</p></div>)}<div className="flex flex-wrap gap-2 pt-1">
         <Button asChild size="sm" variant="outline"><Link href="/student/messages">Open messages</Link></Button>
         <Button asChild size="sm" variant="outline"><Link href="/student/support">Contact support</Link></Button>
       </div></div>}
