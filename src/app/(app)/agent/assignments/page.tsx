@@ -53,6 +53,7 @@ export default function AgentAssignmentsPage() {
   const [assignments, setAssignments] = React.useState<Assignment[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
   const [actionLoading, setActionLoading] = React.useState<string | null>(null);
 
   async function load() {
@@ -66,7 +67,7 @@ export default function AgentAssignmentsPage() {
     setLoading(false);
   }
 
-  React.useEffect(() => { load(); }, []);
+  React.useEffect(() => { load(); }, [reloadKey]);
 
   async function acceptAssignment(id: string) {
     setActionLoading(id);
@@ -93,8 +94,8 @@ export default function AgentAssignmentsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader eyebrow="Assignments" title="Your assignments" description="View your assigned properties and access." />
-      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> :
+      <PageHeader eyebrow="Assignments" title="Your assignments" description="Review your property assignments." />
+      {error ? <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card> :
        assignments.length === 0 ? <EmptyState icon={<Briefcase className="h-5 w-5" aria-hidden />} title="No assignments" description="When a landlord assigns you to a property, it will appear here." /> :
        <div className="space-y-3">
          {assignments.map(a => (
@@ -102,8 +103,8 @@ export default function AgentAssignmentsPage() {
              <CardContent className="flex items-center justify-between gap-3 p-4">
                <div className="min-w-0 flex-1 space-y-0.5">
                  <p className="text-sm font-medium">{a.property_name ?? "Unknown property"}</p>
-                 <p className="text-xs text-muted-foreground">{a.delegated_permissions.length} delegated capabilities &middot; Since {fmtDate(a.starts_at)}</p>
-                 <p className="text-xs text-muted-foreground">{a.delegated_permissions.length ? a.delegated_permissions.map((code) => DELEGATED_PERMISSION_LABELS[code] ?? code).join(" · ") : "Standard Agent access only"}</p>
+                 <p className="text-xs text-muted-foreground">{a.delegated_permissions.length} delegated capabilities · Since {fmtDate(a.starts_at)}</p>
+                 <p className="text-xs text-muted-foreground">{a.delegated_permissions.length ? a.delegated_permissions.map((code) => DELEGATED_PERMISSION_LABELS[code] ?? code).join(" · ") : "Standard Agent access"}</p>
                  {a.expires_at && <p className="text-xs text-muted-foreground">Expires: {fmtDate(a.expires_at)}</p>}
                </div>
                <div className="flex items-center gap-2">
