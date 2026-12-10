@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, CreditCard, Download, Home } from "lucide-react";
+import { Loader2, AlertCircle, CreditCard, Download, Home, RotateCcw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,7 @@ export default function StudentPaymentsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [receiptLoadingId, setReceiptLoadingId] = React.useState<string | null>(null);
+  const [retryingId, setRetryingId] = React.useState<string | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
@@ -60,6 +61,25 @@ export default function StudentPaymentsPage() {
     })();
     return () => { active = false; };
   }, [t, reloadKey]);
+
+
+  async function retryPayment(payment: PaymentWithBooking) {
+    const bookingId = payment.bookings?.id;
+    if (!bookingId) { toast.error("This payment is not linked to a payable booking."); return; }
+    setRetryingId(payment.id);
+    try {
+      const retryResponse = await fetch("/api/v1/student/payments/" + payment.id + "/retry", { method: "POST", credentials: "include", headers: { Accept: "application/json" } });
+      const retryJson = await retryResponse.json().catch(() => null);
+      if (!retryResponse.ok || !retryJson?.data?.retryable || retryJson.data.booking_id !== bookingId) throw new Error(retryJson?.error?.message ?? "This payment cannot be retried.");
+      const initResponse = await fetch("/api/v1/student/bookings/" + bookingId + "/payment", { method: "POST", credentials: "include", headers: { Accept: "application/json" } });
+      const initJson = await initResponse.json().catch(() => null);
+      if (!initResponse.ok || !initJson?.data?.authorization_url) throw new Error(initJson?.error?.message ?? "Could not initialize a new payment attempt.");
+      window.location.assign(initJson.data.authorization_url);
+    } catch (error) {
+      toast.error("Payment retry failed", { description: error instanceof Error ? error.message : "Please try again." });
+      setRetryingId(null);
+    }
+  }
 
   async function downloadReceipt(payment: PaymentWithBooking) {
     setReceiptLoadingId(payment.id);
@@ -172,21 +192,16 @@ export default function StudentPaymentsPage() {
                         <p className="text-xs text-destructive">{p.failure_reason}</p>
                       )}
                     </div>
-                    {isSuccessful && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => downloadReceipt(p)}
-                        disabled={receiptLoadingId === p.id}
-                      >
-                        {receiptLoadingId === p.id ? (
-                          <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden />
-                        ) : (
-                          <Download className="mr-1 h-4 w-4" aria-hidden />
-                        )}
+                    <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                      {isSuccessful && <Button size="sm" variant="outline" onClick={() => downloadReceipt(p)} disabled={receiptLoadingId === p.id}>
+                        {receiptLoadingId === p.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <Download className="mr-1 h-4 w-4" aria-hidden />}
                         {t("student.payments.downloadReceipt")}
-                      </Button>
-                    )}
+                      </Button>}
+                      {p.status === "failed" && p.bookings?.id && <Button size="sm" onClick={() => retryPayment(p)} disabled={retryingId === p.id}>
+                        {retryingId === p.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="mr-1 h-4 w-4" aria-hidden />}
+                        {retryingId === p.id ? "Starting…" : "Retry payment"}
+                      </Button>}
+                    </div>
                   </div>
                 </CardContent>
               </Card>

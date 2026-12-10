@@ -4,6 +4,7 @@ import { Loader2, AlertCircle, Shield, Key, Smartphone, Monitor, LogOut } from "
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -36,6 +37,11 @@ export default function StudentSecurityPage() {
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [savingPassword, setSavingPassword] = React.useState(false);
+  const [deletionRequest, setDeletionRequest] = React.useState<{ id: string; status: string; requested_at: string; scheduled_deletion_at: string | null } | null>(null);
+  const [deletionReason, setDeletionReason] = React.useState("");
+  const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
+  const [deletionLoading, setDeletionLoading] = React.useState(false);
+  const [deletionLoaded, setDeletionLoaded] = React.useState(false);
 
   React.useEffect(() => {
     (async () => {
@@ -48,6 +54,51 @@ export default function StudentSecurityPage() {
       setLoading(false);
     })();
   }, []);
+
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/v1/student/account/deletion-request", { credentials: "include", cache: "no-store" })
+      .then(async response => {
+        const json = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(json?.error?.message ?? "Could not load deletion request");
+        if (active) setDeletionRequest(json?.data ?? null);
+      })
+      .catch(error => { if (active) toast.error(error instanceof Error ? error.message : "Could not load deletion request"); })
+      .finally(() => { if (active) setDeletionLoaded(true); });
+    return () => { active = false; };
+  }, []);
+
+  async function submitDeletionRequest() {
+    if (!deletionConfirmed || deletionReason.trim().length < 10) return;
+    setDeletionLoading(true);
+    try {
+      const response = await fetch("/api/v1/student/account/deletion-request", {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ reason: deletionReason.trim() }),
+      });
+      const json = await response.json().catch(() => null);
+      if (!response.ok || !json?.data) throw new Error(json?.error?.message ?? "Could not submit deletion request");
+      setDeletionRequest({ id: json.data.request_id, status: json.data.status, requested_at: json.data.requested_at, scheduled_deletion_at: json.data.scheduled_deletion_at });
+      setDeletionReason("");
+      setDeletionConfirmed(false);
+      toast.success("Deletion request submitted", { description: "Your request requires review. Your account has not been deleted." });
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not submit deletion request"); }
+    finally { setDeletionLoading(false); }
+  }
+
+  async function cancelDeletionRequest() {
+    setDeletionLoading(true);
+    try {
+      const response = await fetch("/api/v1/student/account/deletion-request", { method: "DELETE", credentials: "include" });
+      const json = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not cancel request");
+      setDeletionRequest(null);
+      toast.success("Deletion request cancelled");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not cancel request"); }
+    finally { setDeletionLoading(false); }
+  }
 
   async function handleChangePassword() {
     if (newPassword.length < 8) { toast.error("Password too short", { description: "Must be at least 8 characters." }); return; }
@@ -172,6 +223,26 @@ export default function StudentSecurityPage() {
                   Revoke
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-destructive/30">
+            <CardHeader><CardTitle className="text-base text-destructive">Account deletion</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">You can request account deletion. The request is reviewed before anything is scheduled; submitting it does not immediately delete your account.</p>
+              {!deletionLoaded ? <p className="text-sm text-muted-foreground">Checking request status…</p> : deletionRequest ? (
+                <div className="space-y-3 rounded-lg border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">Request status</span><Badge variant="secondary">{deletionRequest.status.replace(/_/g, " ")}</Badge></div>
+                  <p className="text-xs text-muted-foreground">Submitted {new Date(deletionRequest.requested_at).toLocaleString()}{deletionRequest.scheduled_deletion_at ? " · Scheduled " + new Date(deletionRequest.scheduled_deletion_at).toLocaleDateString() : ""}</p>
+                  {deletionRequest.status === "pending" && <Button variant="outline" size="sm" onClick={cancelDeletionRequest} disabled={deletionLoading}>{deletionLoading ? "Please wait…" : "Cancel request"}</Button>}
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-1.5"><Label htmlFor="deletion-reason">Why do you want to delete your account?</Label><Textarea id="deletion-reason" value={deletionReason} onChange={event => setDeletionReason(event.target.value)} maxLength={1000} rows={3} placeholder="Tell us briefly (at least 10 characters)." disabled={deletionLoading} /></div>
+                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={deletionConfirmed} onChange={event => setDeletionConfirmed(event.target.checked)} className="mt-1 accent-primary" /><span>I understand this submits a deletion request for review and does not delete my account immediately.</span></label>
+                  <Button variant="destructive" onClick={submitDeletionRequest} disabled={deletionLoading || !deletionConfirmed || deletionReason.trim().length < 10}>{deletionLoading ? "Submitting…" : "Request account deletion"}</Button>
+                </>
+              )}
             </CardContent>
           </Card>
         </>

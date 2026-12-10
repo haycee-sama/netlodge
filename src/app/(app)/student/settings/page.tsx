@@ -32,6 +32,38 @@ interface QuickLink { href: string; icon: React.ReactNode; label: string; descri
 export default function StudentSettingsPage() {
   const { locale, setLocale } = useI18n();
   const [savingLocale, setSavingLocale] = React.useState(false);
+  const [notificationPrefs, setNotificationPrefs] = React.useState({ email_enabled: true, sms_enabled: false, push_enabled: true });
+  const [prefsLoading, setPrefsLoading] = React.useState(true);
+  const [prefsSaving, setPrefsSaving] = React.useState(false);
+
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/v1/student/notification-preferences", { credentials: "include", cache: "no-store" })
+      .then(async response => {
+        const json = await response.json().catch(() => null);
+        if (!response.ok || !json?.data) throw new Error(json?.error?.message ?? "Could not load preferences");
+        if (active) setNotificationPrefs({ email_enabled: Boolean(json.data.email_enabled), sms_enabled: Boolean(json.data.sms_enabled), push_enabled: Boolean(json.data.push_enabled) });
+      })
+      .catch(error => { if (active) toast.error(error instanceof Error ? error.message : "Could not load preferences"); })
+      .finally(() => { if (active) setPrefsLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function updateNotificationPref(key: "email_enabled" | "sms_enabled" | "push_enabled", value: boolean) {
+    const previous = notificationPrefs;
+    setNotificationPrefs({ ...previous, [key]: value });
+    setPrefsSaving(true);
+    try {
+      const response = await fetch("/api/v1/student/notification-preferences", { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: value }) });
+      const json = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not save preference");
+      toast.success("Notification preference saved");
+    } catch (error) {
+      setNotificationPrefs(previous);
+      toast.error(error instanceof Error ? error.message : "Could not save preference");
+    } finally { setPrefsSaving(false); }
+  }
 
   async function handleLocaleChange(code: string) {
     if (code === locale) return;
@@ -52,7 +84,7 @@ export default function StudentSettingsPage() {
   const quickLinks: QuickLink[] = [
     { href: "/student/profile", icon: <User className="h-4 w-4" aria-hidden />, label: "Profile", description: "Personal & academic information" },
     { href: "/student/security", icon: <ShieldCheck className="h-4 w-4" aria-hidden />, label: "Security", description: "Password, 2FA, sessions" },
-    { href: "/student/notifications", icon: <Bell className="h-4 w-4" aria-hidden />, label: "Notifications", description: "Manage notification preferences" },
+    { href: "/student/notifications", icon: <Bell className="h-4 w-4" aria-hidden />, label: "Notifications", description: "Inbox and delivery preferences" },
     { href: "/student/payments", icon: <CreditCard className="h-4 w-4" aria-hidden />, label: "Payment history", description: "Receipts and payment records" },
     { href: "/student/bank-details", icon: <Wallet className="h-4 w-4" aria-hidden />, label: "Bank details", description: "Refund destination account" },
     { href: "/student/maintenance", icon: <Wrench className="h-4 w-4" aria-hidden />, label: "Maintenance", description: "Report maintenance issues" },
@@ -71,7 +103,7 @@ export default function StudentSettingsPage() {
           <CardTitle className="flex items-center gap-2 text-lg"><Globe className="h-4 w-4" aria-hidden /> Language preference</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">Choose the language NetLodge displays to you. Changes apply immediately and persist across sessions.</p>
+          <p className="text-sm text-muted-foreground">Choose the language NetLodge displays to you. This preference is saved on this device.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {LOCALES.map((l) => (
               <button
@@ -89,6 +121,25 @@ export default function StudentSettingsPage() {
               </button>
             ))}
           </div>
+        </CardContent>
+      </Card>
+
+
+      <Card>
+        <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Bell className="h-4 w-4" aria-hidden /> Notification delivery</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">Choose which channels may send account and booking updates. Your in-app inbox remains available.</p>
+          {prefsLoading ? <p className="text-sm text-muted-foreground">Loading preferences…</p> : (
+            <div className="space-y-3">
+              {([["email_enabled", "Email updates"], ["sms_enabled", "SMS updates"], ["push_enabled", "Push updates"]] as const).map(([key, label]) => (
+                <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3">
+                  <span className="text-sm font-medium">{label}</span>
+                  <input type="checkbox" className="h-4 w-4 accent-primary" checked={notificationPrefs[key]} disabled={prefsSaving} onChange={event => updateNotificationPref(key, event.target.checked)} aria-label={label} />
+                </label>
+              ))}
+              {prefsSaving && <p className="text-xs text-muted-foreground">Saving…</p>}
+            </div>
+          )}
         </CardContent>
       </Card>
 
