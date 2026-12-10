@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
 type Resource = "inspections" | "complaints" | "team-tasks";
 type PropertyOption = { id: string; name: string };
@@ -59,7 +60,8 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
       setItems(json?.data ?? []);
       if(resource !== "complaints") {
         const propResponse = await fetch("/api/v1/" + role + "/properties?per_page=50",{credentials:"include",headers:{Accept:"application/json"}});
-        const propJson = await propResponse.json().catch(()=>null) as {data?:Array<{id?:string;property_id?:string;name?:string;property?:{id?:string;name?:string}}> }|null;
+        const propJson = await propResponse.json().catch(()=>null) as {data?:Array<{id?:string;property_id?:string;name?:string;property?:{id?:string;name?:string}}>;error?:{message?:string}}|null;
+        if (!propResponse.ok) throw new Error(propJson?.error?.message ?? "Could not load your properties");
         const options = (propJson?.data ?? []).map(p=>({id:p.id ?? p.property_id ?? p.property?.id ?? "",name:p.name ?? p.property?.name ?? "Property"})).filter(p=>p.id);
         setProperties(options);
         setPropertyId(current=>current || options[0]?.id || "");
@@ -125,10 +127,10 @@ export function PropertyOperationsWorkspace({ role, resource }: { role: "agent" 
     finally {setSaving(null);}
   }
 
-  if(loading) return <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin" aria-hidden/></div>;
+  if(loading) return <WorkspaceLoadingScreen fullPage={false} message={"Loading " + titleText.toLowerCase()} />;
   return <div className="mx-auto max-w-5xl space-y-6">
     <PageHeader eyebrow="Property operations" title={titleText} description={role === "agent" ? "Only records for properties with the required current delegated capability are returned." : "Manage operational records for properties you currently own."} actions={<Button size="sm" variant="outline" onClick={()=>void load()}><RefreshCw className="mr-2 h-4 w-4" aria-hidden/>Refresh</Button>}/>
-    {error && <Card><CardContent className="flex items-center gap-2 p-4 text-sm text-destructive"><AlertCircle className="h-4 w-4" aria-hidden/>{error}</CardContent></Card>}
+    {error && <Card><CardContent className="flex flex-col items-start gap-3 p-4 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden/>{error}</span><Button size="sm" variant="outline" onClick={()=>void load()}>Try again</Button></CardContent></Card>}
     {resource !== "complaints" && <Card><CardContent className="p-4 sm:p-5">
       <form onSubmit={createRecord} className="space-y-3">
         <h2 className="font-semibold">{resource === "inspections" ? "Schedule an inspection" : "Create a team task"}</h2>
