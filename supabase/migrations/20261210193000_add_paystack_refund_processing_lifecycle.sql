@@ -15,6 +15,7 @@ ALTER TABLE public.refunds
 ALTER TABLE public.refunds DROP CONSTRAINT IF EXISTS refunds_provider_status_check;
 ALTER TABLE public.refunds ADD CONSTRAINT refunds_provider_status_check CHECK (provider_status IS NULL OR provider_status IN ('submitting','submission_unknown','pending','processing','needs-attention','failed','processed'));
 CREATE INDEX IF NOT EXISTS refunds_provider_status_idx ON public.refunds(provider_status, provider_updated_at DESC) WHERE provider_status IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS refunds_provider_refund_reference_uidx ON public.refunds(provider_refund_reference) WHERE provider_refund_reference IS NOT NULL;
 COMMENT ON COLUMN public.refunds.provider_status IS 'Paystack processor state; refunds.status remains the internal approval state.';
 COMMENT ON COLUMN public.refunds.provider_response IS 'Filtered provider response/event payload; never expose through Student APIs.';
 
@@ -53,10 +54,11 @@ REVOKE ALL ON FUNCTION public.request_student_refund(uuid,uuid,text,text) FROM P
 GRANT EXECUTE ON FUNCTION public.request_student_refund(uuid,uuid,text,text) TO authenticated;
 
 -- Atomically claim an approved refund before calling the external provider.
-CREATE OR REPLACE FUNCTION public.claim_paystack_refund_initiation(p_refund_id uuid,p_actor_id uuid,p_user_agent text DEFAULT NULL,p_correlation_id uuid DEFAULT NULL)
-RETURNS TABLE(refund_id uuid,payment_reference text,amount_kobo bigint,currency text)
+DROP FUNCTION IF EXISTS public.claim_paystack_refund_initiation(uuid,uuid,text,uuid);
+CREATE FUNCTION public.claim_paystack_refund_initiation(p_refund_id uuid,p_actor_id uuid,p_user_agent text DEFAULT NULL,p_correlation_id uuid DEFAULT NULL)
+RETURNS TABLE(refund_id uuid,payment_reference text,amount_kobo bigint,currency text,provider_refund_reference text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog,public,auth AS $function$
-DECLARE v_refund public.refunds; v_payment public.payment_attempts; v_provider_amount bigint;
+DECLARE v_refund public.refunds; v_payment public.payment_attempts; v_provider_amount bigint; v_refund_reference text;
 BEGIN
   IF p_refund_id IS NULL OR p_actor_id IS NULL THEN RAISE EXCEPTION USING errcode='22023',message='Invalid refund initiation input'; END IF;
   IF NOT public.is_account_active(p_actor_id) THEN RAISE EXCEPTION 'Account not active'; END IF;
@@ -70,10 +72,11 @@ BEGIN
   IF NOT FOUND OR v_payment.provider_verified_at IS NULL OR v_payment.status::text <> 'success' THEN RAISE EXCEPTION 'Refund does not reference a provider-verified successful payment'; END IF;
   v_provider_amount := coalesce(nullif(v_payment.provider_response->>'amount','')::bigint,v_payment.amount_kobo);
   IF v_refund.amount_kobo <= 0 OR v_refund.amount_kobo > v_provider_amount THEN RAISE EXCEPTION 'Refund amount exceeds verified provider payment amount'; END IF;
-  UPDATE public.refunds SET provider_status='submitting',processing_started_at=now(),processing_started_by=p_actor_id,provider_attempt_count=provider_attempt_count+1,provider_failure_reason=NULL WHERE id=p_refund_id;
+  v_refund_reference := coalesce(v_refund.provider_refund_reference,'NLREF-'||replace(v_refund.id::text,'-',''));
+  UPDATE public.refunds SET provider_status='submitting',provider_refund_reference=v_refund_reference,processing_started_at=now(),processing_started_by=p_actor_id,provider_attempt_count=provider_attempt_count+1,provider_failure_reason=NULL WHERE id=p_refund_id;
   INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value,user_agent,correlation_id)
   VALUES('finance.reconciliation_exception',p_actor_id,'refund',p_refund_id,'warning',jsonb_build_object('event','paystack_refund_submission_started','payment_reference',v_payment.reference,'amount_kobo',v_refund.amount_kobo),p_user_agent,p_correlation_id);
-  RETURN QUERY SELECT p_refund_id,v_payment.reference,v_refund.amount_kobo,v_refund.currency;
+  RETURN QUERY SELECT p_refund_id,v_payment.reference,v_refund.amount_kobo,v_refund.currency,v_refund_reference;
 END;
 $function$;
 
@@ -107,7 +110,7 @@ BEGIN
   SELECT * INTO v_refund FROM public.refunds WHERE id=p_refund_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Refund request not found'; END IF;
   IF v_refund.provider_status IN ('pending','processing','needs-attention','failed','processed') THEN RETURN p_refund_id; END IF;
-  IF v_refund.provider_status <> 'submitting' THEN RAISE EXCEPTION 'Refund submission is not currently claimed'; END IF;
+  IF v_refund.provider_status NOT IN ('submitting','submission_unknown') THEN RAISE EXCEPTION 'Refund submission is not currently claimed or awaiting reconciliation'; END IF;
   UPDATE public.refunds SET provider_status=p_provider_status,provider_refund_id=coalesce(nullif(p_provider_refund_id,''),provider_refund_id),provider_refund_reference=coalesce(nullif(p_provider_refund_reference,''),provider_refund_reference),provider_response=p_provider_response,provider_submitted_at=coalesce(provider_submitted_at,now()),provider_updated_at=now(),provider_failure_reason=CASE WHEN p_provider_status='failed' THEN coalesce(p_provider_response->>'message','Paystack refund request failed') ELSE NULL END,status=CASE WHEN p_provider_status='processed' THEN 'processed' ELSE status END,processed_at=CASE WHEN p_provider_status='processed' THEN now() ELSE processed_at END WHERE id=p_refund_id;
   IF p_provider_status='processed' THEN
     UPDATE public.payment_attempts SET status='reversed',updated_at=now() WHERE id=v_refund.payment_attempt_id AND status::text='success';
