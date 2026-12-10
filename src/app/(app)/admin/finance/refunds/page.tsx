@@ -131,6 +131,28 @@ export default function AdminRefundsPage() {
     setActionLoading(null);
   }
 
+  async function reconcileRefund(id: string) {
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/reconcile`, {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        toast.success("Refund reconciled", { description: `Provider status: ${json?.data?.provider_status ?? "updated"}` });
+      } else {
+        toast.error("Refund not reconciled", { description: json?.error?.message ?? `HTTP ${res.status}` });
+      }
+      await load(statusFilter);
+    } catch {
+      toast.error("Could not reach the reconciliation service. Do not submit another refund.");
+      await load(statusFilter);
+    }
+    setActionLoading(null);
+  }
+
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
@@ -170,7 +192,13 @@ export default function AdminRefundsPage() {
                    </p>
                  )}
                  {r.provider_status === "submission_unknown" && (
-                   <p className="text-xs text-amber-600">Provider outcome is unknown. Reconcile before attempting another submission.</p>
+                   <div className="space-y-2">
+                     <p className="text-xs text-amber-600">Provider outcome is unknown. Reconcile before attempting another submission.</p>
+                     <Button size="sm" variant="outline" onClick={() => reconcileRefund(r.id)} disabled={actionLoading === r.id}>
+                       {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
+                       Reconcile with Paystack
+                     </Button>
+                   </div>
                  )}
                </div>
                <div className="flex flex-col items-end gap-2">
