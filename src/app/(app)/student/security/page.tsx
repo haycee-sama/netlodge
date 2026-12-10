@@ -238,7 +238,7 @@ export default function StudentSecurityPage() {
               ) : deletionRequest ? (
                 <div className="space-y-3 rounded-lg border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">Request status</span><Badge variant="secondary">{(deletionRequest.status || "status unavailable").replace(/_/g, " ")}</Badge></div>
-                  <p className="text-xs text-muted-foreground">Submitted {deletionRequest.requested_at && Number.isFinite(Date.parse(deletionRequest.requested_at)) ? new Date(deletionRequest.requested_at).toLocaleString() : "Date unavailable"}{deletionRequest.scheduled_deletion_at ? " · Scheduled " + new Date(deletionRequest.scheduled_deletion_at).toLocaleDateString() : ""}</p>
+                  <p className="text-xs text-muted-foreground">Submitted {deletionRequest.requested_at && Number.isFinite(Date.parse(deletionRequest.requested_at)) ? new Date(deletionRequest.requested_at).toLocaleString() : "Date unavailable"}{deletionRequest.scheduled_deletion_at ? " · Scheduled " + (Number.isFinite(Date.parse(deletionRequest.scheduled_deletion_at)) ? new Date(deletionRequest.scheduled_deletion_at).toLocaleDateString() : "date unavailable") : ""}</p>
                   {deletionRequest.status === "pending" && <Button variant="outline" size="sm" onClick={cancelDeletionRequest} disabled={deletionLoading}>{deletionLoading ? "Please wait…" : "Cancel request"}</Button>}
                 </div>
               ) : (
