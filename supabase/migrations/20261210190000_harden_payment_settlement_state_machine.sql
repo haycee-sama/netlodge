@@ -44,6 +44,15 @@ BEGIN
     RETURN v_attempt.booking_id;
   END IF;
 
+  -- A completed refund is terminal for this payment attempt. A delayed
+  -- charge.success notification must never resurrect a refunded transaction.
+  IF v_attempt.status = 'reversed' THEN
+    INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
+    VALUES('finance.reconciliation_exception',NULL,'payment_attempt',p_attempt_id,'critical',
+      jsonb_build_object('event','charge_success_after_refund_processed','reference',v_attempt.reference));
+    RETURN v_attempt.booking_id;
+  END IF;
+
   BEGIN
     v_provider_amt := (p_provider_data->>'amount')::bigint;
   EXCEPTION WHEN OTHERS THEN
