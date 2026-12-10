@@ -75,10 +75,14 @@ export default function StudentComplaintsPage() {
     setSaving(true);
     try{
       const response=await fetch("/api/v1/student/complaints",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({booking_id:bookingId,category,priority,subject,description})});
-      const json=await response.json().catch(()=>null) as {error?:{message?:string}}|null;
-      if(!response.ok) throw new Error(json?.error?.message??"Could not submit complaint");
+      const json=await response.json().catch(()=>null) as {data?:{id:string};error?:{message?:string}}|null;
+      if(!response.ok || !json?.data?.id) throw new Error(json?.error?.message??"Could not submit complaint");
+      const complaintId=json.data.id;
       toast.success("Complaint submitted");
-      setSubject("");setDescription("");setPriority("normal");setCategory("other");await load();
+      setSubject("");setDescription("");setPriority("normal");setCategory("other");
+      const selectedFiles=[...evidenceFiles];setEvidenceFiles([]);
+      if(selectedFiles.length) await uploadEvidence(complaintId,selectedFiles);
+      await load();
     }catch(cause){toast.error(cause instanceof Error?cause.message:"Could not submit complaint");}
     finally{setSaving(false);}
   }
@@ -96,6 +100,11 @@ export default function StudentComplaintsPage() {
       </div>
       <label className="block space-y-1 text-sm"><span>Subject</span><Input required minLength={5} maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Briefly describe the concern"/></label>
       <label className="block space-y-1 text-sm"><span>Details</span><Textarea required minLength={10} maxLength={8000} rows={4} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Provide the details the property team needs to investigate…"/></label>
+      <div className="space-y-2 rounded-lg border border-dashed p-3">
+        <label className="flex cursor-pointer flex-wrap items-center gap-2 text-sm font-medium"><Paperclip className="h-4 w-4" aria-hidden/>Add evidence files <span className="font-normal text-muted-foreground">(optional, up to 5 files; 10 MB each)</span><input className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,text/plain" onChange={e=>{const picked=Array.from(e.target.files??[]);setEvidenceFiles(current=>[...current,...picked].slice(0,5));e.currentTarget.value="";}}/></label>
+        <p className="text-xs text-muted-foreground">Images, PDF or text files. Evidence is private and visible only to authorized participants in the complaint.</p>
+        {evidenceFiles.length>0&&<ul className="space-y-1">{evidenceFiles.map((file,index)=><li key={file.name+file.lastModified+index} className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-xs"><span className="flex min-w-0 items-center gap-2"><FileText className="h-4 w-4 shrink-0" aria-hidden/><span className="truncate">{file.name}</span><span className="shrink-0 text-muted-foreground">{(file.size/1024/1024).toFixed(1)} MB</span></span><button type="button" className="rounded p-1 hover:bg-muted" aria-label={"Remove "+file.name} onClick={()=>setEvidenceFiles(current=>current.filter((_,i)=>i!==index))}><X className="h-4 w-4" aria-hidden/></button></li>)}</ul>}
+      </div>
       <div className="flex justify-end"><Button type="submit" size="sm" disabled={saving||!bookingId}>{saving?<Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden/>:<Send className="mr-2 h-4 w-4" aria-hidden/>}Submit complaint</Button></div>
     </form></CardContent></Card>
     {complaints.length===0?<EmptyState icon={<MessageSquareWarning className="h-5 w-5" aria-hidden/>} title="No complaints submitted" description="Your submitted concerns and responses will appear here."/>:<div className="space-y-3">{complaints.map(c=><Card key={c.id}><CardContent className="space-y-3 p-4">
