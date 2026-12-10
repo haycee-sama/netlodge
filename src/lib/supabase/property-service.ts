@@ -483,7 +483,6 @@ export async function getBookingPricing(params: {
 }
 
 export async function createBooking(params: {
-  studentId: string;
   unitId: string;
   propertyId: string;
   checkIn: string;
@@ -526,8 +525,14 @@ export async function createBooking(params: {
       }
       return { data: null, error: msg };
     }
-    // The API returns { id, reference, status, ... } on success
-    return { data: { bookingId: json.data.id ?? json.data.booking_id }, error: null };
+    // The API's canonical response field is booking_id. Refuse to report
+    // success if the response is malformed; the UI must never navigate away
+    // as though a booking exists when no booking identifier was returned.
+    const bookingId = json.data.booking_id ?? json.data.id;
+    if (typeof bookingId !== "string" || bookingId.length === 0) {
+      return { data: null, error: "The booking service returned an incomplete confirmation. Refresh your bookings before trying again." };
+    }
+    return { data: { bookingId }, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to create booking" };
   }
