@@ -36,14 +36,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     } catch {
       return fail("internal_error", "Refund destination could not be decrypted");
     }
-    await svc.from("audit_logs").insert({
+    const { error: auditError } = await svc.from("audit_logs").insert({
       action: "finance.refund.destination.viewed",
       actor_user_id: profileId,
       resource_type: "refund",
       resource_id: refund.id,
-      severity: "warning",
+      severity: "info",
       new_value: { bank_name: destination.bank_name, account_number_last4: destination.account_number_last4 },
     });
+    if (auditError) return fail("internal_error", "Could not record refund destination access");
     return ok({
       account_name: destination.account_name,
       bank_code: destination.bank_code,
