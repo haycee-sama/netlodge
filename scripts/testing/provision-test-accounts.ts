@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { config as loadEnv } from "dotenv";
@@ -11,6 +11,7 @@ const CONFIRMATION = process.env.NETLODGE_TEST_PROVISION_CONFIRM;
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_SECRET =
   process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+const CREDENTIALS_ENCRYPTION_KEY = process.env.NETLODGE_TEST_CREDENTIALS_ENCRYPTION_KEY;
 
 type Fixture = {
   email: string;
@@ -106,6 +107,10 @@ function requireEnvironment(): void {
     throw new Error(
       `Refusing to provision accounts. Set NETLODGE_TEST_PROVISION_CONFIRM=${TEST_PROJECT_REF} only after checking the TEST project.`,
     );
+  }
+
+  if (!CREDENTIALS_ENCRYPTION_KEY || CREDENTIALS_ENCRYPTION_KEY.length < 32) {
+    throw new Error("NETLODGE_TEST_CREDENTIALS_ENCRYPTION_KEY must be set and contain at least 32 characters.");
   }
 
   if (!SUPABASE_URL || !SUPABASE_SECRET) {
@@ -347,30 +352,46 @@ async function main(): Promise<void> {
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const outputPath = resolve(
     outputDirectory,
-    `netlodge-test-accounts-${timestamp}.json`,
+    `netlodge-test-accounts-${timestamp}.json.enc`,
   );
-
-  writeFileSync(
-    outputPath,
+  const payload = Buffer.from(
     JSON.stringify(
       {
         environment: "TEST ONLY",
         projectRef: TEST_PROJECT_REF,
         generatedAt: new Date().toISOString(),
         warning:
-          "Contains privileged test credentials. Never commit, upload, email, or reuse in Production.",
+          "Contains privileged TEST credentials. Decrypt locally; never commit or reuse in Production.",
         accounts: credentials,
       },
       null,
       2,
     ),
-    { mode: 0o600, flag: "wx" },
+    "utf8",
   );
+  const encryptionKey = createHash("sha256")
+    .update(CREDENTIALS_ENCRYPTION_KEY!, "utf8")
+    .digest();
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey, iv);
+  const ciphertext = Buffer.concat([cipher.update(payload), cipher.final()]);
+  const encryptedEnvelope = {
+    algorithm: "aes-256-gcm",
+    keyDerivation: "sha256",
+    iv: iv.toString("base64"),
+    authTag: cipher.getAuthTag().toString("base64"),
+    ciphertext: ciphertext.toString("base64"),
+  };
+
+  writeFileSync(outputPath, JSON.stringify(encryptedEnvelope, null, 2), {
+    mode: 0o600,
+    flag: "wx",
+  });
   chmodSync(outputPath, 0o600);
 
   console.info(`Provisioned and role-checked ${credentials.length} TEST accounts.`);
-  console.info(`Credential file written with owner-only permissions: ${outputPath}`);
-  console.info("No passwords were printed to the terminal.");
+  console.info(`Encrypted credential file written with owner-only permissions: ${outputPath}`);
+  console.info("Passwords were encrypted with AES-256-GCM and were not printed.");
   console.info("root_admin and service_worker were intentionally excluded.");
 }
 
