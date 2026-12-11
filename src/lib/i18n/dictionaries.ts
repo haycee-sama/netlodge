@@ -144,7 +144,6 @@ export type TranslationKey =
   | "nav.landlord.referrals"
   | "nav.landlord.transactions"
   | "nav.landlord.verification"
-  | "nav.student.bankDetails"
   | "nav.student.bookings"
   | "nav.student.dashboard"
   | "nav.student.findAccommodation"
@@ -1747,7 +1746,6 @@ const en: Translations = {
   "nav.landlord.transactions": "Transactions",
   "nav.landlord.verification": "Verification",
   "nav.student.bookings": "Bookings",
-  "nav.student.bankDetails": "Bank details",
     "nav.student.kyc": "Verification",
     "nav.student.messages": "Messages",
     "nav.student.maintenance": "Maintenance",
@@ -2672,7 +2670,6 @@ const ig: Translations = {
   "nav.landlord.transactions": "Transactions",
   "nav.landlord.verification": "Verification",
   "nav.student.bookings": "Bookings",
-  "nav.student.bankDetails": "Bank details",
     "nav.student.kyc": "Nnyocha",
     "nav.student.messages": "Ozi",
     "nav.student.maintenance": "Nledo",
@@ -3597,7 +3594,6 @@ const yo: Translations = {
   "nav.landlord.transactions": "Transactions",
   "nav.landlord.verification": "Verification",
   "nav.student.bookings": "Bookings",
-  "nav.student.bankDetails": "Bank details",
     "nav.student.kyc": "Ìdánilẹ́kọ̀ọ́",
     "nav.student.messages": "Àwọn ìfírọ́ṣẹ́",
     "nav.student.maintenance": "Àtúnṣe",
@@ -4522,7 +4518,6 @@ const ha: Translations = {
   "nav.landlord.transactions": "Transactions",
   "nav.landlord.verification": "Verification",
   "nav.student.bookings": "Bookings",
-  "nav.student.bankDetails": "Bank details",
     "nav.student.kyc": "Tabbatarwa",
     "nav.student.messages": "Saƙonnin",
     "nav.student.maintenance": "Kula",
