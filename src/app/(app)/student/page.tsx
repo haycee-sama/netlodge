@@ -140,11 +140,11 @@ export default function StudentDashboardPage() {
             {/* Quick stats grid */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <StatCard icon={<Calendar className="h-4 w-4" aria-hidden />} label="Bookings" value={data.stats.bookings.total} href="/student/bookings" />
-              <StatCard icon={<CreditCard className="h-4 w-4" aria-hidden />} label="Payments" value={data.stats.payments_count} />
+              <StatCard icon={<CreditCard className="h-4 w-4" aria-hidden />} label="Payments" value={data.stats.payments_count} href="/student/payments" />
               <StatCard icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" value={data.stats.conversations_count} href="/student/messages" />
               <StatCard icon={<Star className="h-4 w-4" aria-hidden />} label="Reviews" value={data.stats.reviews_count} href="/student/reviews" />
-              <StatCard icon={<Heart className="h-4 w-4" aria-hidden />} label="Favourites" value={data.stats.favourites_count} />
-              <StatCard icon={<Bell className="h-4 w-4" aria-hidden />} label="Notifications" value={data.stats.unread_notifications} />
+              <StatCard icon={<Heart className="h-4 w-4" aria-hidden />} label="Favourites" value={data.stats.favourites_count} href="/student/favourites" />
+              <StatCard icon={<Bell className="h-4 w-4" aria-hidden />} label="Notifications" value={data.stats.unread_notifications} href="/student/notifications" />
             </div>
           </div>
 
