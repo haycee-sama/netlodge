@@ -62,7 +62,7 @@ const sections = [
   },
   {
     title: "12. Contact",
-    body: `For privacy questions or requests, ${privacyContact} or write to: Data Protection Officer, NetLodge Technologies Ltd., Yaba, Lagos, Nigeria.`,
+    body: `For privacy questions or requests, ${privacyContact}. You may also ask to be connected with our Data Protection Officer through that channel.`,
   },
 ];
 
