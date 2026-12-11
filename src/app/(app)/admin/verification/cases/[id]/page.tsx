@@ -19,6 +19,7 @@ import { can } from "@/lib/auth/permissions";
 interface VerificationDoc {
   id: string; evidence_type: string; storage_path: string; uploaded_by: string; created_at: string;
   review_status?: "pending" | "approved" | "rejected"; review_reason?: string | null; reviewed_at?: string | null;
+  review_history?: Array<{ decision: string; reason: string | null; decided_at: string; reviewer: string | null }>;
 }
 interface Decision {
   decision: string; reason: string; decided_at: string; reviewer: string | null;
@@ -245,6 +246,17 @@ export default function VerificationCaseDetailPage() {
                         </Badge>
                         {doc.review_status === "rejected" && doc.review_reason && (
                           <p className="mt-1 text-sm text-destructive">Correction required: {doc.review_reason}</p>
+                        )}
+                        {doc.review_history && doc.review_history.length > 0 && (
+                          <div className="mt-2 space-y-1">
+                            {doc.review_history.map((entry, index) => (
+                              <p key={index} className="text-xs text-muted-foreground">
+                                {entry.decision === "approved" ? "Approved" : "Returned"} · {fmtDate(entry.decided_at)}
+                                {entry.reviewer ? ` · ${entry.reviewer}` : ""}
+                                {entry.reason ? ` — ${entry.reason}` : ""}
+                              </p>
+                            ))}
+                          </div>
                         )}
                       </div>
                     </div>
