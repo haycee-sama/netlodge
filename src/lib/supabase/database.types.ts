@@ -2405,6 +2405,73 @@ export type Database = {
         }
         Relationships: []
       }
+      property_promotions: {
+        Row: {
+          id: string
+          property_id: string
+          placement: string
+          status: string
+          priority: number
+          starts_at: string
+          ends_at: string
+          created_by: string | null
+          approved_by: string | null
+          approved_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          property_id: string
+          placement?: string
+          status?: string
+          priority?: number
+          starts_at?: string
+          ends_at: string
+          created_by?: string | null
+          approved_by?: string | null
+          approved_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          property_id?: string
+          placement?: string
+          status?: string
+          priority?: number
+          starts_at?: string
+          ends_at?: string
+          created_by?: string | null
+          approved_by?: string | null
+          approved_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_promotions_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_promotions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_promotions_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       properties: {
         Row: {
           address: string | null
@@ -2426,9 +2493,6 @@ export type Database = {
           university_id: string | null
           updated_at: string
           verification_status: string | null
-          is_premium: boolean
-          premium_placement_starts_at: string | null
-          premium_placement_ends_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2451,9 +2515,6 @@ export type Database = {
           university_id?: string | null
           updated_at?: string
           verification_status?: string | null
-          is_premium?: boolean
-          premium_placement_starts_at?: string | null
-          premium_placement_ends_at?: string | null
         }
         Update: {
           address?: string | null
@@ -2475,9 +2536,6 @@ export type Database = {
           university_id?: string | null
           updated_at?: string
           verification_status?: string | null
-          is_premium?: boolean
-          premium_placement_starts_at?: string | null
-          premium_placement_ends_at?: string | null
         }
         Relationships: [
           {
@@ -5174,6 +5232,16 @@ export type Database = {
       }
     }
     Functions: {
+      set_property_homepage_promotion: {
+        Args: {
+          p_property_id: string
+          p_enabled: boolean
+          p_starts_at?: string | null
+          p_ends_at?: string | null
+          p_priority?: number
+        }
+        Returns: string | null
+      }
       accept_admin_invitation: {
         Args: {
           p_correlation_id?: string
