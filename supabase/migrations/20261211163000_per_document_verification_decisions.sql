@@ -210,6 +210,9 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Verification case not found' USING ERRCODE = 'P0002';
   END IF;
+  IF v_case.entity_user_id IS NOT NULL AND v_case.entity_user_id = v_actor THEN
+    RAISE EXCEPTION 'Cannot review your own verification case' USING ERRCODE = '42501';
+  END IF;
   IF v_case.status <> 'under_review' THEN
     RAISE EXCEPTION 'Case must be under review before document decisions' USING ERRCODE = '55006';
   END IF;
@@ -229,6 +232,12 @@ BEGIN
   END IF;
   IF v_doc.review_status <> 'pending' THEN
     RAISE EXCEPTION 'This document already has a decision' USING ERRCODE = '55006';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.objects so
+    WHERE so.bucket_id = 'verification-evidence' AND so.name = v_doc.storage_path
+  ) THEN
+    RAISE EXCEPTION 'The uploaded evidence file is unavailable' USING ERRCODE = '23502';
   END IF;
 
   v_allowed := CASE
@@ -299,7 +308,7 @@ AS $$
         WHEN 'property' THEN ARRAY[]::public.verification_evidence_type[]
         ELSE ARRAY[]::public.verification_evidence_type[]
       END
-    ), latest AS (
+    )), latest AS (
       SELECT DISTINCT ON (vd.evidence_type) vd.evidence_type, vd.storage_path
       FROM public.verification_documents vd
       WHERE vd.verification_case_id = p_case_id
@@ -336,7 +345,7 @@ AS $$
         WHEN 'property' THEN ARRAY[]::public.verification_evidence_type[]
         ELSE ARRAY[]::public.verification_evidence_type[]
       END
-    ), latest AS (
+    )), latest AS (
       SELECT DISTINCT ON (vd.evidence_type) vd.evidence_type, vd.storage_path, vd.review_status
       FROM public.verification_documents vd
       WHERE vd.verification_case_id = p_case_id
