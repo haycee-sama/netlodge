@@ -54,6 +54,7 @@ export default function RegisterPage() {
         lastName: lastName.trim(),
         role,
         referralCode: referralCode || undefined,
+        redirectPath: safeReturnTo(new URLSearchParams(window.location.search).get("redirect"), "/"),
       });
       if (!result.success) {
         setError(result.error ?? "Registration failed");
