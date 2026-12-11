@@ -86,18 +86,8 @@ export function RoomDetailPage() {
         setAccept(true);
         setConfirmOpen(true);
       }
-      if (searchParams?.get("intent") === "book") {
-        const requestedDate = searchParams.get("checkIn") ?? "";
-        if (requestedDate) setCheckIn(requestedDate);
-        setAccept(true);
-        setConfirmOpen(true);
-      }
-      if (searchParams?.get("intent") === "book") {
-        const requestedDate = searchParams.get("checkIn") ?? "";
-        if (requestedDate) setCheckIn(requestedDate);
-        setAccept(true);
-        setConfirmOpen(true);
-      }
+
+
       // Fetch the authoritative pricing breakdown from the server. Pass the
       // student ID so the pricing engine can exclude one-time fees (caution +
       // legal) already paid for this property (same-property renewal rule).
