@@ -130,7 +130,7 @@ export default function StudentDashboardPage() {
                   )}
                   {data.student_profile?.verification_status ? (
                     <Badge variant={data.student_profile.verification_status === "approved" ? "default" : "secondary"}>
-                      KYC: {data.student_profile.verification_status || "unavailable"}
+                      KYC: {data.student_profile.verification_status.replace(/_/g, " ")}
                     </Badge>
                   ) : <Badge variant="outline">Verification: not started</Badge>}
                 </div>
