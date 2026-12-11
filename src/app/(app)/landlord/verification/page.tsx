@@ -362,7 +362,7 @@ export default function LandlordVerificationPage() {
                               </div>
                             )}
                           </div>
-                        )}}
+                        )}
                       </div>
                     );
                   })}
