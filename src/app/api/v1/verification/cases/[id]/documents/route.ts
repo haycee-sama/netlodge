@@ -93,7 +93,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (caseData.status === "under_review") {
         const { data: rejectedDoc, error: rejectedDocError } = await supabase.from("verification_documents").select("id")
           .eq("verification_case_id", parsed.data).eq("evidence_type", evidenceType.data)
-          .eq("review_status", "rejected").order("created_at", { ascending: false }).limit(1).maybeSingle();
+          .eq("review_status", "rejected").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
         if (rejectedDocError) return fail("internal_error", "Could not verify the rejected document");
         if (!rejectedDoc) return fail("conflict", "Only a document specifically rejected by the reviewer can be replaced while review is in progress.");
       }
@@ -144,7 +144,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (caseData.status === "under_review") {
         const { data: rejectedDoc, error: rejectedDocError } = await supabase.from("verification_documents").select("id")
           .eq("verification_case_id", parsed.data).eq("evidence_type", parsedBody.data.evidence_type)
-          .eq("review_status", "rejected").order("created_at", { ascending: false }).limit(1).maybeSingle();
+          .eq("review_status", "rejected").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
         if (rejectedDocError) return fail("internal_error", "Could not verify the rejected document");
         if (!rejectedDoc) return fail("conflict", "Only a document specifically rejected by the reviewer can be replaced while review is in progress.");
       }
@@ -177,7 +177,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (caseData.status === "under_review") {
       const { data: rejectedDoc, error: rejectedDocError } = await supabase.from("verification_documents").select("id")
         .eq("verification_case_id", parsed.data).eq("evidence_type", parsedReg.data.evidence_type)
-        .eq("review_status", "rejected").order("created_at", { ascending: false }).limit(1).maybeSingle();
+        .eq("review_status", "rejected").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
       if (rejectedDocError) return fail("internal_error", "Could not verify the rejected document");
       if (!rejectedDoc) return fail("conflict", "Only a document specifically rejected by the reviewer can be replaced while review is in progress.");
     }
