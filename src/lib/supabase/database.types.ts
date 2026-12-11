@@ -2475,6 +2475,9 @@ export type Database = {
           university_id?: string | null
           updated_at?: string
           verification_status?: string | null
+          is_premium?: boolean
+          premium_placement_starts_at?: string | null
+          premium_placement_ends_at?: string | null
         }
         Relationships: [
           {
