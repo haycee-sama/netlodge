@@ -128,7 +128,7 @@ export async function initializeTransaction(
  */
 export async function verifyTransaction(
   reference: string,
-): Promise<{ success: boolean; data?: VerifyTxnResponse["data"]; error?: string }> {
+): Promise<{ success: boolean; data?: VerifyTxnResponse["data"]; error?: string; notFound?: boolean }> {
   if (!reference || reference.length > 200) {
     return { success: false, error: "Invalid Paystack transaction reference" };
   }
@@ -150,7 +150,9 @@ export async function verifyTransaction(
     const data: VerifyTxnResponse = await response.json();
 
     if (!response.ok || !data.status) {
-      return { success: false, error: data.message || "Paystack verification failed" };
+      const message = data.message || "Paystack verification failed";
+      const notFound = response.status === 404 || /reference.{0,40}not found|no transaction.{0,40}reference/i.test(message);
+      return { success: false, error: message, notFound };
     }
     if (!data.data || data.data.reference !== reference) {
       return { success: false, error: "Paystack verification reference did not match the requested reference" };
