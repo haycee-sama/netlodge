@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   Loader2, AlertCircle, Save, Plus, Trash2, Star, Upload, ArrowLeft,
-  Building2, Home, DoorOpen, Send,
+  Building2, Home, DoorOpen, Send, Layers3,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -720,7 +720,7 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
         propertyId={propertyId}
         open={bulkOpen}
         onOpenChange={setBulkOpen}
-        onCreated={() => { load(); onCountChange?.(units.length); }}
+        onCreated={() => { void load(); }}
       />
     </Card>
   );
