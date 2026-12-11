@@ -36,7 +36,11 @@ export default function VerificationDashboardPage() {
           });
           const json = await res.json().catch(() => null) as { pagination?: { total?: number }; error?: { message?: string } } | null;
           if (!res.ok) throw new Error(json?.error?.message ?? `Could not load ${status} verification metrics (HTTP ${res.status}).`);
-          return json?.pagination?.total ?? 0;
+          const total = json?.pagination?.total;
+          if (typeof total !== "number" || !Number.isFinite(total) || total < 0) {
+            throw new Error("The verification metrics response was incomplete. Please try again.");
+          }
+          return total;
         }));
         if (active) setData({ verification_cases: {
           pending: responses[0], under_review: responses[1], approved: responses[2],
