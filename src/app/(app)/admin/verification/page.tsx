@@ -3,6 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { AlertCircle, BadgeCheck, FileText, Clock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
 
@@ -14,20 +15,24 @@ export default function VerificationDashboardPage() {
   const [data, setData] = React.useState<Data | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
+    const controller = new AbortController();
     let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    setLoading(true);
+    setError(null);
     void (async () => {
       try {
-        // This endpoint is authorized by verification-specific permissions.
-        // The general admin overview requires admin.users.read_all and must
-        // not be used as a shortcut by verification officers.
+        // Verification metrics use the entity-scoped queue API, not the broad admin overview.
         const statuses = ["pending", "under_review", "approved", "rejected", "resubmission_required"] as const;
         const responses = await Promise.all(statuses.map(async (status) => {
           const res = await fetch(`/api/v1/admin/verification/cases?status=${status}&per_page=1`, {
             credentials: "include",
             headers: { Accept: "application/json" },
             cache: "no-store",
+            signal: controller.signal,
           });
           const json = await res.json().catch(() => null) as { pagination?: { total?: number }; error?: { message?: string } } | null;
           if (!res.ok) throw new Error(json?.error?.message ?? `Could not load ${status} verification metrics (HTTP ${res.status}).`);
@@ -38,20 +43,23 @@ export default function VerificationDashboardPage() {
           rejected: responses[3], resubmission_required: responses[4],
         } });
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load verification metrics.");
+        if (active) setError(cause instanceof Error && cause.name === "AbortError"
+          ? "Verification metrics took too long to load."
+          : cause instanceof Error ? cause.message : "Could not load verification metrics.");
       } finally {
+        window.clearTimeout(timeout);
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
-  }, []);
+    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
+  }, [reloadKey]);
 
   if (loading) return <AdminPageLoading title="Verification workspace" description="Loading identity and property verification cases." />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader eyebrow="Verification" title="Verification dashboard" description="Track submitted cases and their review status." />
-      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : data ? (
+      {error ? <Card><CardContent className="flex flex-col items-start justify-between gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>Try again</Button></CardContent></Card> : data ? (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <Card className="rounded-2xl border-border/70 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"><CardContent className="flex items-center gap-4 p-5">
