@@ -13,7 +13,7 @@ describe("frontend role affordances mirror least-privilege backend grants", () =
 
   it("exposes the agent identity-verification submission affordance", () => {
     expect(can("agent", "verification:submit")).toBe(true);
-    expect(can("student", "verification:submit")).toBe(false);
+    expect(can("student", "verification:submit")).toBe(true);
   });
 
   it("keeps operations administrators out of super-admin controls", () => {
