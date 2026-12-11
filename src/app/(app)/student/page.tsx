@@ -49,6 +49,7 @@ export default function StudentDashboardPage() {
         const res = await fetch("/api/v1/student/overview", {
           credentials: "include",
           headers: { Accept: "application/json" },
+          cache: "no-store",
           signal: controller.signal,
         });
         const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
