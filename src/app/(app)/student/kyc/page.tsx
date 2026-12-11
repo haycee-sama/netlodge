@@ -373,7 +373,7 @@ export default function StudentKycPage() {
                               </div>
                             )}
                           </div>
-                        )}}
+                        )}
                       </div>
                     );
                   })}
