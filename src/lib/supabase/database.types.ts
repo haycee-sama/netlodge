@@ -4657,6 +4657,7 @@ export type Database = {
           caution_fee_kobo: number
           created_at: string
           deleted_at: string | null
+          floor_id: string | null
           id: string
           legal_fee_kobo: number
           name: string
@@ -4673,6 +4674,7 @@ export type Database = {
           caution_fee_kobo?: number
           created_at?: string
           deleted_at?: string | null
+          floor_id?: string | null
           id?: string
           legal_fee_kobo?: number
           name: string
@@ -4704,6 +4706,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "properties"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "units_floor_property_fkey"
+            columns: ["floor_id", "property_id"]
+            isOneToOne: false
+            referencedRelation: "floors"
+            referencedColumns: ["id", "property_id"]
           },
         ]
       }
@@ -5296,7 +5305,53 @@ export type Database = {
         Relationships: []
       }
     }
+      floors: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          label: string
+          level: number
+          position: number
+          property_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          label: string
+          level: number
+          position?: number
+          property_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          label?: string
+          level?: number
+          position?: number
+          property_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "floors_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     Functions: {
+      bulk_create_property_inventory: {
+        Args: { p_floors: Json; p_property_id: string }
+        Returns: Json
+      }
+
       set_property_homepage_promotion: {
         Args: {
           p_property_id: string
