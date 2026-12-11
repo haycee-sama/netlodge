@@ -83,43 +83,80 @@ export default function BookingDetailPage() {
 
   React.useEffect(() => {
     if (!params.id) return;
+    const controller = new AbortController();
     let active = true;
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
     setLoading(true);
     setError(null);
     setPaymentError(null);
-    (async () => {
-      try {
-        const res = await fetch(`/api/v1/student/bookings/${params.id}`, { credentials: "include", headers: { Accept: "application/json" } });
-        const json = (await res.json().catch(() => null)) as { data?: BookingDetail; error?: { message?: string } } | null;
-        if (!res.ok) { if (active) setError(json?.error?.message ?? `HTTP ${res.status}`); }
-        else if (active && json?.data) setBooking(json.data);
-        else if (active) setError("Booking details are unavailable. The booking may have been removed or you may no longer have access.");
 
-        // Fetch payment attempts for this booking
-        const payRes = await fetch(`/api/v1/student/bookings/${params.id}/payment`, { credentials: "include", headers: { Accept: "application/json" } });
+    void (async () => {
+      try {
+        const res = await fetch(`/api/v1/student/bookings/${params.id}`, {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const json = (await res.json().catch(() => null)) as { data?: BookingDetail; error?: { message?: string } } | null;
+        if (!res.ok) throw new Error(json?.error?.message ?? `Could not load booking details (HTTP ${res.status}).`);
+        if (!json?.data) throw new Error("Booking details are unavailable. The booking may have been removed or you may no longer have access.");
+        if (active) setBooking(json.data);
+
+        // Payment history is secondary: its failure must not hide valid booking details.
         type PaymentAttemptApiRow = Omit<PaymentAttempt, "id"> & {
           id?: string;
           payment_attempt_id?: string;
         };
-        const payJson = (await payRes.json().catch(() => null)) as {
-          data?: PaymentAttemptApiRow[] | { attempts?: PaymentAttemptApiRow[] };
-        } | null;
-        if (!payRes.ok) { if (active) setPaymentError("Payment history could not be loaded."); }
-        else if (payJson?.data == null && active) setPaymentError("Payment history is temporarily unavailable.");
-        if (payRes.ok && payJson?.data && active) {
-          const payload = payJson.data;
-          const attempts: PaymentAttemptApiRow[] = Array.isArray(payload)
-            ? payload
-            : Array.isArray(payload.attempts) ? payload.attempts : [];
-          if (!Array.isArray(payload) && !Array.isArray(payload.attempts)) setPaymentError("Payment history returned an unexpected response.");
-          setPayments(attempts
-            .map((attempt) => ({ ...attempt, id: attempt.id ?? attempt.payment_attempt_id ?? "" }))
-            .filter((attempt) => Boolean(attempt.id)));
+        try {
+          const payRes = await fetch(`/api/v1/student/bookings/${params.id}/payment`, {
+            credentials: "include",
+            headers: { Accept: "application/json" },
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          const payJson = (await payRes.json().catch(() => null)) as {
+            data?: PaymentAttemptApiRow[] | { attempts?: PaymentAttemptApiRow[] };
+            error?: { message?: string };
+          } | null;
+          if (!payRes.ok || payJson?.data == null) {
+            if (active) setPaymentError(payJson?.error?.message ?? "Payment history is temporarily unavailable.");
+          } else {
+            const payload = payJson.data;
+            const attempts: PaymentAttemptApiRow[] = Array.isArray(payload)
+              ? payload
+              : Array.isArray(payload.attempts) ? payload.attempts : [];
+            if (!Array.isArray(payload) && !Array.isArray(payload.attempts)) {
+              if (active) setPaymentError("Payment history returned an unexpected response.");
+            } else if (active) {
+              setPayments(attempts
+                .map((attempt) => ({ ...attempt, id: attempt.id ?? attempt.payment_attempt_id ?? "" }))
+                .filter((attempt) => Boolean(attempt.id)));
+            }
+          }
+        } catch {
+          if (active && !controller.signal.aborted) setPaymentError("Payment history could not be loaded. You can retry it below.");
         }
-      } catch { if (active) setError("Network error"); }
-      finally { if (active) setLoading(false); }
+      } catch (cause) {
+        if (!active) return;
+        setError(timedOut
+          ? "Loading this booking took too long. Please try again."
+          : cause instanceof Error ? cause.message : "Could not connect to NetLodge. Check your connection and try again.");
+      } finally {
+        window.clearTimeout(timeout);
+        if (active) setLoading(false);
+      }
     })();
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [params.id, reloadKey]);
 
   async function initiatePayment() {
