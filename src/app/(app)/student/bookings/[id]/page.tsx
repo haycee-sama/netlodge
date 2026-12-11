@@ -160,46 +160,80 @@ export default function BookingDetailPage() {
   }, [params.id, reloadKey]);
 
   async function initiatePayment() {
-    if (!booking) return;
+    if (!booking || actionLoading) return;
     setActionLoading(true);
     try {
       const res = await fetch(`/api/v1/student/bookings/${booking.id}/payment`, {
-        method: "POST", credentials: "include",
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
       });
-      const json = (await res.json().catch(() => null)) as { data?: { authorization_url: string }; error?: { message?: string } } | null;
-      if (res.ok && json?.data?.authorization_url) {
-        // Redirect to Paystack checkout
-        window.location.href = json.data.authorization_url;
-      } else {
-        toast.error("Payment initialization failed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+      const json = (await res.json().catch(() => null)) as {
+        data?: { authorization_url?: string; reference?: string };
+        error?: { message?: string };
+      } | null;
+      const authorizationUrl = json?.data?.authorization_url;
+      if (!res.ok || !authorizationUrl) {
+        toast.error("Payment initialization failed", {
+          description: json?.error?.message ?? `HTTP ${res.status}. Please try again.`,
+        });
+        return;
       }
+
+      // Only hand off to Paystack's hosted checkout; never trust an arbitrary
+      // redirect URL returned by an API response.
+      let checkoutUrl: URL;
+      try {
+        checkoutUrl = new URL(authorizationUrl);
+      } catch {
+        toast.error("Payment initialization failed", { description: "The checkout link was invalid. Please try again." });
+        return;
+      }
+      if (checkoutUrl.protocol !== "https:" || checkoutUrl.hostname !== "checkout.paystack.com") {
+        toast.error("Payment initialization failed", { description: "The checkout provider returned an untrusted link." });
+        return;
+      }
+      window.location.assign(checkoutUrl.toString());
     } catch {
-      toast.error("Network error");
+      toast.error("Could not connect to the payment service", { description: "Your booking has not been cancelled. Check your connection and retry payment." });
+    } finally {
+      setActionLoading(false);
     }
-    setActionLoading(false);
   }
 
   async function cancelBooking() {
-    if (!booking) return;
+    if (!booking || actionLoading) return;
     if (!confirm("Cancel this booking? The hold will be released and the unit will become available to other students.")) return;
     setActionLoading(true);
     try {
       const res = await fetch(`/api/v1/student/bookings/${booking.id}/cancel`, {
-        method: "POST", credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        cache: "no-store",
         body: JSON.stringify({ reason: "Cancelled by student" }),
       });
-      const json = (await res.json().catch(() => null)) as { data?: any; error?: { message?: string } } | null;
-      if (res.ok) {
-        toast.success("Booking cancelled");
-        router.push("/student/bookings");
-      } else {
-        toast.error("Could not cancel", { description: json?.error?.message });
+      const json = (await res.json().catch(() => null)) as {
+        data?: { booking_id?: string; cancelled?: boolean };
+        error?: { message?: string };
+      } | null;
+      if (!res.ok || json?.data?.cancelled !== true) {
+        toast.error("Could not cancel booking", {
+          description: json?.error?.message ?? `HTTP ${res.status}. The booking status may have changed; refresh and check before retrying.`,
+        });
+        return;
       }
+
+      toast.success("Booking cancelled", { description: "The booking history has been updated." });
+      // Keep the student on this booking so the cancelled status and timeline
+      // remain visible; the list is still available through Back to bookings.
+      setReloadKey((value) => value + 1);
     } catch {
-      toast.error("Network error");
+      toast.error("Could not reach NetLodge", { description: "We could not confirm the cancellation. Refresh the booking before trying again." });
+    } finally {
+      setActionLoading(false);
     }
-    setActionLoading(false);
   }
 
   async function downloadReceipt() {
