@@ -21,11 +21,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     );
     const rl = await enforceRateLimit(`${profileId}:admin:verif:case:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const { data: caseData } = await supabase
+    const { data: caseData, error: caseError } = await supabase
       .from("verification_cases")
       .select("id, entity_type, entity_user_id, entity_property_id, status, submitted_at, reviewed_at, decision_notes, created_at")
       .eq("id", parsed.data)
       .maybeSingle();
+    if (caseError) return fail("internal_error", "Could not load verification case");
     if (!caseData) return fail("not_found", "Case not found");
     // RLS on verification_cases ensures the caller can read this entity type.
     // Fail closed if related evidence/history cannot be loaded; never present
