@@ -87,7 +87,7 @@ export default function VerificationQueuePage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader eyebrow="Verification" title="Review queue" description="Pending verification cases awaiting review." />
+      <PageHeader eyebrow="Verification" title="Review queue" description="Review submitted cases by status and applicant type." />
       <div className="flex flex-wrap items-center gap-2">
         <Select value={statusFilter} onValueChange={onStatusChange}>
           <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
