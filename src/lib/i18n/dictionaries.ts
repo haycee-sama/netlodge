@@ -154,6 +154,7 @@ export type TranslationKey =
   | "nav.student.payments"
   | "nav.student.profile"
   | "nav.student.refunds"
+  | "nav.student.referrals"
   | "nav.student.saved"
   | "nav.student.security"
   | "nav.student.settings"
@@ -1757,6 +1758,7 @@ const en: Translations = {
   "nav.student.payments": "Payments",
   "nav.student.profile": "Profile",
   "nav.student.refunds": "Refunds",
+  "nav.student.referrals": "Refer friends",
   "nav.student.saved": "Saved",
   "nav.student.security": "Security",
   "nav.student.settings": "Settings",
