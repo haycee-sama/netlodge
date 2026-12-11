@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import Link from "next/link";
+import { safeReturnTo } from "@/lib/auth/return-to";
 
 type Role = "student" | "landlord" | "agent";
 
@@ -60,7 +61,8 @@ export default function RegisterPage() {
         return;
       }
       toast.success("Account created! Check your email to verify your account.");
-      router.push("/login");
+      const redirect = safeReturnTo(new URLSearchParams(window.location.search).get("redirect"), "/");
+      router.push(`/login?redirect=${encodeURIComponent(redirect)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred");
       setSubmitting(false);
@@ -138,7 +140,7 @@ export default function RegisterPage() {
             Create account
           </Button>
           <p className="text-center text-sm text-muted-foreground">
-            Already have an account? <Link href="/login" className="text-foreground font-medium hover:underline">Sign in</Link>
+            Already have an account? <Link href={`/login?redirect=${encodeURIComponent(safeReturnTo(new URLSearchParams(typeof window !== "undefined" ? window.location.search : "").get("redirect"), "/"))}`} className="text-foreground font-medium hover:underline">Sign in</Link>
           </p>
           <p className="text-center text-xs text-muted-foreground">
             By creating an account, you agree to our <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy" className="underline">Privacy Policy</Link>.
