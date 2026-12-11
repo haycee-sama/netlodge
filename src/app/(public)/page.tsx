@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { HeroSearch } from "@/components/public/hero-search";
 import { HeroIntro } from "@/components/public/hero-intro";
 import {
@@ -71,13 +72,9 @@ export default async function HomePage() {
                 {featured[0] && (
                   <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-border/70 bg-background/95 p-4 shadow-xl backdrop-blur-xl sm:inset-x-5 sm:bottom-5">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
-                        <Building2 className="h-5 w-5" aria-hidden />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">
-                          {featured[0].name}
-                        </p>
+                      <div className="min-w-0 flex-1">
+                        <Badge variant="secondary" className="mb-1 text-[10px] uppercase tracking-wider">Sponsored</Badge>
+                        <p className="truncate text-sm font-semibold">{featured[0].name}</p>
                         <p className="text-xs text-muted-foreground">
                           {featured[0].city}
                           <HomeFeaturedPropertyBadge status={featured[0].verification_status} />
@@ -117,7 +114,7 @@ export default async function HomePage() {
       <HomeCategoriesSection />
 
       {/* ------------------------------------------------- Featured listings */}
-      <HomeFeaturedSection properties={featured} />
+      <HomeFeaturedSection properties={featured.slice(1)} />
 
       {/* ----------------------------------------------- Verification & trust */}
       <HomeTrustSection />
