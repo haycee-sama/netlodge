@@ -129,7 +129,7 @@ export default function LandlordReferralsPage() {
             <EmptyState
               icon={<Share2 className="h-5 w-5" aria-hidden />}
               title="No referrals yet"
-              description="Share your referral code with students looking for accommodation. When they register and book, you'll earn commission."
+              description="Share your referral code with students. You may receive the finding fee if a referred student completes their first-ever qualifying booking and the referral remains eligible."
             />
           )}
 
