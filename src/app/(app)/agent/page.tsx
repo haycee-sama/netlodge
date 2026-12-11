@@ -1,10 +1,11 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Briefcase, Building2, DoorOpen, Calendar, MessageSquare, Star, Bell, LifeBuoy, BadgeCheck, ArrowUpRight, ClipboardCheck, Wrench, ClipboardList, ShieldCheck } from "lucide-react";
+import { AlertCircle, Briefcase, Building2, DoorOpen, Calendar, MessageSquare, Star, Bell, LifeBuoy, ArrowUpRight, ClipboardCheck, Wrench, ClipboardList, ShieldCheck, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
 interface Overview {
   agent_profile: { verification_status: string | null; verified_at: string | null; professional_title: string | null; agency_name: string | null } | null;
@@ -36,7 +37,7 @@ export default function AgentDashboardPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <WorkspaceHero eyebrow="Agent workspace" title="Keep every assigned property moving" description="A focused view of the properties, bookings and operational work delegated to you by their owners." note="Your access stays limited to the properties and capabilities assigned to your account." action={<Link href="/agent/assignments" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">View assignments</Link>} />
-      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : data ? (
+      {error ? <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Try again</Button></CardContent></Card> : data ? (
         <>
           <Card className="overflow-hidden border-border/70 shadow-sm">
             <div className="h-1.5 bg-gradient-to-r from-emerald-800 via-emerald-600 to-amber-400" />
@@ -69,7 +70,7 @@ export default function AgentDashboardPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat icon={<MessageSquare className="h-4 w-4" />} label="Messages" value={data.stats.conversations_count} href="/agent/messages" />
             <Stat icon={<Star className="h-4 w-4" />} label="Reviews" value={data.stats.reviews_count} />
-            <Stat icon={<Bell className="h-4 w-4" />} label="Notifications" value={data.stats.unread_notifications} />
+            <Stat icon={<Bell className="h-4 w-4" />} label="Notifications" value={data.stats.unread_notifications} href="/agent/notifications" />
             <Stat icon={<LifeBuoy className="h-4 w-4" />} label="Support" value={data.stats.support_tickets_count} href="/agent/support" />
           </div>
 
@@ -90,7 +91,7 @@ export default function AgentDashboardPage() {
 }
 function Stat({ icon, label, value, href }: { icon: React.ReactNode; label: string; value: number; href?: string }) {
   const c = <Card className="h-full rounded-2xl border-border/70 bg-card/95 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg"><CardContent className="p-4 space-y-2"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="text-xl font-bold">{value}</p></CardContent></Card>;
-  return href ? <Link href={href}>{c}</Link> : c;
+  return href ? <Link href={href} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{c}</Link> : c;
 }
 function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
   return <Link href={href}><Card className="h-full border-border/70 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><CardContent className="flex items-center gap-3 p-4 text-sm font-semibold">{icon} {label}</CardContent></Card></Link>;
