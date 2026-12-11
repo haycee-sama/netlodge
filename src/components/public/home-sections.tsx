@@ -21,6 +21,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { VerificationBadge } from "@/components/shared/status-badges";
+import type { VerificationStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   Accordion,
@@ -302,13 +304,14 @@ export function HomeWhereWeAreSection({ universities }: { universities: Universi
 }
 
 // ─── Featured property badge (used inside the home page hero overlay) ─
-export function HomeFeaturedPropertyBadge({ verified }: { verified: boolean }) {
-  const { t } = useI18n();
-  return (
-    <span className="text-xs text-muted-foreground">
-      {verified ? ` · ${t("home.whereWeAre.verified")}` : ` · ${t("home.whereWeAre.pending")}`}
-    </span>
-  );
+export function HomeFeaturedPropertyBadge({ status }: { status: string }) {
+  const normalized: VerificationStatus =
+    status === "approved" || status === "pending" || status === "under_review" ||
+    status === "in_review" || status === "rejected" || status === "resubmission_required" ||
+    status === "expired" || status === "not_submitted" || status === "unverified"
+      ? status
+      : "unverified";
+  return <VerificationBadge status={normalized} />;
 }
 
 // ─── Featured listings section ───────────────────────────────────────
