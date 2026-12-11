@@ -24,7 +24,7 @@ interface Decision {
 }
 interface CaseDetail {
   id: string; entity_type: string; entity_user_id: string | null; entity_property_id: string | null; status: string;
-  submitted_at: string; reviewed_at: string | null; decision_notes: string | null; created_at: string;
+  submitted_at: string | null; reviewed_at: string | null; decision_notes: string | null; created_at: string;
   applicant: { email: string; name: string } | null;
   property: { name: string; address: string | null } | null;
   documents: VerificationDoc[];
