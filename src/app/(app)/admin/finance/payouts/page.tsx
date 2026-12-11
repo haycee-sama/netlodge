@@ -32,39 +32,88 @@ export default function AdminPayoutsPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [statusFilter, setStatusFilter] = React.useState("pending");
   const [actionLoading, setActionLoading] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
-  async function load(status: string) {
-    setLoading(true); setError(null);
+  const load = React.useCallback(async (status: string) => {
+    setLoading(true);
+    setError(null);
     try {
-      const params = status !== "all" ? `?status=${status}` : "";
-      const res = await fetch(`/api/v1/admin/finance/payouts${params}`, { credentials: "include", headers: { Accept: "application/json" } });
+      const params = new URLSearchParams();
+      if (status !== "all") params.set("status", status);
+      const query = params.size ? `?${params.toString()}` : "";
+      const res = await fetch(`/api/v1/admin/finance/payouts${query}`, {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
       const json = (await res.json().catch(() => null)) as { data?: Payout[]; error?: { message?: string } } | null;
-      if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-      else setPayouts(json?.data ?? []);
-    } catch { setError("Network error"); }
-    setLoading(false);
-  }
+      if (!res.ok) throw new Error(json?.error?.message ?? `Could not load payout requests (HTTP ${res.status}).`);
+      if (!Array.isArray(json?.data)) throw new Error("Payout service returned an incomplete response.");
+      setPayouts(json.data);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load payout requests. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  React.useEffect(() => { load(statusFilter); }, []);
+  React.useEffect(() => { void load(statusFilter); }, [load, statusFilter, reloadKey]);
 
   async function approve(id: string) {
+    if (actionLoading) return;
     setActionLoading(id);
     try {
-      const res = await fetch(`/api/v1/admin/finance/payouts/${id}/approve`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
-      if (res.ok) { toast.success("Payout approved"); load(statusFilter); }
-      else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Approve failed", { description: j?.error?.message }); }
-    } catch { toast.error("Network error"); }
-    setActionLoading(null);
+      const res = await fetch(`/api/v1/admin/finance/payouts/${id}/approve`, {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => null)) as { data?: { payout_id?: string; status?: string }; error?: { message?: string } } | null;
+      if (!res.ok || json?.data?.payout_id !== id || json.data.status !== "approved") {
+        toast.error("Approve failed", { description: json?.error?.message ?? "Approval could not be confirmed. Refresh before retrying." });
+        return;
+      }
+      toast.success("Payout approved");
+      await load(statusFilter);
+    } catch {
+      toast.error("Approval outcome is unknown", { description: "Refresh payout requests before attempting this action again." });
+      setReloadKey(value => value + 1);
+    } finally {
+      setActionLoading(null);
+    }
   }
 
   async function reject(id: string) {
+    if (actionLoading) return;
+    const reason = window.prompt("Why is this payout being rejected? This reason will be recorded.");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast.error("A rejection reason is required.");
+      return;
+    }
     setActionLoading(id);
     try {
-      const res = await fetch(`/api/v1/admin/finance/payouts/${id}/reject`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
-      if (res.ok) { toast.success("Payout rejected"); load(statusFilter); }
-      else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Reject failed", { description: j?.error?.message }); }
-    } catch { toast.error("Network error"); }
-    setActionLoading(null);
+      const res = await fetch(`/api/v1/admin/finance/payouts/${id}/reject`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      const json = (await res.json().catch(() => null)) as { data?: { payout_id?: string; status?: string }; error?: { message?: string } } | null;
+      if (!res.ok || json?.data?.payout_id !== id || json.data.status !== "rejected") {
+        toast.error("Rejection failed", { description: json?.error?.message ?? "Rejection could not be confirmed. Refresh before retrying." });
+        return;
+      }
+      toast.success("Payout rejected");
+      await load(statusFilter);
+    } catch {
+      toast.error("Rejection outcome is unknown", { description: "Refresh payout requests before attempting this action again." });
+      setReloadKey(value => value + 1);
+    } finally {
+      setActionLoading(null);
+    }
   }
 
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
@@ -73,7 +122,7 @@ export default function AdminPayoutsPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader eyebrow="Finance" title="Payout requests" description="Review and approve landlord/agent payout requests." />
       <div className="flex items-center gap-2">
-        <Select value={statusFilter} onValueChange={v => { setStatusFilter(v); load(v); }}>
+        <Select value={statusFilter} onValueChange={v => setStatusFilter(v)}>
           <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="pending">Pending</SelectItem>
@@ -83,9 +132,10 @@ export default function AdminPayoutsPage() {
             <SelectItem value="all">All</SelectItem>
           </SelectContent>
         </Select>
+        <Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>Refresh</Button>
         <span className="ml-auto text-xs text-muted-foreground">{payouts.length} payouts</span>
       </div>
-      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> :
+      {error ? <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card> :
        payouts.length === 0 ? <EmptyState icon={<Banknote className="h-5 w-5" aria-hidden />} title="No payouts" description="No payout requests match this filter." /> :
        <div className="space-y-3">
          {payouts.map(p => (
