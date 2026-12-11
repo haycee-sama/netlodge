@@ -323,8 +323,9 @@ export default function LandlordVerificationPage() {
                           </div>
                           {doc ? (
                             <div className="flex items-center gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => downloadDocument(doc.id)} disabled={!!downloadingId}>
-                                {downloadingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+                              <Button variant="outline" size="sm" onClick={() => downloadDocument(doc.id)} disabled={!!downloadingId}>
+                                {downloadingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileText className="h-4 w-4" aria-hidden />}
+                                <span className="ml-1">Preview</span>
                               </Button>
                               <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc.id)} disabled={!activeCase || !["not_submitted", "rejected", "resubmission_required"].includes(activeCase.status)} className="text-destructive">
                                 <Trash2 className="h-4 w-4" aria-hidden />
