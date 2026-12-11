@@ -5051,6 +5051,59 @@ export type Database = {
           },
         ]
       }
+      verification_document_decisions: {
+        Row: {
+          id: string
+          verification_document_id: string
+          verification_case_id: string
+          decision: string
+          reason: string | null
+          decided_by: string
+          decided_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          verification_document_id: string
+          verification_case_id: string
+          decision: string
+          reason?: string | null
+          decided_by: string
+          decided_at?: string
+        }
+        Update: {
+          id?: string
+          verification_document_id?: string
+          verification_case_id?: string
+          decision?: string
+          reason?: string | null
+          decided_by?: string
+          decided_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "verification_document_decisions_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "verification_document_decisions_verification_case_id_fkey"
+            columns: ["verification_case_id"]
+            isOneToOne: false
+            referencedRelation: "verification_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "verification_document_decisions_verification_document_id_fkey"
+            columns: ["verification_document_id"]
+            isOneToOne: false
+            referencedRelation: "verification_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       verification_documents: {
         Row: {
           created_at: string
