@@ -323,7 +323,6 @@ export function HomeFeaturedSection({ properties }: { properties: PropertyWithRe
         eyebrow="SPONSORED ACCOMMODATION"
         title="Premium placements"
         description="Featured accommodation from verified properties. These sponsored listings are selected for homepage visibility."
-        action={undefined}
       />
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {properties.length > 0 ? (
