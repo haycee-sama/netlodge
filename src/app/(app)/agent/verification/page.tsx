@@ -182,7 +182,7 @@ export default function AgentVerificationPage() {
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
   const requiredDocuments = requirements?.agent?.required_documents ?? [];
   const allRequiredUploaded = requiredDocuments.length > 0 && requiredDocuments.every(item => documents.some(doc => doc.evidence_type === item.evidence_type));
-  const canEdit = !!activeCase && ["not_submitted", "rejected", "resubmission_required"].includes(activeCase.status);
+  const canEdit = !!activeCase && ["not_submitted", "rejected", "resubmission_required", "under_review"].includes(activeCase.status);
   const canSubmit = !!activeCase && allRequiredUploaded && (activeCase.status === "not_submitted" || activeCase.status === "rejected" || activeCase.status === "resubmission_required");
   const canCreate = !activeCase || activeCase.status === "expired";
 
