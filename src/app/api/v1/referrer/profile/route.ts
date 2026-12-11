@@ -82,7 +82,19 @@ export function GET() {
       .limit(50);
     if (referralsError) return fail("internal_error", "Could not load referral history");
 
-    // 3. Get commission overview via RPC
+    // 3. Read the one-time first successful booking event for each referral.
+    const referralIds = (referrals ?? []).map((r: any) => r.id);
+    const firstBookingByReferral = new Map<string, string>();
+    if (referralIds.length > 0) {
+      const { data: firstEvents, error: firstEventsError } = await supabase
+        .from("referral_first_booking_events")
+        .select("referral_id, first_successful_at")
+        .in("referral_id", referralIds);
+      if (firstEventsError) return fail("internal_error", "Could not load first-booking referral events");
+      for (const event of firstEvents ?? []) firstBookingByReferral.set(event.referral_id, event.first_successful_at);
+    }
+
+    // 4. Get commission overview via RPC
     let commission = {
       gross_allocated_kobo: 0,
       pending_payout_kobo: 0,
@@ -106,9 +118,9 @@ export function GET() {
       };
     }
 
-    // 4. Compute stats
+    // 5. Compute stats
     const allReferrals = referrals ?? [];
-    const qualified = allReferrals.filter((r: any) => r.status === "qualified");
+    const qualified = allReferrals.filter((r: any) => r.status === "qualified" || r.status === "locked");
     const pending = allReferrals.filter((r: any) => r.status === "pending");
 
     return ok({
@@ -119,6 +131,7 @@ export function GET() {
         total_referrals: allReferrals.length,
         qualified: qualified.length,
         pending: pending.length,
+        first_booked: allReferrals.filter((r: any) => firstBookingByReferral.has(r.id)).length,
       },
       commission,
       referrals: allReferrals.map((r: any) => ({
@@ -129,6 +142,7 @@ export function GET() {
         created_at: r.created_at,
         // Don't expose the referred user's UUID directly — use a masked version
         referred_user_short: r.referred_user_id?.substring(0, 8) ?? null,
+        first_booking_at: firstBookingByReferral.get(r.id) ?? null,
       })),
     });
   });
