@@ -19,7 +19,7 @@ interface VerificationCase {
   id: string;
   entity_type: string;
   status: string;
-  submitted_at: string;
+  submitted_at: string | null;
   reviewed_at: string | null;
   decision_notes: string | null;
   created_at: string;
