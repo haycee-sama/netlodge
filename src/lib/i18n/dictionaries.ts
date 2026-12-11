@@ -1717,7 +1717,7 @@ const en: Translations = {
 
   "common.unit": "Unit",
   "nav.agent.assignments": "Assignments",
-  "nav.agent.bankDetails": "Bank details",
+  "nav.agent.bankDetails": "Payout references",
   "nav.agent.commissions": "Commissions",
   "nav.agent.dashboard": "Dashboard",
   "nav.agent.enquiries": "Enquiries",
@@ -2659,7 +2659,7 @@ const ig: Translations = {
 
   "common.unit": "Unit",
   "nav.agent.assignments": "Assignments",
-  "nav.agent.bankDetails": "Bank details",
+  "nav.agent.bankDetails": "Payout references",
   "nav.agent.commissions": "Commissions",
   "nav.agent.dashboard": "Dashboard",
   "nav.agent.enquiries": "Enquiries",
@@ -3601,7 +3601,7 @@ const yo: Translations = {
 
   "common.unit": "Unit",
   "nav.agent.assignments": "Assignments",
-  "nav.agent.bankDetails": "Bank details",
+  "nav.agent.bankDetails": "Payout references",
   "nav.agent.commissions": "Commissions",
   "nav.agent.dashboard": "Dashboard",
   "nav.agent.enquiries": "Enquiries",
@@ -4543,7 +4543,7 @@ const ha: Translations = {
 
   "common.unit": "Unit",
   "nav.agent.assignments": "Assignments",
-  "nav.agent.bankDetails": "Bank details",
+  "nav.agent.bankDetails": "Payout references",
   "nav.agent.commissions": "Commissions",
   "nav.agent.dashboard": "Dashboard",
   "nav.agent.enquiries": "Enquiries",
