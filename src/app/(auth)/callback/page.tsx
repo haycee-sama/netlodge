@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { homeRouteForRole } from "@/lib/auth/permissions";
+import { safeReturnTo } from "@/lib/auth/return-to";
 
 /** Auth callback handler — Supabase redirects here after email verification or OAuth. */
 export default function CallbackPage() {
@@ -14,7 +15,8 @@ export default function CallbackPage() {
   React.useEffect(() => {
     if (!isLoading) {
       if (session) {
-        router.replace(homeRouteForRole(session.role));
+        const params = new URLSearchParams(window.location.search);
+        router.replace(safeReturnTo(params.get("next") ?? params.get("redirect"), homeRouteForRole(session.role)));
       } else {
         // Check if we just completed a password reset (type=recovery)
         const url = new URL(window.location.href);
