@@ -434,7 +434,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { label: "Finance", items: [
           { href: "/landlord/transactions", label: "Transactions", icon: "Receipt", tKey: "nav.landlord.transactions" },
           { href: "/landlord/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.landlord.payouts" },
-          { href: "/landlord/bank-details", label: "Bank details", icon: "Wallet", tKey: "nav.landlord.bankDetails" },
+          { href: "/landlord/bank-details", label: "Payout references", icon: "Wallet", tKey: "nav.landlord.bankDetails" },
         ]},
         { label: "Communication & account", items: [
           { href: "/landlord/verification", label: "Verification", icon: "BadgeCheck", tKey: "nav.landlord.verification" },
