@@ -5866,6 +5866,10 @@ export type Database = {
         }
         Returns: string
       }
+      start_verification_case_review: {
+        Args: { p_case_id: string }
+        Returns: Database["public"]["Enums"]["verification_status"]
+      }
       submit_verification_case: { Args: { p_case_id: string }; Returns: string }
       transfer_property_ownership: {
         Args: {
