@@ -41,26 +41,44 @@ export default function StudentPaymentsPage() {
   const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
+    const controller = new AbortController();
     let active = true;
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
     setLoading(true);
     setError(null);
-    (async () => {
+
+    void (async () => {
       try {
         const res = await fetch("/api/v1/student/payments?page=1&per_page=50", {
           credentials: "include",
           headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
         });
         const json = (await res.json().catch(() => null)) as { data?: PaymentWithBooking[]; error?: { message?: string } } | null;
-        if (!res.ok) throw new Error(json?.error?.message ?? `HTTP ${res.status}`);
-        if (active && Array.isArray(json?.data)) setPayments(json.data);
-        else if (active) setError("Payment history returned an unexpected response. Please try again.");
+        if (!res.ok) throw new Error(json?.error?.message ?? `Could not load payment history (HTTP ${res.status}).`);
+        if (!Array.isArray(json?.data)) throw new Error("Payment history returned an unexpected response. Please try again.");
+        if (active) setPayments(json.data);
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : t("student.payments.couldNotLoad"));
+        if (!active) return;
+        setError(timedOut
+          ? "Loading payment history took too long. Please try again."
+          : cause instanceof Error ? cause.message : t("student.payments.couldNotLoad"));
       } finally {
+        window.clearTimeout(timeout);
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [t, reloadKey]);
 
 
