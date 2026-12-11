@@ -14,15 +14,15 @@ const sections = [
   },
   {
     title: "2. Nature of the Platform",
-    body: "NetLodge is a marketplace that connects students seeking accommodation with landlords and property managers offering accommodation. NetLodge is not a party to any lease agreement between a student and a landlord. We facilitate discovery, booking, payment processing and dispute resolution, but the landlord-tenant relationship is governed by the lease agreement executed between the parties.",
+    body: "NetLodge is a marketplace that connects students seeking accommodation with landlords and their authorised representatives. NetLodge is not a party to any lease agreement between a student and a landlord. We facilitate discovery, booking, payment processing and dispute resolution, but the landlord-tenant relationship is governed by the lease agreement executed between the parties.",
   },
   {
     title: "3. Eligibility",
-    body: "You must be at least 18 years old and legally capable of entering into binding contracts to use NetLodge. Students under 18 must use the Platform through a parent or legal guardian. Landlords must have legal authority to lease the properties they list — either as owners or as authorised property managers with documented authority.",
+    body: "You must be at least 18 years old and legally capable of entering into binding contracts to use NetLodge. Students under 18 must use the Platform through a parent or legal guardian. Landlords must have legal authority to lease the properties they list, either as owners or through an authorised representative with documented authority.",
   },
   {
     title: "4. Verification",
-    body: "Landlords must complete identity, address and ownership verification before a property can be published. NetLodge may refuse, request more information or revoke verification. Verification confirms that submitted identity and property documents have been reviewed; it is not an endorsement, a guarantee of legal title or property condition, or confirmation that an on-site inspection took place.",
+    body: "Landlords must submit a government-issued ID and property-ownership evidence before a property can be published. NetLodge may refuse, request more information or revoke verification. Verification confirms that the submitted identity and ownership documents have been reviewed; it is not an endorsement, a guarantee of legal title or property condition, or an on-site inspection.",
   },
   {
     title: "5. Bookings and payment",
@@ -34,11 +34,11 @@ const sections = [
   },
   {
     title: "7. Landlord obligations",
-    body: "Landlords must accurately describe their properties and rentable units, including photographs that depict the actual unit (or clearly label representative imagery). Landlords must maintain properties in habitable condition, honour confirmed bookings, and respond to student communications within 48 hours. NetLodge may suspend or remove listings that violate these obligations.",
+    body: "Landlords must accurately describe their properties and rentable units, including photographs that depict the actual unit (or clearly label representative imagery). Landlords must maintain properties in habitable condition, honour confirmed bookings, and respond to student communications within a reasonable time. NetLodge may suspend or remove listings that violate these obligations.",
   },
   {
     title: "8. Prohibited conduct",
-    body: "You may not use NetLodge to list illegal properties, misrepresent units, solicit off-platform payments, harass other users, discriminate on the basis of tribe, religion, gender or other protected characteristics, or attempt to circumvent verification. Violations may result in immediate account suspension and forfeiture of pending payouts.",
+    body: "You may not use NetLodge to list illegal properties, misrepresent units, solicit off-platform payments, harass other users, discriminate on the basis of tribe, religion, gender or other protected characteristics, or attempt to circumvent verification. Violations may result in account or listing restrictions and other action permitted by applicable law and these Terms.",
   },
   {
     title: "9. Fees",
