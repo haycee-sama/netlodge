@@ -80,11 +80,19 @@ export async function signInWithEmail(
     // Fetch the user's profile (account_status is the real column; the
     // old code queried a non-existent `status` column, which silently
     // failed and made the suspended-account check dead code).
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("id, first_name, last_name, account_status")
       .eq("auth_user_id", data.user.id)
       .maybeSingle();
+
+    if (profileError || !profile) {
+      await supabase.auth.signOut();
+      return {
+        success: false,
+        error: "We couldn't load your NetLodge account profile. Please try again or contact support@netlodge.ng.",
+      };
+    }
 
     // Check if the account is suspended — if so, sign out and block.
     if (profile?.account_status === "suspended") {
@@ -105,11 +113,20 @@ export async function signInWithEmail(
     const profileId = profile?.id;
     let matchedRole: string | null = null;
     if (profileId) {
-      const { data: roleRows } = await supabase
+      const { data: roleRows, error: roleLookupError } = await supabase
         .from("user_roles")
         .select("roles(name)")
         .eq("user_id", profileId)
         .eq("status", "active");
+
+      if (roleLookupError) {
+        await supabase.auth.signOut();
+        return {
+          success: false,
+          error: "We couldn't verify your account access. Please try again or contact support@netlodge.ng.",
+        };
+      }
+
       const roleNames = extractActiveRoleNames(roleRows as UserRoleJoin[] | null);
 
       // Prioritize non-student roles so landlords/agents/admins land on
