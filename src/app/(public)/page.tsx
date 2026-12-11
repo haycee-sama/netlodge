@@ -27,8 +27,8 @@ import {
 } from "@/components/public/home-sections";
 
 export const metadata = {
-  title: "NetLodge — Verified student accommodation in Nigeria",
-  description: "Book the actual room you'll live in — not just the building. NetLodge lists verified rooms around UNILAG, UNN and other Nigerian universities, with real photos, transparent pricing and backend-confirmed payments.",
+  title: "NetLodge — Student accommodation in Nigeria", 
+  description: "Find student accommodation near Nigerian universities. Compare room details, availability and listing photos, review the price breakdown, and pay securely through Paystack.",
   alternates: { canonical: "/" },
 };
 
