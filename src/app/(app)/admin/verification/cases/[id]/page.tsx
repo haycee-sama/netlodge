@@ -99,24 +99,30 @@ export default function VerificationCaseDetailPage() {
   }
 
   async function doAction(action: "approve" | "reject" | "correction") {
+    if (actionLoading) return;
     if (!reason.trim()) { toast.error("A reason is required"); return; }
     setActionLoading(action);
     try {
       const endpoint = action === "approve" ? "approve" : action === "reject" ? "reject" : "request-correction";
       const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/${endpoint}`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ reason: reason.trim() }),
       });
-      if (res.ok) {
-        toast.success(action === "approve" ? "Verification approved" : action === "reject" ? "Verification rejected" : "Correction requested");
-        setReason("");
-        loadCase();
-      } else {
+      if (!res.ok) {
         const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        toast.error("Action failed", { description: j?.error?.message });
+        toast.error("Action failed", { description: j?.error?.message ?? `HTTP ${res.status}` });
+        return;
       }
-    } catch { toast.error("Network error"); }
-    setActionLoading(null);
+      toast.success(action === "approve" ? "Verification approved" : action === "reject" ? "Verification rejected" : "Correction requested");
+      setReason("");
+      await loadCase();
+    } catch {
+      toast.error("Could not complete the verification decision", { description: "Check your connection and refresh the case before retrying." });
+    } finally {
+      setActionLoading(null);
+    }
   }
 
   async function decideDocument(doc: VerificationDoc, decision: "approved" | "rejected") {
