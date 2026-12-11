@@ -190,6 +190,7 @@ export interface PropertyListParams {
   sortBy?: "newest" | "price_asc" | "price_desc";
   page?: number;
   pageSize?: number;
+  premiumOnly?: boolean;
 }
 
 export interface PropertyListResult {
@@ -210,7 +211,7 @@ export async function listPublicProperties(
     .from("properties")
     .select(
       `
-      id, slug, name, description, property_type, status, verification_status, lat, lng, address,
+      id, slug, name, description, property_type, status, verification_status, is_premium, premium_placement_starts_at, premium_placement_ends_at, lat, lng, address,
       university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
       universities!inner ( id, name, short_name, slug ),
       states!inner ( id, name ),
@@ -227,7 +228,16 @@ export async function listPublicProperties(
     // "AgentPropA/B", "PropB") inserted by integration tests with no slug.
     // Filtering them out hides test contamination from production visitors
     // AND prevents the property card from linking to /properties/undefined.
-    .not("slug", "is", null);
+    .not("slug", "is", null)
+    .eq("status", "published")
+    .eq("verification_status", "approved");
+
+  if (params.premiumOnly) {
+    const now = new Date().toISOString();
+    query = query.eq("is_premium", true)
+      .lte("premium_placement_starts_at", now)
+      .gt("premium_placement_ends_at", now);
+  }
 
   if (params.q) {
     const q = sanitizePostgrestSearch(params.q);
@@ -325,6 +335,8 @@ export async function getPublicPropertyBySlug(
     `,
     )
     .eq("slug", slug)
+    .eq("status", "published")
+    .eq("verification_status", "approved")
     .maybeSingle();
 
   if (error) throw new Error("Public property detail query failed");
@@ -426,7 +438,9 @@ export async function listPublicUniversities(params?: {
       .from("properties")
       .select("university_id")
       .in("university_id", uniIds)
-      .not("slug", "is", null);
+      .not("slug", "is", null)
+      .eq("status", "published")
+      .eq("verification_status", "approved");
     if (propertyCountError) throw new Error("Public university listing-count query failed");
     listingCounts = (propRows ?? []).reduce(
       (acc: Record<string, number>, p: { university_id: string | null }) => {
