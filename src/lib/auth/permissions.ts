@@ -145,7 +145,7 @@ const AGENT_ACTIONS: Action[] = [
   "support:view_own",
 ];
 
-const STUDENT_ACTIONS: Action[] = ["booking:view_own", "support:view_own"];
+const STUDENT_ACTIONS: Action[] = ["booking:view_own", "support:view_own", "verification:submit"];
 
 /* ------------------------------------------------------------------ Verification Officer */
 
