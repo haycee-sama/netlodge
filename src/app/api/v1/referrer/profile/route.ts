@@ -20,7 +20,7 @@ import { createTypedClient } from "@/lib/supabase/typed-server";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requireAuth();
     const rl = await enforceRateLimit(`${profileId}:referrer:profile`, "read");
@@ -67,8 +67,14 @@ export function GET() {
     }
 
     const referralCode = codeRow!.code;
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
-    const referralLink = `${siteUrl}/register?ref=${referralCode}`;
+    // Always return a complete, absolute URL. Prefer the canonical configured
+    // site origin; fall back to this same-origin request for preview deployments
+    // and environments where NEXT_PUBLIC_SITE_URL has not been configured.
+    const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()
+      || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
+    const requestOrigin = new URL(request.url).origin;
+    const siteOrigin = (configuredSiteUrl || requestOrigin).replace(/\\/+$/, "");
+    const referralLink = `${siteOrigin}/register?ref=${encodeURIComponent(referralCode)}`;
 
     // 2. Get referrals (who this user referred)
     const { data: referrals, error: referralsError } = await supabase
