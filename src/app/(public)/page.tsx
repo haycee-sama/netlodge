@@ -19,7 +19,6 @@ import {
   HomeWhereWeAreSection,
   HomeFeaturedPropertyBadge,
   HomeFeaturedSection,
-  HomeFreshCarouselSection,
   HomeStudentBenefitsSection,
   HomeLandlordCtaSection,
   HomeHowItWorksCtaSection,
