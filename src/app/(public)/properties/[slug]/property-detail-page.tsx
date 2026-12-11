@@ -50,7 +50,7 @@ export function PropertyDetailPage() {
       // Fetch floors and rooms in parallel
       const [floorsRes, roomsRes] = await Promise.all([
         fetchFloors(res.data.id),
-        fetchRentableUnits({ propertyId: res.data.id }),
+        fetchRentableUnits({ propertyId: res.data.id, status: "available" }),
       ]);
       if (floorsRes.data) setFloors(floorsRes.data);
       if (roomsRes.data) setRooms(roomsRes.data);
@@ -98,7 +98,7 @@ export function PropertyDetailPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Hero media banner with text overlay (supports image + video) */}
       {heroImage && (
-        <div className="relative mb-6 aspect-[21/9] w-full overflow-hidden rounded-2xl border border-border">
+        <div className="relative mb-6 aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border sm:aspect-[21/9]">
           {heroMediaType === "video" && heroVideoUrl ? (
             <video
               src={heroVideoUrl}
@@ -237,8 +237,23 @@ export function PropertyDetailPage() {
           <p className="text-sm text-muted-foreground">
             {t("propertyDetail.eachUnitBookable")}
           </p>
-          {floors.map((floor) => {
-            const floorRooms = rooms.filter((r) => r.floor_id === floor.id);
+          {[
+            ...floors,
+            ...(availableRooms.some((room) => !room.floor_id) ? [{
+              id: "unassigned",
+              property_id: property.id,
+              label: "Other rooms",
+              level: -999,
+              description: null,
+              default_price_kobo: null,
+              position: 999,
+              created_at: "",
+              updated_at: "",
+              room_count: availableRooms.filter((room) => !room.floor_id).length,
+              available_count: availableRooms.filter((room) => !room.floor_id).length,
+            }] : []),
+          ].map((floor) => {
+            const floorRooms = rooms.filter((r) => floor.id === "unassigned" ? !r.floor_id : r.floor_id === floor.id);
             if (floorRooms.length === 0) return null;
             return (
               <div key={floor.id} className="space-y-3">
