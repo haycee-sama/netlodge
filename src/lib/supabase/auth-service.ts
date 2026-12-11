@@ -193,6 +193,7 @@ export async function signUpWithEmail(input: {
   lastName: string;
   role?: UserRole;
   referralCode?: string;
+  redirectPath?: string;
 }): Promise<{ success: boolean; error?: string }> {
   // Client-side rate limiting
   const { checkAuthRateLimit, recordAuthAttempt } = await import("@/lib/security/auth-rate-limit");
@@ -213,6 +214,7 @@ export async function signUpWithEmail(input: {
           role: input.role ?? "student",
           referral_code: input.referralCode ?? null,
         },
+        ...(input.redirectPath ? { emailRedirectTo: `${window.location.origin}/callback?redirect=${encodeURIComponent(input.redirectPath)}` } : {}),
       },
     });
 
