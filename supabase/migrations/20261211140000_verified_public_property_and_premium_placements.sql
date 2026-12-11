@@ -32,11 +32,16 @@ SECURITY INVOKER
 SET search_path = pg_catalog, public
 AS $function$
 BEGIN
-  IF TG_OP = 'UPDATE'
-     AND (
-       NEW.is_premium IS DISTINCT FROM OLD.is_premium
-       OR NEW.premium_placement_starts_at IS DISTINCT FROM OLD.premium_placement_starts_at
-       OR NEW.premium_placement_ends_at IS DISTINCT FROM OLD.premium_placement_ends_at
+  IF (
+       (TG_OP = 'INSERT' AND NEW.is_premium)
+       OR (
+         TG_OP = 'UPDATE'
+         AND (
+           NEW.is_premium IS DISTINCT FROM OLD.is_premium
+           OR NEW.premium_placement_starts_at IS DISTINCT FROM OLD.premium_placement_starts_at
+           OR NEW.premium_placement_ends_at IS DISTINCT FROM OLD.premium_placement_ends_at
+         )
+       )
      )
      AND NOT public.has_permission(public.self_profile_id(), 'admin.properties.manage_all'::text)
   THEN
