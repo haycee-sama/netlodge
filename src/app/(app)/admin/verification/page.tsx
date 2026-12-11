@@ -50,7 +50,7 @@ export default function VerificationDashboardPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader eyebrow="Verification" title="Verification dashboard" description="KYC and property verification queue overview." />
+      <PageHeader eyebrow="Verification" title="Verification dashboard" description="Track submitted cases and their review status." />
       {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : data ? (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
