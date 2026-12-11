@@ -3,7 +3,6 @@ import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { HeroSearch } from "@/components/public/hero-search";
 import { HeroIntro } from "@/components/public/hero-intro";
 import {
@@ -19,6 +18,7 @@ import {
   HomeFinalCtaSection,
   HomeWhereWeAreSection,
   HomeFeaturedPropertyBadge,
+  HomeSponsoredBadge,
   HomeFeaturedSection,
   HomeStudentBenefitsSection,
   HomeLandlordCtaSection,
@@ -73,7 +73,7 @@ export default async function HomePage() {
                   <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-border/70 bg-background/95 p-4 shadow-xl backdrop-blur-xl sm:inset-x-5 sm:bottom-5">
                     <div className="flex items-center gap-3">
                       <div className="min-w-0 flex-1">
-                        <Badge variant="secondary" className="mb-1 text-[10px] uppercase tracking-wider">Sponsored</Badge>
+                        <HomeSponsoredBadge />
                         <p className="truncate text-sm font-semibold">{featured[0].name}</p>
                         <p className="text-xs text-muted-foreground">
                           {featured[0].city}
