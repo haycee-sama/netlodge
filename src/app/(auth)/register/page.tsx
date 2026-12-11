@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, UserPlus, AlertCircle, GraduationCap, Building2, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,8 @@ type Role = "student" | "landlord" | "agent";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const referralCode = (searchParams.get("ref") ?? "").trim().toUpperCase().slice(0, 32);
   const [role, setRole] = React.useState<Role>("student");
   const [firstName, setFirstName] = React.useState("");
   const [lastName, setLastName] = React.useState("");
@@ -47,6 +49,7 @@ export default function RegisterPage() {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         role,
+        referralCode: referralCode || undefined,
       });
       if (!result.success) {
         setError(result.error ?? "Registration failed");
@@ -74,6 +77,8 @@ export default function RegisterPage() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} method="post" className="space-y-4">
+          {referralCode ? <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-sm text-primary">You are joining NetLodge through a referral link.</div> : null}
+
           {/* Role selection */}
           <div className="space-y-2">
             <Label>I am a...</Label>
