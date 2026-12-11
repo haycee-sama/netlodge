@@ -320,9 +320,9 @@ export function HomeFeaturedSection({ properties }: { properties: PropertyWithRe
   return (
     <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <SectionHeading
-        eyebrow={t("home.featured.eyebrow")}
-        title={t("home.featured.title")}
-        description={t("home.featured.description")}
+        eyebrow="SPONSORED ACCOMMODATION"
+        title="Premium placements"
+        description="Featured accommodation from verified properties. These sponsored listings are selected for homepage visibility."
         action={
           <Button asChild variant="outline" size="sm">
             <Link href="/properties">
@@ -334,11 +334,17 @@ export function HomeFeaturedSection({ properties }: { properties: PropertyWithRe
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {properties.length > 0 ? (
           properties.map((p) => (
-            <PropertyCardAdapter key={p.id} property={p} />
+            <div key={p.id} className="relative rounded-2xl border border-border bg-card p-2 shadow-sm transition-shadow hover:shadow-lg">
+              <div className="mb-2 flex items-center justify-between px-2 pt-1">
+                <Badge variant="secondary" className="gap-1 text-[10px] uppercase tracking-wider">Sponsored</Badge>
+                <span className="text-[10px] text-muted-foreground">Premium placement</span>
+              </div>
+              <PropertyCardAdapter property={p} />
+            </div>
           ))
         ) : (
           <p className="col-span-full py-8 text-center text-sm text-muted-foreground">
-            {t("home.featured.emptyState")}
+            Premium accommodation placements will appear here when available.
           </p>
         )}
       </div>
