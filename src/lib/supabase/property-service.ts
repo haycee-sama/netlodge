@@ -619,7 +619,7 @@ function adaptProperty(p: any, units: { rent_kobo: number; status: string }[]): 
     private_address_line: "",
     latitude: p.lat ? Number(p.lat) : null,
     longitude: p.lng ? Number(p.lng) : null,
-    total_floors: Number(p.total_floors ?? 0)
+    total_floors: Number(p.total_floors ?? 0),
     total_units: units.length,
     available_units: available,
     occupied_units: occupied,
