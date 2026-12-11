@@ -63,7 +63,7 @@ GRANT SELECT ON public.verification_document_decisions TO authenticated;
 
 -- A replacement upload may be registered during review only for an evidence
 -- category whose latest version was explicitly rejected by a reviewer.
-CREATE OR REPLACE FUNCTION public.can_register_verification_document(
+CREATE OR REPLACE FUNCTION private.can_register_verification_document(
   p_case_id uuid,
   p_storage_path text,
   p_uploaded_by uuid,
@@ -118,17 +118,18 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.can_register_verification_document(uuid, text, uuid, public.verification_evidence_type)
+REVOKE ALL ON FUNCTION private.can_register_verification_document(uuid, text, uuid, public.verification_evidence_type)
   FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.can_register_verification_document(uuid, text, uuid, public.verification_evidence_type)
-  TO authenticated, service_role;
+GRANT USAGE ON SCHEMA private TO authenticated;
+GRANT EXECUTE ON FUNCTION private.can_register_verification_document(uuid, text, uuid, public.verification_evidence_type)
+  TO authenticated;
 
 DROP POLICY IF EXISTS verification_documents_insert_self ON public.verification_documents;
 CREATE POLICY verification_documents_insert_self
 ON public.verification_documents
 FOR INSERT TO authenticated
 WITH CHECK (
-  public.can_register_verification_document(
+  private.can_register_verification_document(
     verification_case_id, storage_path, uploaded_by, evidence_type
   )
 );
