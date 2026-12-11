@@ -238,8 +238,10 @@ const SUPER_ADMIN_ACTIONS: Action[] = [
   "finance:view_audit",
   "booking:view_all",
   "property:view_all",
-  // Inherit verification oversight
+  // Inherit verification oversight; final approval is reserved for
+  // super_admin/root_admin, never the verification_officer role.
   "verification:review",
+  "verification:approve",
   "verification:view_history",
   "verification:escalate",
   // Inherit support oversight
