@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { homeRouteForRole } from "@/lib/auth/permissions";
 import { toast } from "sonner";
 import Link from "next/link";
+import { safeReturnTo } from "@/lib/auth/return-to";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,7 +24,7 @@ export default function LoginPage() {
   // Redirect if already logged in
   React.useEffect(() => {
     if (!isLoading && session) {
-      router.replace(homeRouteForRole(session.role));
+      router.replace(safeReturnTo(new URLSearchParams(window.location.search).get("redirect"), homeRouteForRole(session.role)));
     }
   }, [isLoading, session, router]);
 
@@ -41,7 +42,7 @@ export default function LoginPage() {
         return;
       }
       if (result.session) {
-        const dest = homeRouteForRole(result.session.role);
+        const dest = safeReturnTo(new URLSearchParams(window.location.search).get("redirect"), homeRouteForRole(result.session.role));
         toast.success("Welcome back!");
         router.replace(dest);
         router.refresh();
@@ -85,7 +86,7 @@ export default function LoginPage() {
             Sign in
           </Button>
           <p className="text-center text-sm text-muted-foreground">
-            New to NetLodge? <Link href="/register" className="text-foreground font-medium hover:underline">Create an account</Link>
+            New to NetLodge? <Link href={`/register?redirect=${encodeURIComponent(safeReturnTo(new URLSearchParams(typeof window !== "undefined" ? window.location.search : "").get("redirect"), "/"))}`} className="text-foreground font-medium hover:underline">Create an account</Link>
           </p>
         </form>
       </CardContent>
