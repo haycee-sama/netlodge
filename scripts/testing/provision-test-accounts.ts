@@ -8,6 +8,7 @@ loadEnv({ path: ".env.test.local" });
 
 const TEST_PROJECT_REF = "mmepornkpjfuvsmbzrlg";
 const CONFIRMATION = process.env.NETLODGE_TEST_PROVISION_CONFIRM;
+const ONLY_EMAIL = process.env.NETLODGE_TEST_PROVISION_EMAIL?.trim().toLowerCase();
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_SECRET =
   process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -84,8 +85,8 @@ const FIXTURES: Fixture[] = [
   },
   {
     email: "nessajoy2025@gmail.com",
-    firstName: "Nessa",
-    lastName: "Joy",
+    firstName: "Verification",
+    lastName: "Officer",
     role: "verification_officer",
   },
   {
@@ -167,7 +168,14 @@ async function main(): Promise<void> {
     (universities ?? []).map((university) => [university.name, university.id]),
   );
 
-  for (const fixture of FIXTURES) {
+  const selectedFixtures = ONLY_EMAIL
+    ? FIXTURES.filter((fixture) => fixture.email.toLowerCase() === ONLY_EMAIL)
+    : FIXTURES;
+  if (ONLY_EMAIL && selectedFixtures.length === 0) {
+    throw new Error(`No TEST account fixture found for ${ONLY_EMAIL}.`);
+  }
+
+  for (const fixture of selectedFixtures) {
     if (!roleIds.has(fixture.role)) {
       throw new Error(`Required role is missing from TEST: ${fixture.role}`);
     }
