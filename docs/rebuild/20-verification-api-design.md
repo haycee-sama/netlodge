@@ -93,3 +93,17 @@ Real HTTP with Next.js + Supabase auth + real Storage:
 ## 7. Remaining risks
 - 🟡 Public website `property-server.ts` not migrated (Milestone 1C).
 - 🟡 Resubmission uses service-role for status update (RLS UPDATE policy requires officer permission — a future migration could add an applicant-resubmit policy).
+
+
+## 2026-12-11 implementation and workflow audit update
+
+The original signed-URL upload design above is retained for API compatibility, but the current Student, Landlord and Agent web pages now upload files through the authenticated same-origin multipart endpoint. Current browser pages no longer depend on a cross-origin Supabase Storage PUT/CORS preflight.
+
+- The server validates the authenticated case owner, case state, evidence type, MIME type and file size.
+- The server writes to the private `verification-evidence` bucket and registers `verification_documents` metadata. If metadata registration fails, it removes the newly uploaded object.
+- Applicant uploads are capped at 4 MB to remain within Vercel's 4.5 MB request-body limit including multipart overhead.
+- Student, Landlord and Agent requirements advertise the same 4 MB maximum. The Agent page now loads real document metadata, supports download/removal, submits drafts and resubmits returned cases.
+- The Landlord upload page uses the same authenticated multipart path. The applicant delete endpoint now prevents deleting evidence once a case is pending/under review or approved; editing is available only for drafts, rejected cases and cases returned for correction.
+- Property verification is a separate property-owned flow: `submit_property_for_verification(uuid)` creates a property case and the property evidence requirement is currently satisfied by that workflow's database rule. The officer queue and case detail now display the property name/address instead of an unknown applicant.
+- Verification Officer pages are supported by the database/API: dashboard, paginated queue and dynamic case detail. The officer can read/review/reject/request corrections, but final approval remains restricted to super/root admins. An explicit start-review RPC and endpoint records the pending → under_review transition.
+- See `docs/api/VERIFICATION_OFFICER_WORKFLOW_AUDIT_2026-12-11.md` for the page/API/RLS/permission mapping and remaining release gates.
