@@ -244,7 +244,7 @@ export function RoomDetailPage() {
   const renewFrom = searchParams?.get("renew_from");
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 pb-28 sm:px-6 lg:px-8 lg:pb-8">
       <Button asChild variant="ghost" size="sm" className="mb-4">
         <Link href="/properties"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> {t("roomDetail.backToProperty")}</Link>
       </Button>
@@ -329,7 +329,7 @@ export function RoomDetailPage() {
         </div>
 
         {/* Sidebar — Booking */}
-        <aside className="space-y-4">
+        <aside id="booking-panel" className="scroll-mt-24 space-y-4 lg:sticky lg:top-24 lg:self-start">
           <Card>
             <CardHeader><CardTitle className="text-base">{t("booking.placeHold")}</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
@@ -470,6 +470,21 @@ export function RoomDetailPage() {
             </CardContent>
           </Card>
         </aside>
+      </div>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground">Annual rent</p>
+            <Price kobo={room.annual_rent_kobo} period="/yr" className="text-lg font-semibold" />
+          </div>
+          <Button
+            className="shrink-0"
+            disabled={!isAvailable}
+            onClick={() => document.getElementById("booking-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          >
+            {isAvailable ? "Continue to booking" : "Unavailable"}
+          </Button>
+        </div>
       </div>
     </div>
   );
