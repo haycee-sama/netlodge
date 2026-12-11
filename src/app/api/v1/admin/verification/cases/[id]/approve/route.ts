@@ -37,6 +37,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (error) {
       if (error.code === "42501") return fail("missing_permission", "You are not authorized to decide this case");
       if (error.code === "P0002") return fail("not_found", "Case not found");
+      if (error.code === "23514") {
+        return fail("conflict", "Every required document must be individually approved before the case can be approved.");
+      }
       if (error.code === "55006" || error.code === "23505") {
         return fail("conflict", "Case is no longer in a reviewable state");
       }
