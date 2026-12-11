@@ -62,7 +62,7 @@ export default function AgentDashboardPage() {
     };
   }, [reloadKey]);
 
-  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading your assigned operations" /> title="Keep every assigned property moving" description="A focused view of the properties, bookings and operational work delegated to you by their owners." note="Your access stays limited to the properties and capabilities assigned to your account." action={<Link href="/agent/assignments" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold">View assignments <ArrowUpRight className="h-4 w-4" /></Link>} /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map(i => <Card key={i} className="animate-pulse"><CardContent className="h-28 p-5"><div className="h-3 w-24 rounded bg-muted" /><div className="mt-5 h-7 w-16 rounded bg-muted" /></CardContent></Card>)}</div></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading your assigned operations" />;
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
