@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Expand, FileText, Image as ImageIcon, Loader2, X } from "lucide-react";
+import { Expand, FileText, Image as ImageIcon, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
