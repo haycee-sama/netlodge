@@ -30,8 +30,6 @@ import { useI18n } from "@/lib/i18n/context";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
 import { authHref } from "@/lib/auth/return-to";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
-import { authHref } from "@/lib/auth/return-to";
-import { LoadingIndicator } from "@/components/shared/loading-indicator";
 
 export function RoomDetailPage() {
   const params = useParams<{ id: string }>();
