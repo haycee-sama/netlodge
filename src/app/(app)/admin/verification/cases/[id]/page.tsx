@@ -208,7 +208,7 @@ export default function VerificationCaseDetailPage() {
         <Card>
           <CardHeader><CardTitle className="text-lg">Start review</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">Claim this pending case and move it into your review queue before making a decision.</p>
+            <p className="text-sm text-muted-foreground">Move this case to Under review before taking action.</p>
             <Button onClick={startReview} disabled={actionLoading !== null}>
               {actionLoading === "start-review" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
               Start review
