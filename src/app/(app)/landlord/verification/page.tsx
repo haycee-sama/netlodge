@@ -161,7 +161,8 @@ export default function LandlordVerificationPage() {
         return;
       }
       setDocuments(prev => [json.data!, ...prev.filter(d => d.evidence_type !== evidenceType)]);
-      toast.success("Document uploaded", { description: "Your document is saved securely." });
+      toast.success("Document uploaded", { description: "Your document is saved securely. The case status has been refreshed." });
+      await refresh();
     } catch (e) {
       toast.error("Document upload failed", { description: e instanceof Error ? e.message : "Please try again." });
     } finally {
