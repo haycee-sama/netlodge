@@ -233,7 +233,7 @@ export default function StudentKycPage() {
     try {
       const res = await fetch(`/api/v1/verification/cases/${activeCase.id}`, {
         method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ submit_for_review: true }),
+        body: JSON.stringify(activeCase.status === "not_submitted" ? { submit_for_review: true } : { resubmit: true }),
       });
       const json = (await res.json().catch(() => null)) as { data?: { status: string }; error?: { message?: string } } | null;
       if (!res.ok) { toast.error("Submission failed", { description: json?.error?.message }); return; }
@@ -256,7 +256,7 @@ export default function StudentKycPage() {
   const requiredDocs = Array.isArray(requirements?.student?.required_documents) ? requirements.student.required_documents : [];
   const allRequiredUploaded = requiredDocs.length > 0
     && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
-  const canSubmitForReview = !!activeCase && (status === "not_submitted" || status === "resubmission_required");
+  const canSubmitForReview = !!activeCase && (status === "not_submitted" || status === "resubmission_required" || status === "rejected");
   const missingRequiredDocs = requiredDocs.filter(req => !documents.some(d => d.evidence_type === req.evidence_type));
 
   return (
