@@ -402,7 +402,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { label: "Account", items: [
           { href: "/student/kyc", label: "Verification", icon: "BadgeCheck", tKey: "nav.student.kyc" },
           { href: "/student/reviews", label: "Reviews", icon: "Star" },
-          { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.agent.referrals" },
+          { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.student.referrals" },
           { href: "/student/security", label: "Security", icon: "ShieldCheck", tKey: "nav.student.security" },
           { href: "/student/settings", label: "Settings", icon: "Settings", tKey: "nav.student.settings" },
         ]},
