@@ -328,7 +328,7 @@ export default function StudentKycPage() {
                       <div key={req.evidence_type} className="rounded-lg border border-border p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1">
-                            <p className="text-sm font-medium">{req.evidence_type.replace(/_/g, " ")}</p>
+                            <p className="text-sm font-medium">{req.description}</p>
                             <p className="text-xs text-muted-foreground">{req.description}</p>
                           </div>
                           {doc ? (
