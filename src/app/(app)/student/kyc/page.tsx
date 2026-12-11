@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-components";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
+import { MediaPreview } from "@/components/shared/media-preview";
 
 interface Requirements {
   student?: {
@@ -64,6 +65,7 @@ export default function StudentKycPage() {
   const [submitting, setSubmitting] = React.useState(false);
   const [uploadingType, setUploadingType] = React.useState<string | null>(null);
   const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
+  const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
 
   async function refresh() {
     setLoading(true);
