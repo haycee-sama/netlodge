@@ -15,6 +15,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth/auth-context";
 import { can } from "@/lib/auth/permissions";
+import { MediaPreview } from "@/components/shared/media-preview";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 
 interface VerificationDoc {
   id: string; evidence_type: string; storage_path: string; uploaded_by: string; created_at: string;
@@ -63,6 +65,8 @@ export default function VerificationCaseDetailPage() {
   const [reason, setReason] = React.useState("");
   const [documentReason, setDocumentReason] = React.useState("");
   const [rejectingDocumentId, setRejectingDocumentId] = React.useState<string | null>(null);
+  const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
+  const [previewLoadingId, setPreviewLoadingId] = React.useState<string | null>(null);
 
   async function loadCase() {
     setLoading(true); setError(null);
@@ -153,7 +157,7 @@ export default function VerificationCaseDetailPage() {
     } catch { toast.error("Network error"); }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="md" label="Loading verification case" className="text-muted-foreground" /></div>;
   if (error) return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Link href="/admin/verification/queue" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
@@ -253,7 +257,7 @@ export default function VerificationCaseDetailPage() {
                       <Download className="h-4 w-4" aria-hidden /> View
                     </Button>
                   </div>
-                  {caseData.status === "under_review" && (can(session?.role, "verification:review") || canReject) && (doc.review_status ?? "pending") === "pending" && (
+                  {previewUrls[doc.id] && <MediaPreview src={previewUrls[doc.id]} title={EVIDENCE_LABELS[doc.evidence_type] ?? doc.evidence_type.replace(/_/g, " ")} />}\n                  {caseData.status === "under_review" && (can(session?.role, "verification:review") || canReject) && (doc.review_status ?? "pending") === "pending" && (
                     <div className="space-y-3">
                       {rejectingDocumentId === doc.id ? (
                         <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
