@@ -23,9 +23,10 @@ interface Decision {
   decision: string; reason: string; decided_at: string; reviewer: string | null;
 }
 interface CaseDetail {
-  id: string; entity_type: string; entity_user_id: string | null; status: string;
+  id: string; entity_type: string; entity_user_id: string | null; entity_property_id: string | null; status: string;
   submitted_at: string; reviewed_at: string | null; decision_notes: string | null; created_at: string;
   applicant: { email: string; name: string } | null;
+  property: { name: string; address: string | null } | null;
   documents: VerificationDoc[];
   decisions: Decision[];
 }
@@ -161,6 +162,15 @@ export default function VerificationCaseDetailPage() {
           <CardContent className="space-y-1 text-sm">
             <p className="font-medium">{caseData.applicant.name || "Name not provided"}</p>
             <p className="text-muted-foreground">{caseData.applicant.email}</p>
+          </CardContent>
+        </Card>
+      )}
+      {caseData.property && (
+        <Card>
+          <CardHeader><CardTitle className="text-lg">Property under verification</CardTitle></CardHeader>
+          <CardContent className="space-y-1 text-sm">
+            <p className="font-medium">{caseData.property.name}</p>
+            <p className="text-muted-foreground">{caseData.property.address || "Address not provided"}</p>
           </CardContent>
         </Card>
       )}
