@@ -27,7 +27,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
     const supabase = await createTypedClient();
     const { data } = await supabase
       .from("properties")
-      .select("id, name, description, property_type, status, university_id, state_id, city_id, neighbourhood_id, address, house_rules, contact_phone, published_at, created_at, updated_at")
+      .select("id, name, description, property_type, status, verification_status, university_id, state_id, city_id, neighbourhood_id, address, house_rules, contact_phone, published_at, created_at, updated_at")
       .eq("id", propertyId)
       .maybeSingle();
     return ok(data);
