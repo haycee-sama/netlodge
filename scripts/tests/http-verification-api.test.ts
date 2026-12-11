@@ -144,6 +144,13 @@ async function main() {
       check("signed download URL → 200", rDl.status === 200, `got ${rDl.status}`);
       // Cross-user download
       check("student B CANNOT download student A's doc → 404", (await req("GET", `/api/v1/verification/cases/${caseId}/documents/${docId}`, cB)).status === 404);
+      const officerDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
+      check("verification officer GET authorized case detail → 200", officerDetail.status === 200, `got ${officerDetail.status}`);
+      const officerCase = (officerDetail.json as { data?: { applicant?: { email?: string }; documents?: unknown[] } })?.data;
+      check("officer case detail resolves applicant identity", officerCase?.applicant?.email === vA.email);
+      check("officer case detail lists evidence", (officerCase?.documents?.length ?? 0) > 0);
+      const officerDownload = await req("GET", `/api/v1/admin/verification/cases/${caseId}/documents/${docId}`, cO);
+      check("verification officer can download authorized evidence → 200", officerDownload.status === 200, `got ${officerDownload.status}`);
       // Delete document
       const rDel = await req("DELETE", `/api/v1/verification/cases/${caseId}/documents/${docId}`, cA);
       check("delete document → 204", rDel.status === 204, `got ${rDel.status}`);
