@@ -4690,6 +4690,7 @@ export type Database = {
           caution_fee_kobo?: number
           created_at?: string
           deleted_at?: string | null
+          floor_id?: string | null
           id?: string
           legal_fee_kobo?: number
           name?: string
