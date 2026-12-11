@@ -7,11 +7,9 @@
  * rentable_units, floors, additional_charges, bookings) to the rebuilt
  * schema (properties, units, property_images, unit_images).
  *
- * Uses the browser Supabase client (anon key). RLS allows anon to read:
- *   - properties with status='published'
- *   - units belonging to published properties
- *   - property_images / unit_images of published properties
- *   - property_facilities / unit_facilities of published properties
+ * Uses the browser Supabase client (anon key). Public discovery is restricted
+ * to properties that are both published and verification_status='approved',
+ * including their units, images and facilities. RLS independently enforces it.
  *   - universities, states, cities, neighbourhoods (all rows)
  *
  * Output is shaped to the existing PropertyWithRelations / RentableUnitWithRelations
