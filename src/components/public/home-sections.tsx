@@ -85,8 +85,6 @@ export function HomeTrustSection() {
   const trustSteps = [
     { step: "01", title: t("home.trust.step1.title"), desc: t("home.trust.step1.desc") },
     { step: "02", title: t("home.trust.step2.title"), desc: t("home.trust.step2.desc") },
-    { step: "03", title: t("home.trust.step3.title"), desc: t("home.trust.step3.desc") },
-    { step: "04", title: t("home.trust.step4.title"), desc: t("home.trust.step4.desc") },
   ];
   return (
     <section className="border-y border-border bg-card/30">
