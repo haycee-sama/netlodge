@@ -48,7 +48,7 @@ export default function LandlordBankDetailsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Finance" title="Bank details" description="Your payout bank account information." />
+      <PageHeader eyebrow="Finance" title="Bank details" description="Review bank references used in past payout requests." />
 
       {error && (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
@@ -61,10 +61,10 @@ export default function LandlordBankDetailsPage() {
           <div className="space-y-1">
             <p className="text-sm font-medium">How bank details work</p>
             <p className="text-sm text-muted-foreground">
-              Bank account details are entered when you request a payout on the Payouts page. The reference you provide (e.g. bank name and account number) is stored with each payout request and reviewed by the finance team before the transfer is initiated.
+              Enter your bank details when you request a payout. NetLodge stores a reference with that request.
             </p>
             <p className="text-sm text-muted-foreground">
-              There is no separate bank account management page — each payout carries its own bank reference, so you can use different accounts for different payouts if needed.
+              NetLodge does not save a permanent bank account on your profile.
             </p>
           </div>
         </CardContent>
