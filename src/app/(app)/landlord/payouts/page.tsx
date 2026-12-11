@@ -45,58 +45,101 @@ export default function LandlordPayoutsPage() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const [form, setForm] = React.useState({ amountNaira: "", bankAccountRef: "", notes: "" });
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   const load = React.useCallback(async () => {
-    setLoading(true); setError(null);
+    setLoading(true);
+    setError(null);
     try {
       const [payoutsRes, overviewRes] = await Promise.all([
-        fetch("/api/v1/landlord/finance/payouts", { credentials: "include", headers: { Accept: "application/json" } }),
-        fetch("/api/v1/landlord/finance/overview", { credentials: "include", headers: { Accept: "application/json" } }),
+        fetch("/api/v1/landlord/finance/payouts", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        }),
+        fetch("/api/v1/landlord/finance/overview", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        }),
       ]);
-      const payoutsJson = (await payoutsRes.json().catch(() => null)) as { data?: Payout[]; error?: { message?: string } } | null;
-      const overviewJson = (await overviewRes.json().catch(() => null)) as { data?: Overview } | null;
-      if (!payoutsRes.ok) setError(payoutsJson?.error?.message ?? `HTTP ${payoutsRes.status}`);
-      else {
-        setPayouts(payoutsJson?.data ?? []);
-        setOverview(overviewJson?.data ?? null);
+      const payoutsJson = (await payoutsRes.json().catch(() => null)) as {
+        data?: Payout[];
+        error?: { message?: string };
+      } | null;
+      const overviewJson = (await overviewRes.json().catch(() => null)) as {
+        data?: Overview;
+        error?: { message?: string };
+      } | null;
+
+      if (!payoutsRes.ok) throw new Error(payoutsJson?.error?.message ?? `Could not load payout history (HTTP ${payoutsRes.status}).`);
+      if (!overviewRes.ok) throw new Error(overviewJson?.error?.message ?? `Could not load payout balance (HTTP ${overviewRes.status}).`);
+      if (!Array.isArray(payoutsJson?.data) || !overviewJson?.data) {
+        throw new Error("The payout service returned incomplete information. Please retry.");
       }
-    } catch { setError("Network error"); }
-    setLoading(false);
+      setPayouts(payoutsJson.data);
+      setOverview(overviewJson.data);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load payout information. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  React.useEffect(() => { load(); }, [load]);
+
+  React.useEffect(() => { void load(); }, [load, reloadKey]);
 
   async function requestPayout() {
+    if (creating) return;
     const naira = Number(form.amountNaira);
-    if (!naira || naira <= 0) { toast.error("Enter a valid amount"); return; }
-    const kobo = Math.round(naira * 100);
-    if (overview && kobo > overview.available_kobo) {
-      toast.error("Amount exceeds available balance", { description: `Available: ${koboToNaira(overview.available_kobo)}` });
+    if (!Number.isFinite(naira) || naira <= 0 || !/^\\d+(?:\\.\\d{1,2})?$/.test(form.amountNaira.trim())) {
+      toast.error("Enter a valid amount", { description: "Use a positive amount with no more than two decimal places." });
       return;
     }
+    const kobo = Math.round(naira * 100);
+    if (!Number.isSafeInteger(kobo) || kobo <= 0) {
+      toast.error("Enter a valid amount");
+      return;
+    }
+    if (!overview || kobo > overview.available_kobo) {
+      toast.error("Amount exceeds available balance", {
+        description: overview ? `Available: ${koboToNaira(overview.available_kobo)}` : "Refresh your balance and try again.",
+      });
+      return;
+    }
+
     setCreating(true);
     try {
       const res = await fetch("/api/v1/landlord/finance/payouts", {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        cache: "no-store",
         body: JSON.stringify({
           amount_kobo: kobo,
           bank_account_ref: form.bankAccountRef.trim() || undefined,
           notes: form.notes.trim() || undefined,
         }),
       });
-      if (res.ok) {
-        toast.success("Payout requested", { description: "Your request is pending review by the finance team." });
-        setCreateOpen(false);
-        setForm({ amountNaira: "", bankAccountRef: "", notes: "" });
-        load();
-      } else {
-        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        toast.error("Request failed", { description: j?.error?.message });
+      const json = (await res.json().catch(() => null)) as {
+        data?: { payout_id?: string; status?: string };
+        error?: { message?: string };
+      } | null;
+      if (!res.ok || !json?.data?.payout_id) {
+        toast.error("Payout request failed", {
+          description: json?.error?.message ?? `HTTP ${res.status}. No request was confirmed.`,
+        });
+        return;
       }
-    } catch { toast.error("Network error"); }
-    setCreating(false);
+      toast.success("Payout requested", { description: "Your request is pending review by the finance team." });
+      setCreateOpen(false);
+      setForm({ amountNaira: "", bankAccountRef: "", notes: "" });
+      await load();
+    } catch {
+      toast.error("Could not reach NetLodge", { description: "We could not confirm the request. Refresh payout history before submitting again." });
+    } finally {
+      setCreating(false);
+    }
   }
 
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
@@ -126,7 +169,7 @@ export default function LandlordPayoutsPage() {
       )}
 
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : payouts.length === 0 ? (
         <EmptyState icon={<Banknote className="h-5 w-5" aria-hidden />} title="No payouts yet" description="Request a payout when you have an available balance." />
       ) : (
