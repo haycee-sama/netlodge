@@ -48,7 +48,7 @@ export default function LandlordBankDetailsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Finance" title="Bank details" description="Review bank references used in past payout requests." />
+      <PageHeader eyebrow="Finance" title="Payout bank references" description="Review references used in past payout requests." />
 
       {error && (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
@@ -74,11 +74,11 @@ export default function LandlordBankDetailsPage() {
       {lastBankRef ? (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg"><Wallet className="h-4 w-4" aria-hidden /> Last used bank account</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-lg"><Wallet className="h-4 w-4" aria-hidden /> Last used payout reference</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="rounded-lg border p-3">
-              <p className="text-xs text-muted-foreground">Bank account reference</p>
+              <p className="text-xs text-muted-foreground">Payout reference</p>
               <p className="text-sm font-medium">{lastBankRef}</p>
             </div>
             <Button asChild variant="outline" size="sm">
@@ -90,8 +90,8 @@ export default function LandlordBankDetailsPage() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <Wallet className="mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
-            <p className="text-sm text-muted-foreground">No bank account on file yet.</p>
-            <p className="text-xs text-muted-foreground mt-1">Your bank details will be saved when you request your first payout.</p>
+            <p className="text-sm text-muted-foreground">No payout reference yet.</p>
+            <p className="text-xs text-muted-foreground mt-1">Your reference will appear here after your first payout request.</p>
             <Button asChild className="mt-4" size="sm">
               <a href="/landlord/payouts"><Banknote className="mr-2 h-4 w-4" aria-hidden /> Request a payout</a>
             </Button>
@@ -103,7 +103,7 @@ export default function LandlordBankDetailsPage() {
       {payoutsWithBankRef.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Bank reference history</CardTitle>
+            <CardTitle className="text-lg">Payout reference history</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {payoutsWithBankRef.map(p => (
