@@ -67,6 +67,8 @@ export default function VerificationCaseDetailPage() {
   const [rejectingDocumentId, setRejectingDocumentId] = React.useState<string | null>(null);
   const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
   const [previewLoadingId, setPreviewLoadingId] = React.useState<string | null>(null);
+  const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
+  const [previewLoadingId, setPreviewLoadingId] = React.useState<string | null>(null);
 
   async function loadCase() {
     setLoading(true); setError(null);
@@ -145,16 +147,15 @@ export default function VerificationCaseDetailPage() {
   }
 
   async function downloadDoc(doc: VerificationDoc) {
+    if (previewUrls[doc.id]) return;
+    setPreviewLoadingId(doc.id);
     try {
       const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/documents/${doc.id}`, { credentials: "include" });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.data?.signed_url) window.open(json.data.signed_url, "_blank");
-        else toast.error("No download URL returned");
-      } else {
-        toast.error("Download failed");
-      }
+      const json = await res.json().catch(() => null) as { data?: { signed_url?: string }; error?: { message?: string } } | null;
+      if (res.ok && json?.data?.signed_url) setPreviewUrls(prev => ({ ...prev, [doc.id]: json.data!.signed_url! }));
+      else toast.error("Could not load document preview", { description: json?.error?.message ?? "Please try again." });
     } catch { toast.error("Network error"); }
+    finally { setPreviewLoadingId(null); }
   }
 
   if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="md" label="Loading verification case" className="text-muted-foreground" /></div>;
@@ -257,7 +258,7 @@ export default function VerificationCaseDetailPage() {
                       <Download className="h-4 w-4" aria-hidden /> View
                     </Button>
                   </div>
-                  {previewUrls[doc.id] && <MediaPreview src={previewUrls[doc.id]} title={EVIDENCE_LABELS[doc.evidence_type] ?? doc.evidence_type.replace(/_/g, " ")} />}\n                  {caseData.status === "under_review" && (can(session?.role, "verification:review") || canReject) && (doc.review_status ?? "pending") === "pending" && (
+                  {previewUrls[doc.id] && <MediaPreview src={previewUrls[doc.id]} title={EVIDENCE_LABELS[doc.evidence_type] ?? doc.evidence_type.replace(/_/g, " ")} />}\n                  {previewUrls[doc.id] && <MediaPreview src={previewUrls[doc.id]} title={EVIDENCE_LABELS[doc.evidence_type] ?? doc.evidence_type.replace(/_/g, " ")} />}\n                  {caseData.status === "under_review" && (can(session?.role, "verification:review") || canReject) && (doc.review_status ?? "pending") === "pending" && (
                     <div className="space-y-3">
                       {rejectingDocumentId === doc.id ? (
                         <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
