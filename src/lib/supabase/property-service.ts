@@ -303,7 +303,8 @@ export async function fetchPropertyBySlug(slug: string): Promise<ServiceResult<P
     const { data: unitsRows } = await supabase
       .from("units")
       .select("rent_kobo, status")
-      .eq("property_id", data.id);
+      .eq("property_id", data.id)
+      .is("deleted_at", null);
     return { data: adaptProperty(data, unitsRows ?? []), error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch property" };
@@ -386,8 +387,9 @@ export async function fetchRentableUnitById(id: string): Promise<ServiceResult<R
     const { data, error } = await supabase
       .from("units")
       .select(
-        `id, property_id, name, unit_type, status, capacity, rent_kobo,
+        `id, property_id, floor_id, name, unit_type, status, capacity, rent_kobo,
          caution_fee_kobo, legal_fee_kobo, available_from, created_at, updated_at,
+         floors!units_floor_property_fkey ( id, label, level ),
          unit_facilities ( facility ),
          unit_images ( id, cloudinary_public_id, storage_path, display_order, is_cover, format )`,
       )
@@ -578,8 +580,9 @@ export async function createBooking(params: {
 // ---------------------------------------------------------------------------
 
 function adaptProperty(p: any, units: { rent_kobo: number; status: string }[]): PropertyWithRelations {
-  const rents = units.map((u) => u.rent_kobo).sort((a, b) => a - b);
-  const available = units.filter((u) => u.status === "available").length;
+  const availableUnits = units.filter((u) => u.status === "available");
+  const rents = availableUnits.map((u) => u.rent_kobo).sort((a, b) => a - b);
+  const available = availableUnits.length;
   const occupied = units.filter((u) => u.status === "occupied").length;
   const held = units.filter((u) => u.status === "held").length;
 
@@ -612,7 +615,7 @@ function adaptProperty(p: any, units: { rent_kobo: number; status: string }[]): 
     private_address_line: "",
     latitude: p.lat ? Number(p.lat) : null,
     longitude: p.lng ? Number(p.lng) : null,
-    total_floors: 0, // not in new schema
+    total_floors: Number(p.total_floors ?? 0)
     total_units: units.length,
     available_units: available,
     occupied_units: occupied,
