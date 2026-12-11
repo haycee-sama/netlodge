@@ -384,7 +384,7 @@ export function SearchPageContent() {
               )}
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-full max-w-xs overflow-y-auto">
+          <SheetContent side="bottom" className="max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <SheetHeader>
               <SheetTitle>{t("search.filters")}</SheetTitle>
             </SheetHeader>
