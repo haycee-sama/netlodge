@@ -336,7 +336,7 @@ export default function StudentKycPage() {
                               <Button variant="ghost" size="sm" onClick={() => downloadDocument(doc.id)} disabled={!!downloadingId}>
                                 {downloadingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
                               </Button>
-                              <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc.id)} className="text-destructive">
+                              <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc.id)} disabled={!activeCase || !["not_submitted", "rejected", "resubmission_required"].includes(activeCase.status)} className="text-destructive">
                                 <Trash2 className="h-4 w-4" aria-hidden />
                               </Button>
                             </div>
