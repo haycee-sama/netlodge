@@ -62,7 +62,7 @@ export default function AgentReferralsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader eyebrow="Referrals" title="Refer & earn" description="Earn 10% commission on your referred students' first qualifying bookings." />
+      <PageHeader eyebrow="Referrals" title="Refer & earn" description="Earn the finding fee on a referred student's first-ever qualifying booking, if the referral remains eligible." />
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
       ) : data ? (
@@ -75,7 +75,7 @@ export default function AgentReferralsPage() {
                   <code className="rounded-md border bg-background px-3 py-2 text-lg font-bold tracking-wider">{data.referral_code}</code>
                   <Button size="sm" variant="outline" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" aria-hidden /> Share</Button>
                 </div>
-                <p className="text-xs text-muted-foreground">Share your code or link with students. When they register and book, you earn 10% commission.</p>
+                <p className="text-xs text-muted-foreground">Share your code or link with students. If an attributed student completes their first-ever qualifying booking, you receive the finding fee for that booking.</p>
               </CardContent>
             </Card>
           ) : null}
@@ -106,9 +106,9 @@ export default function AgentReferralsPage() {
           <Card>
             <CardHeader><CardTitle className="text-lg">How commissions work</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">First qualifying booking by a referred student</span><span className="font-medium">10% to you</span></div>
-              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Same-property renewal</span><span className="font-medium">No 10% fee</span></div>
-              <p className="pt-2 text-xs text-muted-foreground">The 5.5% NetLodge service fee applies to every booking. Commissions are credited to your available balance and withdrawable via payout.</p>
+              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">First-ever qualifying booking by a referred student</span><span className="font-medium">Finding fee (10% of rent)</span></div>
+              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Repeat booking at the same property</span><span className="font-medium">Finding fee waived</span></div>
+              <p className="pt-2 text-xs text-muted-foreground">The finding fee is allocated to the eligible referrer only on the student's first-ever qualifying booking. A later booking at a different property does not earn another referral reward.</p>
             </CardContent>
           </Card>
         </>
