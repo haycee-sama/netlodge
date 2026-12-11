@@ -160,10 +160,14 @@ export type AgentDelegatedPermission =
 
 export type VerificationStatus =
   | "unverified"
+  | "not_submitted"
   | "pending"
+  | "under_review"
   | "in_review"
   | "approved"
-  | "rejected";
+  | "rejected"
+  | "resubmission_required"
+  | "expired";
 
 export type VerificationEvidenceType =
   | "identity"
@@ -304,7 +308,10 @@ export type PropertyStatus =
   | "pending_verification"
   | "verified"
   | "rejected"
-  | "archived";
+  | "published"
+  | "unpublished"
+  | "archived"
+  | "suspended";
 
 export interface Property {
   id: string;
