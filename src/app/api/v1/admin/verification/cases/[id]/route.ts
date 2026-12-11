@@ -36,7 +36,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         .from("verification_documents")
         .select("id, evidence_type, storage_path, uploaded_by, created_at, review_status, review_reason, reviewed_by, reviewed_at")
         .eq("verification_case_id", parsed.data)
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false }),
       supabase
         .from("verification_decisions")
         .select("decision, reason, decided_by, decided_at")
