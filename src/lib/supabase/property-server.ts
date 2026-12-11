@@ -38,7 +38,7 @@ import { buildCloudinaryUrl } from "@/lib/cloudinary/url";
 // ---------------------------------------------------------------------------
 
 export interface HomepageStats {
-  verifiedProperties: number;
+  publishedProperties: number;
   universities: number;
   neighbourhoods: number;
   availableRooms: number;
@@ -101,8 +101,8 @@ export async function fetchHomepageStatsServer(): Promise<{
   }
 
   try {
-    // Reuse the listing query for verified/published property count + available rooms count.
-    const { items: properties, total: verifiedProperties } = await listPublicProperties({
+    // Count published properties and available rooms for the homepage.
+    const { items: properties, total: publishedProperties } = await listPublicProperties({
       page: 1, pageSize: 50,
     });
     // Count available rooms across the fetched page; if there are more than 50
@@ -117,7 +117,7 @@ export async function fetchHomepageStatsServer(): Promise<{
     const locations = await listPublicLocations({ type: "neighbourhood" });
 
     const stats: HomepageStats = {
-      verifiedProperties,
+      publishedProperties,
       universities,
       neighbourhoods: locations.length,
       availableRooms,
@@ -234,7 +234,7 @@ export async function fetchPropertiesServer(params: {
       description: p.description ?? "",
       type: p.type,
       status: p.status,
-      verification_status: p.status === "published" ? "approved" : p.status,
+      verification_status: p.verification_status ?? "not_submitted",
       city: p.city ?? "",
       state: p.state ?? "",
       neighbourhood_id: null, // legacy field — new schema uses city_id/state_id
