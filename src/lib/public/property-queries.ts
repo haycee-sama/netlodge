@@ -12,8 +12,9 @@
  *   - unit_facilities_select_anon       → same
  *   - universities/states/cities/neighbourhoods/campuses_select_anon → all rows
  *
- * NO service-role access. NO private fields. NO ownership/agent/verification
- * data. The output is shaped to the existing PropertySummary interface so
+ * NO service-role access. NO private ownership or agent data. Public property
+ * verification status is included so listings never appear verified by inference.
+ * The output is shaped to the existing PropertySummary interface so
  * legacy frontend components continue to render without changes.
  */
 import "server-only";
@@ -40,6 +41,7 @@ export interface PublicPropertySummary {
   description: string | null;
   type: string;
   status: string;
+  verification_status: string;
   // city/state resolved via JOIN
   city: string | null;
   state: string | null;
@@ -208,7 +210,7 @@ export async function listPublicProperties(
     .from("properties")
     .select(
       `
-      id, slug, name, description, property_type, status, lat, lng, address,
+      id, slug, name, description, property_type, status, verification_status, lat, lng, address,
       university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
       universities!inner ( id, name, short_name, slug ),
       states!inner ( id, name ),
@@ -311,7 +313,7 @@ export async function getPublicPropertyBySlug(
     .from("properties")
     .select(
       `
-      id, slug, name, description, property_type, status, lat, lng, address,
+      id, slug, name, description, property_type, status, verification_status, lat, lng, address,
       house_rules, university_id, neighbourhood_id, city_id, state_id,
       created_at, updated_at,
       universities!inner ( id, name, short_name, slug ),
@@ -523,6 +525,7 @@ function adaptPropertyRow(p: any, derived: PropertyDerived): PublicPropertySumma
     description: p.description ?? null,
     type: p.property_type,
     status: p.status,
+    verification_status: p.verification_status ?? "not_submitted",
     city: p.cities?.name ?? null,
     state: p.states?.name ?? null,
     neighbourhood: p.neighbourhoods?.name ?? null,
