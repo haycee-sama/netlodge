@@ -144,7 +144,7 @@ export default function StudentKycPage() {
     }
     const maxSize = requirements?.student?.max_file_size_bytes ?? 4 * 1024 * 1024;
     if (file.size < 1 || file.size > maxSize) {
-      toast.error("File size not allowed", { description: `Choose a file smaller than ${Math.round(maxSize / 1024 / 1024)} MB.` });
+      toast.error("File size not allowed", { description: `Choose a file no larger than ${Math.round(maxSize / 1024 / 1024)} MB.` });
       return;
     }
 
