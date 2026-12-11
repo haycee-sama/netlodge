@@ -53,9 +53,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       ...(caseData.entity_user_id ? [caseData.entity_user_id] : []),
       ...new Set((decisions ?? []).map((d) => d.decided_by).filter(Boolean) as string[]),
     ];
+    const svc = serviceClient();
     const profileMap: Record<string, { email: string; name: string }> = {};
     if (profileIds.length > 0) {
-      const svc = serviceClient();
       const { data: profiles, error: profileError } = await svc
         .from("profiles")
         .select("id, email, first_name, last_name")
@@ -70,9 +70,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     }
     const applicant = caseData.entity_user_id ? profileMap[caseData.entity_user_id] ?? null : null;
 
+    let property: { name: string; address: string | null } | null = null;
+    if (caseData.entity_property_id) {
+      const { data: propertyData, error: propertyError } = await svc
+        .from("properties")
+        .select("name, address")
+        .eq("id", caseData.entity_property_id)
+        .maybeSingle();
+      if (propertyError) return fail("internal_error", "Could not load verification property");
+      if (propertyData) property = { name: propertyData.name, address: propertyData.address };
+    }
+
     return ok({
       ...caseData,
       applicant,
+      property,
       documents: docs ?? [],
       decisions: (decisions ?? []).map((d) => ({
         decision: d.decision, reason: d.reason, decided_at: d.decided_at,
