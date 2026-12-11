@@ -61,6 +61,7 @@ export default function VerificationCaseDetailPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [actionLoading, setActionLoading] = React.useState<"start-review" | "approve" | "reject" | "correction" | null>(null);
   const [reason, setReason] = React.useState("");
+  const [documentReason, setDocumentReason] = React.useState("");
 
   async function loadCase() {
     setLoading(true); setError(null);
@@ -114,7 +115,7 @@ export default function VerificationCaseDetailPage() {
   }
 
   async function decideDocument(doc: VerificationDoc, decision: "approved" | "rejected") {
-    if (decision === "rejected" && reason.trim().length < 5) {
+    if (decision === "rejected" && documentReason.trim().length < 5) {
       toast.error("A clear reason is required", { description: "Explain exactly what is wrong and what the applicant must correct." });
       return;
     }
@@ -123,7 +124,7 @@ export default function VerificationCaseDetailPage() {
       const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/documents/${doc.id}/decision`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ decision, reason: decision === "rejected" ? reason.trim() : undefined }),
+        body: JSON.stringify({ decision, reason: decision === "rejected" ? documentReason.trim() : undefined }),
       });
       const json = await res.json().catch(() => null) as { error?: { message?: string } } | null;
       if (!res.ok) {
@@ -131,7 +132,7 @@ export default function VerificationCaseDetailPage() {
         return;
       }
       toast.success(decision === "approved" ? "Document approved" : "Document returned for correction");
-      setReason("");
+      setDocumentReason("");
       await loadCase();
     } catch { toast.error("Network error"); }
     finally { setActionLoading(null); }
@@ -220,8 +221,8 @@ export default function VerificationCaseDetailPage() {
               <Label htmlFor="document-rejection-reason">Reason for returning a document</Label>
               <Textarea
                 id="document-rejection-reason"
-                value={reason}
-                onChange={e => setReason(e.target.value)}
+                value={documentReason}
+                onChange={e => setDocumentReason(e.target.value)}
                 rows={3}
                 placeholder="State exactly what is unclear, missing, expired or inconsistent, and what the applicant should upload instead."
                 disabled={actionLoading !== null}
@@ -269,7 +270,7 @@ export default function VerificationCaseDetailPage() {
                       <Button size="sm" onClick={() => decideDocument(doc, "approved")} disabled={actionLoading !== null}>
                         Approve document
                       </Button>
-                      <Button size="sm" variant="destructive" onClick={() => decideDocument(doc, "rejected")} disabled={actionLoading !== null || reason.trim().length < 5}>
+                      <Button size="sm" variant="destructive" onClick={() => decideDocument(doc, "rejected")} disabled={actionLoading !== null || documentReason.trim().length < 5}>
                         Request replacement
                       </Button>
                     </div>
