@@ -1,12 +1,13 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Upload, FileText, Trash2, Download, RefreshCw, BadgeCheck, Clock, XCircle, ArrowRight } from "lucide-react";
+import { Loader2, AlertCircle, Upload, FileText, Trash2, RefreshCw, BadgeCheck, Clock, XCircle, ArrowRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-components";
 import { toast } from "sonner";
+import { MediaPreview } from "@/components/shared/media-preview";
 
 interface Requirements {
   landlord?: {
@@ -63,6 +64,7 @@ export default function LandlordVerificationPage() {
   const [submitting, setSubmitting] = React.useState(false);
   const [uploadingType, setUploadingType] = React.useState<string | null>(null);
   const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
+  const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
 
   async function refresh() {
     setLoading(true);
@@ -193,10 +195,9 @@ export default function LandlordVerificationPage() {
       const res = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents/${docId}`, { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: { signed_url: string; expires_in_seconds: number }; error?: { message?: string } } | null;
       if (!res.ok || !json?.data) { toast.error("Could not generate download URL", { description: json?.error?.message }); return; }
-      // Open the signed URL in a new tab (60-second expiry)
-      window.open(json.data.signed_url, "_blank", "noopener,noreferrer");
+      setPreviewUrls(prev => ({ ...prev, [docId]: json.data!.signed_url }));
     } catch { toast.error("Network error"); }
-    setDownloadingId(null);
+    finally { setDownloadingId(null); }
   }
 
   async function resubmitCase() {
@@ -339,6 +340,7 @@ export default function LandlordVerificationPage() {
                             />
                           )}
                         </div>
+                        {doc && previewUrls[doc.id] && <div className="mt-3"><MediaPreview src={previewUrls[doc.id]} title={req.description} /></div>}
                         {doc && (
                           <div className="mt-2 space-y-2">
                             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
