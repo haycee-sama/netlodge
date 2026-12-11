@@ -103,7 +103,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         .from("verification-evidence")
         .upload(storagePath, file, { contentType: file.type, upsert: false });
       if (uploadError) {
-        return fail("storage_upload_failed", "The document could not be uploaded. Please try again.");
+        return fail("internal_error", "The document could not be uploaded. Please try again.");
       }
 
       const { data, error } = await supabase
