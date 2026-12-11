@@ -62,7 +62,7 @@ export default function AgentReferralsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader eyebrow="Referrals" title="Refer & earn" description="Share your link and track referred students. Their first successful booking is counted once; reward rules are still being finalised." />
+      <PageHeader eyebrow="Referrals" title="Referral links" description="Share your link and track referred students. Their first successful booking is counted once; reward rules are still being finalised." />
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
       ) : data ? (
@@ -82,7 +82,7 @@ export default function AgentReferralsPage() {
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard label="Total referred" value={String(data.stats.total)} icon={<Users className="h-4 w-4" aria-hidden />} />
-            <StatCard label="Qualified" value={String(data.stats.qualified)} icon={<TrendingUp className="h-4 w-4" aria-hidden />} />
+            <StatCard label="First bookings" value={String(data.stats.qualified)} icon={<TrendingUp className="h-4 w-4" aria-hidden />} />
             <StatCard label="Pending" value={String(data.stats.pending)} icon={<Loader2 className="h-4 w-4" aria-hidden />} />
             <StatCard label="Disqualified" value={String(data.stats.disqualified)} icon={<AlertCircle className="h-4 w-4" aria-hidden />} />
           </div>
