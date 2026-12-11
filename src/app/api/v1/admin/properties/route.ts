@@ -57,9 +57,8 @@ export async function GET(request: Request) {
     if (error) return ok([], { pagination: { page: 1, perPage: limit, total: 0 } });
 
     const rows = data ?? [];
-    const promotionClient = supabase as any;
     const { data: promotions, error: promotionError } = rows.length
-      ? await promotionClient
+      ? await supabase
           .from("property_promotions")
           .select("property_id, status, starts_at, ends_at, created_at")
           .eq("placement", "homepage_sponsored")
