@@ -3,6 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { AlertCircle, Flag, AlertTriangle, ArrowUpCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
 
@@ -38,7 +39,7 @@ export default function RiskDashboardPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader eyebrow="Risk" title="Risk dashboard" description="Risk flag overview and investigation queue." />
-      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : (
+      {error ? <Card><CardContent className="flex flex-col items-start justify-between gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>Try again</Button></CardContent></Card> : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Card className="rounded-2xl border-border/70 shadow-sm"><CardContent className="flex items-center gap-4 p-5"><Flag className="h-5 w-5 text-amber-500" aria-hidden /><div><p className="font-display text-3xl font-bold tracking-tight tabular-nums">{counts.open}</p><p className="text-xs text-muted-foreground">Open flags</p></div></CardContent></Card>
