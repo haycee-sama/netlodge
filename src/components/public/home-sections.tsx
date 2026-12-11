@@ -30,13 +30,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from "@/components/ui/carousel";
 import { PropertyCardAdapter } from "@/components/public/property-card-adapter";
 import { SectionHeading } from "@/components/shared/page-components";
 import { useI18n } from "@/lib/i18n/context";
@@ -340,39 +333,6 @@ export function HomeFeaturedSection({ properties }: { properties: PropertyWithRe
             Premium accommodation placements will appear here when available.
           </p>
         )}
-      </div>
-    </section>
-  );
-}
-
-// ─── Fresh on NetLodge carousel section ──────────────────────────────
-export function HomeFreshCarouselSection({ properties }: { properties: PropertyWithRelations[] }) {
-  const { t } = useI18n();
-  return (
-    <section className="border-y border-border bg-card/30">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <SectionHeading
-          eyebrow={t("home.fresh.eyebrow")}
-          title={t("home.fresh.title")}
-          description={t("home.fresh.description")}
-        />
-        <div className="mt-6">
-          <Carousel
-            opts={{ align: "start", loop: false }}
-            className="w-full"
-            aria-label={t("home.fresh.ariaLabel")}
-          >
-            <CarouselContent className="-ml-4">
-              {properties.map((p) => (
-                <CarouselItem key={p.id} className="pl-4 sm:basis-1/2 lg:basis-1/3">
-                  <PropertyCardAdapter property={p} />
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-            <CarouselPrevious className="left-2" />
-            <CarouselNext className="right-2" />
-          </Carousel>
-        </div>
       </div>
     </section>
   );
