@@ -66,6 +66,7 @@ export default function StudentKycPage() {
   const [uploadingType, setUploadingType] = React.useState<string | null>(null);
   const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
   const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
+  const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
 
   async function refresh() {
     setLoading(true);
@@ -205,10 +206,10 @@ export default function StudentKycPage() {
       const res = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents/${docId}`, { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: { signed_url: string; expires_in_seconds: number }; error?: { message?: string } } | null;
       if (!res.ok || !json?.data) { toast.error("Could not generate download URL", { description: json?.error?.message }); return; }
-      // Open the signed URL in a new tab (60-second expiry)
-      window.open(json.data.signed_url, "_blank", "noopener,noreferrer");
+      // Keep the signed URL in the page for inline preview.
+      setPreviewUrls(prev => ({ ...prev, [docId]: json.data!.signed_url }));
     } catch { toast.error("Network error"); }
-    setDownloadingId(null);
+    finally { setDownloadingId(null); }
   }
 
   async function resubmitCase() {
@@ -340,8 +341,9 @@ export default function StudentKycPage() {
                           </div>
                           {doc ? (
                             <div className="flex items-center gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => downloadDocument(doc.id)} disabled={!!downloadingId}>
-                                {downloadingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+                              <Button variant="outline" size="sm" onClick={() => downloadDocument(doc.id)} disabled={!!downloadingId}>
+                                {downloadingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileText className="h-4 w-4" aria-hidden />}
+                                <span className="ml-1">Preview</span>
                               </Button>
                               <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc.id)} disabled={!activeCase || !["not_submitted", "rejected", "resubmission_required"].includes(activeCase.status)} className="text-destructive">
                                 <Trash2 className="h-4 w-4" aria-hidden />
@@ -357,6 +359,7 @@ export default function StudentKycPage() {
                             />
                           )}
                         </div>
+                        {doc && previewUrls[doc.id] && <div className="mt-3"><MediaPreview src={previewUrls[doc.id]} title={req.description} /></div>}
                         {doc && (
                           <div className="mt-2 space-y-2">
                             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
