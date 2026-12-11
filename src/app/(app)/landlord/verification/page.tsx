@@ -31,6 +31,8 @@ interface VerificationDocument {
   storage_path: string;
   uploaded_by: string;
   created_at: string;
+  review_status?: "pending" | "approved" | "rejected";
+  review_reason?: string | null;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -337,10 +339,29 @@ export default function LandlordVerificationPage() {
                           )}
                         </div>
                         {doc && (
-                          <p className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
-                            <FileText className="h-3 w-3" aria-hidden /> Uploaded {new Date(doc.created_at).toLocaleDateString()}
-                          </p>
-                        )}
+                          <div className="mt-2 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                              <FileText className="h-3 w-3" aria-hidden />
+                              Uploaded {new Date(doc.created_at).toLocaleDateString()}
+                              <Badge variant={doc.review_status === "approved" ? "default" : doc.review_status === "rejected" ? "destructive" : "secondary"}>
+                                {doc.review_status === "approved" ? "Approved" : doc.review_status === "rejected" ? "Correction needed" : "Awaiting document review"}
+                              </Badge>
+                            </div>
+                            {doc.review_status === "rejected" && (
+                              <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 space-y-2">
+                                <p className="text-xs font-semibold text-destructive">Why this document was returned</p>
+                                <p className="text-sm">{doc.review_reason || "The reviewer requested a replacement. Please upload a corrected document."}</p>
+                                <FileUploadButton
+                                  accept={(requirements?.landlord?.accepted_file_types ?? []).join(",")}
+                                  disabled={!!uploadingType}
+                                  onFile={(file) => uploadDocument(req.evidence_type, file)}
+                                  label={isUploading ? "Uploading replacement…" : "Upload corrected document"}
+                                  icon={isUploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}}
                       </div>
                     );
                   })}
