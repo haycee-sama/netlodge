@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { AlertCircle, BadgeCheck, FileText, Clock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+
 import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
 
 interface Data {
