@@ -8,7 +8,7 @@ import { uuidSchema } from "@/lib/api/validation";
 export const dynamic = "force-dynamic";
 
 /** DELETE /api/v1/verification/cases/[id]/documents/[documentId] — delete evidence.
- *  Only permitted when the case status allows modification (pending, resubmission_required). */
+ *  Applicants may edit evidence only while drafting or after a reviewer returns/rejects a case. */
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string; documentId: string }> }) {
   return withErrorHandling(async () => {
     const { id, documentId } = await params;
@@ -27,8 +27,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
       .maybeSingle();
     if (caseError) return fail("internal_error", "Could not verify verification case");
     if (!caseData) return fail("not_found", "Resource not available");
-    if (!["not_submitted", "pending", "resubmission_required"].includes(caseData.status)) {
-      return fail("conflict", "Cannot delete documents when case is under review or approved");
+    if (!["not_submitted", "rejected", "resubmission_required"].includes(caseData.status)) {
+      return fail("conflict", "Documents cannot be changed after submission. Wait for a reviewer to request corrections.");
     }
     // Fetch the document (RLS: uploaded_by = self)
     const { data: doc, error: docError } = await supabase
