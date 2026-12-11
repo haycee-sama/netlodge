@@ -4,7 +4,7 @@
  * URLs and auth-loop destinations are rejected.
  */
 export function safeReturnTo(value: string | null | undefined, fallback = "/"): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\\\")) return fallback;
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes(String.fromCharCode(92))) return fallback;
   try {
     const parsed = new URL(value, "https://netlodge.invalid");
     if (parsed.origin !== "https://netlodge.invalid") return fallback;
