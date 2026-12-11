@@ -35,24 +35,24 @@ export default function AgentBankDetailsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Finance" title="Bank details" description="Your payout bank account information." />
+      <PageHeader eyebrow="Finance" title="Payout references" description="Review references used in your payout requests." />
       {error && <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>}
 
       <Card className="border-primary/30 bg-primary/5">
         <CardContent className="flex items-start gap-3 p-6">
           <Info className="h-5 w-5 shrink-0 text-primary" aria-hidden />
           <div className="space-y-1">
-            <p className="text-sm font-medium">How bank details work</p>
-            <p className="text-sm text-muted-foreground">Bank account details are entered when you request a payout on the Payouts page. The reference you provide (e.g. bank name and account number) is stored with each payout request and reviewed by the finance team before the transfer is initiated.</p>
+            <p className="text-sm font-medium">How payout references work</p>
+            <p className="text-sm text-muted-foreground">Enter your bank details when you request a payout. NetLodge stores the reference with that request; it does not save a permanent bank account on your profile.</p>
           </div>
         </CardContent>
       </Card>
 
       {lastBankRef ? (
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Wallet className="h-4 w-4" aria-hidden /> Last used bank account</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Wallet className="h-4 w-4" aria-hidden /> Last used payout reference</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Bank account reference</p><p className="text-sm font-medium">{lastBankRef}</p></div>
+            <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Payout reference</p><p className="text-sm font-medium">{lastBankRef}</p></div>
             <Button asChild variant="outline" size="sm"><a href="/agent/payouts"><Banknote className="mr-2 h-4 w-4" aria-hidden /> Request a new payout</a></Button>
           </CardContent>
         </Card>
@@ -60,8 +60,8 @@ export default function AgentBankDetailsPage() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <Wallet className="mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
-            <p className="text-sm text-muted-foreground">No bank account on file yet.</p>
-            <p className="text-xs text-muted-foreground mt-1">Your bank details will be saved when you request your first payout.</p>
+            <p className="text-sm text-muted-foreground">No payout reference yet.</p>
+            <p className="text-xs text-muted-foreground mt-1">Your payout reference will appear here after your first payout request.</p>
             <Button asChild className="mt-4" size="sm"><a href="/agent/payouts"><Banknote className="mr-2 h-4 w-4" aria-hidden /> Request a payout</a></Button>
           </CardContent>
         </Card>
@@ -69,7 +69,7 @@ export default function AgentBankDetailsPage() {
 
       {payoutsWithBankRef.length > 0 && (
         <Card>
-          <CardHeader><CardTitle className="text-lg">Bank reference history</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-lg">Payout reference history</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             {payoutsWithBankRef.map(p => (
               <div key={p.id} className="flex items-center justify-between rounded-lg border p-3">
