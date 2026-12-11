@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - rebuild/fresh-supabase-foundation
+      - feature/agent-delegated-operations
   pull_request:
     branches:
       - main
@@ -52,7 +53,16 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=fake-test-publishable-key
           SUPABASE_SECRET_KEY=fake-test-secret-key
           EOF
-          bash -c 'source scripts/tests/require-test-env.sh'
+          if bash -c 'source scripts/tests/require-test-env.sh'; then
+            echo "Guard incorrectly accepted shared TEST without explicit opt-in." >&2
+            exit 1
+          fi
+          cat > .env.local <<'EOF'
+          NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=fake-local-publishable-key
+          SUPABASE_SECRET_KEY=fake-local-secret-key
+          EOF
+          NETLODGE_ALLOW_LOCAL_TEST_DB=true bash -c 'source scripts/tests/require-test-env.sh'
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -105,3 +115,37 @@ jobs:
 
       - name: Verify local migration ledger
         run: supabase migration list --local
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install Node dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Python TEST fixture dependencies
+        run: python3 -m pip install --disable-pip-version-check supabase psycopg2-binary
+
+      - name: Run booking, payment, and inventory integration regressions on disposable local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          cat > .env.local <<EOF
+          NEXT_PUBLIC_SUPABASE_URL=${API_URL}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${ANON_KEY}
+          SUPABASE_SECRET_KEY=${SERVICE_ROLE_KEY}
+          NEXT_PUBLIC_SITE_URL=http://localhost:3001
+          NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_test_placeholder
+          PAYSTACK_SECRET_KEY=sk_test_placeholder
+          PAYSTACK_WEBHOOK_SECRET=sk_test_placeholder
+          CLOUDINARY_CLOUD_NAME=local-test
+          CLOUDINARY_API_KEY=000000000000000
+          CLOUDINARY_API_SECRET=local_test_secret
+          NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=local-test
+          EOF
+          export NETLODGE_ALLOW_LOCAL_TEST_DB=true
+          bash scripts/tests/run-booking-tests.sh
+          bash scripts/tests/run-payment-tests.sh
+          bash scripts/tests/run-inventory-tests.sh
