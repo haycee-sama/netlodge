@@ -9,9 +9,9 @@ import { z } from "zod";
 export const dynamic = "force-dynamic";
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "application/pdf", "image/webp"];
-const MAX_SIZE = 10 * 1024 * 1024;
+const MAX_SIZE = 4 * 1024 * 1024;
 // Vercel Functions cap incoming request bodies at 4.5 MB; leave room for multipart overhead.
-const MAX_SERVER_UPLOAD_SIZE = 4 * 1024 * 1024;
+const MAX_SERVER_UPLOAD_SIZE = MAX_SIZE;
 
 const uploadAuthSchema = z.object({
   evidence_type: z.enum(["identity", "address", "ownership", "management_authority", "incorporation", "tax_clearance", "inspection_report", "student_id"]),
