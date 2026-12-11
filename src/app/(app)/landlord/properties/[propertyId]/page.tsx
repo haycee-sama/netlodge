@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { BulkInventoryDialog } from "@/components/landlord/bulk-inventory-dialog";
 
 // ───────────────────────────────────────────────────────────────────────────────
 // Types
@@ -59,6 +60,7 @@ interface UnitRow {
   legal_fee_kobo: number;
   available_from: string | null;
   created_at: string;
+  floors?: { id: string; label: string; level: number } | null;
 }
 
 // ───────────────────────────────────────────────────────────────────────────────
@@ -557,6 +559,7 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [bulkOpen, setBulkOpen] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const [form, setForm] = React.useState({
     name: "",
@@ -620,8 +623,11 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg">Units ({units.length})</CardTitle>
-          <Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add unit</Button>
+          <CardTitle className="text-lg">Rooms ({units.length})</CardTitle>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}><Layers3 className="mr-2 h-4 w-4" aria-hidden /> Bulk add by floor</Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add room</Button>
+          </div>
         </div>
       </CardHeader>
       <CardContent>
@@ -642,7 +648,7 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
                     <Badge variant={u.status === "available" ? "default" : u.status === "maintenance" || u.status === "off_market" ? "destructive" : "secondary"}>{u.status.replace(/_/g, " ")}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {UNIT_TYPE_LABELS[u.unit_type] ?? u.unit_type} &middot; Cap {u.capacity} &middot; {koboToNaira(u.rent_kobo)}/yr
+                    {UNIT_TYPE_LABELS[u.unit_type] ?? u.unit_type} {u.floors?.label ? "· " + u.floors.label : ""} &middot; Cap {u.capacity} &middot; {koboToNaira(u.rent_kobo)}/yr
                   </p>
                 </div>
                 <Button asChild size="sm" variant="ghost">
@@ -710,6 +716,12 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <BulkInventoryDialog
+        propertyId={propertyId}
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        onCreated={() => { load(); onCountChange?.(units.length); }}
+      />
     </Card>
   );
 }
