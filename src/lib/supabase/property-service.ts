@@ -149,18 +149,19 @@ export async function fetchProperties(params: {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
-    // --- Phase 3: server-side filtering by unit-derived attributes ---
-    // When unitTypes or priceRange is provided, first query the units table for
-    // property_ids that match, then filter properties by those IDs. This avoids
-    // the previous approach of filtering client-side after fetching (which only
-    // filtered the current page and missed matches on other pages).
-    let propIdFilter: string[] | null = null;
+    // Public search only includes properties with at least one active, bookable room.
+    const { data: availableUnitRows, error: availableUnitsError } = await supabase
+      .from("units").select("property_id")
+      .eq("status", "available").is("deleted_at", null);
+    if (availableUnitsError) return { data: null, error: sanitizeMessage(availableUnitsError.message) };
+    let propIdFilter: string[] = Array.from(new Set((availableUnitRows ?? []).map((u: { property_id: string }) => u.property_id)));
+    if (propIdFilter.length === 0) return { data: { items: [], total: 0 }, error: null };
 
     const hasUnitTypeFilter = params.unitTypes && params.unitTypes.length > 0;
     const hasPriceFilter = params.minPriceKobo !== undefined || params.maxPriceKobo !== undefined;
 
     if (hasUnitTypeFilter || hasPriceFilter) {
-      let unitQuery = supabase.from("units").select("property_id");
+      let unitQuery = supabase.from("units").select("property_id").eq("status", "available").is("deleted_at", null);
       if (hasUnitTypeFilter && params.unitTypes) {
         unitQuery = unitQuery.in("unit_type", params.unitTypes);
       }
@@ -172,7 +173,8 @@ export async function fetchProperties(params: {
       }
       const { data: unitRows, error: unitErr } = await unitQuery;
       if (unitErr) return { data: null, error: sanitizeMessage(unitErr.message) };
-      propIdFilter = Array.from(new Set((unitRows ?? []).map((u: { property_id: string }) => u.property_id)));
+      const matchingPropertyIds = new Set((unitRows ?? []).map((u: { property_id: string }) => u.property_id));
+      propIdFilter = propIdFilter.filter((id) => matchingPropertyIds.has(id));
       if (propIdFilter.length === 0) {
         // No properties have units matching the filter → empty result
         return { data: { items: [], total: 0 }, error: null };
@@ -231,7 +233,8 @@ export async function fetchProperties(params: {
       const { data: unitsRows } = await supabase
         .from("units")
         .select("property_id, rent_kobo, status")
-        .in("property_id", propIds);
+        .in("property_id", propIds)
+        .is("deleted_at", null);
       unitsByProp = (unitsRows ?? []).reduce(
         (acc: Record<string, { rent_kobo: number; status: string }[]>, u: { property_id: string; rent_kobo: number; status: string }) => {
           (acc[u.property_id] ??= []).push({ rent_kobo: u.rent_kobo, status: u.status });
@@ -311,8 +314,32 @@ export async function fetchPropertyBySlug(slug: string): Promise<ServiceResult<P
  * Fetch floors for a property.
  * Phase 5.7: no floors table in the new schema. Returns empty list.
  */
-export async function fetchFloors(_propertyId: string): Promise<ServiceResult<FloorWithCounts[]>> {
-  return { data: [], error: null };
+export async function fetchFloors(propertyId: string): Promise<ServiceResult<FloorWithCounts[]>> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("floors")
+      .select("id, property_id, label, level, description, position, created_at, updated_at, units!units_floor_property_fkey(id, status, deleted_at)")
+      .eq("property_id", propertyId)
+      .order("position", { ascending: true })
+      .order("level", { ascending: true });
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
+    return {
+      data: (data ?? []).map((floor: any) => {
+        const activeRooms = (floor.units ?? []).filter((unit: any) => !unit.deleted_at);
+        return {
+          id: floor.id, property_id: floor.property_id, label: floor.label, level: floor.level,
+          description: floor.description ?? null, default_price_kobo: null, position: floor.position,
+          created_at: floor.created_at, updated_at: floor.updated_at,
+          room_count: activeRooms.length,
+          available_count: activeRooms.filter((unit: any) => unit.status === "available").length,
+        };
+      }),
+      error: null,
+    };
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch floors" };
+  }
 }
 
 /**
@@ -330,12 +357,14 @@ export async function fetchRentableUnits(params: {
     let query = supabase
       .from("units")
       .select(
-        `id, property_id, name, unit_type, status, capacity, rent_kobo,
+        `id, property_id, floor_id, name, unit_type, status, capacity, rent_kobo,
          caution_fee_kobo, legal_fee_kobo, available_from, created_at, updated_at,
+         floors!units_floor_property_fkey ( id, label, level ),
          unit_facilities ( facility ),
          unit_images ( id, cloudinary_public_id, storage_path, display_order, is_cover, format )`,
       )
       .eq("property_id", params.propertyId)
+      .is("deleted_at", null)
       .order("name", { ascending: true });
     if (params.status) query = query.eq("status", params.status);
 
@@ -363,6 +392,8 @@ export async function fetchRentableUnitById(id: string): Promise<ServiceResult<R
          unit_images ( id, cloudinary_public_id, storage_path, display_order, is_cover, format )`,
       )
       .eq("id", id)
+      .is("deleted_at", null)
+      .eq("status", "available")
       .maybeSingle();
     if (error) return { data: null, error: sanitizeMessage(error.message) };
     if (!data) return { data: null, error: "Unit not found" };
@@ -619,7 +650,7 @@ function adaptUnit(u: any): RentableUnitWithRelations {
     identifier: u.name, // map unit.name → legacy identifier
     slug: null,
     property_id: u.property_id,
-    floor_id: null,
+    floor_id: u.floor_id ?? null,
     unit_type: u.unit_type,
     status: u.status,
     capacity: u.capacity,
