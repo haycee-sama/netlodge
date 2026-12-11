@@ -117,6 +117,9 @@ async function main() {
   check("storage_path starts with caseId", storagePath?.startsWith(`${caseId}/`) ?? false, `got ${storagePath}`);
 
   // Upload actual file to Supabase Storage
+  let identityDocumentId: string | undefined;
+  let studentIdDocumentId: string | undefined;
+  let addressDocumentId: string | undefined;
   if (storagePath) {
     const minPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
     const { error: upErr } = await admin.storage.from("verification-evidence").upload(storagePath, new Uint8Array(minPng), { contentType: "image/png" });
@@ -147,29 +150,29 @@ async function main() {
       storage_path: storagePath, evidence_type: "identity",
     });
     check("register document → 201", rReg.status === 201, `got ${rReg.status}`);
-    const docId = (rReg.json as { data?: { id?: string } })?.data?.id;
+    identityDocumentId = (rReg.json as { data?: { id?: string } })?.data?.id;
     const rMultipart = await reqMultipart(`/api/v1/verification/cases/${caseId}/documents`, cA);
     check("same-origin multipart upload → 201", rMultipart.status === 201, `got ${rMultipart.status}`);
-    const multipartDocId = (rMultipart.json as { data?: { id?: string } })?.data?.id;
+    studentIdDocumentId = (rMultipart.json as { data?: { id?: string } })?.data?.id;
     const rAddressMultipart = await reqMultipart(`/api/v1/verification/cases/${caseId}/documents`, cA, "address");
     check("address proof multipart upload → 201", rAddressMultipart.status === 201, `got ${rAddressMultipart.status}`);
-    const addressDocId = (rAddressMultipart.json as { data?: { id?: string } })?.data?.id;
+    addressDocumentId = (rAddressMultipart.json as { data?: { id?: string } })?.data?.id;
     // List documents
     check("list documents → 200", (await req("GET", `/api/v1/verification/cases/${caseId}/documents`, cA)).status === 200);
     // Cross-user document access
     check("student B CANNOT list student A's documents → 404", (await req("GET", `/api/v1/verification/cases/${caseId}/documents`, cB)).status === 404);
     // Signed download URL
-    if (docId) {
-      const rDl = await req("GET", `/api/v1/verification/cases/${caseId}/documents/${docId}`, cA);
+    if (identityDocumentId) {
+      const rDl = await req("GET", `/api/v1/verification/cases/${caseId}/documents/${identityDocumentId}`, cA);
       check("signed download URL → 200", rDl.status === 200, `got ${rDl.status}`);
       // Cross-user download
-      check("student B CANNOT download student A's doc → 404", (await req("GET", `/api/v1/verification/cases/${caseId}/documents/${docId}`, cB)).status === 404);
+      check("student B CANNOT download student A's doc → 404", (await req("GET", `/api/v1/verification/cases/${caseId}/documents/${identityDocumentId}`, cB)).status === 404);
       const officerDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
       check("verification officer GET authorized case detail → 200", officerDetail.status === 200, `got ${officerDetail.status}`);
       const officerCase = (officerDetail.json as { data?: { applicant?: { email?: string }; documents?: unknown[] } })?.data;
       check("officer case detail resolves applicant identity", officerCase?.applicant?.email === vA.email);
       check("officer case detail lists all required evidence", (officerCase?.documents?.length ?? 0) >= 3);
-      const officerDownload = await req("GET", `/api/v1/admin/verification/cases/${caseId}/documents/${docId}`, cO);
+      const officerDownload = await req("GET", `/api/v1/admin/verification/cases/${caseId}/documents/${identityDocumentId}`, cO);
       check("verification officer can download authorized evidence → 200", officerDownload.status === 200, `got ${officerDownload.status}`);
       // Keep evidence attached for the document-by-document review lifecycle below.
     }
@@ -203,7 +206,7 @@ async function main() {
   check("verification officer cannot approve the whole case → 403", officerApprove.status === 403, `got ${officerApprove.status}`);
 
   const rejectOneDoc = multipartDocId
-    ? await req("POST", `/api/v1/admin/verification/cases/${caseId}/documents/${multipartDocId}/decision`, cO, {
+    ? await req("POST", `/api/v1/admin/verification/cases/${caseId}/documents/${studentIdDocumentId}/decision`, cO, {
         decision: "rejected",
         reason: "The student ID image is blurry; upload a clear image showing your full name and institution.",
       })
@@ -227,7 +230,7 @@ async function main() {
   const secondReview = await req("POST", `/api/v1/admin/verification/cases/${caseId}/start-review`, cO);
   check("officer restarts review after targeted resubmission → 200", secondReview.status === 200, `got ${secondReview.status}`);
 
-  for (const [label, documentId] of [["identity", docId], ["address", addressDocId], ["corrected student ID", correctedStudentIdDocId]] as const) {
+  for (const [label, documentId] of [["identity", identityDocumentId], ["address", addressDocumentId], ["corrected student ID", correctedStudentIdDocId]] as const) {
     const decision = documentId
       ? await req("POST", `/api/v1/admin/verification/cases/${caseId}/documents/${documentId}/decision`, cO, { decision: "approved" })
       : { status: 0, json: null };
