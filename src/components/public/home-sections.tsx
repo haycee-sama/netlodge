@@ -323,13 +323,7 @@ export function HomeFeaturedSection({ properties }: { properties: PropertyWithRe
         eyebrow="SPONSORED ACCOMMODATION"
         title="Premium placements"
         description="Featured accommodation from verified properties. These sponsored listings are selected for homepage visibility."
-        action={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/properties">
-              {t("home.featured.viewAll")}
-            </Link>
-          </Button>
-        }
+        action={undefined}
       />
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {properties.length > 0 ? (
@@ -343,7 +337,7 @@ export function HomeFeaturedSection({ properties }: { properties: PropertyWithRe
             </div>
           ))
         ) : (
-          <p className="col-span-full py-8 text-center text-sm text-muted-foreground">
+          <p className="col-span-full rounded-2xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
             Premium accommodation placements will appear here when available.
           </p>
         )}
