@@ -365,16 +365,16 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
         </section>
       )}
 
-      {/* How it works */}
+      {/* Referral tracking rules */}
       <Card>
         <CardContent className="space-y-3 p-5">
-          <p className="text-sm font-semibold">How referrals work</p>
+          <p className="text-sm font-semibold">How referral tracking works</p>
           <ol className="ml-4 list-decimal space-y-1.5 text-sm text-muted-foreground">
             <li>Share your unique referral link with students.</li>
-            <li>When they register via your link, their account is tagged with your code.</li>
-            <li>When they complete their first-ever qualifying booking and payment is confirmed, you receive the finding fee (10% of rent) if the referral remains eligible.</li>
-            <li>Track your signups, commission history, and payouts right here.</li>
-            <li>Payouts require two-person approval (you request, finance approves) before funds are transferred.</li>
+            <li>When someone registers through your link, their account is permanently attributed to you.</li>
+            <li>When their first successful paid booking is confirmed, that one booking is recorded here.</li>
+            <li>Later bookings by the same person do not count as additional referral conversions.</li>
+            <li>The reward model, amount and claim process are still being decided. This page tracks referrals only and does not promise a commission.</li>
           </ol>
         </CardContent>
       </Card>
