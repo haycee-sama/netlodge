@@ -50,7 +50,7 @@ BEGIN
     END IF;
     v_label := btrim(COALESCE(v_floor->>'label',''));
     v_level := (v_floor->>'level')::integer;
-    IF length(v_label) NOT BETWEEN 1 AND 80 OR v_level NOT BETWEEN -10 AND 100 THEN
+    IF length(v_label) NOT BETWEEN 1 AND 80 OR v_level NOT BETWEEN -5 AND 100 THEN
       RAISE EXCEPTION 'Invalid floor label or floor level' USING ERRCODE = '22023';
     END IF;
     v_floor_units := jsonb_array_length(v_floor->'units');
