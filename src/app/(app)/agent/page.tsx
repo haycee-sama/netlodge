@@ -20,19 +20,49 @@ export default function AgentDashboardPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch("/api/v1/agent/overview", { credentials: "include", headers: { Accept: "application/json" } });
-        const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
-        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setData(json?.data ?? null);
-      } catch { setError("Network error"); }
-      setLoading(false);
-    })();
-  }, []);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
-  if (loading) return <div className="mx-auto max-w-7xl space-y-6"><WorkspaceHero eyebrow="Agent workspace" title="Keep every assigned property moving" description="A focused view of the properties, bookings and operational work delegated to you by their owners." note="Your access stays limited to the properties and capabilities assigned to your account." action={<Link href="/agent/assignments" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold">View assignments <ArrowUpRight className="h-4 w-4" /></Link>} /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map(i => <Card key={i} className="animate-pulse"><CardContent className="h-28 p-5"><div className="h-3 w-24 rounded bg-muted" /><div className="mt-5 h-7 w-16 rounded bg-muted" /></CardContent></Card>)}</div></div>;
+  React.useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    setLoading(true);
+    setError(null);
+
+    void (async () => {
+      try {
+        const res = await fetch("/api/v1/agent/overview", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
+        if (!res.ok || !json?.data) {
+          throw new Error(json?.error?.message ?? "Agent overview is unavailable (HTTP " + res.status + ").");
+        }
+        if (active) setData(json.data);
+      } catch (cause) {
+        if (!active) return;
+        setError(cause instanceof Error && cause.name === "AbortError"
+          ? "Your dashboard took too long to load."
+          : cause instanceof Error
+            ? cause.message
+            : "Could not connect to NetLodge. Check your connection and try again.");
+      } finally {
+        window.clearTimeout(timeout);
+        if (active) setLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [reloadKey]);
+
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading your assigned operations" /> title="Keep every assigned property moving" description="A focused view of the properties, bookings and operational work delegated to you by their owners." note="Your access stays limited to the properties and capabilities assigned to your account." action={<Link href="/agent/assignments" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold">View assignments <ArrowUpRight className="h-4 w-4" /></Link>} /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[1,2,3,4].map(i => <Card key={i} className="animate-pulse"><CardContent className="h-28 p-5"><div className="h-3 w-24 rounded bg-muted" /><div className="mt-5 h-7 w-16 rounded bg-muted" /></CardContent></Card>)}</div></div>;
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
