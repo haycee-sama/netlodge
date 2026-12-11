@@ -1749,6 +1749,7 @@ const en: Translations = {
   "nav.landlord.transactions": "Transactions",
   "nav.landlord.verification": "Verification",
   "nav.student.bookings": "Bookings",
+  "nav.student.referrals": "Refer friends",
     "nav.student.kyc": "Verification",
     "nav.student.messages": "Messages",
     "nav.student.maintenance": "Maintenance",
