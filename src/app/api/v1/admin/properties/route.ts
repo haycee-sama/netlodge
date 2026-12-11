@@ -7,7 +7,7 @@
  *
  * Supports:
  *   ?status=published       — filter by property status
- *   ?verification_status=verified — filter by verification status
+ *   ?verification_status=approved — filter by verification status
  *   ?search=...             — OR ilike on name/slug
  *   ?limit=20               — max 100
  *
