@@ -91,51 +91,99 @@ export default function BookingDetailPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [actionLoading, setActionLoading] = React.useState<"checkin" | "checkout" | null>(null);
 
-  async function loadBooking() {
+  const [reloadKey, setReloadKey] = React.useState(0);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
     setLoading(true);
-    try {
-      const res = await fetch(`/api/v1/landlord/bookings/${bookingId}`, { credentials: "include", headers: { Accept: "application/json" } });
-      const json = (await res.json().catch(() => null)) as { data?: BookingDetail; error?: { message?: string } } | null;
-      if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-      else { setBooking(json?.data ?? null); setError(null); }
-    } catch { setError("Network error"); }
-    setLoading(false);
+    setError(null);
+
+    void (async () => {
+      try {
+        const res = await fetch(`/api/v1/landlord/bookings/${bookingId}`, {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const json = (await res.json().catch(() => null)) as { data?: BookingDetail; error?: { message?: string } } | null;
+        if (!res.ok) throw new Error(json?.error?.message ?? `Could not load booking details (HTTP ${res.status}).`);
+        if (!json?.data) throw new Error("Booking details are unavailable or you no longer have access.");
+        if (active) setBooking(json.data);
+      } catch (cause) {
+        if (!active) return;
+        setError(timedOut
+          ? "Loading booking details took too long. Please try again."
+          : cause instanceof Error ? cause.message : "Could not connect to NetLodge. Check your connection and try again.");
+      } finally {
+        window.clearTimeout(timeout);
+        if (active) setLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [bookingId, reloadKey]);
+
+  async function refreshBooking() {
+    setReloadKey(value => value + 1);
   }
 
-  React.useEffect(() => { loadBooking(); }, [bookingId]);
-
   async function doCheckIn() {
+    if (actionLoading) return;
     setActionLoading("checkin");
     try {
-      const res = await fetch(`/api/v1/landlord/bookings/${bookingId}/check-in`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
-      if (res.ok) { toast.success("Guest checked in", { description: "Booking status updated to 'checked in'." }); loadBooking(); }
-      else {
-        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        toast.error("Check-in failed", { description: j?.error?.message });
-      }
-    } catch { toast.error("Network error"); }
-    setActionLoading(null);
+      const res = await fetch(`/api/v1/landlord/bookings/${bookingId}/check-in`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+      });
+      const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (!res.ok) throw new Error(json?.error?.message ?? `Check-in failed (HTTP ${res.status}).`);
+      toast.success("Guest checked in", { description: "Booking status updated." });
+      await refreshBooking();
+    } catch (cause) {
+      toast.error("Check-in failed", { description: cause instanceof Error ? cause.message : "Please try again." });
+    } finally {
+      setActionLoading(null);
+    }
   }
 
   async function doCheckOut() {
+    if (actionLoading) return;
     setActionLoading("checkout");
     try {
-      const res = await fetch(`/api/v1/landlord/bookings/${bookingId}/check-out`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
-      if (res.ok) { toast.success("Guest checked out", { description: "Booking status updated to 'checked out'." }); loadBooking(); }
-      else {
-        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        toast.error("Check-out failed", { description: j?.error?.message });
-      }
-    } catch { toast.error("Network error"); }
-    setActionLoading(null);
+      const res = await fetch(`/api/v1/landlord/bookings/${bookingId}/check-out`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+      });
+      const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (!res.ok) throw new Error(json?.error?.message ?? `Check-out failed (HTTP ${res.status}).`);
+      toast.success("Guest checked out", { description: "Booking status updated." });
+      await refreshBooking();
+    } catch (cause) {
+      toast.error("Check-out failed", { description: cause instanceof Error ? cause.message : "Please try again." });
+    } finally {
+      setActionLoading(null);
+    }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <div className="flex items-center justify-center py-12" role="status" aria-label="Loading booking"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   if (error) return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Link href="/landlord/bookings" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to bookings</Link>
-      <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+      <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
     </div>
   );
 
