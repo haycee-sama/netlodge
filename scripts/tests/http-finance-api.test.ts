@@ -86,13 +86,15 @@ async function main() {
   const cLandlord = await signIn("seed_landlord_phase57@test.netlodge", "Test1234!");
 
   // Provision users
-  const [student, financeAdm, otherLandlord] = await Promise.all([
+  const [student, financeAdm, payoutChecker, otherLandlord] = await Promise.all([
     provisionUser("stu_fin_p8", "student"),
     provisionUser("fin_adm_p8", "finance_admin"),
+    provisionUser("payout_checker_p8", "super_admin"),
     provisionUser("landlord2_fin_p8", "landlord"),
   ]);
   const cStu = await signIn(student.email, student.password);
   const cFin = await signIn(financeAdm.email, financeAdm.password);
+  const cChecker = await signIn(payoutChecker.email, payoutChecker.password);
   const cOtherLandlord = await signIn(otherLandlord.email, otherLandlord.password);
 
   // =========================================================================
@@ -212,12 +214,16 @@ async function main() {
       const rSelfApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cLandlord, {});
       check("requester cannot approve own payout → 403", rSelfApprove.status === 403, `got ${rSelfApprove.status}`);
 
-      // Finance admin approves
-      const rApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cFin, {});
-      check("finance_admin approves payout → 200", rApprove.status === 200, `got ${rApprove.status}`);
+      // finance_admin is deliberately read-only for payout approval.
+      const rFinanceAdminApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cFin, {});
+      check("finance_admin cannot approve payouts without the checker grant → 403", rFinanceAdminApprove.status === 403, `got ${rFinanceAdminApprove.status}`);
+
+      // A separately assigned super_admin acts as checker.
+      const rApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cChecker, {});
+      check("authorized checker approves payout → 200", rApprove.status === 200, `got ${rApprove.status}`);
 
       // Double-approve → conflict
-      const rDoubleApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cFin, {});
+      const rDoubleApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cChecker, {});
       check("double-approve → conflict", rDoubleApprove.status === 409, `got ${rDoubleApprove.status}`);
     }
 
@@ -227,8 +233,8 @@ async function main() {
     const rPayout2 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 500 });
     const payout2Id = (rPayout2.json as { data?: { payout_id: string } }).data?.payout_id;
     if (payout2Id) {
-      const rReject = await req("POST", `/api/v1/admin/finance/payouts/${payout2Id}/reject`, cFin, { reason: "Insufficient documentation" });
-      check("finance_admin rejects payout → 200", rReject.status === 200, `got ${rReject.status}`);
+      const rReject = await req("POST", `/api/v1/admin/finance/payouts/${payout2Id}/reject`, cChecker, { reason: "Insufficient documentation" });
+      check("authorized checker rejects payout → 200", rReject.status === 200, `got ${rReject.status}`);
 
       // Verify balance is restored (available increases)
       const rBalanceAfter = await req("GET", "/api/v1/landlord/finance/overview", cLandlord);
@@ -257,25 +263,10 @@ async function main() {
     const otherPayouts = (rOtherPayouts.json as { data?: unknown[] }).data ?? [];
     check("other landlord sees 0 payouts (not seed landlord's)", otherPayouts.length === 0, `got ${otherPayouts.length}`);
 
-    // Cleanup
-    await admin.from("payout_requests").delete().eq("request_user_id", student.profileId);
-    await admin.from("booking_financial_allocations").delete().eq("booking_id", bookingId);
-    await admin.from("referral_attribution_snapshots").delete().eq("booking_id", bookingId);
-    await admin.from("financial_ledger_entries").delete().eq("booking_id", bookingId);
-    await admin.from("payment_attempts").delete().eq("booking_id", bookingId);
-    await admin.from("bookings").delete().eq("id", bookingId);
-    // Also clean up seed landlord's payouts
-    await admin.from("payout_requests").delete().eq("request_user_id", seedLandlord?.id ?? "");
-    // Clean up allocations for seed landlord's bookings
-    await admin.from("booking_financial_allocations").delete().neq("id", "00000000-0000-1000-8000-000000000000");
-    await admin.from("financial_ledger_entries").delete().neq("id", "00000000-0000-1000-8000-000000000000");
-    await admin.from("referral_attribution_snapshots").delete().neq("id", "00000000-0000-1000-8000-000000000000");
-    for (const u of [student, financeAdm, otherLandlord]) {
-      await admin.from("user_roles").delete().eq("user_id", u.profileId);
-      await admin.from("audit_logs").delete().eq("actor_user_id", u.profileId);
-      await admin.from("profiles").delete().eq("id", u.profileId);
-      await admin.auth.admin.deleteUser(u.userId);
-    }
+    // These fixtures deliberately remain in this disposable local database:
+    // immutable ledger entries must never be deleted to make an integration test
+    // look clean. The whole local Supabase instance is discarded after CI.
+
   }
 
   console.log(`\n==== PHASE 8 FINANCIAL RESULT: ${P} passed, ${F} failed ====`);
