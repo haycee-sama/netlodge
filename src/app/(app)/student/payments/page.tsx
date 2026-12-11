@@ -83,20 +83,66 @@ export default function StudentPaymentsPage() {
 
 
   async function retryPayment(payment: PaymentWithBooking) {
+    if (retryingId) return;
     const bookingId = payment.bookings?.id;
-    if (!bookingId) { toast.error("This payment is not linked to a payable booking."); return; }
+    if (!bookingId) {
+      toast.error("This payment is not linked to a booking.");
+      return;
+    }
+    if (payment.status !== "failed") {
+      toast.error("This payment cannot be retried", { description: "Only a confirmed failed attempt can be retried. Check its latest status first." });
+      return;
+    }
+
     setRetryingId(payment.id);
     try {
-      const retryResponse = await fetch("/api/v1/student/payments/" + payment.id + "/retry", { method: "POST", credentials: "include", headers: { Accept: "application/json" } });
-      const retryJson = await retryResponse.json().catch(() => null);
-      if (!retryResponse.ok || !retryJson?.data?.retryable || retryJson.data.booking_id !== bookingId) throw new Error(retryJson?.error?.message ?? "This payment cannot be retried.");
-      const initResponse = await fetch("/api/v1/student/bookings/" + bookingId + "/payment", { method: "POST", credentials: "include", headers: { Accept: "application/json" } });
-      const initJson = await initResponse.json().catch(() => null);
-      if (!initResponse.ok || !initJson?.data?.authorization_url) throw new Error(initJson?.error?.message ?? "Could not initialize a new payment attempt.");
-      window.location.assign(initJson.data.authorization_url);
-    } catch (error) {
-      toast.error("Payment retry failed", { description: error instanceof Error ? error.message : "Please try again." });
+      const retryResponse = await fetch(`/api/v1/student/payments/${payment.id}/retry`, {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      const retryJson = await retryResponse.json().catch(() => null) as {
+        data?: { retryable?: boolean; booking_id?: string };
+        error?: { message?: string };
+      } | null;
+      if (!retryResponse.ok || !retryJson?.data?.retryable || retryJson.data.booking_id !== bookingId) {
+        throw new Error(retryJson?.error?.message ?? `Payment is not eligible for retry (HTTP ${retryResponse.status}).`);
+      }
+
+      const initResponse = await fetch(`/api/v1/student/bookings/${bookingId}/payment`, {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      const initJson = await initResponse.json().catch(() => null) as {
+        data?: { authorization_url?: string };
+        error?: { message?: string };
+      } | null;
+      const authorizationUrl = initJson?.data?.authorization_url;
+      if (!initResponse.ok || !authorizationUrl) {
+        throw new Error(initJson?.error?.message ?? "Checkout could not be confirmed. Refresh payment history before trying again.");
+      }
+
+      let checkoutUrl: URL;
+      try {
+        checkoutUrl = new URL(authorizationUrl);
+      } catch {
+        throw new Error("The payment provider returned an invalid checkout link.");
+      }
+      if (checkoutUrl.protocol !== "https:" || checkoutUrl.hostname !== "checkout.paystack.com") {
+        throw new Error("The payment provider returned an untrusted checkout link.");
+      }
+      window.location.assign(checkoutUrl.toString());
+    } catch (cause) {
+      toast.error("Payment retry could not be confirmed", {
+        description: cause instanceof Error
+          ? `${cause.message} Check the payment's latest status before retrying.`
+          : "Check payment history before trying again.",
+      });
       setRetryingId(null);
+      setReloadKey(value => value + 1);
     }
   }
 
