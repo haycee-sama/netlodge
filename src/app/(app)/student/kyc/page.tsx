@@ -143,51 +143,35 @@ export default function StudentKycPage() {
       return;
     }
     const maxSize = requirements?.student?.max_file_size_bytes ?? 10 * 1024 * 1024;
-    if (file.size > maxSize) {
-      toast.error("File too large", { description: `Maximum: ${Math.round(maxSize / 1024 / 1024)} MB` });
+    if (file.size < 1 || file.size > maxSize) {
+      toast.error("File size not allowed", { description: `Choose a file smaller than ${Math.round(maxSize / 1024 / 1024)} MB.` });
       return;
     }
+
     setUploadingType(evidenceType);
     try {
-      // Step 1: request signed upload URL
-      const authRes = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ evidence_type: evidenceType, content_type: file.type, file_size: file.size }),
+      // Send the file to our authenticated same-origin API. The server checks
+      // case ownership, validates the file, stores it privately, and registers
+      // the evidence metadata in one operation.
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("evidence_type", evidenceType);
+      const res = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents`, {
+        method: "POST",
+        credentials: "include",
+        body: formData,
       });
-      const authJson = (await authRes.json().catch(() => null)) as { data?: { storage_path: string; signed_url: string }; error?: { message?: string } } | null;
-      if (!authRes.ok || !authJson?.data) {
-        toast.error("Upload authorization failed", { description: authJson?.error?.message });
-        return;
-      }
-      // Step 2: PUT the file to the signed URL
-      const putRes = await fetch(authJson.data.signed_url, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      if (!putRes.ok) {
-        const putError = await putRes.json().catch(() => null) as { message?: string; error?: string } | null;
-        toast.error("Upload failed", {
-          description: putError?.message ?? putError?.error ?? `Storage returned HTTP ${putRes.status}`,
+      const json = (await res.json().catch(() => null)) as { data?: VerificationDocument; error?: { message?: string } } | null;
+      if (!res.ok || !json?.data) {
+        toast.error("Document upload failed", {
+          description: json?.error?.message ?? "Please check your connection and try again.",
         });
         return;
       }
-      // Step 3: register the document metadata
-      const regRes = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storage_path: authJson.data.storage_path, evidence_type: evidenceType }),
-      });
-      const regJson = (await regRes.json().catch(() => null)) as { data?: VerificationDocument; error?: { message?: string } } | null;
-      if (!regRes.ok) {
-        toast.error("Registration failed", { description: regJson?.error?.message });
-        return;
-      }
-      if (regJson?.data) {
-        setDocuments(prev => [regJson.data!, ...prev.filter(d => d.evidence_type !== evidenceType)]);
-        toast.success("Document uploaded");
-      }
+      setDocuments(prev => [json.data!, ...prev.filter(d => d.evidence_type !== evidenceType)]);
+      toast.success("Document uploaded", { description: "Your document is saved securely. Continue with the remaining required documents." });
     } catch (e) {
-      toast.error("Upload failed", { description: e instanceof Error ? e.message : "Please try again." });
+      toast.error("Document upload failed", { description: e instanceof Error ? e.message : "Please check your connection and try again." });
     } finally {
       setUploadingType(null);
     }
