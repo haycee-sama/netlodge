@@ -42,6 +42,8 @@ async function main() {
   if (ownershipError || !ownership) throw new Error(ownershipError?.message || "Seed landlord property not found");
   const propertyId = ownership.property_id as string;
   const before = await countFor(propertyId);
+  const runSuffix = Date.now().toString();
+  const floorBase = 50 + (Date.now() % 150);
 
   console.log("=== Bulk inventory transaction atomicity ===");
 
@@ -50,12 +52,12 @@ async function main() {
   const insertFailure = await user.rpc("bulk_create_property_inventory", {
     p_property_id: propertyId,
     p_floors: [{
-      label: "Atomic rollback test floor",
-      level: 241,
+      label: `Atomic rollback test floor ${runSuffix}`,
+      level: floorBase,
       position: 990,
       units: [
-        { name: "Atomic rollback valid room", unit_type: "single_room", capacity: 1, rent_kobo: 500000, available_from: "2030-01-01" },
-        { name: "Atomic rollback invalid-date room", unit_type: "single_room", capacity: 1, rent_kobo: 500000, available_from: "2030-99-99" },
+        { name: `Atomic rollback valid room ${runSuffix}`, unit_type: "single_room", capacity: 1, rent_kobo: 500000, available_from: "2030-01-01" },
+        { name: `Atomic rollback invalid-date room ${runSuffix}`, unit_type: "single_room", capacity: 1, rent_kobo: 500000, available_from: "2030-99-99" },
       ],
     }],
   });
@@ -68,8 +70,8 @@ async function main() {
   const invalidFloor = await user.rpc("bulk_create_property_inventory", {
     p_property_id: propertyId,
     p_floors: [{
-      label: "Out of range floor", level: -6,
-      units: [{ name: "Out of range floor room", unit_type: "single_room", capacity: 1, rent_kobo: 500000 }],
+      label: `Out of range floor ${runSuffix}`, level: -6,
+      units: [{ name: `Out of range floor room ${runSuffix}`, unit_type: "single_room", capacity: 1, rent_kobo: 500000 }],
     }],
   });
   check("floor below table minimum is rejected by RPC", !!invalidFloor.error, invalidFloor.error?.message ?? "RPC unexpectedly succeeded");
@@ -82,10 +84,10 @@ async function main() {
   const valid = await user.rpc("bulk_create_property_inventory", {
     p_property_id: propertyId,
     p_floors: [
-      { label: "Atomic success floor A", level: 242, position: 991,
-        units: [{ name: "Atomic success room A", unit_type: "single_room", capacity: 1, rent_kobo: 510000 }] },
-      { label: "Atomic success floor B", level: 243, position: 992,
-        units: [{ name: "Atomic success room B", unit_type: "self_contain", capacity: 2, rent_kobo: 610000 }] },
+      { label: `Atomic success floor A ${runSuffix}`, level: floorBase + 1, position: 991,
+        units: [{ name: `Atomic success room A ${runSuffix}`, unit_type: "single_room", capacity: 1, rent_kobo: 510000 }] },
+      { label: `Atomic success floor B ${runSuffix}`, level: floorBase + 2, position: 992,
+        units: [{ name: `Atomic success room B ${runSuffix}`, unit_type: "self_contain", capacity: 2, rent_kobo: 610000 }] },
     ],
   });
   check("valid bulk upload succeeds", !valid.error, valid.error?.message ?? "");
@@ -97,7 +99,7 @@ async function main() {
       .select("id,property_id,floor_id").in("id", roomIds);
     check("every created room references a floor from the same property",
       !roomLookupError && createdRooms?.length === 2 &&
-      createdRooms.every(room => room.property_id === propertyId && floorIds.includes(room.floor_id)),
+      createdRooms.every(room => room.property_id === propertyId && !!room.floor_id && floorIds.includes(room.floor_id)),
       roomLookupError?.message ?? JSON.stringify(createdRooms));
 
     // Remove only fixtures created by this suite; never delete pre-existing units.
