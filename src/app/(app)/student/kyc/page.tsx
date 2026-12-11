@@ -171,7 +171,8 @@ export default function StudentKycPage() {
         return;
       }
       setDocuments(prev => [json.data!, ...prev.filter(d => d.evidence_type !== evidenceType)]);
-      toast.success("Document uploaded", { description: "Your document is saved securely. Continue with the remaining required documents." });
+      toast.success("Document uploaded", { description: "Your document is saved securely. The case status has been refreshed." });
+      await refresh();
     } catch (e) {
       toast.error("Document upload failed", { description: e instanceof Error ? e.message : "Please check your connection and try again." });
     } finally {
