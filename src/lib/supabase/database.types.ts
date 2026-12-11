@@ -5232,6 +5232,106 @@ export type Database = {
             referencedColumns: ["payment_attempt_id"]
           },
         ]
+      },
+      floors: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          label: string
+          level: number
+          position: number
+          property_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          label: string
+          level: number
+          position?: number
+          property_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          label?: string
+          level?: number
+          position?: number
+          property_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "floors_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      },
+      referral_first_booking_events: {
+        Row: {
+          booking_id: string
+          created_at: string
+          first_successful_at: string
+          id: string
+          referral_id: string
+          referred_user_id: string
+          referrer_user_id: string
+        }
+        Insert: {
+          booking_id: string
+          created_at?: string
+          first_successful_at?: string
+          id?: string
+          referral_id: string
+          referred_user_id: string
+          referrer_user_id: string
+        }
+        Update: {
+          booking_id?: string
+          created_at?: string
+          first_successful_at?: string
+          id?: string
+          referral_id?: string
+          referred_user_id?: string
+          referrer_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_first_booking_events_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referral_first_booking_events_referral_id_fkey"
+            columns: ["referral_id"]
+            isOneToOne: true
+            referencedRelation: "referrals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referral_first_booking_events_referred_user_id_fkey"
+            columns: ["referred_user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referral_first_booking_events_referrer_user_id_fkey"
+            columns: ["referrer_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -5306,106 +5406,6 @@ export type Database = {
         Relationships: []
       }
     }
-      floors: {
-        Row: {
-          created_at: string
-          description: string | null
-          id: string
-          label: string
-          level: number
-          position: number
-          property_id: string
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          description?: string | null
-          id?: string
-          label: string
-          level: number
-          position?: number
-          property_id: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          description?: string | null
-          id?: string
-          label?: string
-          level?: number
-          position?: number
-          property_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "floors_property_id_fkey"
-            columns: ["property_id"]
-            isOneToOne: false
-            referencedRelation: "properties"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      referral_first_booking_events: {
-        Row: {
-          booking_id: string
-          created_at: string
-          first_successful_at: string
-          id: string
-          referral_id: string
-          referred_user_id: string
-          referrer_user_id: string
-        }
-        Insert: {
-          booking_id: string
-          created_at?: string
-          first_successful_at?: string
-          id?: string
-          referral_id: string
-          referred_user_id: string
-          referrer_user_id: string
-        }
-        Update: {
-          booking_id?: string
-          created_at?: string
-          first_successful_at?: string
-          id?: string
-          referral_id?: string
-          referred_user_id?: string
-          referrer_user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "referral_first_booking_events_booking_id_fkey"
-            columns: ["booking_id"]
-            isOneToOne: true
-            referencedRelation: "bookings"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "referral_first_booking_events_referral_id_fkey"
-            columns: ["referral_id"]
-            isOneToOne: true
-            referencedRelation: "referrals"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "referral_first_booking_events_referred_user_id_fkey"
-            columns: ["referred_user_id"]
-            isOneToOne: true
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "referral_first_booking_events_referrer_user_id_fkey"
-            columns: ["referrer_user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
     Functions: {
       ensure_property_verification_case: {
         Args: { p_property_id: string }
