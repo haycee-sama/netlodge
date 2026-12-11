@@ -216,12 +216,14 @@ export async function fetchPropertiesServer(params: {
   universityId?: string;
   page?: number;
   pageSize?: number;
+  premiumOnly?: boolean;
 }): Promise<{ data: PropertyWithRelations[] | null; error: string | null }> {
   try {
     const { items } = await listPublicProperties({
       universityId: params.universityId,
       page: params.page ?? 1,
       pageSize: params.pageSize ?? 20,
+      premiumOnly: params.premiumOnly,
     });
     // Adapt PublicPropertySummary → legacy PropertyWithRelations shape so
     // existing UI components (HomeFeaturedSection, HomeFreshCarouselSection,
