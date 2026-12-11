@@ -125,10 +125,10 @@ export interface ServiceResult<T> {
  *   properties, computes price_from_kobo, sorts, then paginates client-side.
  * - Neighbourhood filter: fetchNeighbourhoods now respects universityId (joins through
  *   city_id).
- * - Verification badge: no longer faked from status='published'. Set to 'unknown'
- *   since the properties table has no verification_status column. The VerificationBadge
- *   component renders nothing for 'unknown'.
- * - Explicit status='published' filter added (defense-in-depth alongside RLS).
+ * - Public discovery returns only published properties with verification_status='approved'.
+ *   Verification is read from the property verification record; publication alone
+ *   never grants a public listing badge.
+ * - Explicit publication and approval filters complement the database RLS policies.
  */
 export async function fetchProperties(params: {
   q?: string;
