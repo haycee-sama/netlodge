@@ -214,6 +214,20 @@ export default function VerificationCaseDetailPage() {
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><FileText className="h-4 w-4" aria-hidden /> Submitted documents ({caseData.documents?.length ?? 0})</CardTitle></CardHeader>
         <CardContent>
+          {caseData.status === "under_review" && (canReject || can(session?.role, "verification:review")) && (
+            <div className="mb-4 space-y-1.5">
+              <Label htmlFor="document-rejection-reason">Reason for returning a document</Label>
+              <Textarea
+                id="document-rejection-reason"
+                value={reason}
+                onChange={e => setReason(e.target.value)}
+                rows={3}
+                placeholder="State exactly what is unclear, missing, expired or inconsistent, and what the applicant should upload instead."
+                disabled={actionLoading !== null}
+              />
+              <p className="text-xs text-muted-foreground">A reason of at least 5 characters is required when rejecting a document. This reason is shown to the applicant.</p>
+            </div>
+          )}
           {(!caseData.documents || caseData.documents.length === 0) ? (
             <p className="text-sm text-muted-foreground py-4 text-center">No documents submitted.</p>
           ) : (
