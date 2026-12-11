@@ -50,7 +50,7 @@ const sections = [
   },
   {
     title: "11. Changes to these Terms",
-    body: "We may update these Terms from time to time. Material changes will be notified by email and via in-platform notification at least 30 days before taking effect. Continued use of the Platform after the effective date constitutes acceptance of the updated Terms.",
+    body: "We may update these Terms from time to time. We will publish the revised version and update its effective date. Where required, we will notify users of material changes through the contact details or notices available on the Platform.",
   },
   {
     title: "12. Governing law",
