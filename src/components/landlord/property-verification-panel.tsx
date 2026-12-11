@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { BadgeCheck, Clock3, FileText, Loader2, ShieldCheck, Upload, XCircle, RefreshCw } from "lucide-react";
+import { BadgeCheck, Clock3, FileText, Loader2, ShieldCheck, Upload, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -103,7 +103,7 @@ export function PropertyVerificationPanel({ propertyId, onSubmit }: { propertyId
   const ownershipPresent = !!ownershipDoc || !!authorityDoc;
   const addressPresent = !!addressDoc;
   const canUpload = !verificationCase || ["not_submitted", "under_review", "resubmission_required"].includes(verificationCase.status);
-  const canSubmit = verificationCase?.status === "not_submitted" && ownershipPresent && addressPresent;
+  const canSubmit = ["not_submitted", "resubmission_required"].includes(verificationCase?.status ?? "") && ownershipPresent && addressPresent;
 
   if (loading) return <Card><CardContent className="flex justify-center p-8"><Loader2 className="h-5 w-5 animate-spin" /></CardContent></Card>;
 
@@ -159,7 +159,7 @@ export function PropertyVerificationPanel({ propertyId, onSubmit }: { propertyId
             {(ownershipSatisfied && addressDoc?.review_status === "approved") && (
               <p className="flex items-center gap-2 text-sm text-emerald-600"><BadgeCheck className="h-4 w-4" /> Required documents approved for this property.</p>
             )}
-            {verificationCase.status === "not_submitted" && (
+            {["not_submitted", "resubmission_required"].includes(verificationCase.status) && (
               <div className="flex flex-col gap-2 rounded-lg bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-muted-foreground">Submit only after you have uploaded proof of ownership or authority and proof of address.</p>
                 <Button onClick={onSubmit} disabled={!canSubmit}>Submit for review</Button>
