@@ -25,7 +25,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
     const supabase = await createTypedClient();
     const { data } = await supabase
       .from("units")
-      .select("id, name, unit_type, status, capacity, rent_kobo, caution_fee_kobo, legal_fee_kobo, available_from, created_at")
+      .select("id, name, unit_type, status, capacity, rent_kobo, caution_fee_kobo, legal_fee_kobo, available_from, created_at, floor_id, floors!units_floor_property_fkey(id, label, level)")
       .eq("property_id", propertyId)
       .order("created_at", { ascending: false });
     return ok(data ?? []);
