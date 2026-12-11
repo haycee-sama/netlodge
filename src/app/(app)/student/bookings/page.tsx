@@ -42,25 +42,41 @@ export default function StudentBookingsPage() {
   const [receiptLoadingId, setReceiptLoadingId] = React.useState<string | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
 
-  const loadBookings = React.useCallback(async () => {
+  const loadBookings = React.useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/v1/student/bookings", { credentials: "include", headers: { Accept: "application/json" } });
+      const res = await fetch("/api/v1/student/bookings", {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal,
+      });
       const json = (await res.json().catch(() => null)) as { data?: Booking[]; error?: { message?: string } } | null;
-      if (!res.ok) throw new Error(json?.error?.message ?? `Could not load bookings (${res.status})`);
+      if (!res.ok) throw new Error(json?.error?.message ?? `Could not load bookings (HTTP ${res.status}).`);
       if (!Array.isArray(json?.data)) {
         throw new Error("The booking service returned an unexpected response. Please try again.");
       }
       setBookings(json.data);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load bookings");
+      if (signal.aborted) return;
+      setError(cause instanceof Error && cause.name === "AbortError"
+        ? "Loading your bookings took too long. Please try again."
+        : cause instanceof Error ? cause.message : "Could not load bookings. Check your connection and try again.");
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, []);
 
-  React.useEffect(() => { void loadBookings(); }, [loadBookings, reloadKey]);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    void loadBookings(controller.signal);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [loadBookings, reloadKey]);
 
   async function downloadReceipt(bookingId: string) {
     setReceiptLoadingId(bookingId);
