@@ -291,6 +291,50 @@ async function main() {
   }
 
   // =========================================================================
+  console.log("\n=== H. Concurrent payment retry idempotency ===");
+  const rRetryBooking = await req("POST", "/api/v1/student/bookings", cStu, {
+    unit_id: unit.id, property_id: property.id,
+    check_in: "2032-01-01", check_out: "2032-12-31", rental_period: "annual",
+  });
+  const retryBookingId = (rRetryBooking.json as { data?: { booking_id?: string } }).data?.booking_id;
+  if (retryBookingId) {
+    const { data: retryCost } = await admin.from("booking_cost_breakdowns")
+      .select("total_kobo").eq("booking_id", retryBookingId).single();
+    const { data: failedAttempt, error: failedAttemptError } = await admin.from("payment_attempts").insert({
+      booking_id: retryBookingId, student_id: student.profileId,
+      reference: `NL-PAY-FAILED-${Date.now()}`,
+      amount_kobo: Number(retryCost?.total_kobo ?? 0), currency: "NGN",
+      status: "failed", reconciliation_status: "ok", failure_reason: "Regression fixture",
+    }).select("id").single();
+    check("failed retry fixture inserted", !!failedAttempt && !failedAttemptError, failedAttemptError?.message ?? "");
+    if (failedAttempt) {
+      const retryPreflight = await req("POST", `/api/v1/student/payments/${failedAttempt.id}/retry`, cStu, {});
+      check("failed payment retry preflight is permitted", retryPreflight.status === 200, `got ${retryPreflight.status}`);
+
+      const rpcClient = createClient(URL, ANON, { auth: { persistSession: false } });
+      const { error: rpcSignInError } = await rpcClient.auth.signInWithPassword({ email: student.email, password: student.password });
+      const [retryRpcA, retryRpcB] = await Promise.all([
+        rpcClient.rpc("create_payment_attempt", { p_booking_id: retryBookingId }),
+        rpcClient.rpc("create_payment_attempt", { p_booking_id: retryBookingId }),
+      ]);
+      const retryRows = [retryRpcA, retryRpcB].map(result => {
+        const rows = Array.isArray(result.data) ? result.data : result.data ? [result.data] : [];
+        return rows[0]?.attempt_id;
+      });
+      const { count: activeRetryCount } = await admin.from("payment_attempts")
+        .select("id", { count: "exact", head: true })
+        .eq("booking_id", retryBookingId).in("status", ["initialized", "pending", "processing"]);
+      check("concurrent payment retry RPCs both succeed", !rpcSignInError && !retryRpcA.error && !retryRpcB.error,
+        JSON.stringify({ signIn: rpcSignInError?.message, a: retryRpcA.error?.message, b: retryRpcB.error?.message }));
+      check("concurrent payment retries return the same attempt", !!retryRows[0] && retryRows[0] === retryRows[1], JSON.stringify(retryRows));
+      check("concurrent payment retries leave one active attempt", activeRetryCount === 1, `got ${activeRetryCount}`);
+      await rpcClient.auth.signOut();
+    }
+  } else {
+    check("retry fixture booking created", false, `status=${rRetryBooking.status}`);
+  }
+
+  // =========================================================================
   console.log("\n=== H. Cancellation/payment settlement race ===");
   const rRaceBooking = await req("POST", "/api/v1/student/bookings", cStu, {
     unit_id: unit.id, property_id: property.id,
