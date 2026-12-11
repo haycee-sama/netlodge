@@ -76,7 +76,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
     }).select("id, evidence_type, review_status, review_reason, created_at").single();
     if (error) {
       await svc.storage.from("verification-evidence").remove([storagePath]);
-      if (error.code === "42501") return fail("forbidden", "Complete landlord identity verification before uploading property evidence.");
+      if (error.code === "42501") return fail("missing_permission", "Complete landlord identity verification before uploading property evidence.");
       return fail("internal_error", "The document was uploaded but could not be registered. No evidence record was saved.");
     }
     return created(data);
