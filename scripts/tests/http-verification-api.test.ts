@@ -43,18 +43,20 @@ async function main() {
   console.log("=== Phase 5.4 Verification API HTTP Tests ===\n");
   const ts = Date.now();
   const users: { email: string; pw: string; id: string }[] = [];
-  for (const n of ["verA", "verB", "nonver", "officer", "superAdmin"]) {
+  for (const n of ["verA", "verB", "nonver", "officer", "superAdmin", "landlord", "agent"]) {
     const e = `${n}_${ts}@test.netlodge`;
     const { data, error } = await admin.auth.admin.createUser({ email: e, password: "Test1234!", email_confirm: true });
     if (error) { console.log(`FAIL create ${n}: ${error.message}`); process.exit(1); }
     users.push({ email: e, pw: "Test1234!", id: data.user.id });
   }
-  const [vA, vB, nonV, officer, superAdmin] = users;
-  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["student", "verification_officer", "super_admin"]);
+  const [vA, vB, nonV, officer, superAdmin, landlord, agent] = users;
+  const { data: roles } = await admin.from("roles").select("id, name") .in("name", ["student", "landlord", "agent", "verification_officer", "super_admin"]);
   const studentRoleId = roles?.find((r) => r.name === "student")?.id;
   const officerRoleId = roles?.find((r) => r.name === "verification_officer")?.id;
   const superAdminRoleId = roles?.find((r) => r.name === "super_admin")?.id;
-  if (!studentRoleId || !officerRoleId || !superAdminRoleId) {
+  const landlordRoleId = roles?.find((r) => r.name === "landlord")?.id;
+  const agentRoleId = roles?.find((r) => r.name === "agent")?.id;
+  if (!studentRoleId || !officerRoleId || !superAdminRoleId || !landlordRoleId || !agentRoleId) {
     throw new Error("Required verification test roles are missing");
   }
   for (const u of users) {
@@ -62,10 +64,14 @@ async function main() {
     if (profileError || !p) throw new Error(`Could not provision profile for ${u.email}: ${profileError?.message ?? "not found"}`);
     await admin.from("profiles").update({ account_status: "active" }).eq("id", p.id);
     if (u !== nonV) {
-      const roleId = u === officer ? officerRoleId : u === superAdmin ? superAdminRoleId : studentRoleId;
+      const roleId = u === officer ? officerRoleId
+        : u === superAdmin ? superAdminRoleId
+        : u === landlord ? landlordRoleId
+        : u === agent ? agentRoleId
+        : studentRoleId;
       const { error: roleError } = await admin.from("user_roles").insert({ user_id: p.id, role_id: roleId, status: "active" });
       if (roleError) throw new Error(`Could not assign test role for ${u.email}: ${roleError.message}`);
-      if (u !== officer && u !== superAdmin) await admin.from("student_profiles").upsert({ user_id: p.id });
+      if (u === vA || u === vB) await admin.from("student_profiles").upsert({ user_id: p.id });
     }
   }
 
@@ -74,6 +80,8 @@ async function main() {
   const cN = await signIn(nonV.email, nonV.pw);
   const cO = await signIn(officer.email, officer.pw);
   const cSA = await signIn(superAdmin.email, superAdmin.pw);
+  const cL = await signIn(landlord.email, landlord.pw);
+  const cAgent = await signIn(agent.email, agent.pw);
 
   console.log("=== Authentication ===");
   check("unauthenticated GET verification → 401", (await req("GET", "/api/v1/verification", null)).status === 401);
@@ -93,6 +101,12 @@ async function main() {
 
   console.log("\n=== Case listing + detail ===");
   check("student A GET cases → 200", (await req("GET", "/api/v1/verification/cases", cA)).status === 200);
+  const studentRequirements = await req("GET", "/api/v1/verification/requirements", cA);
+  const landlordRequirements = await req("GET", "/api/v1/verification/requirements", cL);
+  const agentRequirements = await req("GET", "/api/v1/verification/requirements", cAgent);
+  check("student requirements include identity, student ID and address", ((studentRequirements.json as { data?: { requirements?: { student?: { required_documents?: Array<{ evidence_type: string }> } } } })?.data?.requirements?.student?.required_documents ?? []).length === 3);
+  check("landlord requirements include identity and ownership evidence", ((landlordRequirements.json as { data?: { requirements?: { landlord?: { required_documents?: Array<{ evidence_type: string }> } } } })?.data?.requirements?.landlord?.required_documents ?? []).map(d => d.evidence_type).sort().join(",") === "identity,ownership");
+  check("agent requirements include identity evidence", ((agentRequirements.json as { data?: { requirements?: { agent?: { required_documents?: Array<{ evidence_type: string }> } } } })?.data?.requirements?.agent?.required_documents ?? []).map(d => d.evidence_type).join(",") === "identity");
   check("student A GET own case → 200", (await req("GET", `/api/v1/verification/cases/${caseId}`, cA)).status === 200);
   // IDOR: student B tries student A's case
   check("student B CANNOT see student A's case → 404", (await req("GET", `/api/v1/verification/cases/${caseId}`, cB)).status === 404);
