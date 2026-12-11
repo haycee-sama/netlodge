@@ -28,6 +28,8 @@ import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
+import { authHref } from "@/lib/auth/return-to";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 
 export function RoomDetailPage() {
   const params = useParams<{ id: string }>();
@@ -78,6 +80,12 @@ export function RoomDetailPage() {
         return;
       }
       setRoom(res.data);
+      if (searchParams?.get("intent") === "book") {
+        const requestedDate = searchParams.get("checkIn") ?? "";
+        if (requestedDate) setCheckIn(requestedDate);
+        setAccept(true);
+        setConfirmOpen(true);
+      }
       // Fetch the authoritative pricing breakdown from the server. Pass the
       // student ID so the pricing engine can exclude one-time fees (caution +
       // legal) already paid for this property (same-property renewal rule).
@@ -94,7 +102,7 @@ export function RoomDetailPage() {
       }
       setLoading(false);
     });
-  }, [params.id]);
+  }, [params.id, searchParams]);
 
   // Display values derived from the authoritative server-side pricing.
   // If pricing is unavailable, display values are NOT shown — the UI shows a
@@ -219,7 +227,7 @@ export function RoomDetailPage() {
     return (
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+          <LoadingIndicator size="lg" label="Loading room details" className="text-muted-foreground" />
         </div>
       </div>
     );
@@ -343,7 +351,7 @@ export function RoomDetailPage() {
               {isAvailable && !isAuthenticated && (
                 <div className="flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>Sign in as a student to book this unit. <Link href="/login" className="text-primary hover:underline">{t("common.signIn")}</Link></span>
+                  <span>Sign in as a student to book this unit. <Link href={authHref("/login", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signIn")}</Link></span>
                 </div>
               )}
 
@@ -379,7 +387,7 @@ export function RoomDetailPage() {
 
               <AlertDialog open={confirmOpen} onOpenChange={(open) => { if (!submitting) setConfirmOpen(open); }}>
                 <AlertDialogTrigger asChild>
-                  <Button className="w-full" disabled={!isAvailable || !isStudent || !checkIn || !accept || submitting || !pricingReady} onClick={() => setConfirmOpen(true)}>
+                  <Button className="w-full" disabled={!isAvailable || (!!session && !isStudent) || !checkIn || !accept || submitting || !pricingReady} onClick={() => setConfirmOpen(true)}>
                     <Lock className="mr-2 h-4 w-4" aria-hidden />
                     {t("roomDetail.placeHold")}
                   </Button>
@@ -412,7 +420,7 @@ export function RoomDetailPage() {
               {!isAuthenticated && (
                 <p className="text-xs text-muted-foreground">
                   <Link href="/login" className="text-primary hover:underline">{t("common.signIn")}</Link>{" "}
-                  <Link href="/register" className="text-primary hover:underline">{t("common.signUp")}</Link>
+                  <Link href={authHref("/register", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signUp")}</Link>
                 </p>
               )}
 
