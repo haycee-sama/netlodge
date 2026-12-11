@@ -124,8 +124,13 @@ jobs:
       - name: Install Node dependencies
         run: bun install --frozen-lockfile
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install Python TEST fixture dependencies
-        run: python3 -m pip install --disable-pip-version-check supabase psycopg2-binary
+        run: python -m pip install --disable-pip-version-check supabase psycopg2-binary
 
       - name: Run booking, payment, and inventory integration regressions on disposable local Supabase
         shell: bash
@@ -149,3 +154,4 @@ jobs:
           bash scripts/tests/run-booking-tests.sh
           bash scripts/tests/run-payment-tests.sh
           bash scripts/tests/run-inventory-tests.sh
+          bash scripts/tests/run-finance-tests.sh
