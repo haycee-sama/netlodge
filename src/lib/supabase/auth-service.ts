@@ -21,6 +21,25 @@ export interface SupabaseSession {
   issuedAt: string;
 }
 
+/**
+ * PostgREST embeds a many-to-one relationship as an object, while a
+ * one-to-many relationship is an array. Be tolerant of either shape so
+ * active role assignments are not lost during login/session restoration.
+ */
+type RoleRelation = { name?: string | null } | null;
+type UserRoleJoin = {
+  roles?: RoleRelation | RoleRelation[] | null;
+};
+
+function extractActiveRoleNames(rows: UserRoleJoin[] | null | undefined): string[] {
+  return (rows ?? []).flatMap(({ roles }) => {
+    const relatedRoles = Array.isArray(roles) ? roles : roles ? [roles] : [];
+    return relatedRoles
+      .map((role) => role?.name)
+      .filter((name): name is string => Boolean(name));
+  });
+}
+
 export async function signInWithEmail(
   email: string,
   password: string,
@@ -91,12 +110,7 @@ export async function signInWithEmail(
         .select("roles(name)")
         .eq("user_id", profileId)
         .eq("status", "active");
-      // PostgREST returns the nested join as an array (one element per
-      // matching roles row, even though user_roles→roles is many-to-one).
-      const roleNames = (roleRows ?? [])
-        .flatMap((r: { roles?: Array<{ name?: string } | null> | null }) => r.roles ?? [])
-        .map((r: { name?: string } | null) => r?.name)
-        .filter((n: string | undefined): n is string => Boolean(n));
+      const roleNames = extractActiveRoleNames(roleRows as UserRoleJoin[] | null);
 
       // Prioritize non-student roles so landlords/agents/admins land on
       // their own dashboard, not /student. Admin roles take priority
@@ -351,10 +365,7 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
         .select("roles(name)")
         .eq("user_id", profile.id)
         .eq("status", "active");
-      const roleNames = (roleRows ?? [])
-        .flatMap((r: { roles?: Array<{ name?: string } | null> | null }) => r.roles ?? [])
-        .map((r: { name?: string } | null) => r?.name)
-        .filter((n: string | undefined): n is string => Boolean(n));
+      const roleNames = extractActiveRoleNames(roleRows as UserRoleJoin[] | null);
       const rolePriority = [
         "root_admin", "super_admin", "finance_admin", "operations_admin",
         "risk_admin", "support_supervisor", "support_admin",
