@@ -600,6 +600,8 @@ export type TranslationKey =
   | "home.featured.description"
   | "home.featured.viewAll"
   | "home.featured.emptyState"
+  | "home.featured.sponsored"
+  | "home.featured.placement"
   | "home.fresh.eyebrow"
   | "home.fresh.title"
   | "home.fresh.description"
