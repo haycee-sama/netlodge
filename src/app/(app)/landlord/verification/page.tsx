@@ -247,7 +247,7 @@ export default function LandlordVerificationPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Verification" title="Landlord verification (KYC)" description="Upload your ID and proof of property ownership." />
+      <PageHeader eyebrow="Verification" title="Verify your landlord account" description="Upload your ID and proof of property ownership." />
 
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
@@ -282,8 +282,11 @@ export default function LandlordVerificationPage() {
                 <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit.</p>
               </div>
             )}
-            {canStartCase && (
-              <p className="text-sm text-muted-foreground">You have not submitted any verification documents yet.</p>
+            {status === "not_submitted" && !activeCase && (
+              <p className="text-sm text-muted-foreground">You haven’t started verification.</p>
+            )}
+            {status === "expired" && (
+              <p className="text-sm text-muted-foreground">Your previous verification has expired. Start a new submission.</p>
             )}
             {status === "not_submitted" && activeCase && (
               <p className="text-sm text-muted-foreground flex items-center gap-2">
