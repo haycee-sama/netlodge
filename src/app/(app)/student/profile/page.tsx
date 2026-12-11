@@ -253,7 +253,7 @@ export default function StudentProfilePage() {
                     <Badge variant={profile.account_status === "active" ? "default" : "secondary"}>{profile.account_status.replace(/_/g, " ")}</Badge>
                     {student?.verification_status && student.verification_status !== "not_submitted" ? (
                       <Badge variant={student.verification_status === "approved" ? "default" : "secondary"}>KYC: {student.verification_status.replace(/_/g, " ")}</Badge>
-                    ) : <Badge variant="outline">KYC: not started</Badge>}
+                    ) : <Badge variant="outline">Verification: not started</Badge>}
                   </div>
                 </div>
               </div>
