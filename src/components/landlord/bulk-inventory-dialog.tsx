@@ -44,8 +44,8 @@ export function BulkInventoryDialog({ propertyId, open, onOpenChange, onCreated 
   }
 
   async function submit() {
-    if (!rent || !Number.isSafeInteger(Number(rent)) || Number(rent) < 0) {
-      toast.error("Enter a valid annual rent in kobo."); return;
+    if (!rent || !Number.isFinite(Number(rent)) || Number(rent) <= 0 || !Number.isSafeInteger(Math.round(Number(rent) * 100))) {
+      toast.error("Enter a valid annual rent greater than ₦0."); return;
     }
     if (totalRooms < 1 || totalRooms > 500) {
       toast.error("Create between 1 and 500 rooms per bulk upload."); return;
@@ -55,8 +55,8 @@ export function BulkInventoryDialog({ propertyId, open, onOpenChange, onCreated 
         label: floor.label.trim(), level: floor.level, position: Math.max(0, floor.level),
         units: Array.from({ length: floor.roomCount }, (_, index) => ({
           name: `${floor.prefix.trim() || "Room"}-${String(floor.start + index).padStart(3, "0")}`,
-          unit_type: unitType, capacity: Number(capacity), rent_kobo: Number(rent),
-          caution_fee_kobo: Number(caution || 0), legal_fee_kobo: Number(legal || 0),
+          unit_type: unitType, capacity: Number(capacity), rent_kobo: Math.round(Number(rent) * 100),
+          caution_fee_kobo: Math.round(Number(caution || 0) * 100), legal_fee_kobo: Math.round(Number(legal || 0) * 100),
           available_from: availableFrom || null,
         })),
       })),
@@ -127,10 +127,10 @@ export function BulkInventoryDialog({ propertyId, open, onOpenChange, onCreated 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1"><Label>Room type</Label><Select value={unitType} onValueChange={value => setUnitType(value as typeof unitType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{UNIT_TYPES.map(([value,label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
               <div className="space-y-1"><Label>Capacity</Label><Input type="number" min={1} max={20} value={capacity} onChange={e => setCapacity(e.target.value)} /></div>
-              <div className="space-y-1"><Label>Annual rent (kobo)</Label><Input type="number" min={0} value={rent} onChange={e => setRent(e.target.value)} placeholder="e.g. 25000000 = ₦250,000" /></div>
+              <div className="space-y-1"><Label>Annual rent (₦)</Label><Input type="number" min={1} step="0.01" value={rent} onChange={e => setRent(e.target.value)} placeholder="e.g. 250,000" /></div>
               <div className="space-y-1"><Label>Availability date</Label><Input type="date" value={availableFrom} onChange={e => setAvailableFrom(e.target.value)} /></div>
-              <div className="space-y-1"><Label>Caution fee (kobo)</Label><Input type="number" min={0} value={caution} onChange={e => setCaution(e.target.value)} /></div>
-              <div className="space-y-1"><Label>Legal fee (kobo)</Label><Input type="number" min={0} value={legal} onChange={e => setLegal(e.target.value)} /></div>
+              <div className="space-y-1"><Label>Caution fee (₦)</Label><Input type="number" min={0} step="0.01" value={caution} onChange={e => setCaution(e.target.value)} /></div>
+              <div className="space-y-1"><Label>Legal fee (₦)</Label><Input type="number" min={0} step="0.01" value={legal} onChange={e => setLegal(e.target.value)} /></div>
             </div>
           </section>
           <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> Rooms are created as inventory only. This does not publish or verify the property; each property must pass its own verification.</div>
