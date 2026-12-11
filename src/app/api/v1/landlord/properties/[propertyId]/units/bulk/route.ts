@@ -10,7 +10,7 @@ const unitSchema = z.object({
   name: z.string().trim().min(1).max(200),
   unit_type: z.enum(["single_room", "self_contain", "shared_room", "bed_space", "apartment", "studio"]),
   capacity: z.number().int().min(1).max(20).default(1),
-  rent_kobo: z.number().int().min(0).max(9_000_000_000_000),
+  rent_kobo: z.number().int().min(1).max(9_000_000_000_000),
   caution_fee_kobo: z.number().int().min(0).max(9_000_000_000_000).default(0),
   legal_fee_kobo: z.number().int().min(0).max(9_000_000_000_000).default(0),
   available_from: z.string().date().nullable().optional(),
