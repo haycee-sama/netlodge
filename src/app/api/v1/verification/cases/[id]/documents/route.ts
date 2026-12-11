@@ -40,7 +40,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     // List documents (RLS: uploaded_by = self OR case owner)
     const { data, error: documentsError } = await supabase
       .from("verification_documents")
-      .select("id, evidence_type, storage_path, uploaded_by, created_at")
+      .select("id, evidence_type, storage_path, uploaded_by, created_at, review_status, review_reason, reviewed_at")
       .eq("verification_case_id", parsed.data)
       .order("created_at", { ascending: false });
     if (documentsError) return fail("internal_error", "Could not list verification documents");
@@ -73,7 +73,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // Allow uploads while the case is a draft (not_submitted), rejected, or
     // resubmission_required. Once the case moves to pending / under_review / approved /
     // rejected, uploads are blocked.
-    if (!["not_submitted", "rejected", "resubmission_required"].includes(caseData.status)) {
+    if (!["not_submitted", "rejected", "resubmission_required", "under_review"].includes(caseData.status)) {
       return fail("conflict", `Cannot upload documents when case status is '${caseData.status}'`);
     }
 
@@ -89,6 +89,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
       if (!evidenceType.success) {
         return fail("validation_failed", "Choose a valid document category");
+      }
+      if (caseData.status === "under_review") {
+        const { data: rejectedDoc, error: rejectedDocError } = await supabase.from("verification_documents").select("id")
+          .eq("verification_case_id", parsed.data).eq("evidence_type", evidenceType.data)
+          .eq("review_status", "rejected").order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (rejectedDocError) return fail("internal_error", "Could not verify the rejected document");
+        if (!rejectedDoc) return fail("conflict", "Only a document specifically rejected by the reviewer can be replaced while review is in progress.");
       }
       if (!ALLOWED_MIME.includes(file.type)) {
         return fail("validation_failed", "Unsupported file type. Upload a JPG, PNG, WebP, or PDF document");
@@ -114,7 +121,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           storage_path: storagePath,
           uploaded_by: profileId,
         })
-        .select("id, evidence_type, storage_path, uploaded_by, created_at")
+        .select("id, evidence_type, storage_path, uploaded_by, created_at, review_status, review_reason, reviewed_at")
         .single();
 
       if (error) {
@@ -134,6 +141,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // Upload authorization
       const parsedBody = uploadAuthSchema.safeParse(body);
       if (!parsedBody.success) return fail("validation_failed", "Validation failed", { details: parsedBody.error.issues });
+      if (caseData.status === "under_review") {
+        const { data: rejectedDoc, error: rejectedDocError } = await supabase.from("verification_documents").select("id")
+          .eq("verification_case_id", parsed.data).eq("evidence_type", parsedBody.data.evidence_type)
+          .eq("review_status", "rejected").order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (rejectedDocError) return fail("internal_error", "Could not verify the rejected document");
+        if (!rejectedDoc) return fail("conflict", "Only a document specifically rejected by the reviewer can be replaced while review is in progress.");
+      }
       // Generate server-controlled storage path: verification-evidence/{caseId}/{uuid}
       const fileId = crypto.randomUUID();
       const storagePath = `${parsed.data}/${fileId}`;
@@ -160,6 +174,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }).strict();
     const parsedReg = registerSchema.safeParse(body);
     if (!parsedReg.success) return fail("validation_failed", "Validation failed", { details: parsedReg.error.issues });
+    if (caseData.status === "under_review") {
+      const { data: rejectedDoc, error: rejectedDocError } = await supabase.from("verification_documents").select("id")
+        .eq("verification_case_id", parsed.data).eq("evidence_type", parsedReg.data.evidence_type)
+        .eq("review_status", "rejected").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (rejectedDocError) return fail("internal_error", "Could not verify the rejected document");
+      if (!rejectedDoc) return fail("conflict", "Only a document specifically rejected by the reviewer can be replaced while review is in progress.");
+    }
     // Validate storage_path starts with caseId (server-generated)
     if (!parsedReg.data.storage_path.startsWith(`${parsed.data}/`)) {
       return fail("validation_failed", "Storage path does not match this verification case");
