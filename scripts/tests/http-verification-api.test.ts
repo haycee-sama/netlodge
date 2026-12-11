@@ -29,6 +29,15 @@ async function req(method: string, path: string, cookie: string | null, body?: u
   let j: unknown = null; try { j = JSON.parse(await r.text()); } catch {}
   return { status: r.status, json: j };
 }
+async function reqMultipart(path: string, cookie: string) {
+  const form = new FormData();
+  form.append("file", new Blob(["NetLodge test evidence"], { type: "image/png" }), "student-id.png");
+  form.append("evidence_type", "student_id");
+  const headers: Record<string, string> = { cookie };
+  const response = await fetch(`${BASE}${path}`, { method: "POST", headers, body: form });
+  let json: unknown = null; try { json = JSON.parse(await response.text()); } catch {}
+  return { status: response.status, json };
+}
 
 async function main() {
   console.log("=== Phase 5.4 Verification API HTTP Tests ===\n");
@@ -134,6 +143,9 @@ async function main() {
     });
     check("register document → 201", rReg.status === 201, `got ${rReg.status}`);
     const docId = (rReg.json as { data?: { id?: string } })?.data?.id;
+    const rMultipart = await reqMultipart(`/api/v1/verification/cases/${caseId}/documents`, cA);
+    check("same-origin multipart upload → 201", rMultipart.status === 201, `got ${rMultipart.status}`);
+    const multipartDocId = (rMultipart.json as { data?: { id?: string } })?.data?.id;
     // List documents
     check("list documents → 200", (await req("GET", `/api/v1/verification/cases/${caseId}/documents`, cA)).status === 200);
     // Cross-user document access
@@ -148,12 +160,16 @@ async function main() {
       check("verification officer GET authorized case detail → 200", officerDetail.status === 200, `got ${officerDetail.status}`);
       const officerCase = (officerDetail.json as { data?: { applicant?: { email?: string }; documents?: unknown[] } })?.data;
       check("officer case detail resolves applicant identity", officerCase?.applicant?.email === vA.email);
-      check("officer case detail lists evidence", (officerCase?.documents?.length ?? 0) > 0);
+      check("officer case detail lists evidence", (officerCase?.documents?.length ?? 0) >= 2);
       const officerDownload = await req("GET", `/api/v1/admin/verification/cases/${caseId}/documents/${docId}`, cO);
       check("verification officer can download authorized evidence → 200", officerDownload.status === 200, `got ${officerDownload.status}`);
       // Delete document
       const rDel = await req("DELETE", `/api/v1/verification/cases/${caseId}/documents/${docId}`, cA);
       check("delete document → 204", rDel.status === 204, `got ${rDel.status}`);
+      if (multipartDocId) {
+        const rMultipartDel = await req("DELETE", `/api/v1/verification/cases/${caseId}/documents/${multipartDocId}`, cA);
+        check("delete multipart-uploaded document → 204", rMultipartDel.status === 204, `got ${rMultipartDel.status}`);
+      }
     }
   }
 
