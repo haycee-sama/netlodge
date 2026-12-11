@@ -17,7 +17,17 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { profileId } = await requirePermission("verification.documents.read");
     const rl = await enforceRateLimit(`${profileId}:admin:verif:doc:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    // Verify document belongs to the case
+    // Enforce entity-specific case visibility before issuing a storage URL.
+    // A generic document-read grant must never bypass case-level RLS.
+    const { data: visibleCase, error: caseError } = await supabase
+      .from("verification_cases")
+      .select("id")
+      .eq("id", parsedCase.data)
+      .maybeSingle();
+    if (caseError) return fail("internal_error", "Could not verify case access");
+    if (!visibleCase) return fail("not_found", "Document not found");
+
+    // Verify document belongs to the visible case.
     const { data: doc, error: docError } = await supabase
       .from("verification_documents")
       .select("storage_path, evidence_type, created_at")
