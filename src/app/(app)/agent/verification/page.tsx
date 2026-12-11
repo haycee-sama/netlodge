@@ -123,6 +123,7 @@ export default function AgentVerificationPage() {
       }
       setDocuments(previous => [json.data!, ...previous.filter(doc => doc.evidence_type !== "identity")]);
       toast.success("Identity document uploaded");
+      await refresh();
     } catch { toast.error("Network error"); }
     finally { setUploading(false); }
   }
