@@ -207,7 +207,7 @@ async function main(): Promise<void> {
     note: string;
   }> = [];
 
-  for (const fixture of FIXTURES) {
+  for (const fixture of selectedFixtures) {
     let authUser = existingUsers.find(
       (user) => user.email?.toLowerCase() === fixture.email.toLowerCase(),
     );
