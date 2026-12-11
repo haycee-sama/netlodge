@@ -229,12 +229,12 @@ export async function fetchProperties(params: {
     // Fetch units per property to derive counts + price range
     const propIds = (data ?? []).map((p: { id: string }) => p.id);
     let unitsByProp: Record<string, { rent_kobo: number; status: string }[]> = {};
+    let floorCounts: Record<string, number> = {};
     if (propIds.length > 0) {
-      const { data: unitsRows } = await supabase
-        .from("units")
-        .select("property_id, rent_kobo, status")
-        .in("property_id", propIds)
-        .is("deleted_at", null);
+      const [{ data: unitsRows }, { data: floorRows }] = await Promise.all([
+        supabase.from("units").select("property_id, rent_kobo, status").in("property_id", propIds).is("deleted_at", null),
+        supabase.from("floors").select("property_id").in("property_id", propIds),
+      ]);
       unitsByProp = (unitsRows ?? []).reduce(
         (acc: Record<string, { rent_kobo: number; status: string }[]>, u: { property_id: string; rent_kobo: number; status: string }) => {
           (acc[u.property_id] ??= []).push({ rent_kobo: u.rent_kobo, status: u.status });
@@ -242,9 +242,13 @@ export async function fetchProperties(params: {
         },
         {} as Record<string, { rent_kobo: number; status: string }[]>,
       );
+      floorCounts = (floorRows ?? []).reduce((acc: Record<string, number>, floor: { property_id: string }) => {
+        acc[floor.property_id] = (acc[floor.property_id] ?? 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
     }
 
-    let items = (data ?? []).map((p: any) => adaptProperty(p, unitsByProp[p.id] ?? []));
+    let items = (data ?? []).map((p: any) => adaptProperty({ ...p, total_floors: floorCounts[p.id] ?? 0 }, unitsByProp[p.id] ?? []));
 
     // Facilities filter (client-side — requires checking property_facilities array)
     if (params.facilities && params.facilities.length > 0) {
@@ -300,12 +304,11 @@ export async function fetchPropertyBySlug(slug: string): Promise<ServiceResult<P
     if (error) return { data: null, error: sanitizeMessage(error.message) };
     if (!data) return { data: null, error: "Property not found" };
 
-    const { data: unitsRows } = await supabase
-      .from("units")
-      .select("rent_kobo, status")
-      .eq("property_id", data.id)
-      .is("deleted_at", null);
-    return { data: adaptProperty(data, unitsRows ?? []), error: null };
+    const [{ data: unitsRows }, { data: floorRows }] = await Promise.all([
+      supabase.from("units").select("rent_kobo, status").eq("property_id", data.id).is("deleted_at", null),
+      supabase.from("floors").select("id").eq("property_id", data.id),
+    ]);
+    return { data: adaptProperty({ ...data, total_floors: floorRows?.length ?? 0 }, unitsRows ?? []), error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch property" };
   }
@@ -367,6 +370,7 @@ export async function fetchRentableUnits(params: {
       .eq("property_id", params.propertyId)
       .is("deleted_at", null)
       .order("name", { ascending: true });
+    if (params.floorId) query = query.eq("floor_id", params.floorId);
     if (params.status) query = query.eq("status", params.status);
 
     const { data, error } = await query;
