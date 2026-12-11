@@ -246,7 +246,7 @@ export default function LandlordVerificationPage() {
   const requiredDocs = requirements?.landlord?.required_documents ?? [];
   const allRequiredUploaded = requiredDocs.length > 0
     && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
-  const canSubmitForReview = status === "not_submitted" && !!activeCase && allRequiredUploaded;
+  const canSubmitForReview = !!activeCase && allRequiredUploaded && (status === "not_submitted" || status === "resubmission_required");
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
