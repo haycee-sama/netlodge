@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Building2, Calendar, MessageSquare, Star, Bell, Banknote, LifeBuoy, Users, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { AlertCircle, Building2, Calendar, MessageSquare, Star, Bell, LifeBuoy, Users, ArrowUpRight, ShieldCheck, RefreshCw, Banknote } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
 interface Overview {
   properties: { total: number; published: number; draft: number; pending_verification: number; unpublished: number };
@@ -55,7 +56,7 @@ export default function LandlordDashboardPage() {
       <WorkspaceHero eyebrow="Landlord workspace" title="Your property portfolio, under control" description="Manage your listings, occupancy, bookings and the people you trust to help run your properties." note="Delegate operational work to Agents without giving away ownership or financial control." action={<Link href="/landlord/properties" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Manage properties</Link>} />
 
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Try again</Button></CardContent></Card>
       ) : data ? (
         <>
           <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
@@ -88,8 +89,8 @@ export default function LandlordDashboardPage() {
             <StatCard icon={<Users className="h-4 w-4" aria-hidden />} label="Agents" value={data.stats.active_agents} />
             <StatCard icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" value={data.stats.conversations_count} href="/landlord/messages" />
             <StatCard icon={<Star className="h-4 w-4" aria-hidden />} label="Reviews" value={data.stats.reviews_count} href="/landlord/reviews" />
-            <StatCard icon={<Bell className="h-4 w-4" aria-hidden />} label="Notifications" value={data.stats.unread_notifications} />
-            <StatCard icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" value={data.stats.support_tickets_count} href="/landlord/support" />
+            <StatCard icon={<Bell className="h-4 w-4" aria-hidden />} label="Notifications" value={data.stats.unread_notifications} href="/landlord/notifications" />
+            <StatCard icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" value={data.stats.support_tickets_count} href="/landlord/support" />\n            <StatCard icon={<Banknote className="h-4 w-4" aria-hidden />} label="Payouts" value={data.stats.pending_payouts} href="/landlord/payouts" />
           </div>
 
           <section className="space-y-3">
@@ -147,7 +148,7 @@ function StatCard({ icon, label, value, sub, href }: { icon: React.ReactNode; la
       {sub ? <p className="text-xs text-muted-foreground">{sub}</p> : null}
     </CardContent></Card>
   );
-  return href ? <Link href={href}>{content}</Link> : content;
+  return href ? <Link href={href} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</Link> : content;
 }
 
 function QuickLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
