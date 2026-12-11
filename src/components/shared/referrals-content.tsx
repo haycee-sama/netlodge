@@ -194,7 +194,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
       <PageHeader
         eyebrow={eyebrow}
         title="Your referral programme"
-        description="Share your unique link. When students register and book, you earn a commission on their first qualifying booking."
+        description="Share your unique link. You may earn the finding fee on a referred student’s first-ever qualifying booking, if the referral remains eligible."
       />
 
       {/* Referral link card */}
@@ -216,8 +216,8 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
           </div>
           <p className="text-xs text-muted-foreground">
             When a student registers using your link, their account is tagged with
-            your code. You earn the finding fee (10% of rent) when they complete their first-ever
-            qualifying booking.
+            your code. If the referral remains eligible, you receive the finding fee
+            (10% of rent) when they complete their first-ever qualifying booking.
           </p>
         </CardContent>
       </Card>
@@ -244,9 +244,10 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
             <CommissionLine label="Paid out" value={commission.paid_kobo} />
           </div>
           <p className="text-xs text-muted-foreground">
-            The referral reward is the booking&apos;s finding fee (10% of rent), allocated only for the referred student&apos;s first-ever qualifying booking
-            basis, attributed to you when a referred student completes their first
-            while the referral remains eligible. Same-property repeats have no finding fee, and later bookings at other properties do not earn another referral reward.
+            The referral reward is the finding fee (10% of rent) for the referred
+            student&apos;s first-ever qualifying booking, if the referral remains eligible.
+            Same-property repeat bookings have no finding fee; later bookings at other
+            properties do not earn another referral reward.
           </p>
         </CardContent>
       </Card>
