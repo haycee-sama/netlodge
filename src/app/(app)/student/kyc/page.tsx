@@ -160,9 +160,16 @@ export default function StudentKycPage() {
         return;
       }
       // Step 2: PUT the file to the signed URL
-      const putRes = await fetch(authJson.data.signed_url, { method: "PUT", body: file });
+      const putRes = await fetch(authJson.data.signed_url, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
       if (!putRes.ok) {
-        toast.error("Upload failed", { description: `Storage returned HTTP ${putRes.status}` });
+        const putError = await putRes.json().catch(() => null) as { message?: string; error?: string } | null;
+        toast.error("Upload failed", {
+          description: putError?.message ?? putError?.error ?? `Storage returned HTTP ${putRes.status}`,
+        });
         return;
       }
       // Step 3: register the document metadata
@@ -262,7 +269,8 @@ export default function StudentKycPage() {
   const requiredDocs = Array.isArray(requirements?.student?.required_documents) ? requirements.student.required_documents : [];
   const allRequiredUploaded = requiredDocs.length > 0
     && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
-  const canSubmitForReview = status === "not_submitted" && !!activeCase && allRequiredUploaded;
+  const canSubmitForReview = status === "not_submitted" && !!activeCase;
+  const missingRequiredDocs = requiredDocs.filter(req => !documents.some(d => d.evidence_type === req.evidence_type));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -345,7 +353,7 @@ export default function StudentKycPage() {
                           ) : (
                             <FileUploadButton
                               accept={(requirements?.student?.accepted_file_types ?? []).join(",")}
-                              disabled={!!isUploading}
+                              disabled={!!uploadingType}
                               onFile={(file) => uploadDocument(req.evidence_type, file)}
                               label={isUploading ? "Uploading…" : "Upload"}
                               icon={isUploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
@@ -370,10 +378,12 @@ export default function StudentKycPage() {
             <Card className="border-primary/30 bg-primary/5"><CardContent className="space-y-3 p-6">
               <p className="text-sm font-semibold">Ready to submit?</p>
               <p className="text-xs text-muted-foreground">
-                "All required documents are uploaded. Click below to submit your case for review."
+                {allRequiredUploaded
+                  ? "All required documents are uploaded. Submit your case for review when you are ready."
+                  : `Upload the remaining required documents before submitting: ${missingRequiredDocs.map(doc => doc.evidence_type.replace(/_/g, " ")).join(", ")}.`}
               </p>
               <div className="flex items-center gap-2">
-                <Button onClick={submitForReview} disabled={submitting}>
+                <Button onClick={submitForReview} disabled={submitting || !allRequiredUploaded || !!uploadingType}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
                   Submit for review
                 </Button>
