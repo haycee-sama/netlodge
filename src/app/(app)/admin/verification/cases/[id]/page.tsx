@@ -3,7 +3,7 @@ import * as React from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
-  Loader2, AlertCircle, ArrowLeft, XCircle, Clock,
+  Loader2, AlertCircle, ArrowLeft, BadgeCheck, XCircle, Clock,
   FileText, Download, History,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth/auth-context";
+import { can } from "@/lib/auth/permissions";
 
 interface VerificationDoc {
   id: string; evidence_type: string; storage_path: string; uploaded_by: string; created_at: string;
@@ -50,6 +52,7 @@ function fmtDate(d: string | null): string {
 export default function VerificationCaseDetailPage() {
   const params = useParams<{ id: string }>();
   const caseId = params.id;
+  const { session } = useAuth();
   const [caseData, setCaseData] = React.useState<CaseDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -86,17 +89,17 @@ export default function VerificationCaseDetailPage() {
     finally { setActionLoading(null); }
   }
 
-  async function doAction(action: "reject" | "correction") {
+  async function doAction(action: "approve" | "reject" | "correction") {
     if (!reason.trim()) { toast.error("A reason is required"); return; }
     setActionLoading(action);
     try {
-      const endpoint = action === "reject" ? "reject" : "request-correction";
+      const endpoint = action === "approve" ? "approve" : action === "reject" ? "reject" : "request-correction";
       const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/${endpoint}`, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: reason.trim() }),
       });
       if (res.ok) {
-        toast.success(action === "reject" ? "Verification rejected" : "Correction requested");
+        toast.success(action === "approve" ? "Verification approved" : action === "reject" ? "Verification rejected" : "Correction requested");
         setReason("");
         loadCase();
       } else {
@@ -134,8 +137,11 @@ export default function VerificationCaseDetailPage() {
     </div>
   );
 
-  const canStartReview = caseData.status === "pending";
-  const canDecide = caseData.status === "under_review";
+  const canStartReview = caseData.status === "pending" && can(session?.role, "verification:review");
+  const canApprove = can(session?.role, "verification:approve");
+  const canReject = can(session?.role, "verification:reject");
+  const canRequestCorrection = can(session?.role, "verification:request_documents") || can(session?.role, "verification:review");
+  const canDecide = caseData.status === "under_review" && (canApprove || canReject || canRequestCorrection);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -186,8 +192,8 @@ export default function VerificationCaseDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Review lifecycle: officers may start review, reject or request corrections.
-          Approval remains restricted to the separately authorized super-admin role. */}
+      {/* Review lifecycle is rendered from the session role's UI permission map.
+          The API and database independently enforce the same entity-specific permissions. */}
       {canStartReview && (
         <Card>
           <CardHeader><CardTitle className="text-lg">Start review</CardTitle></CardHeader>
@@ -209,14 +215,24 @@ export default function VerificationCaseDetailPage() {
               <Textarea id="reason" value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder="Explain the rejection or documents the applicant must correct..." disabled={actionLoading !== null} />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="destructive" onClick={() => doAction("reject")} disabled={actionLoading !== null || !reason.trim()}>
-                {actionLoading === "reject" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
-                <XCircle className="mr-2 h-4 w-4" aria-hidden /> Reject
-              </Button>
-              <Button variant="outline" onClick={() => doAction("correction")} disabled={actionLoading !== null || !reason.trim()}>
-                {actionLoading === "correction" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
-                <Clock className="mr-2 h-4 w-4" aria-hidden /> Request correction
-              </Button>
+              {canApprove && (
+                <Button onClick={() => doAction("approve")} disabled={actionLoading !== null || !reason.trim()}>
+                  {actionLoading === "approve" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                  <BadgeCheck className="mr-2 h-4 w-4" aria-hidden /> Approve
+                </Button>
+              )}
+              {canReject && (
+                <Button variant="destructive" onClick={() => doAction("reject")} disabled={actionLoading !== null || !reason.trim()}>
+                  {actionLoading === "reject" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                  <XCircle className="mr-2 h-4 w-4" aria-hidden /> Reject
+                </Button>
+              )}
+              {canRequestCorrection && (
+                <Button variant="outline" onClick={() => doAction("correction")} disabled={actionLoading !== null || !reason.trim()}>
+                  {actionLoading === "correction" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                  <Clock className="mr-2 h-4 w-4" aria-hidden /> Request correction
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
