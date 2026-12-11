@@ -41,7 +41,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pr
     const supabase = await createTypedClient();
     const { data: caseId, error } = await supabase.rpc("ensure_property_verification_case", { p_property_id: parsed.data });
     if (error) {
-      if (error.code === "42501") return fail("forbidden", "Only the verified property owner can prepare this verification case.");
+      if (error.code === "42501") return fail("missing_permission", "Only the verified property owner can prepare this verification case.");
       if (error.code === "55000") return fail("conflict", error.message);
       if (error.code === "P0002") return fail("not_found", "Property not found.");
       console.error("[landlord/property-verification] prepare failed", { propertyId: parsed.data, code: error.code, message: error.message });
