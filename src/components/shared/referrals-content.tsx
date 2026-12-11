@@ -1,14 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Share2, Copy, TrendingUp, MousePointerClick, UserPlus, CheckCircle2, Wallet, Loader2, AlertCircle, Banknote, History, Coins } from "lucide-react";
+import { Share2, Copy, TrendingUp, MousePointerClick, UserPlus, CheckCircle2, Wallet, Loader2, AlertCircle, Banknote, History } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, StatCard, EmptyState } from "@/components/shared/page-components";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
-import { formatNgn, formatRelativeTime } from "@/lib/utils/format";
+import { formatRelativeTime } from "@/lib/utils/format";
 import { toast } from "sonner";
 
 interface CommissionOverview {
@@ -174,8 +174,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
     return Number.isFinite(amount) && amount >= 0 ? amount : 0;
   };
   const stats = profile?.stats ?? { total_referrals: 0, qualified: 0, pending: 0, first_booked: 0 };
-  const qualifiedCount = safeAmount(stats.qualified);
-
+  
   const referralRows: ReferralRow[] = (Array.isArray(profile?.referrals) ? profile.referrals : []).map((r) => ({
     id: r.id,
     status: r.status,
@@ -379,15 +378,6 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
           </ol>
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-function CommissionLine({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="space-y-1 rounded-md border border-border/60 bg-muted/30 p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-sm font-semibold tabular-nums">{formatNgn(value)}</p>
     </div>
   );
 }
