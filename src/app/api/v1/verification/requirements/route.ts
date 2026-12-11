@@ -29,7 +29,7 @@ export function GET() {
           { evidence_type: "address", description: "Proof of address (utility bill or bank statement)" },
         ],
         accepted_file_types: ["image/jpeg", "image/png", "application/pdf", "image/webp"],
-        max_file_size_bytes: 10 * 1024 * 1024,
+        max_file_size_bytes: 4 * 1024 * 1024,
       };
     }
     if (roleNames.includes("landlord")) {
