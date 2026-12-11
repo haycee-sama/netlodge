@@ -42,7 +42,7 @@ export default function StudentBookingsPage() {
   const [receiptLoadingId, setReceiptLoadingId] = React.useState<string | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
 
-  const loadBookings = React.useCallback(async (signal: AbortSignal) => {
+  const loadBookings = React.useCallback(async (signal: AbortSignal, didTimeOut: () => boolean) => {
     setLoading(true);
     setError(null);
     try {
@@ -59,19 +59,23 @@ export default function StudentBookingsPage() {
       }
       setBookings(json.data);
     } catch (cause) {
-      if (signal.aborted) return;
-      setError(cause instanceof Error && cause.name === "AbortError"
+      if (signal.aborted && !didTimeOut()) return;
+      setError(didTimeOut() || (cause instanceof Error && cause.name === "AbortError")
         ? "Loading your bookings took too long. Please try again."
         : cause instanceof Error ? cause.message : "Could not load bookings. Check your connection and try again.");
     } finally {
-      if (!signal.aborted) setLoading(false);
+      if (!signal.aborted || didTimeOut()) setLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 15000);
-    void loadBookings(controller.signal);
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
+    void loadBookings(controller.signal, () => timedOut);
     return () => {
       window.clearTimeout(timeout);
       controller.abort();
