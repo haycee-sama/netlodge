@@ -31,7 +31,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     // RLS on verification_cases ensures the caller can read this entity type.
     // Fail closed if related evidence/history cannot be loaded; never present
     // a partial case as if it had no documents or decisions.
-    const [{ data: docs, error: docsError }, { data: decisions, error: decisionsError }] = await Promise.all([
+    const [{ data: docs, error: docsError }, { data: decisions, error: decisionsError }, { data: documentDecisions, error: documentDecisionsError }] = await Promise.all([
       supabase
         .from("verification_documents")
         .select("id, evidence_type, storage_path, uploaded_by, created_at, review_status, review_reason, reviewed_by, reviewed_at")
@@ -42,16 +42,25 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         .select("decision, reason, decided_by, decided_at")
         .eq("verification_case_id", parsed.data)
         .order("decided_at", { ascending: false }),
+      supabase
+        .from("verification_document_decisions")
+        .select("verification_document_id, decision, reason, decided_by, decided_at")
+        .eq("verification_case_id", parsed.data)
+        .order("decided_at", { ascending: false }),
     ]);
     if (docsError) return fail("internal_error", "Could not load verification evidence");
     if (decisionsError) return fail("internal_error", "Could not load verification decision history");
+    if (documentDecisionsError) return fail("internal_error", "Could not load document decision history");
 
     // Case visibility is established above through the caller's RLS-scoped
     // query. Resolve only this applicant and the reviewers already present in
     // this authorized case's decision history; do not grant profile browsing.
     const profileIds = [
       ...(caseData.entity_user_id ? [caseData.entity_user_id] : []),
-      ...new Set((decisions ?? []).map((d) => d.decided_by).filter(Boolean) as string[]),
+      ...new Set([
+        ...(decisions ?? []).map((d) => d.decided_by),
+        ...(documentDecisions ?? []).map((d) => d.decided_by),
+      ].filter(Boolean) as string[]),
     ];
     const svc = serviceClient();
     const profileMap: Record<string, { email: string; name: string }> = {};
@@ -85,7 +94,17 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       ...caseData,
       applicant,
       property,
-      documents: docs ?? [],
+      documents: (docs ?? []).map((doc) => ({
+        ...doc,
+        review_history: (documentDecisions ?? [])
+          .filter((decision) => decision.verification_document_id === doc.id)
+          .map((decision) => ({
+            decision: decision.decision,
+            reason: decision.reason,
+            decided_at: decision.decided_at,
+            reviewer: profileMap[decision.decided_by]?.email ?? null,
+          })),
+      })),
       decisions: (decisions ?? []).map((d) => ({
         decision: d.decision, reason: d.reason, decided_at: d.decided_at,
         reviewer: d.decided_by ? profileMap[d.decided_by]?.email ?? null : null,
