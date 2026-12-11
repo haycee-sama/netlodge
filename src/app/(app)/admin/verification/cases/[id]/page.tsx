@@ -56,7 +56,7 @@ export default function VerificationCaseDetailPage() {
   const [caseData, setCaseData] = React.useState<CaseDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [actionLoading, setActionLoading] = React.useState<"start-review" | "reject" | "correction" | null>(null);
+  const [actionLoading, setActionLoading] = React.useState<"start-review" | "approve" | "reject" | "correction" | null>(null);
   const [reason, setReason] = React.useState("");
 
   async function loadCase() {
