@@ -36,8 +36,10 @@ USING (
   OR public.has_permission(public.self_profile_id(), 'operations.properties.read_all')
   OR public.has_permission(public.self_profile_id(), 'admin.properties.manage_all')
   OR EXISTS (
-    SELECT 1 FROM public.bookings b
-    WHERE b.unit_id = units.id
+    SELECT 1
+    FROM public.booking_items bi
+    JOIN public.bookings b ON b.id = bi.booking_id
+    WHERE bi.unit_id = units.id
       AND b.student_id = public.self_profile_id()
   )
 );
