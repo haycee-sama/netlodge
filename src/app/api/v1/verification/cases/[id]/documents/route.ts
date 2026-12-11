@@ -10,6 +10,8 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "application/pdf", "image/webp"];
 const MAX_SIZE = 10 * 1024 * 1024;
+// Vercel Functions cap incoming request bodies at 4.5 MB; leave room for multipart overhead.
+const MAX_SERVER_UPLOAD_SIZE = 4 * 1024 * 1024;
 
 const uploadAuthSchema = z.object({
   evidence_type: z.enum(["identity", "address", "ownership", "management_authority", "incorporation", "tax_clearance", "inspection_report", "student_id"]),
@@ -91,8 +93,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (!ALLOWED_MIME.includes(file.type)) {
         return fail("validation_failed", "Unsupported file type. Upload a JPG, PNG, WebP, or PDF document");
       }
-      if (file.size < 1 || file.size > MAX_SIZE) {
-        return fail("validation_failed", "The document must be smaller than 10 MB");
+      if (file.size < 1 || file.size > MAX_SERVER_UPLOAD_SIZE) {
+        return fail("validation_failed", "The document must be 4 MB or smaller. Compress large photos or PDFs and try again.");
       }
 
       const storagePath = `${parsed.data}/${crypto.randomUUID()}`;
