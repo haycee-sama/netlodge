@@ -44,30 +44,50 @@ export function BulkInventoryDialog({ propertyId, open, onOpenChange, onCreated 
   }
 
   async function submit() {
-    if (!rent || !Number.isFinite(Number(rent)) || Number(rent) <= 0 || !Number.isSafeInteger(Math.round(Number(rent) * 100))) {
+    const moneyToKobo = (value: string) => {
+      const amount = Number(value || 0);
+      if (!Number.isFinite(amount) || amount < 0 || !Number.isSafeInteger(Math.round(amount * 100))) return null;
+      return Math.round(amount * 100);
+    };
+    const rentKobo = moneyToKobo(rent);
+    const cautionKobo = moneyToKobo(caution);
+    const legalKobo = moneyToKobo(legal);
+    if (rentKobo == null || rentKobo <= 0) {
       toast.error("Enter a valid annual rent greater than ₦0."); return;
+    }
+    if (cautionKobo == null || legalKobo == null) {
+      toast.error("Caution and legal fees must be valid amounts of ₦0 or more."); return;
+    }
+    if (!Number.isInteger(Number(capacity)) || Number(capacity) < 1 || Number(capacity) > 20) {
+      toast.error("Room capacity must be a whole number between 1 and 20."); return;
     }
     if (floors.length > 20 || totalRooms < 1 || totalRooms > 500) {
       toast.error("A bulk upload supports up to 20 floors and 500 rooms."); return;
     }
-    if (floors.some(floor => floor.roomCount < 1 || floor.roomCount > 100 || floor.level < -10 || floor.level > 100)) {
-      toast.error("Each floor must have 1–100 rooms and a level between -10 and 100."); return;
+    if (floors.some(floor => !floor.label.trim() || floor.label.trim().length > 80 ||
+      floor.roomCount < 1 || floor.roomCount > 100 || !Number.isInteger(floor.roomCount) ||
+      !Number.isInteger(floor.level) || floor.level < -10 || floor.level > 100 ||
+      !Number.isInteger(floor.start) || floor.start < 0 || floor.prefix.trim().length > 180)) {
+      toast.error("Check each floor name, level, room count, prefix and starting number."); return;
     }
     if (new Set(floors.map(floor => floor.level)).size !== floors.length) {
       toast.error("Each floor must have a different level number."); return;
     }
     const payload = {
-      floors: floors.map(floor => ({
-        label: floor.label.trim(), level: floor.level, position: Math.max(0, floor.level),
+      floors: floors.map((floor, floorIndex) => ({
+        label: floor.label.trim(), level: floor.level, position: floorIndex,
         units: Array.from({ length: floor.roomCount }, (_, index) => ({
           name: `${floor.prefix.trim() || "Room"}-${String(floor.start + index).padStart(3, "0")}`,
-          unit_type: unitType, capacity: Number(capacity), rent_kobo: Math.round(Number(rent) * 100),
-          caution_fee_kobo: Math.round(Number(caution || 0) * 100), legal_fee_kobo: Math.round(Number(legal || 0) * 100),
+          unit_type: unitType, capacity: Number(capacity), rent_kobo: rentKobo,
+          caution_fee_kobo: cautionKobo, legal_fee_kobo: legalKobo,
           available_from: availableFrom || null,
         })),
       })),
     };
     const names = payload.floors.flatMap(floor => floor.units.map(unit => unit.name.toLowerCase()));
+    if (payload.floors.some(floor => floor.units.some(unit => unit.name.length > 200))) {
+      toast.error("A generated room name is too long. Shorten the prefix or starting number."); return;
+    }
     if (new Set(names).size !== names.length) {
       toast.error("Room names overlap. Change the floor prefixes or starting numbers."); return;
     }
