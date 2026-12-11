@@ -120,7 +120,7 @@ export default function LandlordDashboardPage() {
             <StatCard icon={<MessageSquare className="h-4 w-4" aria-hidden />} label="Messages" value={data.stats.conversations_count} href="/landlord/messages" />
             <StatCard icon={<Star className="h-4 w-4" aria-hidden />} label="Reviews" value={data.stats.reviews_count} href="/landlord/reviews" />
             <StatCard icon={<Bell className="h-4 w-4" aria-hidden />} label="Notifications" value={data.stats.unread_notifications} href="/landlord/notifications" />
-            <StatCard icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" value={data.stats.support_tickets_count} href="/landlord/support" />\n            <StatCard icon={<Banknote className="h-4 w-4" aria-hidden />} label="Payouts" value={data.stats.pending_payouts} href="/landlord/payouts" />
+            <StatCard icon={<LifeBuoy className="h-4 w-4" aria-hidden />} label="Support" value={data.stats.support_tickets_count} href="/landlord/support" />\n            <StatCard icon={<Banknote className="h-4 w-4" aria-hidden />} label="Pending payouts" value={data.stats.pending_payouts} href="/landlord/payouts" />
           </div>
 
           <section className="space-y-3">
