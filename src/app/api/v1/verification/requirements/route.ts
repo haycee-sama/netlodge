@@ -35,8 +35,18 @@ export function GET() {
     if (roleNames.includes("landlord")) {
       requirements.landlord = {
         required_documents: [
-          { evidence_type: "identity", description: "Government-issued ID" },
-          { evidence_type: "ownership", description: "Property ownership document (C of O, deed, or survey plan)" },
+          { evidence_type: "identity", description: "Government-issued ID (NIN slip/card, passport, or driver's licence)" },
+        ],
+        accepted_file_types: ["image/jpeg", "image/png", "application/pdf", "image/webp"],
+        max_file_size_bytes: 4 * 1024 * 1024,
+      };
+    }
+    if (roleNames.includes("landlord")) {
+      requirements.property = {
+        required_documents: [
+          { evidence_type: "ownership", description: "Proof of ownership (deed, Certificate of Occupancy, or registered title) — or authority to let if you manage the property" },
+          { evidence_type: "management_authority", description: "Authority to let (required only when you are not the legal owner)" },
+          { evidence_type: "address", description: "Proof of this property's address (utility bill, rates notice, or official property record)" },
         ],
         accepted_file_types: ["image/jpeg", "image/png", "application/pdf", "image/webp"],
         max_file_size_bytes: 4 * 1024 * 1024,
