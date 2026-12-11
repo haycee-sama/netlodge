@@ -50,12 +50,13 @@ interface ReferralRow {
   status: string;
   signed_up_at: string;
   referred_user_id: string;
+  first_booking_at?: string | null;
 }
 
 interface ProfileResponse {
   referralCode: string;
   referralLink: string;
-  stats: { total_referrals: number; qualified: number; pending: number };
+  stats: { total_referrals: number; qualified: number; pending: number; first_booked?: number };
   commission: CommissionOverview;
   referrals: Array<{
     id: string;
@@ -64,6 +65,7 @@ interface ProfileResponse {
     attributed_at?: string | null;
     created_at: string;
     referred_user_short: string | null;
+    first_booking_at?: string | null;
   }>;
 }
 
@@ -171,15 +173,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
     const amount = Number(value);
     return Number.isFinite(amount) && amount >= 0 ? amount : 0;
   };
-  const commission = {
-    gross_allocated_kobo: safeAmount(profile?.commission?.gross_allocated_kobo),
-    pending_payout_kobo: safeAmount(profile?.commission?.pending_payout_kobo),
-    approved_payout_kobo: safeAmount(profile?.commission?.approved_payout_kobo),
-    paid_kobo: safeAmount(profile?.commission?.paid_kobo),
-    available_kobo: safeAmount(profile?.commission?.available_kobo),
-  };
-
-  const stats = profile?.stats ?? { total_referrals: 0, qualified: 0, pending: 0 };
+  const stats = profile?.stats ?? { total_referrals: 0, qualified: 0, pending: 0, first_booked: 0 };
   const qualifiedCount = safeAmount(stats.qualified);
 
   const referralRows: ReferralRow[] = (Array.isArray(profile?.referrals) ? profile.referrals : []).map((r) => ({
@@ -187,6 +181,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
     status: r.status,
     signed_up_at: r.created_at,
     referred_user_id: r.referred_user_short ?? "—",
+    first_booking_at: r.first_booking_at ?? null,
   }));
 
   return (
@@ -194,7 +189,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
       <PageHeader
         eyebrow={eyebrow}
         title="Your referral programme"
-        description="Share your unique link. You may earn the finding fee on a referred student’s first-ever qualifying booking, if the referral remains eligible."
+        description="Share your link and track referrals. Only each referred person’s first successful booking is counted; reward rules are still being finalised."
       />
 
       {/* Referral link card */}
@@ -215,9 +210,9 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
             <Badge variant="outline" className="font-mono text-sm">{referralCode || "Not available"}</Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            When a student registers using your link, their account is tagged with
-            your code. If the referral remains eligible, you receive the finding fee
-            (10% of rent) when they complete their first-ever qualifying booking.
+            When someone registers using your link, their account is linked to you.
+            Their first successful paid booking is recorded once. Later bookings do
+            not create additional referral conversions; reward terms are not final yet.
           </p>
         </CardContent>
       </Card>
@@ -225,46 +220,24 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
       {/* Stats overview */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Signups" value={safeAmount(stats.total_referrals)} icon={<UserPlus className="h-4 w-4" />} hint={`${safeAmount(stats.pending)} pending`} />
-        <StatCard label="Qualified" value={qualifiedCount} icon={<TrendingUp className="h-4 w-4" />} hint="Qualified referrals" />
-        <StatCard label="Gross earned" value={formatNgn(commission.gross_allocated_kobo)} icon={<Coins className="h-4 w-4" />} hint={`${formatNgn(commission.paid_kobo)} paid out`} />
-        <StatCard label="Available" value={formatNgn(commission.available_kobo)} icon={<Wallet className="h-4 w-4" />} hint={`${formatNgn(commission.pending_payout_kobo)} pending`} />
+        <StatCard label="First bookings" value={safeAmount(stats.first_booked)} icon={<TrendingUp className="h-4 w-4" />} hint="Counted once per referred person" />
+        <StatCard label="Awaiting booking" value={Math.max(0, safeAmount(stats.total_referrals) - safeAmount(stats.first_booked))} icon={<Clock className="h-4 w-4" />} hint="No successful booking yet" />
+        <StatCard label="Reward policy" value="Pending" icon={<Wallet className="h-4 w-4" />} hint="No reward amount promised" />
       </div>
-
-      {/* Commission breakdown card */}
-      <Card>
-        <CardContent className="space-y-4 p-5">
-          <div className="flex items-center gap-2">
-            <Banknote className="h-4 w-4 text-primary" aria-hidden />
-            <p className="text-sm font-semibold">Commission breakdown</p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <CommissionLine label="Gross allocated" value={commission.gross_allocated_kobo} />
-            <CommissionLine label="Pending payout" value={commission.pending_payout_kobo} />
-            <CommissionLine label="Approved payout" value={commission.approved_payout_kobo} />
-            <CommissionLine label="Paid out" value={commission.paid_kobo} />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            The referral reward is the finding fee (10% of rent) for the referred
-            student&apos;s first-ever qualifying booking, if the referral remains eligible.
-            Same-property repeat bookings have no finding fee; later bookings at other
-            properties do not earn another referral reward.
-          </p>
-        </CardContent>
-      </Card>
 
       {/* Tabs: Referrals / Commission history / Payout history */}
       <div className="flex flex-wrap gap-2">
         <TabButton active={tab === "referrals"} onClick={() => setTab("referrals")}>
           Recent referrals ({referralRows.length})
         </TabButton>
-        <TabButton active={tab === "ledger"} onClick={() => setTab("ledger")}>
+        {(ledger.length > 0 || ledgerError) && <TabButton active={tab === "ledger"} onClick={() => setTab("ledger")}>
           <History className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-          Commission history ({ledger.length})
-        </TabButton>
-        <TabButton active={tab === "payouts"} onClick={() => setTab("payouts")}>
+          Existing finance records ({ledger.length})
+        </TabButton>}
+        {(payouts.length > 0 || payoutError) && <TabButton active={tab === "payouts"} onClick={() => setTab("payouts")}>
           <Banknote className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-          Payout history ({payouts.length})
-        </TabButton>
+          Existing payout records ({payouts.length})
+        </TabButton>}
       </div>
 
       {tab === "referrals" && (
@@ -273,7 +246,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
             <EmptyState
               icon={<UserPlus className="h-5 w-5" />}
               title="No referrals yet"
-              description="Share your referral link with students to start earning."
+              description="Share your link to start tracking sign-ups and first successful bookings."
             />
           ) : (
             <Card>
@@ -285,14 +258,15 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
                           <div className="flex items-center gap-2">
                             <p className="font-medium">{r.referred_user_id.slice(0, 8)}…</p>
                             <Badge
-                              variant={r.status === "qualified" ? "default" : r.status === "pending" ? "secondary" : "outline"}
+                              variant={r.status === "qualified" || r.status === "locked" ? "default" : r.status === "pending" ? "secondary" : "outline"}
                               className="capitalize text-xs"
                             >
-                              {(r.status || "status unavailable").replace(/_/g, " ")}
+                              {r.status === "locked" ? "First booking completed" : r.status === "pending" ? "Awaiting first booking" : (r.status || "status unavailable").replace(/_/g, " ")}
                             </Badge>
                           </div>
                           <p className="text-xs text-muted-foreground">
                             Signed up {r.signed_up_at ? formatRelativeTime(r.signed_up_at) : "Date unavailable"}
+                            {r.first_booking_at ? ` · First successful booking ${formatRelativeTime(r.first_booking_at)}` : " · No successful booking yet"}
                           </p>
                         </div>
                       </li>
@@ -312,7 +286,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
             <EmptyState
               icon={<History className="h-5 w-5" />}
               title="No commission entries yet"
-              description="Commission ledger entries appear here once a referred student completes a qualifying booking."
+              description="The referral reward model is still being finalised. No new reward amount is promised or accrued by this tracking foundation."
             />
           ) : (
             <Card>
