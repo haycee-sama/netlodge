@@ -44,6 +44,13 @@ const DELEGATED_PERMISSION_LABELS: Record<string, string> = {
   "agent.operations.reports.read_assigned": "View operations reports",
 };
 
+function effectiveAssignmentStatus(a: Assignment): string {
+  const now = Date.now();
+  if (a.status === "approved" && a.expires_at && Date.parse(a.expires_at) <= now) return "expired";
+  if (a.status === "approved" && Date.parse(a.starts_at) > now) return "scheduled";
+  return a.status;
+}
+
 function fmtDate(d: string | null): string {
   if (!d) return "—";
   return new Date(d).toLocaleDateString("en-NG", { year: "numeric", month: "short", day: "numeric" });
@@ -136,13 +143,16 @@ export default function AgentAssignmentsPage() {
       {error ? <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card> :
        assignments.length === 0 ? <EmptyState icon={<Briefcase className="h-5 w-5" aria-hidden />} title="No assignments" description="When a landlord assigns you to a property, it will appear here." /> :
        <div className="space-y-3">
-         {assignments.map(a => (
+         {assignments.map(a => {
+           const effectiveStatus = effectiveAssignmentStatus(a);
+           const canUseDelegation = effectiveStatus === "approved";
+           return (
            <Card key={a.assignment_id}>
              <CardContent className="flex items-center justify-between gap-3 p-4">
                <div className="min-w-0 flex-1 space-y-0.5">
                  <p className="text-sm font-medium">{a.property_name ?? "Unknown property"}</p>
-                 <p className="text-xs text-muted-foreground">{a.delegated_permissions.length} delegated capabilities · Since {fmtDate(a.starts_at)}</p>
-                 <p className="text-xs text-muted-foreground">{a.delegated_permissions.length ? a.delegated_permissions.map((code) => DELEGATED_PERMISSION_LABELS[code] ?? code).join(" · ") : "Standard Agent access"}</p>
+                 <p className="text-xs text-muted-foreground">{canUseDelegation ? `${a.delegated_permissions.length} delegated capabilities · Since ${fmtDate(a.starts_at)}` : `Assignment ${effectiveStatus} · Since ${fmtDate(a.starts_at)}`}</p>
+                 {canUseDelegation && <p className="text-xs text-muted-foreground">{a.delegated_permissions.length ? a.delegated_permissions.map((code) => DELEGATED_PERMISSION_LABELS[code] ?? code).join(" · ") : "No additional delegated capabilities"}</p>}
                  {a.expires_at && <p className="text-xs text-muted-foreground">Expires: {fmtDate(a.expires_at)}</p>}
                </div>
                <div className="flex items-center gap-2">
@@ -158,11 +168,12 @@ export default function AgentAssignmentsPage() {
                      </Button>
                    </>
                  )}
-                 <Badge variant={a.status === "approved" ? "default" : a.status === "revoked" || a.status === "rejected" ? "destructive" : "secondary"}>{a.status}</Badge>
+                 <Badge variant={effectiveStatus === "approved" ? "default" : effectiveStatus === "revoked" || effectiveStatus === "rejected" || effectiveStatus === "expired" ? "destructive" : "secondary"}>{effectiveStatus}</Badge>
                </div>
              </CardContent>
            </Card>
-         ))}
+         );
+         })}
        </div>}
     </div>
   );
