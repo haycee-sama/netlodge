@@ -446,7 +446,16 @@ async function main() {
     claimResults.every(result => !result.error) && claimRows.filter(row => row?.claimed === true).length === 1,
     JSON.stringify({ errors: claimResults.map(result => result.error?.message), claims: claimRows }));
 
-  // Cleanup
+  // Cleanup only records owned by these test profiles. Remove webhook links
+  // and payment attempts before bookings because the payment FK is restrictive.
+  const { data: ownedAttempts } = await admin.from("payment_attempts")
+    .select("id").in("student_id", [student.profileId, student2.profileId]);
+  const ownedAttemptIds = (ownedAttempts ?? []).map(row => row.id);
+  if (ownedAttemptIds.length) {
+    await admin.from("webhook_events").delete().in("payment_attempt_id", ownedAttemptIds);
+    await admin.from("payment_attempts").delete().in("id", ownedAttemptIds);
+  }
+  await admin.from("webhook_events").delete().eq("reference", claimReference);
   await admin.from("bookings").delete().in("student_id", [student.profileId, student2.profileId]);
   for (const u of [student, student2]) {
     await admin.from("user_roles").delete().eq("user_id", u.profileId);
