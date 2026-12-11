@@ -2,6 +2,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermissionAnyOf } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { serviceClient } from "@/lib/api/service-client";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +42,11 @@ export function GET(request: Request) {
     const userIds = (data ?? []).map((c) => c.entity_user_id).filter(Boolean) as string[];
     let profileMap: Record<string, { email: string; name: string }> = {};
     if (userIds.length > 0) {
-      const { data: profiles, error: profileError } = await supabase
+      // The case list is already restricted by caller RLS. Use the
+      // service client only for these exact visible applicant IDs because
+      // profile RLS intentionally prevents officers from browsing profiles.
+      const svc = serviceClient();
+      const { data: profiles, error: profileError } = await svc
         .from("profiles")
         .select("id, email, first_name, last_name")
         .in("id", userIds);
