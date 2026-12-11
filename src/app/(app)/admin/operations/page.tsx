@@ -3,6 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { AlertCircle, Building2, Users, Calendar, DoorOpen, Star, LifeBuoy } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
 
 interface Data {
