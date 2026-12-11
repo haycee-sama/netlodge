@@ -2,6 +2,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermissionAnyOf } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { serviceClient } from "@/lib/api/service-client";
 import { uuidSchema } from "@/lib/api/validation";
 
 export const dynamic = "force-dynamic";
@@ -37,28 +38,36 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         .order("created_at", { ascending: false }),
       supabase
         .from("verification_decisions")
-        .select("decision, reason, decided_by, decided_at, profiles!verification_decisions_decided_by_fkey(email)")
+        .select("decision, reason, decided_by, decided_at")
         .eq("verification_case_id", parsed.data)
         .order("decided_at", { ascending: false }),
     ]);
     if (docsError) return fail("internal_error", "Could not load verification evidence");
     if (decisionsError) return fail("internal_error", "Could not load verification decision history");
 
-    let applicant: { email: string; name: string } | null = null;
-    if (caseData.entity_user_id) {
-      const { data: profile, error: profileError } = await supabase
+    // Case visibility is established above through the caller's RLS-scoped
+    // query. Resolve only this applicant and the reviewers already present in
+    // this authorized case's decision history; do not grant profile browsing.
+    const profileIds = [
+      ...(caseData.entity_user_id ? [caseData.entity_user_id] : []),
+      ...new Set((decisions ?? []).map((d) => d.decided_by).filter(Boolean) as string[]),
+    ];
+    const profileMap: Record<string, { email: string; name: string }> = {};
+    if (profileIds.length > 0) {
+      const svc = serviceClient();
+      const { data: profiles, error: profileError } = await svc
         .from("profiles")
-        .select("email, first_name, last_name")
-        .eq("id", caseData.entity_user_id)
-        .maybeSingle();
-      if (profileError) return fail("internal_error", "Could not load verification applicant");
-      if (profile) {
-        applicant = {
+        .select("id, email, first_name, last_name")
+        .in("id", profileIds);
+      if (profileError) return fail("internal_error", "Could not load verification participant details");
+      for (const profile of profiles ?? []) {
+        profileMap[profile.id] = {
           email: profile.email,
           name: `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim(),
         };
       }
     }
+    const applicant = caseData.entity_user_id ? profileMap[caseData.entity_user_id] ?? null : null;
 
     return ok({
       ...caseData,
@@ -66,7 +75,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       documents: docs ?? [],
       decisions: (decisions ?? []).map((d) => ({
         decision: d.decision, reason: d.reason, decided_at: d.decided_at,
-        reviewer: (d as { profiles?: { email?: string } }).profiles?.email ?? null,
+        reviewer: d.decided_by ? profileMap[d.decided_by]?.email ?? null : null,
       })),
     });
   });
