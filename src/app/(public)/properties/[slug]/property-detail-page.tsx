@@ -26,6 +26,7 @@ import { authHref } from "@/lib/auth/return-to";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export function PropertyDetailPage() {
   const params = useParams<{ slug: string }>();
@@ -37,6 +38,7 @@ export function PropertyDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [activeImageIdx, setActiveImageIdx] = React.useState(0);
+  const [imageOpen, setImageOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!params.slug) return;
@@ -118,6 +120,11 @@ export function PropertyDetailPage() {
               className="absolute inset-0 h-full w-full object-cover"
             />
           )}
+          {heroMediaType !== "video" && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => setImageOpen(true)} className="absolute right-4 top-4 z-20 bg-background/90 shadow-sm backdrop-blur">
+              View photo
+            </Button>
+          )}
           {/* Gradient overlay for text readability */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
           {/* Text overlay at bottom */}
@@ -139,6 +146,16 @@ export function PropertyDetailPage() {
           </div>
         </div>
       )}
+
+      <Dialog open={imageOpen} onOpenChange={setImageOpen}>
+        <DialogContent showCloseButton className="h-[96dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-0 bg-black p-2 sm:h-[94dvh] sm:w-[94vw] sm:max-w-[94vw]">
+          <DialogTitle className="sr-only">{heroMedia?.alt_text ?? property.name}</DialogTitle>
+          <DialogDescription className="sr-only">Full-screen property photo preview</DialogDescription>
+          <div className="flex h-full min-h-0 items-center justify-center">
+            {heroImage && <img src={heroImage} alt={heroMedia?.alt_text ?? property.name} className="max-h-full max-w-full object-contain" />}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* If no hero image, show the header without overlay */}
       {!heroImage && (
