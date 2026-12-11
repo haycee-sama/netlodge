@@ -287,6 +287,35 @@ async function main() {
   }, { "idempotency-key": idempKey });
   check("different payload with same idempotency key → 409 conflict", rIdempConflict.status === 409, `got ${rIdempConflict.status}`);
 
+  // Concurrent first-use replay: two requests with the same new key must
+  // serialize in the database and return the same committed booking.
+  const concurrentKey = `test-idemp-concurrent-${Date.now()}`;
+  const concurrentPayload = {
+    unit_id: unit1.id, property_id: property.id,
+    check_in: "2029-03-01", check_out: "2030-02-28", rental_period: "annual",
+  };
+  const concurrentIdempotentResults = await Promise.all([
+    req("POST", "/api/v1/student/bookings", cStu1, concurrentPayload, { "idempotency-key": concurrentKey }),
+    req("POST", "/api/v1/student/bookings", cStu1, concurrentPayload, { "idempotency-key": concurrentKey }),
+  ]);
+  const concurrentIds = concurrentIdempotentResults.map(r =>
+    (r.json as { data?: { booking_id?: string } })?.data?.booking_id,
+  );
+  check(
+    "simultaneous first-use idempotency requests both succeed",
+    concurrentIdempotentResults.every(r => r.status === 200),
+    concurrentIdempotentResults.map(r => `${r.status} ${JSON.stringify(r.json)}`).join(" | "),
+  );
+  check(
+    "simultaneous first-use idempotency requests return one booking id",
+    !!concurrentIds[0] && concurrentIds[0] === concurrentIds[1],
+    JSON.stringify(concurrentIds),
+  );
+  const { count: concurrentKeyRows } = await admin.from("booking_idempotency_keys")
+    .select("key", { count: "exact", head: true })
+    .eq("user_id", student1.profileId).eq("key", concurrentKey).eq("operation", "create_booking");
+  check("simultaneous first-use requests persist exactly one idempotency row", concurrentKeyRows === 1, `got ${concurrentKeyRows}`);
+
   // =========================================================================
   console.log("\n=== E. Cancellation ===");
   // Cancel the first booking
