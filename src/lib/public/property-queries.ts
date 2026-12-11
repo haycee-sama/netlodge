@@ -211,7 +211,7 @@ export async function listPublicProperties(
     .from("properties")
     .select(
       `
-      id, slug, name, description, property_type, status, verification_status, is_premium, premium_placement_starts_at, premium_placement_ends_at, lat, lng, address,
+      id, slug, name, description, property_type, status, verification_status, lat, lng, address,
       university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
       universities!inner ( id, name, short_name, slug ),
       states!inner ( id, name ),
@@ -232,11 +232,24 @@ export async function listPublicProperties(
     .eq("status", "published")
     .eq("verification_status", "approved");
 
+  let premiumPriority = new Map<string, number>();
   if (params.premiumOnly) {
     const now = new Date().toISOString();
-    query = query.eq("is_premium", true)
-      .lte("premium_placement_starts_at", now)
-      .gt("premium_placement_ends_at", now);
+    const { data: promotions, error: promotionError } = await supabase
+      .from("property_promotions")
+      .select("property_id, priority")
+      .eq("placement", "homepage_sponsored")
+      .eq("status", "active")
+      .lte("starts_at", now)
+      .gt("ends_at", now)
+      .order("priority", { ascending: false })
+      .order("starts_at", { ascending: true })
+      .limit(pageSize);
+    if (promotionError) throw new Error("Premium property placement query failed");
+    const promotionRows = promotions ?? [];
+    if (promotionRows.length === 0) return { items: [], total: 0 };
+    premiumPriority = new Map(promotionRows.map((row: { property_id: string; priority: number }) => [row.property_id, row.priority]));
+    query = query.in("id", promotionRows.map((row: { property_id: string }) => row.property_id));
   }
 
   if (params.q) {
@@ -298,6 +311,10 @@ export async function listPublicProperties(
       const propFacs = p.property_facilities.map((f) => f.facility);
       return params.facilities!.every((f) => propFacs.includes(f));
     });
+  }
+
+  if (params.premiumOnly) {
+    items.sort((a, b) => (premiumPriority.get(b.id) ?? 0) - (premiumPriority.get(a.id) ?? 0));
   }
 
   // price_asc / price_desc sorting applied client-side on the fetched page
