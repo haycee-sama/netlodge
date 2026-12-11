@@ -198,7 +198,7 @@ export default function LandlordVerificationPage() {
 
   async function resubmitCase() {
     if (!activeCase) return;
-    if (!confirm("Submit this case for re-review? Make sure all requested documents are uploaded.")) return;
+    if (!confirm("Submit this case again for review? Check the requested documents first.")) return;
     setSubmitting(true);
     try {
       const res = await fetch(`/api/v1/verification/cases/${activeCase.id}`, {
@@ -247,7 +247,7 @@ export default function LandlordVerificationPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Verification" title="Landlord verification (KYC)" description="Verify your identity and property ownership to manage listings and receive payouts." />
+      <PageHeader eyebrow="Verification" title="Landlord verification (KYC)" description="Upload your ID and proof of property ownership." />
 
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
@@ -263,14 +263,14 @@ export default function LandlordVerificationPage() {
               <p className="text-xs text-muted-foreground">Verified on {new Date(activeCase.reviewed_at).toLocaleDateString()}</p>
             )}
             {status === "pending" && (
-              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> Your documents are being reviewed. This usually takes 1-2 business days.</p>
+              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> We’re reviewing your documents. We’ll notify you when there’s an update.</p>
             )}
             {status === "under_review" && (
               <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> A verification officer is reviewing your documents.</p>
             )}
             {status === "rejected" && (
               <div className="space-y-2">
-                <p className="text-sm text-destructive flex items-center gap-2"><XCircle className="h-4 w-4" aria-hidden /> Your verification was rejected.</p>
+                <p className="text-sm text-destructive flex items-center gap-2"><XCircle className="h-4 w-4" aria-hidden /> We couldn’t verify your documents.</p>
                 {activeCase?.decision_notes && <p className="text-xs text-muted-foreground rounded-lg border border-destructive/30 bg-destructive/5 p-3">{activeCase.decision_notes}</p>}
                 <p className="text-xs text-muted-foreground">You can resubmit with corrected documents after reviewing the notes above.</p>
               </div>
@@ -279,7 +279,7 @@ export default function LandlordVerificationPage() {
               <div className="space-y-2">
                 <p className="text-sm text-amber-700 dark:text-amber-500">Additional information is required.</p>
                 {activeCase?.decision_notes && <p className="text-xs text-muted-foreground rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">{activeCase.decision_notes}</p>}
-                <p className="text-xs text-muted-foreground">Upload the requested documents below and resubmit.</p>
+                <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit.</p>
               </div>
             )}
             {status === "not_submitted" && !activeCase && (
@@ -287,7 +287,7 @@ export default function LandlordVerificationPage() {
             )}
             {status === "not_submitted" && activeCase && (
               <p className="text-sm text-muted-foreground flex items-center gap-2">
-                <Clock className="h-4 w-4" aria-hidden /> Draft — upload your documents below, then click "Submit for review" when ready.
+                <Clock className="h-4 w-4" aria-hidden /> Draft — upload the required documents, then submit for review.
               </p>
             )}
           </CardContent></Card>
@@ -296,7 +296,7 @@ export default function LandlordVerificationPage() {
           {requiredDocs.length > 0 && (canStartCase || canUpload) && (
             <Card><CardContent className="space-y-4 p-6">
               <p className="text-sm font-semibold">Required documents</p>
-              <p className="text-xs text-muted-foreground">Upload clear, legible copies. Accepted formats: {requirements?.landlord?.accepted_file_types.map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.landlord?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
+              <p className="text-xs text-muted-foreground">Accepted formats: {requirements?.landlord?.accepted_file_types.map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.landlord?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
               {!activeCase && canStartCase ? (
                 <Button onClick={startSubmission} disabled={submitting}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
@@ -367,7 +367,7 @@ export default function LandlordVerificationPage() {
           {canResubmit && activeCase && (
             <Card><CardContent className="space-y-3 p-6">
               <p className="text-sm font-semibold">Resubmit for review</p>
-              <p className="text-xs text-muted-foreground">Make sure all requested documents are uploaded above. The verification officer will re-review your case.</p>
+              <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit for review.</p>
               <Button onClick={resubmitCase} disabled={submitting || !allRequiredUploaded}>
                 {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden />}
                 Resubmit case
@@ -396,7 +396,7 @@ export default function LandlordVerificationPage() {
           {/* Help */}
           <Card><CardContent className="p-4 text-xs text-muted-foreground">
             <p>Questions about verification? <Link href="/landlord/support" className="text-primary underline inline-flex items-center gap-1">Contact support <ArrowRight className="h-3 w-3" aria-hidden /></Link></p>
-            <p className="mt-1">Your documents are stored privately and can only be accessed by you and authorized verification officers.</p>
+            <p className="mt-1">Only you and authorized verification staff can view these documents.</p>
           </CardContent></Card>
         </>
       )}
