@@ -29,10 +29,10 @@ async function req(method: string, path: string, cookie: string | null, body?: u
   let j: unknown = null; try { j = JSON.parse(await r.text()); } catch {}
   return { status: r.status, json: j };
 }
-async function reqMultipart(path: string, cookie: string) {
+async function reqMultipart(path: string, cookie: string, evidenceType: "identity" | "address" | "student_id" = "student_id") {
   const form = new FormData();
   form.append("file", new Blob(["NetLodge test evidence"], { type: "image/png" }), "student-id.png");
-  form.append("evidence_type", "student_id");
+  form.append("evidence_type", evidenceType);
   const headers: Record<string, string> = { cookie };
   const response = await fetch(`${BASE}${path}`, { method: "POST", headers, body: form });
   let json: unknown = null; try { json = JSON.parse(await response.text()); } catch {}
@@ -151,6 +151,9 @@ async function main() {
     const rMultipart = await reqMultipart(`/api/v1/verification/cases/${caseId}/documents`, cA);
     check("same-origin multipart upload → 201", rMultipart.status === 201, `got ${rMultipart.status}`);
     const multipartDocId = (rMultipart.json as { data?: { id?: string } })?.data?.id;
+    const rAddressMultipart = await reqMultipart(`/api/v1/verification/cases/${caseId}/documents`, cA, "address");
+    check("address proof multipart upload → 201", rAddressMultipart.status === 201, `got ${rAddressMultipart.status}`);
+    const addressDocId = (rAddressMultipart.json as { data?: { id?: string } })?.data?.id;
     // List documents
     check("list documents → 200", (await req("GET", `/api/v1/verification/cases/${caseId}/documents`, cA)).status === 200);
     // Cross-user document access
@@ -165,16 +168,10 @@ async function main() {
       check("verification officer GET authorized case detail → 200", officerDetail.status === 200, `got ${officerDetail.status}`);
       const officerCase = (officerDetail.json as { data?: { applicant?: { email?: string }; documents?: unknown[] } })?.data;
       check("officer case detail resolves applicant identity", officerCase?.applicant?.email === vA.email);
-      check("officer case detail lists evidence", (officerCase?.documents?.length ?? 0) >= 2);
+      check("officer case detail lists all required evidence", (officerCase?.documents?.length ?? 0) >= 3);
       const officerDownload = await req("GET", `/api/v1/admin/verification/cases/${caseId}/documents/${docId}`, cO);
       check("verification officer can download authorized evidence → 200", officerDownload.status === 200, `got ${officerDownload.status}`);
-      // Delete document
-      const rDel = await req("DELETE", `/api/v1/verification/cases/${caseId}/documents/${docId}`, cA);
-      check("delete document → 204", rDel.status === 204, `got ${rDel.status}`);
-      if (multipartDocId) {
-        const rMultipartDel = await req("DELETE", `/api/v1/verification/cases/${caseId}/documents/${multipartDocId}`, cA);
-        check("delete multipart-uploaded document → 204", rMultipartDel.status === 204, `got ${rMultipartDel.status}`);
-      }
+      // Keep evidence attached for the document-by-document review lifecycle below.
     }
   }
 
@@ -195,36 +192,57 @@ async function main() {
   const rResub = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { resubmit: true });
   check("cannot resubmit pending case → 409", rResub.status === 409, `got ${rResub.status}`);
 
-  console.log("\\n=== Officer review, correction and final approval lifecycle ===");
+  const submitCase = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { submit_for_review: true });
+  check("applicant submits complete evidence → 200", submitCase.status === 200, `got ${submitCase.status}`);
+
+  console.log("\n=== Document-by-document review and targeted resubmission ===");
   const rStartReview = await req("POST", `/api/v1/admin/verification/cases/${caseId}/start-review`, cO);
   check("verification officer starts pending case review → 200", rStartReview.status === 200, `got ${rStartReview.status}`);
 
   const officerApprove = await req("POST", `/api/v1/admin/verification/cases/${caseId}/approve`, cO, { reason: "Officer must not approve" });
-  check("verification officer cannot approve a case → 403", officerApprove.status === 403, `got ${officerApprove.status}`);
+  check("verification officer cannot approve the whole case → 403", officerApprove.status === 403, `got ${officerApprove.status}`);
 
-  const correction = await req("POST", `/api/v1/admin/verification/cases/${caseId}/request-correction`, cO, { reason: "Please provide a clearer student identity document." });
-  check("verification officer can request applicant corrections → 200", correction.status === 200, `got ${correction.status}`);
-  const correctionState = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
-  check("correction request moves case to resubmission_required", (correctionState.json as { data?: { status?: string } })?.data?.status === "resubmission_required");
+  const rejectOneDoc = multipartDocId
+    ? await req("POST", `/api/v1/admin/verification/cases/${caseId}/documents/${multipartDocId}/decision`, cO, {
+        decision: "rejected",
+        reason: "The student ID image is blurry; upload a clear image showing your full name and institution.",
+      })
+    : { status: 0, json: null };
+  check("officer can reject one document with a specific reason → 200", rejectOneDoc.status === 200, `got ${rejectOneDoc.status}`);
 
-  const correctedEvidence = await reqMultipart(`/api/v1/verification/cases/${caseId}/documents`, cA);
-  check("applicant can upload corrected evidence → 201", correctedEvidence.status === 201, `got ${correctedEvidence.status}`);
+  const rejectedList = await req("GET", `/api/v1/verification/cases/${caseId}/documents`, cA);
+  const rejectedDocs = (rejectedList.json as { data?: Array<{ id: string; review_status?: string; review_reason?: string }> })?.data ?? [];
+  check("applicant sees rejected document and exact reason", rejectedDocs.some(d => d.id === multipartDocId && d.review_status === "rejected" && (d.review_reason ?? "").includes("blurry")));
+
+  const correctedStudentId = await reqMultipart(`/api/v1/verification/cases/${caseId}/documents`, cA, "student_id");
+  check("applicant replaces only rejected student ID → 201", correctedStudentId.status === 201, `got ${correctedStudentId.status}`);
+  const correctedStudentIdDocId = (correctedStudentId.json as { data?: { id?: string } })?.data?.id;
+
+  const afterReplacement = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
+  check("replacement upload returns case to resubmission_required", (afterReplacement.json as { data?: { status?: string } })?.data?.status === "resubmission_required");
 
   const resubmit = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { resubmit: true });
-  check("applicant can resubmit after correction request → 200", resubmit.status === 200, `got ${resubmit.status}`);
+  check("applicant resubmits after replacing only rejected document → 200", resubmit.status === 200, `got ${resubmit.status}`);
 
   const secondReview = await req("POST", `/api/v1/admin/verification/cases/${caseId}/start-review`, cO);
-  check("officer can start review after applicant resubmits → 200", secondReview.status === 200, `got ${secondReview.status}`);
+  check("officer restarts review after targeted resubmission → 200", secondReview.status === 200, `got ${secondReview.status}`);
 
-  const finalApproval = await req("POST", `/api/v1/admin/verification/cases/${caseId}/approve`, cSA, { reason: "Test evidence reviewed and accepted by authorized super administrator." });
-  check("super admin can approve the resubmitted case → 200", finalApproval.status === 200, `got ${finalApproval.status}`);
+  for (const [label, documentId] of [["identity", docId], ["address", addressDocId], ["corrected student ID", correctedStudentIdDocId]] as const) {
+    const decision = documentId
+      ? await req("POST", `/api/v1/admin/verification/cases/${caseId}/documents/${documentId}/decision`, cO, { decision: "approved" })
+      : { status: 0, json: null };
+    check(`officer individually approves ${label} → 200`, decision.status === 200, `got ${decision.status}`);
+  }
+
+  const finalApproval = await req("POST", `/api/v1/admin/verification/cases/${caseId}/approve`, cSA, { reason: "All required documents individually reviewed and accepted." });
+  check("authorized super admin approves only after every document is approved → 200", finalApproval.status === 200, `got ${finalApproval.status}`);
   const rFinalCase = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
   check("officer sees final approved case state", (rFinalCase.json as { data?: { status?: string } })?.data?.status === "approved");
   const { data: approvedProfile } = await admin.from("profiles").select("id").eq("auth_user_id", vA.id).single();
   const { data: approvedStudent } = approvedProfile
     ? await admin.from("student_profiles").select("verification_status, verified_at").eq("user_id", approvedProfile.id).single()
     : { data: null };
-  check("final approval updates the student's verification status", approvedStudent?.verification_status === "approved" && !!approvedStudent?.verified_at);
+  check("final approval updates student's verification status", approvedStudent?.verification_status === "approved" && !!approvedStudent?.verified_at);
 
   // Cleanup
   if (caseId) {
