@@ -282,6 +282,11 @@ export default function StudentKycPage() {
             {status === "under_review" && (
               <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> Your documents are being reviewed.</p>
             )}
+            {status === "under_review" && requiredDocs.length > 0 && requiredDocs.every(req => documents.some(doc => doc.evidence_type === req.evidence_type && doc.review_status === "approved")) && (
+              <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm text-foreground">
+                All your submitted documents have been approved. Your overall student verification is awaiting the final case approval. This page will update when that decision is recorded.
+              </p>
+            )}
             {status === "rejected" && (
               <div className="space-y-2">
                 <p className="text-sm text-destructive flex items-center gap-2"><XCircle className="h-4 w-4" aria-hidden /> We couldn’t verify your documents.</p>
