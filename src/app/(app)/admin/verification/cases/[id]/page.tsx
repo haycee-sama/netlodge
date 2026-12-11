@@ -168,7 +168,7 @@ export default function VerificationCaseDetailPage() {
   const canApprove = can(session?.role, "verification:approve");
   const canReject = can(session?.role, "verification:reject");
   const latestDocuments = new Map<string, VerificationDoc>();
-  for (const doc of [...caseData.documents].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))) {
+  for (const doc of [...caseData.documents].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id))) {
     if (!latestDocuments.has(doc.evidence_type)) latestDocuments.set(doc.evidence_type, doc);
   }
   const requiredEvidence: Record<string, string[]> = {
