@@ -205,7 +205,7 @@ async function main() {
   const officerApprove = await req("POST", `/api/v1/admin/verification/cases/${caseId}/approve`, cO, { reason: "Officer must not approve" });
   check("verification officer cannot approve the whole case → 403", officerApprove.status === 403, `got ${officerApprove.status}`);
 
-  const rejectOneDoc = multipartDocId
+  const rejectOneDoc = studentIdDocumentId
     ? await req("POST", `/api/v1/admin/verification/cases/${caseId}/documents/${studentIdDocumentId}/decision`, cO, {
         decision: "rejected",
         reason: "The student ID image is blurry; upload a clear image showing your full name and institution.",
@@ -215,7 +215,7 @@ async function main() {
 
   const rejectedList = await req("GET", `/api/v1/verification/cases/${caseId}/documents`, cA);
   const rejectedDocs = (rejectedList.json as { data?: Array<{ id: string; review_status?: string; review_reason?: string }> })?.data ?? [];
-  check("applicant sees rejected document and exact reason", rejectedDocs.some(d => d.id === multipartDocId && d.review_status === "rejected" && (d.review_reason ?? "").includes("blurry")));
+  check("applicant sees rejected document and exact reason", rejectedDocs.some(d => d.id === studentIdDocumentId && d.review_status === "rejected" && (d.review_reason ?? "").includes("blurry")));
 
   const correctedStudentId = await reqMultipart(`/api/v1/verification/cases/${caseId}/documents`, cA, "student_id");
   check("applicant replaces only rejected student ID → 201", correctedStudentId.status === 201, `got ${correctedStudentId.status}`);
