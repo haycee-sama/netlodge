@@ -8,11 +8,11 @@ Branch: `feature/agent-delegated-operations`
 - A landlord can configure floors and room counts in one guided workflow.
 - Each floor has a display label, integer level, optional description, and one or more rooms.
 - Room numbering supports a prefix and starting number (for example, A-101 to A-112); manually edited names remain possible.
-- Each floor can override room type, capacity, rent, caution fee, legal fee and availability defaults.
+- Each floor has its own room count, prefix and starting number. Shared room defaults (type, capacity, rent, caution fee, legal fee and availability) apply across the batch; rooms can be edited individually after creation.
 - A landlord can review a generated preview, edit individual room names/details, and submit once.
 - The server validates all input and creates floors + rooms in one database transaction. Duplicate floor levels, duplicate room names, invalid amounts, and over-limit batches fail without partial writes.
 - Existing rooms remain valid with no floor assignment until the landlord optionally organizes them.
-- Initial limits: 100 floors and 500 rooms per request; lower client-side limits may be used for usability, but the server remains authoritative.
+- Initial limits: 20 floors, up to 100 rooms per floor, and 500 rooms per request; the server remains authoritative.
 - Inventory creation does not publish a property or bypass verification.
 
 ### 2. Landlord and property verification
@@ -58,3 +58,33 @@ Branch: `feature/agent-delegated-operations`
 - Do not convert old properties to verified or expose them because their landlord is identity-verified.
 - Do not issue or accrue referral rewards before the reward model is approved.
 - Any legacy property with no property-specific approved case remains private until that property's own evidence is reviewed.
+
+
+## Implementation status — 11 December 2026
+
+### Implemented and applied to NetLodge TEST
+- First-class `floors` table and `units.floor_id` composite property/floor relationship.
+- Atomic bulk inventory RPC and landlord API; authenticated caller/RLS enforcement; duplicate level/name checks; maximum 20 floors, 100 rooms per floor and 500 rooms per request.
+- Landlord bulk-inventory dialog with per-floor count/prefix/starting number and shared pricing/type/availability defaults.
+- Landlord identity evidence separated from property evidence. Property cases require that property's proof of ownership or authority to let and proof of address.
+- Property evidence upload, per-document review/rejection reason and targeted replacement flow.
+- Explicit landlord publish action after that property's own verification approval and listing-completeness checks.
+- Public RLS for properties, floors and units checks the property's own latest approved verification case; public units are available and non-deleted only.
+- Referral links and referral attribution for Student, Landlord and Agent dashboards; registration passes the referral code as signup metadata and the auth trigger resolves it server-side.
+- One immutable first-booking event per referred user, only after a confirmed booking and provider-verified successful payment. Later bookings cannot create another event. Referral rows are locked after the event so the undecided reward policy does not accrue the existing 10% path.
+- Mobile search filters use a bottom sheet; property detail groups available rooms by floor; room detail has mobile booking controls.
+
+### TEST observations
+- The new migrations are present in the NetLodge TEST migration ledger. Production has not been changed.
+- Current TEST data has no floor/room-floor assignments, referral records, first-booking events, or approved property cases to use as live end-to-end fixtures.
+- Six legacy properties have a stored `published` status while their verification status is not approved. Public RLS currently excludes them because their own latest approved property case is missing; they must remain hidden until each property's evidence is reviewed. Do not bulk-mark them verified.
+- TEST smoke checks exercised the bulk inventory RPC and property-case preparation in rollback-only transactions. An unauthorised Student was denied inventory creation.
+
+### Still required before this work can be called release-ready
+1. Obtain a completed CI run for the latest branch head. Earlier runs were cancelled while the branch was receiving follow-up commits; one earlier run exposed TypeScript errors, which have since been addressed.
+2. Run authenticated HTTP acceptance with populated TEST fixtures for multiple floors, maximum/invalid batches, duplicate names/levels, atomic rollback, landlord identity approval, Property A approved while Property B remains hidden, document rejection/replacement/resubmission, and explicit publication.
+3. Exercise referral signup attribution for all three roles and prove first paid booking is counted once, while a second booking in a later academic year does not add another event. Include invalid/self-referral and attribution overwrite attempts.
+4. Browser-test search, property detail, room detail and landlord bulk inventory on mobile and desktop. The current Vercel preview build quota has prevented a fresh preview for this branch, so these screens have not been certified in a live browser in this task.
+5. Verify legacy property rows and old referral records individually before any production rollout.
+
+No reward rate, threshold, reward type or claim/payout rule is activated by this foundation. No Production migration, Vercel deployment, merge or real-money activity was performed.
