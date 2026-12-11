@@ -204,7 +204,8 @@ export async function fetchProperties(params: {
          property_facilities ( facility )`,
         { count: "exact" },
       )
-      .eq("status", "published");
+      .eq("status", "published")
+      .eq("verification_status", "approved");
 
     if (params.q) {
       query = query.or(`name.ilike.%${params.q}%,description.ilike.%${params.q}%,address.ilike.%${params.q}%`);
@@ -292,6 +293,8 @@ export async function fetchPropertyBySlug(slug: string): Promise<ServiceResult<P
          property_facilities ( facility )`,
       )
       .eq("slug", slug)
+      .eq("status", "published")
+      .eq("verification_status", "approved")
       .maybeSingle();
     if (error) return { data: null, error: sanitizeMessage(error.message) };
     if (!data) return { data: null, error: "Property not found" };
