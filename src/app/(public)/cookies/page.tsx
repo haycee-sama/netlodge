@@ -10,11 +10,8 @@ export const metadata = {
 };
 
 const cookies = [
-  { name: "netlodge-theme", purpose: "Stores your light/dark theme preference", duration: "1 year", type: "Essential" },
-  { name: "netlodge-session", purpose: "Maintains your signed-in session", duration: "Session", type: "Essential" },
-  { name: "netlodge-recent-searches", purpose: "Remembers your last 5 search filters", duration: "30 days", type: "Functional" },
-  { name: "_ga", purpose: "Anonymous analytics (Google Analytics, when enabled)", duration: "2 years", type: "Analytics" },
-  { name: "_fbp", purpose: "Anonymous advertising (Facebook Pixel, when enabled)", duration: "90 days", type: "Marketing" },
+  { name: "Supabase Auth session cookies", purpose: "Maintain your signed-in session and refresh authentication securely", duration: "Set by Supabase Auth and session configuration", type: "Essential" },
+  { name: "_ga and related Google Analytics cookies", purpose: "Measure visits and page usage on public pages when Google Analytics is configured", duration: "Up to 2 years (provider default)", type: "Analytics" },
 ];
 
 export default function CookiesPage() {
@@ -32,9 +29,11 @@ export default function CookiesPage() {
               What are cookies?
             </h2>
             <p className="text-sm text-foreground/90 text-pretty leading-relaxed">
-              Cookies are small text files stored on your device when you visit a website. They help
-              us keep you signed in, remember your preferences, and understand how the Platform is
-              used. We never store sensitive data (like passwords or payment details) in cookies.
+              Cookies are small text files stored on your device. NetLodge uses essential
+              authentication cookies to keep your session active and, when configured, Google
+              Analytics cookies on public pages. Your theme preference is stored in browser local
+              storage, not in a cookie. We do not use cookies to store passwords or full payment
+              card numbers. Authentication cookies may contain session tokens, so keep them private.
             </p>
           </section>
 
@@ -69,17 +68,17 @@ export default function CookiesPage() {
           <section className="space-y-2">
             <h2 className="font-display text-lg font-semibold tracking-tight">Managing cookies</h2>
             <p className="text-sm text-foreground/90 text-pretty leading-relaxed">
-              Essential cookies are required for the Platform to function and cannot be disabled.
-              You can disable non-essential cookies via your browser settings. Doing so may affect
-              some features (e.g. theme persistence) but will not prevent you from using NetLodge.
+              Essential authentication cookies are needed to sign in and use protected areas.
+              You can block analytics cookies through your browser settings; doing so will not
+              prevent you from using NetLodge. Blocking essential cookies may prevent sign-in.
             </p>
           </section>
 
           <section className="space-y-2">
             <h2 className="font-display text-lg font-semibold tracking-tight">Changes</h2>
             <p className="text-sm text-foreground/90 text-pretty leading-relaxed">
-              We may update this Policy as we introduce new features or comply with regulatory
-              changes. We will notify you of material changes by email at least 30 days in advance.
+              We may update this Policy as the Platform changes or to meet legal requirements.
+              We will publish the revised version and, where required, notify users of material changes.
             </p>
           </section>
       </div>
