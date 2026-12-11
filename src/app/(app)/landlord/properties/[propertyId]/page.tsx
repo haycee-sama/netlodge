@@ -29,6 +29,7 @@ interface PropertyDetail {
   description: string | null;
   property_type: string;
   status: string;
+  verification_status: string;
   address: string | null;
   house_rules: string | null;
   contact_phone: string | null;
@@ -125,6 +126,7 @@ export default function PropertyEditPage() {
   const [unitsCount, setUnitsCount] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const [publishing, setPublishing] = React.useState(false);
 
   async function loadProperty() {
     setLoading(true);
@@ -159,6 +161,24 @@ export default function PropertyEditPage() {
     setSubmitting(false);
   }
 
+  async function publishProperty() {
+    setPublishing(true);
+    try {
+      const res = await fetch("/api/v1/landlord/properties/" + propertyId + "/publish", {
+        method: "POST", credentials: "include", headers: { Accept: "application/json" },
+      });
+      const json = await res.json().catch(() => null) as { error?: { message?: string; details?: { missing?: string[] } } } | null;
+      if (!res.ok) {
+        const missing = json?.error?.details?.missing;
+        toast.error("Could not publish property", { description: missing?.length ? "Still needed: " + missing.join(", ") : json?.error?.message });
+        return;
+      }
+      toast.success("Property is now published", { description: "Only this individually verified property is now visible in public discovery." });
+      await loadProperty();
+    } catch { toast.error("Network error while publishing property"); }
+    finally { setPublishing(false); }
+  }
+
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   if (error) return (
@@ -176,6 +196,7 @@ export default function PropertyEditPage() {
   );
 
   const canSubmit = property.status === "draft";
+  const canPublish = property.status === "verified" && property.verification_status === "approved";
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -189,12 +210,20 @@ export default function PropertyEditPage() {
             <span className="text-sm text-muted-foreground">{PROPERTY_TYPE_LABELS[property.property_type] ?? property.property_type}</span>
           </div>
         </div>
-        {canSubmit && (
-          <Button onClick={submitForVerification} disabled={submitting}>
-            {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Send className="mr-2 h-4 w-4" aria-hidden />}
-            Submit for verification
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {canSubmit && (
+            <Button onClick={submitForVerification} disabled={submitting}>
+              {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Send className="mr-2 h-4 w-4" aria-hidden />}
+              Submit for verification
+            </Button>
+          )}
+          {canPublish && (
+            <Button onClick={publishProperty} disabled={publishing}>
+              {publishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
+              Publish listing
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Tabs */}
