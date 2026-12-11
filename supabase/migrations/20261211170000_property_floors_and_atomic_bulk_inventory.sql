@@ -73,11 +73,11 @@ CREATE POLICY floors_update_owner ON public.floors
 FOR UPDATE TO authenticated
 USING (
   public.owns_property(public.self_profile_id(), property_id)
-  AND public.has_permission(public.self_profile_id(), 'landlord.units.manage_own')
+  AND public.has_permission(public.self_profile_id(), 'landlord.units.update_own')
 )
 WITH CHECK (
   public.owns_property(public.self_profile_id(), property_id)
-  AND public.has_permission(public.self_profile_id(), 'landlord.units.manage_own')
+  AND public.has_permission(public.self_profile_id(), 'landlord.units.update_own')
 );
 
 DROP POLICY IF EXISTS floors_delete_owner ON public.floors;
@@ -85,7 +85,7 @@ CREATE POLICY floors_delete_owner ON public.floors
 FOR DELETE TO authenticated
 USING (
   public.owns_property(public.self_profile_id(), property_id)
-  AND public.has_permission(public.self_profile_id(), 'landlord.units.manage_own')
+  AND public.has_permission(public.self_profile_id(), 'landlord.units.update_own')
   AND NOT EXISTS (SELECT 1 FROM public.units u WHERE u.floor_id = floors.id AND u.deleted_at IS NULL)
 );
 
