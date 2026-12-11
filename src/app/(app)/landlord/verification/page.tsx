@@ -233,7 +233,7 @@ export default function LandlordVerificationPage() {
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   const status = activeCase?.status ?? "not_submitted";
-  const canStartCase = status === "not_submitted" && !activeCase;
+  const canStartCase = !activeCase || status === "expired";
   const canUpload = status === "not_submitted" || status === "rejected" || status === "resubmission_required";
   // Two-step flow: a case created via POST is in `not_submitted` (draft).
   // The landlord uploads documents into the draft, then clicks "Submit for
@@ -282,7 +282,7 @@ export default function LandlordVerificationPage() {
                 <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit.</p>
               </div>
             )}
-            {status === "not_submitted" && !activeCase && (
+            {canStartCase && (
               <p className="text-sm text-muted-foreground">You have not submitted any verification documents yet.</p>
             )}
             {status === "not_submitted" && activeCase && (
@@ -297,7 +297,7 @@ export default function LandlordVerificationPage() {
             <Card><CardContent className="space-y-4 p-6">
               <p className="text-sm font-semibold">Required documents</p>
               <p className="text-xs text-muted-foreground">Accepted formats: {requirements?.landlord?.accepted_file_types.map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.landlord?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
-              {!activeCase && canStartCase ? (
+              {canStartCase ? (
                 <Button onClick={startSubmission} disabled={submitting}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
                   Start verification
