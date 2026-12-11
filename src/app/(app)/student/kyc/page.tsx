@@ -293,8 +293,11 @@ export default function StudentKycPage() {
                 <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit.</p>
               </div>
             )}
-            {canStartCase && (
-              <p className="text-sm text-muted-foreground">You have not submitted any verification documents yet.</p>
+            {status === "not_submitted" && !activeCase && (
+              <p className="text-sm text-muted-foreground">You haven’t started verification.</p>
+            )}
+            {status === "expired" && (
+              <p className="text-sm text-muted-foreground">Your previous verification has expired. Start a new submission.</p>
             )}
             {status === "not_submitted" && activeCase && (
               <p className="text-sm text-muted-foreground flex items-center gap-2">
