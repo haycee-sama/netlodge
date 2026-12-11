@@ -4,12 +4,9 @@
  * Server-side data accessors for anonymous public discovery. Uses the typed
  * Supabase server client (cookie-based) — falls back to anon access when no
  * session is present. RLS enforces:
- *   - properties_select_published_anon  → only status='published'
- *   - units_select_published_anon       → only units of published properties
- *   - property_images_select_anon       → only images of published properties
- *   - unit_images_select_anon           → only images of units in published properties
- *   - property_facilities_select_anon   → same
- *   - unit_facilities_select_anon       → same
+ *   - public properties and their units/media → status='published' AND verification_status='approved'
+ *   - homepage premium placements → active, in-window records in property_promotions
+ *   - owners/assigned agents retain scoped access to their own operations data
  *   - universities/states/cities/neighbourhoods/campuses_select_anon → all rows
  *
  * NO service-role access. NO private ownership or agent data. Public property
