@@ -142,7 +142,7 @@ export default function StudentKycPage() {
       toast.error("Unsupported file type", { description: `Accepted: ${accepted.join(", ")}` });
       return;
     }
-    const maxSize = requirements?.student?.max_file_size_bytes ?? 10 * 1024 * 1024;
+    const maxSize = requirements?.student?.max_file_size_bytes ?? 4 * 1024 * 1024;
     if (file.size < 1 || file.size > maxSize) {
       toast.error("File size not allowed", { description: `Choose a file smaller than ${Math.round(maxSize / 1024 / 1024)} MB.` });
       return;
@@ -258,7 +258,7 @@ export default function StudentKycPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Verification" title="Student verification (KYC)" description="Verify your identity to unlock booking and payment features." />
+      <PageHeader eyebrow="Verification" title="Student verification (KYC)" description="Upload your ID, student ID and proof of address." />
 
       {error ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={refresh}>Try again</Button></CardContent></Card>
@@ -274,14 +274,14 @@ export default function StudentKycPage() {
               <p className="text-xs text-muted-foreground">Verified on {(Number.isFinite(Date.parse(activeCase.reviewed_at)) ? new Date(activeCase.reviewed_at).toLocaleDateString() : "Date unavailable")}</p>
             )}
             {status === "pending" && (
-              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> Your documents are being reviewed. This usually takes 1-2 business days.</p>
+              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> We’re reviewing your documents. We’ll notify you when there’s an update.</p>
             )}
             {status === "under_review" && (
-              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> A verification officer is reviewing your documents.</p>
+              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> Your documents are being reviewed.</p>
             )}
             {status === "rejected" && (
               <div className="space-y-2">
-                <p className="text-sm text-destructive flex items-center gap-2"><XCircle className="h-4 w-4" aria-hidden /> Your verification was rejected.</p>
+                <p className="text-sm text-destructive flex items-center gap-2"><XCircle className="h-4 w-4" aria-hidden /> We couldn’t verify your documents.</p>
                 {activeCase?.decision_notes && <p className="text-xs text-muted-foreground rounded-lg border border-destructive/30 bg-destructive/5 p-3">{activeCase.decision_notes}</p>}
                 <p className="text-xs text-muted-foreground">You can resubmit with corrected documents after reviewing the notes above.</p>
               </div>
@@ -290,7 +290,7 @@ export default function StudentKycPage() {
               <div className="space-y-2">
                 <p className="text-sm text-amber-700 dark:text-amber-500">Additional information is required.</p>
                 {activeCase?.decision_notes && <p className="text-xs text-muted-foreground rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">{activeCase.decision_notes}</p>}
-                <p className="text-xs text-muted-foreground">Upload the requested documents below and resubmit.</p>
+                <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit.</p>
               </div>
             )}
             {status === "not_submitted" && !activeCase && (
@@ -298,7 +298,7 @@ export default function StudentKycPage() {
             )}
             {status === "not_submitted" && activeCase && (
               <p className="text-sm text-muted-foreground flex items-center gap-2">
-                <Clock className="h-4 w-4" aria-hidden /> Draft — upload your documents below, then click "Submit for review" when ready.
+                <Clock className="h-4 w-4" aria-hidden /> Draft — upload the required documents, then submit for review.
               </p>
             )}
           </CardContent></Card>
@@ -307,7 +307,7 @@ export default function StudentKycPage() {
           {requiredDocs.length > 0 && (canStartCase || canUpload) && (
             <Card><CardContent className="space-y-4 p-6">
               <p className="text-sm font-semibold">Required documents</p>
-              <p className="text-xs text-muted-foreground">Upload clear, legible copies. Accepted formats: {(requirements?.student?.accepted_file_types ?? []).map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.student?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
+              <p className="text-xs text-muted-foreground">Accepted formats: {(requirements?.student?.accepted_file_types ?? []).map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.student?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
               {!activeCase && canStartCase ? (
                 <Button onClick={startSubmission} disabled={submitting}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
@@ -363,7 +363,7 @@ export default function StudentKycPage() {
               <p className="text-sm font-semibold">Ready to submit?</p>
               <p className="text-xs text-muted-foreground">
                 {allRequiredUploaded
-                  ? "All required documents are uploaded. Submit your case for review when you are ready."
+                  ? "All required documents are ready. Submit them for review."
                   : `Upload the remaining required documents before submitting: ${missingRequiredDocs.map(doc => doc.evidence_type.replace(/_/g, " ")).join(", ")}.`}
               </p>
               <div className="flex items-center gap-2">
@@ -380,7 +380,7 @@ export default function StudentKycPage() {
           {canResubmit && activeCase && (
             <Card><CardContent className="space-y-3 p-6">
               <p className="text-sm font-semibold">Resubmit for review</p>
-              <p className="text-xs text-muted-foreground">Make sure all requested documents are uploaded above. The verification officer will re-review your case.</p>
+              <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit for review.</p>
               <Button onClick={resubmitCase} disabled={submitting || !allRequiredUploaded}>
                 {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden />}
                 Resubmit case
@@ -409,7 +409,7 @@ export default function StudentKycPage() {
           {/* Help */}
           <Card><CardContent className="p-4 text-xs text-muted-foreground">
             <p>Questions about verification? <Link href="/student/support" className="text-primary underline inline-flex items-center gap-1">Contact support <ArrowRight className="h-3 w-3" aria-hidden /></Link></p>
-            <p className="mt-1">Your documents are stored privately and can only be accessed by you and authorized verification officers.</p>
+            <p className="mt-1">Only you and authorized verification staff can view these documents.</p>
           </CardContent></Card>
         </>
       )}
