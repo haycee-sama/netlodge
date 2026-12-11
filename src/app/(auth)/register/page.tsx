@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Loader2, UserPlus, AlertCircle, GraduationCap, Building2, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,8 +14,11 @@ type Role = "student" | "landlord" | "agent";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const referralCode = (searchParams.get("ref") ?? "").trim().toUpperCase().slice(0, 32);
+  const [referralCode, setReferralCode] = React.useState("");
+  React.useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("ref") ?? "";
+    setReferralCode(code.trim().toUpperCase().slice(0, 32));
+  }, []);
   const [role, setRole] = React.useState<Role>("student");
   const [firstName, setFirstName] = React.useState("");
   const [lastName, setLastName] = React.useState("");
