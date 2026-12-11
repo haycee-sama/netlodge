@@ -220,13 +220,9 @@ export async function signUpWithEmail(input: {
       return { success: false, error: error.message };
     }
 
-    // Note: referral attribution at signup was previously attempted via a
-    // fetch() to /api/referrals/attribute, which is a non-existent route
-    // (Phase 0 finding #12). The call was wrapped in try/catch and silently
-    // failed. Referral attribution is handled server-side by the
-    // allocate_booking_finances RPC at booking time (migration 0049) which
-    // looks up the qualified referrer directly. The dead fetch() was removed
-    // in Phase 1. Referral UI/dashboard is a separate Phase 1+ workstream.
+    // The database auth-user trigger validates referral_code against the
+    // trusted referral_codes table and creates immutable signup attribution.
+    // Invalid/self-referral codes are ignored without blocking registration.
 
     return { success: true };
   } catch (err) {
