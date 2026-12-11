@@ -18,14 +18,14 @@ const unitSchema = z.object({
 
 const floorSchema = z.object({
   label: z.string().trim().min(1).max(80),
-  level: z.number().int().min(-5).max(250),
+  level: z.number().int().min(-10).max(100),
   description: z.string().max(500).nullable().optional(),
   position: z.number().int().min(0).max(100).optional(),
-  units: z.array(unitSchema).min(1).max(500),
+  units: z.array(unitSchema).min(1).max(100),
 }).strict();
 
 const bulkSchema = z.object({
-  floors: z.array(floorSchema).min(1).max(100),
+  floors: z.array(floorSchema).min(1).max(20),
 }).strict().superRefine((value, ctx) => {
   const total = value.floors.reduce((sum, floor) => sum + floor.units.length, 0);
   if (total > 500) ctx.addIssue({ code: "custom", message: "A bulk upload can contain at most 500 rooms." });
