@@ -62,7 +62,7 @@ const sections = [
   },
   {
     title: "12. Contact",
-    body: `For privacy questions or requests, ${privacyContact}. You may also ask to be connected with our Data Protection Officer through that channel.`,
+    body: `For privacy questions or requests, ${privacyContact}. We will route your request to the person responsible for privacy matters.`,
   },
 ];
 
