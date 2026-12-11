@@ -5348,6 +5348,10 @@ export type Database = {
         ]
       }
     Functions: {
+      ensure_property_verification_case: {
+        Args: { p_property_id: string }
+        Returns: string
+      }
       bulk_create_property_inventory: {
         Args: { p_floors: Json; p_property_id: string }
         Returns: Json
