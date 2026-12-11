@@ -71,3 +71,16 @@ The case detail UI no longer shows actions that cannot succeed for the current r
 - Existing frontend permission tests assert that verification officers cannot approve and super/root admins can.
 - A real authenticated HTTP run with a provisioned verification-officer account and fresh Preview browser test remain release gates. No verification-officer account was present in TEST during this audit.
 - No Production migration, Production deployment, live applicant decision or real KYC approval was performed.
+
+
+## Applicant-side evidence paths verified during the officer audit
+
+The officer review workflow depends on applicants being able to submit usable evidence. The related marketplace verification pages were therefore checked as well:
+
+- Student KYC, Landlord KYC and Agent verification now use the same authenticated multipart upload API. The browser no longer performs a cross-origin Supabase Storage upload.
+- All three applicant roles receive a consistent 4 MB maximum from the requirements API and the upload endpoint.
+- Agent verification was previously a broken screen: its file picker constructed a fake storage path without uploading file bytes, the API response did not contain the nested document list the page expected, and there was no submit-for-review action. The page has been rebuilt to create a draft, upload identity evidence, show actual uploaded metadata, download/remove documents, submit and resubmit.
+- Landlord uploads now use the same-origin endpoint. Applicant evidence deletion is blocked after submission while the case is pending/under review or approved.
+- Property verification is a separate property-owned workflow. The database submission function creates a property case; property evidence is not currently required by `has_required_verification_documents`. The officer queue and case detail now show the property name/address for these cases.
+
+The existing officer navigation links only to the supported dashboard and review queue. The Agent Verification page is also a supported route and remains in navigation; it was repaired rather than removed.
