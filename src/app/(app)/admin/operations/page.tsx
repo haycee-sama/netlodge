@@ -18,25 +18,44 @@ export default function OperationsDashboardPage() {
   const [data, setData] = React.useState<Data | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
-    (async () => {
+    const controller = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    setLoading(true);
+    setError(null);
+    void (async () => {
       try {
-        const res = await fetch("/api/v1/admin/operations/overview", { credentials: "include", headers: { Accept: "application/json" } });
+        const res = await fetch("/api/v1/admin/operations/overview", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
         const json = (await res.json().catch(() => null)) as { data?: Data; error?: { message?: string } } | null;
-        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setData(json?.data ?? null);
-      } catch { setError("Network error"); }
-      setLoading(false);
+        if (!res.ok || !json?.data) throw new Error(json?.error?.message ?? "Operations overview is unavailable (HTTP " + res.status + ").");
+        if (active) setData(json.data);
+      } catch (cause) {
+        if (!active) return;
+        setError(cause instanceof Error && cause.name === "AbortError"
+          ? "This page took too long to load."
+          : cause instanceof Error ? cause.message : "Could not connect to NetLodge. Check your connection and try again.");
+      } finally {
+        window.clearTimeout(timeout);
+        if (active) setLoading(false);
+      }
     })();
-  }, []);
+    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
+  }, [reloadKey]);
 
   if (loading) return <AdminPageLoading title="Marketplace operations" description="Loading platform activity, inventory health and booking operations." />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader eyebrow="Operations" title="Operations dashboard" description="Marketplace monitoring and operational overview." />
-      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> : data ? (
+      {error ? <Card><CardContent className="flex flex-col items-start justify-between gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>Try again</Button></CardContent></Card> : data ? (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat icon={<Users className="h-4 w-4" />} label="Total users" value={data.users.total} />
