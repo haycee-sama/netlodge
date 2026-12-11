@@ -13,7 +13,7 @@ import { toast } from "sonner";
 interface ReferralData {
   referral_code: string | null;
   stats: { total: number; qualified: number; pending: number; disqualified: number };
-  referred_users: { id: string; status: string; attributed_at: string | null; created_at: string; name: string; email: string | null; joined_at: string | null }[];
+  referred_users: { id: string; status: string; attributed_at: string | null; created_at: string; name: string; email: string | null; joined_at: string | null; first_booking_at?: string | null }[];
 }
 
 function fmtDate(d: string | null): string {
@@ -25,7 +25,7 @@ function statusBadge(s: string) {
   const map: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
     qualified: "default", locked: "default", pending: "outline", disqualified: "destructive",
   };
-  return <Badge variant={map[s] ?? "secondary"}>{s}</Badge>;
+  return <Badge variant={map[s] ?? "secondary"}>{s === "locked" ? "First booking completed" : s === "pending" ? "Awaiting first booking" : s}</Badge>;
 }
 
 export default function AgentReferralsPage() {
@@ -62,7 +62,7 @@ export default function AgentReferralsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader eyebrow="Referrals" title="Refer & earn" description="Earn the finding fee on a referred student's first-ever qualifying booking, if the referral remains eligible." />
+      <PageHeader eyebrow="Referrals" title="Refer & earn" description="Share your link and track referred students. Their first successful booking is counted once; reward rules are still being finalised." />
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
       ) : data ? (
@@ -75,7 +75,7 @@ export default function AgentReferralsPage() {
                   <code className="rounded-md border bg-background px-3 py-2 text-lg font-bold tracking-wider">{data.referral_code}</code>
                   <Button size="sm" variant="outline" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" aria-hidden /> Share</Button>
                 </div>
-                <p className="text-xs text-muted-foreground">Share your code or link with students. If an attributed student completes their first-ever qualifying booking, you receive the finding fee for that booking.</p>
+                <p className="text-xs text-muted-foreground">Share your code or link with students. You can track sign-ups and their first successful booking. Reward terms have not been finalised.</p>
               </CardContent>
             </Card>
           ) : null}
@@ -93,22 +93,21 @@ export default function AgentReferralsPage() {
               <CardContent className="space-y-2">
                 {data.referred_users.map(u => (
                   <div key={u.id} className="flex items-center justify-between rounded-lg border p-3">
-                    <div className="space-y-0.5"><p className="text-sm font-medium">{u.name}</p>{u.email && <p className="text-xs text-muted-foreground">{u.email}</p>}<p className="text-xs text-muted-foreground">Joined {fmtDate(u.joined_at)}</p></div>
+                    <div className="space-y-0.5"><p className="text-sm font-medium">{u.name}</p>{u.email && <p className="text-xs text-muted-foreground">{u.email}</p>}<p className="text-xs text-muted-foreground">Joined {fmtDate(u.joined_at)}</p><p className="text-xs text-muted-foreground">{u.first_booking_at ? `First successful booking: ${fmtDate(u.first_booking_at)}` : "No successful booking yet"}</p></div>
                     {statusBadge(u.status)}
                   </div>
                 ))}
               </CardContent>
             </Card>
           ) : (
-            <EmptyState icon={<Share2 className="h-5 w-5" aria-hidden />} title="No referrals yet" description="Share your referral code. You may receive the finding fee if a referred student completes their first-ever qualifying booking and the referral remains eligible." />
+            <EmptyState icon={<Share2 className="h-5 w-5" aria-hidden />} title="No referrals yet" description="Share your referral code to track sign-ups and first successful bookings. Reward terms are still being finalised." />
           )}
 
           <Card>
-            <CardHeader><CardTitle className="text-lg">How commissions work</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">First-ever qualifying booking by a referred student</span><span className="font-medium">Finding fee (10% of rent)</span></div>
-              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Repeat booking at the same property</span><span className="font-medium">Finding fee waived</span></div>
-              <p className="pt-2 text-xs text-muted-foreground">The finding fee is allocated to the eligible referrer only on the student's first-ever qualifying booking. A later booking at a different property does not earn another referral reward.</p>
+            <CardHeader><CardTitle className="text-lg">Referral tracking</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm text-muted-foreground">
+              <p>Each referred student is linked to your account once. When their first successful paid booking is confirmed, it appears here with its date.</p>
+              <p>Later bookings by the same student are not counted as additional referral conversions. The reward model and claim rules are not final, so no percentage or payout is promised at this stage.</p>
             </CardContent>
           </Card>
         </>
