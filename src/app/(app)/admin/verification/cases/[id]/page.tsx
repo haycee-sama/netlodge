@@ -62,6 +62,7 @@ export default function VerificationCaseDetailPage() {
   const [actionLoading, setActionLoading] = React.useState<"start-review" | "approve" | "reject" | "correction" | null>(null);
   const [reason, setReason] = React.useState("");
   const [documentReason, setDocumentReason] = React.useState("");
+  const [rejectingDocumentId, setRejectingDocumentId] = React.useState<string | null>(null);
 
   async function loadCase() {
     setLoading(true); setError(null);
@@ -133,6 +134,7 @@ export default function VerificationCaseDetailPage() {
       }
       toast.success(decision === "approved" ? "Document approved" : "Document returned for correction");
       setDocumentReason("");
+      setRejectingDocumentId(null);
       await loadCase();
     } catch { toast.error("Network error"); }
     finally { setActionLoading(null); }
@@ -216,20 +218,6 @@ export default function VerificationCaseDetailPage() {
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><FileText className="h-4 w-4" aria-hidden /> Submitted documents ({caseData.documents?.length ?? 0})</CardTitle></CardHeader>
         <CardContent>
-          {caseData.status === "under_review" && (canReject || can(session?.role, "verification:review")) && (
-            <div className="mb-4 space-y-1.5">
-              <Label htmlFor="document-rejection-reason">Reason for returning a document</Label>
-              <Textarea
-                id="document-rejection-reason"
-                value={documentReason}
-                onChange={e => setDocumentReason(e.target.value)}
-                rows={3}
-                placeholder="State exactly what is unclear, missing, expired or inconsistent, and what the applicant should upload instead."
-                disabled={actionLoading !== null}
-              />
-              <p className="text-xs text-muted-foreground">A reason of at least 5 characters is required when rejecting a document. This reason is shown to the applicant.</p>
-            </div>
-          )}
           {(!caseData.documents || caseData.documents.length === 0) ? (
             <p className="text-sm text-muted-foreground py-4 text-center">No documents submitted.</p>
           ) : (
@@ -266,13 +254,40 @@ export default function VerificationCaseDetailPage() {
                     </Button>
                   </div>
                   {caseData.status === "under_review" && (can(session?.role, "verification:review") || canReject) && (doc.review_status ?? "pending") === "pending" && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" onClick={() => decideDocument(doc, "approved")} disabled={actionLoading !== null}>
-                        Approve document
-                      </Button>
-                      <Button size="sm" variant="destructive" onClick={() => decideDocument(doc, "rejected")} disabled={actionLoading !== null || documentReason.trim().length < 5}>
-                        Request replacement
-                      </Button>
+                    <div className="space-y-3">
+                      {rejectingDocumentId === doc.id ? (
+                        <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                          <Label htmlFor={`document-rejection-reason-${doc.id}`}>Why are you rejecting this document?</Label>
+                          <Textarea
+                            id={`document-rejection-reason-${doc.id}`}
+                            value={documentReason}
+                            onChange={e => setDocumentReason(e.target.value)}
+                            rows={3}
+                            maxLength={1000}
+                            placeholder="Explain what is wrong and exactly what the student should upload instead."
+                            disabled={actionLoading !== null}
+                          />
+                          <p className="text-xs text-muted-foreground">The student will see this reason. Enter at least 5 characters.</p>
+                          <div className="flex flex-wrap gap-2">
+                            <Button size="sm" variant="destructive" onClick={() => decideDocument(doc, "rejected")} disabled={actionLoading !== null || documentReason.trim().length < 5}>
+                              {actionLoading === "reject" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+                              Submit rejection
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => { setRejectingDocumentId(null); setDocumentReason(""); }} disabled={actionLoading !== null}>
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" onClick={() => decideDocument(doc, "approved")} disabled={actionLoading !== null}>
+                            Approve document
+                          </Button>
+                          <Button size="sm" variant="destructive" onClick={() => { setRejectingDocumentId(doc.id); setDocumentReason(""); }} disabled={actionLoading !== null}>
+                            Reject document
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
