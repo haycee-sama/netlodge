@@ -27,8 +27,7 @@ export function MediaPreview({ src, title, kind = "auto", className = "" }: Medi
         className={`group relative flex w-full items-center gap-3 overflow-hidden rounded-xl border bg-muted/30 p-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>
         <span className="relative flex h-24 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
           {isImage && !failed ? <img src={src} alt={title} className="h-full w-full object-cover" onError={() => setFailed(true)} /> :
-            isPdf ? <iframe title={`${title} preview`} src={`${src}#toolbar=0&navpanes=0&view=FitH`} className="pointer-events-none h-36 w-32 origin-top scale-75 border-0" /> :
-            <span className="flex flex-col items-center gap-1 text-muted-foreground">{isImage ? <ImageIcon className="h-7 w-7" /> : <FileText className="h-7 w-7" />}<span className="text-[10px]">Preview</span></span>}
+            <span className="flex flex-col items-center gap-1 text-muted-foreground">{isImage ? <ImageIcon className="h-7 w-7" /> : <FileText className="h-7 w-7" />}<span className="text-[10px]">{isPdf ? "PDF" : "Preview"}</span></span>}
           <span className="absolute bottom-1 right-1 rounded-md bg-background/90 p-1 opacity-0 shadow transition-opacity group-hover:opacity-100"><Expand className="h-3.5 w-3.5" /></span>
         </span>
         <span className="min-w-0 flex-1">
