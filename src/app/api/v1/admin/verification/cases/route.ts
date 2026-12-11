@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   per_page: z.coerce.number().int().min(1).max(50).default(20),
-  status: z.enum(["not_submitted", "pending", "under_review", "approved", "rejected", "resubmission_required", "expired"]).optional(),
+  status: z.enum(["pending", "under_review", "approved", "rejected", "resubmission_required", "expired"]).optional(),
   entity_type: z.enum(["student", "landlord", "agent", "property"]).optional(),
 }).strict();
 
@@ -30,6 +30,7 @@ export function GET(request: Request) {
     let query = supabase
       .from("verification_cases")
       .select("id, entity_type, entity_user_id, status, submitted_at, reviewed_at, created_at", { count: "exact" })
+      .neq("status", "not_submitted")
       .order("submitted_at", { ascending: true })
       .range(from, from + parsed.data.per_page - 1);
     if (parsed.data.status) query = query.eq("status", parsed.data.status);
