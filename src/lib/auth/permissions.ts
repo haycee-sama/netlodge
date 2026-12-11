@@ -138,6 +138,7 @@ const LANDLORD_ACTIONS: Action[] = [
 ];
 
 const AGENT_ACTIONS: Action[] = [
+  "verification:submit",
   "booking:view_assigned",
   "enquiry:manage",
   "referral:view",
