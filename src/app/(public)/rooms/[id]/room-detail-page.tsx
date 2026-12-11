@@ -30,6 +30,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
 import { authHref } from "@/lib/auth/return-to";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export function RoomDetailPage() {
   const params = useParams<{ id: string }>();
@@ -102,6 +103,7 @@ export function RoomDetailPage() {
       } else {
         setPricingError(priceRes.error ?? t("roomDetail.pricingUnavailable"));
       }
+      if (searchParams?.get("intent") === "book") setConfirmOpen(true);
       setLoading(false);
     });
   }, [params.id, searchParams]);
@@ -596,6 +598,7 @@ function MediaBadge({ type }: { type?: string }) {
 function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identifier: string }) {
   const { t } = useI18n();
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const [imageOpen, setImageOpen] = React.useState(false);
   const sorted = [...images].sort((a, b) => a.position - b.position);
 
   if (sorted.length === 0) {
@@ -655,6 +658,11 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
           </div>
         )}
 
+        {mediaType === "image" && current.public_url && (
+          <button type="button" onClick={() => setImageOpen(true)} aria-label={`Expand photo ${activeIndex + 1} of ${sorted.length}`}
+            className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" />
+        )}
+
         {/* Prev/Next buttons (only if more than 1 item) */}
         {sorted.length > 1 && mediaType !== "video" && (
           <>
@@ -687,6 +695,16 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
           </div>
         )}
       </div>
+
+      <Dialog open={imageOpen} onOpenChange={setImageOpen}>
+        <DialogContent showCloseButton className="h-[96dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-0 bg-black p-2 sm:h-[94dvh] sm:w-[94vw] sm:max-w-[94vw]">
+          <DialogTitle className="sr-only">{current.alt_text || `Unit ${identifier} photo ${activeIndex + 1}`}</DialogTitle>
+          <DialogDescription className="sr-only">Full-screen property photo preview</DialogDescription>
+          <div className="flex h-full min-h-0 items-center justify-center">
+            {current.public_url && <img src={current.public_url} alt={current.alt_text || `Unit ${identifier} photo ${activeIndex + 1}`} className="max-h-full max-w-full object-contain" />}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Thumbnail strip (only if more than 1 item) */}
       {sorted.length > 1 && (
