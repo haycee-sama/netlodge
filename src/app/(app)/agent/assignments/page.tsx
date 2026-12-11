@@ -56,38 +56,76 @@ export default function AgentAssignmentsPage() {
   const [reloadKey, setReloadKey] = React.useState(0);
   const [actionLoading, setActionLoading] = React.useState<string | null>(null);
 
-  async function load() {
-    setLoading(true); setError(null);
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const res = await fetch("/api/v1/agent/assignments", { credentials: "include", headers: { Accept: "application/json" } });
-      const json = (await res.json().catch(() => null)) as { data?: Assignment[]; error?: { message?: string } } | null;
-      if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-      else setAssignments(json?.data ?? []);
-    } catch { setError("Network error"); }
-    setLoading(false);
-  }
+      const res = await fetch("/api/v1/agent/assignments", {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => null)) as {
+        data?: Assignment[];
+        error?: { message?: string };
+      } | null;
+      if (!res.ok) throw new Error(json?.error?.message ?? `Could not load assignments (HTTP ${res.status}).`);
+      if (!Array.isArray(json?.data)) throw new Error("The assignment service returned an incomplete response. Please try again.");
+      setAssignments(json.data);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load assignments. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  React.useEffect(() => { load(); }, [reloadKey]);
+  React.useEffect(() => { void load(); }, [load, reloadKey]);
 
   async function acceptAssignment(id: string) {
+    if (actionLoading) return;
     setActionLoading(id);
     try {
-      const res = await fetch(`/api/v1/agent/assignments/${id}/accept`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
-      if (res.ok) { toast.success("Assignment accepted", { description: "You can now manage this property." }); load(); }
-      else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Accept failed", { description: j?.error?.message }); }
-    } catch { toast.error("Network error"); }
-    setActionLoading(null);
+      const res = await fetch(`/api/v1/agent/assignments/${id}/accept`, {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (!res.ok) {
+        toast.error("Accept failed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+        return;
+      }
+      toast.success("Assignment accepted", { description: "Your delegated access is now active." });
+      await load();
+    } catch {
+      toast.error("Could not reach NetLodge", { description: "Refresh your assignments to confirm the current status." });
+    } finally {
+      setActionLoading(null);
+    }
   }
 
   async function rejectAssignment(id: string) {
+    if (actionLoading) return;
     if (!confirm("Reject this assignment? The landlord will need to reassign.")) return;
     setActionLoading(id);
     try {
-      const res = await fetch(`/api/v1/agent/assignments/${id}/reject`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
-      if (res.ok) { toast.success("Assignment rejected"); load(); }
-      else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Reject failed", { description: j?.error?.message }); }
-    } catch { toast.error("Network error"); }
-    setActionLoading(null);
+      const res = await fetch(`/api/v1/agent/assignments/${id}/reject`, {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (!res.ok) {
+        toast.error("Reject failed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+        return;
+      }
+      toast.success("Assignment rejected");
+      await load();
+    } catch {
+      toast.error("Could not reach NetLodge", { description: "Refresh your assignments to confirm the current status." });
+    } finally {
+      setActionLoading(null);
+    }
   }
 
   if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading assignments" />;
