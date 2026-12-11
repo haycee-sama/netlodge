@@ -1,7 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
-import { BadgeCheck } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HeroSearch } from "@/components/public/hero-search";
 import { HeroIntro } from "@/components/public/hero-intro";
@@ -59,7 +59,7 @@ export default async function HomePage() {
         <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
           <div className="grid items-center gap-10 lg:grid-cols-2">
             <HeroIntro stats={{
-              verifiedProperties: stats?.verifiedProperties ?? 0,
+              publishedProperties: stats?.publishedProperties ?? 0,
               totalRooms: stats?.availableRooms ?? 0,
               universities: stats?.universities ?? 0,
             }} />
@@ -82,7 +82,7 @@ export default async function HomePage() {
                   <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-border/70 bg-background/95 p-4 shadow-xl backdrop-blur-xl sm:inset-x-5 sm:bottom-5">
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
-                        <BadgeCheck className="h-5 w-5" aria-hidden />
+                        <Building2 className="h-5 w-5" aria-hidden />
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">
@@ -90,7 +90,7 @@ export default async function HomePage() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {featured[0].city}
-                          <HomeFeaturedPropertyBadge verified={featured[0].verification_status === "approved"} />
+                          <HomeFeaturedPropertyBadge status={featured[0].verification_status} />
                         </p>
                       </div>
                       <Button asChild size="sm" variant="outline" className="ml-auto shrink-0">
