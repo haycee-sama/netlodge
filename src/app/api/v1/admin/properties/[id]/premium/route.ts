@@ -41,63 +41,22 @@ export async function PATCH(
     }
 
     const supabase = await createTypedClient();
-    const { data: property, error: readError } = await supabase
-      .from("properties")
-      .select("id, status, verification_status")
-      .eq("id", parsedId.data)
-      .maybeSingle();
+    const { data, error } = await supabase.rpc("set_property_homepage_promotion", {
+      p_property_id: parsedId.data,
+      p_enabled: parsed.data.enabled,
+      p_starts_at: parsed.data.enabled ? parsed.data.startsAt : null,
+      p_ends_at: parsed.data.enabled ? parsed.data.endsAt : null,
+      p_priority: 100,
+    });
 
-    if (readError) return fail("internal_error", "Could not load property");
-    if (!property) return fail("not_found", "Property not found");
-
-    if (parsed.data.enabled && (
-      property.status !== "published" || property.verification_status !== "approved"
-    )) {
-      return fail("conflict", "Only published, approved properties can receive premium placement");
+    if (error) {
+      if (error.code === "42501") return fail("missing_permission", "You cannot manage premium placements");
+      if (error.code === "P0002") return fail("not_found", "Property not found");
+      if (error.code === "23514") return fail("conflict", "Only published, approved properties can receive premium placement");
+      if (error.code === "22023") return fail("validation_failed", "Invalid premium placement schedule");
+      return fail("internal_error", "Could not update premium placement");
     }
 
-    const promotionClient = supabase as any;
-    if (parsed.data.enabled) {
-      const { error: pauseError } = await promotionClient
-        .from("property_promotions")
-        .update({ status: "paused", updated_at: new Date().toISOString() })
-        .eq("property_id", parsedId.data)
-        .eq("placement", "homepage_sponsored")
-        .eq("status", "active");
-      if (pauseError) return fail("internal_error", "Could not replace the current premium placement");
-
-      const { data: promotion, error: insertError } = await promotionClient
-        .from("property_promotions")
-        .insert({
-          property_id: parsedId.data,
-          placement: "homepage_sponsored",
-          status: "active",
-          starts_at: parsed.data.startsAt,
-          ends_at: parsed.data.endsAt,
-          created_by: profileId,
-          approved_by: profileId,
-          approved_at: new Date().toISOString(),
-        })
-        .select("id, property_id, status, starts_at, ends_at")
-        .single();
-      if (insertError) {
-        if (insertError.code === "42501") return fail("missing_permission", "You cannot manage premium placements");
-        return fail("internal_error", "Could not activate premium placement");
-      }
-      return ok({ propertyId: parsedId.data, is_premium: true, premium_placement_starts_at: promotion.starts_at, premium_placement_ends_at: promotion.ends_at });
-    }
-
-    const { error: pauseError } = await promotionClient
-      .from("property_promotions")
-      .update({ status: "paused", updated_at: new Date().toISOString() })
-      .eq("property_id", parsedId.data)
-      .eq("placement", "homepage_sponsored")
-      .eq("status", "active");
-    if (pauseError) {
-      if (pauseError.code === "42501") return fail("missing_permission", "You cannot manage premium placements");
-      return fail("internal_error", "Could not remove premium placement");
-    }
-
-    return ok({ propertyId: parsedId.data, is_premium: false, premium_placement_starts_at: null, premium_placement_ends_at: null });
+    return ok({ propertyId: parsedId.data, enabled: parsed.data.enabled, promotionId: data });
   });
 }
