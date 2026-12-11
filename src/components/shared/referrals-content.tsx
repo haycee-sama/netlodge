@@ -216,7 +216,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
           </div>
           <p className="text-xs text-muted-foreground">
             When a student registers using your link, their account is tagged with
-            your code. You earn a 10% finding fee when they complete their first
+            your code. You earn the finding fee (10% of rent) when they complete their first-ever
             qualifying booking.
           </p>
         </CardContent>
@@ -244,9 +244,9 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
             <CommissionLine label="Paid out" value={commission.paid_kobo} />
           </div>
           <p className="text-xs text-muted-foreground">
-            Commission is calculated server-side as 10% of the booking&apos;s finding fee
+            The referral reward is the booking&apos;s finding fee (10% of rent), allocated only for the referred student&apos;s first-ever qualifying booking
             basis, attributed to you when a referred student completes their first
-            qualifying booking. Same-property renewals do not earn a repeat commission.
+            while the referral remains eligible. Same-property repeats have no finding fee, and later bookings at other properties do not earn another referral reward.
           </p>
         </CardContent>
       </Card>
@@ -398,7 +398,7 @@ export function ReferralsContent({ eyebrow }: { eyebrow: string }) {
           <ol className="ml-4 list-decimal space-y-1.5 text-sm text-muted-foreground">
             <li>Share your unique referral link with students.</li>
             <li>When they register via your link, their account is tagged with your code.</li>
-            <li>When they complete a first qualifying booking and payment is confirmed, you earn a 10% finding fee commission.</li>
+            <li>When they complete their first-ever qualifying booking and payment is confirmed, you receive the finding fee (10% of rent) if the referral remains eligible.</li>
             <li>Track your signups, commission history, and payouts right here.</li>
             <li>Payouts require two-person approval (you request, finance approves) before funds are transferred.</li>
           </ol>
