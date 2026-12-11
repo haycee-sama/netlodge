@@ -42,7 +42,7 @@ export async function GET(request: Request) {
     let query = supabase
       .from("properties")
       .select(`
-        id, name, slug, status, verification_status, property_type,
+        id, name, slug, status, verification_status, property_type, is_premium, premium_placement_starts_at, premium_placement_ends_at,
         created_at, updated_at,
         property_ownerships!inner(landlord_user_id, is_primary_owner)
       `, { count: "exact" })
