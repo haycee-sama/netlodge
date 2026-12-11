@@ -258,7 +258,7 @@ export default function StudentKycPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Verification" title="Student verification (KYC)" description="Upload your ID, student ID and proof of address." />
+      <PageHeader eyebrow="Verification" title="Verify your student account" description="Upload your ID, student ID and proof of address." />
 
       {error ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={refresh}>Try again</Button></CardContent></Card>
