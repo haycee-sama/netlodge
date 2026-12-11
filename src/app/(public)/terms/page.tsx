@@ -22,7 +22,7 @@ const sections = [
   },
   {
     title: "4. Verification",
-    body: "Landlords must complete identity, address and ownership verification before listing properties. NetLodge reserves the right to refuse or revoke verification at any time. Verification does not constitute an endorsement of any landlord or property; it confirms that the listed identity, address and ownership documents have been reviewed and an on-site inspection has been conducted.",
+    body: "Landlords must complete identity, address and ownership verification before a property can be published. NetLodge may refuse, request more information or revoke verification. Verification confirms that submitted identity and property documents have been reviewed; it is not an endorsement, a guarantee of legal title or property condition, or confirmation that an on-site inspection took place.",
   },
   {
     title: "5. Bookings and payment",
@@ -30,7 +30,7 @@ const sections = [
   },
   {
     title: "6. Refunds and cancellations",
-    body: "Students may cancel a booking within 24 hours of placement for a full refund. After that window, refund eligibility depends on the cancellation terms in the lease agreement. Caution deposits are refunded at the end of the tenancy, less any documented damages. Refunds are processed to the original payment method and typically arrive within 5–7 business days.",
+    body: "A booking can be cancelled only while its status and the applicable booking rules allow cancellation. Cancelling a booking does not itself guarantee a refund; paid bookings are not automatically refunded through the cancellation action. Submit a refund request for an eligible successful payment. Each request is reviewed before any refund is approved and processed. Refund destination and timing depend on the verified details supplied for that request and the payment provider and receiving bank. Caution deposits are handled under the applicable tenancy agreement, subject to documented deductions.",
   },
   {
     title: "7. Landlord obligations",
@@ -42,7 +42,7 @@ const sections = [
   },
   {
     title: "9. Fees",
-    body: "NetLodge charges a service fee on each booking, displayed transparently at checkout. Landlords are charged a platform fee on payouts, deducted before settlement. We do not charge hidden fees. All fees are disclosed before a booking is confirmed.",
+    body: "Applicable booking charges — such as rent, service, finding, legal or caution fees — are shown in the price breakdown before payment. Any payout or transfer charge, where applicable, must be shown in the relevant payout flow before you proceed.",
   },
   {
     title: "10. Liability",
