@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { BulkInventoryDialog } from "@/components/landlord/bulk-inventory-dialog";
+import { PropertyVerificationPanel } from "@/components/landlord/property-verification-panel";
 
 // ───────────────────────────────────────────────────────────────────────────────
 // Types
@@ -198,11 +199,12 @@ export default function PropertyEditPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="details">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="facilities">Facilities</TabsTrigger>
           <TabsTrigger value="photos">Photos</TabsTrigger>
-          <TabsTrigger value="units">Units{unitsCount > 0 && ` (${unitsCount})`}</TabsTrigger>
+          <TabsTrigger value="units">Rooms{unitsCount > 0 && ` (${unitsCount})`}</TabsTrigger>
+          <TabsTrigger value="verification">Verification</TabsTrigger>
         </TabsList>
 
         <TabsContent value="details">
@@ -219,6 +221,9 @@ export default function PropertyEditPage() {
 
         <TabsContent value="units">
           <UnitsTab propertyId={propertyId} onCountChange={setUnitsCount} />
+        </TabsContent>
+        <TabsContent value="verification">
+          <PropertyVerificationPanel propertyId={propertyId} onSubmit={submitForVerification} />
         </TabsContent>
       </Tabs>
     </div>
