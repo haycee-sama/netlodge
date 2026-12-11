@@ -196,7 +196,7 @@ export default function BookingDetailPage() {
       }
       window.location.assign(checkoutUrl.toString());
     } catch {
-      toast.error("Could not connect to the payment service", { description: "Your booking has not been cancelled. Check your connection and retry payment." });
+      toast.error("Could not connect to the payment service", { description: "Your booking remains unchanged. Check your connection and retry payment." });
     } finally {
       setActionLoading(false);
     }
