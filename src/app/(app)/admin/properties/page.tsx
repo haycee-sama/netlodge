@@ -14,6 +14,9 @@ interface PropertyRow {
   slug: string;
   status: string;
   verification_status: string;
+  is_premium: boolean;
+  premium_placement_starts_at: string | null;
+  premium_placement_ends_at: string | null;
   property_type: string;
   created_at: string;
   property_ownerships?: { landlord_user_id: string; is_primary_owner: boolean } | { landlord_user_id: string; is_primary_owner: boolean }[] | null;
@@ -105,6 +108,7 @@ export default function AdminPropertiesPage() {
                       {p.verification_status && p.verification_status !== "not_submitted" && (
                         <Badge variant="outline">{p.verification_status}</Badge>
                       )}
+                      {p.is_premium && <Badge variant="secondary">Premium</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {p.property_type.replace(/_/g, " ")} · {p.slug} · {new Date(p.created_at).toLocaleDateString()}
