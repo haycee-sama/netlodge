@@ -79,7 +79,7 @@ export default function AgentDashboardPage() {
                   <p className="text-lg font-medium">{data.agent_profile.professional_title ?? "Agent"}</p>
                   {data.agent_profile.agency_name ? <p className="text-sm text-muted-foreground">{data.agent_profile.agency_name}</p> : null}
                   <Badge variant={data.agent_profile.verification_status === "approved" ? "default" : "secondary"}>
-                    KYC: {data.agent_profile.verification_status ?? "not started"}
+                    KYC: {(data.agent_profile.verification_status ?? "not started").replace(/_/g, " ")}
                   </Badge>
                 </>
               ) : <Badge variant="outline">No agent profile yet</Badge>}</div>
