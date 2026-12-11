@@ -18,7 +18,7 @@ const unitSchema = z.object({
 
 const floorSchema = z.object({
   label: z.string().trim().min(1).max(80),
-  level: z.number().int().min(-10).max(100),
+  level: z.number().int().min(-5).max(100),
   description: z.string().max(500).nullable().optional(),
   position: z.number().int().min(0).max(100).optional(),
   units: z.array(unitSchema).min(1).max(100),
