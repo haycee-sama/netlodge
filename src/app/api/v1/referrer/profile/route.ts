@@ -73,7 +73,7 @@ export function GET(request: Request) {
     const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()
       || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
     const requestOrigin = new URL(request.url).origin;
-    const siteOrigin = (configuredSiteUrl || requestOrigin).replace(/\\/+$/, "");
+    const siteOrigin = (configuredSiteUrl || requestOrigin).replace(/\/+$/, "");
     const referralLink = `${siteOrigin}/register?ref=${encodeURIComponent(referralCode)}`;
 
     // 2. Get referrals (who this user referred)
