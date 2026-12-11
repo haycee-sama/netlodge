@@ -97,9 +97,9 @@ BEGIN
     WHERE vc.id = p_case_id
       AND vc.entity_user_id = v_actor
       AND (
-        vc.status IN ('not_submitted', 'rejected', 'resubmission_required')
+        vc.status IN ('not_submitted', 'rejected')
         OR (
-          vc.status = 'under_review'
+          vc.status IN ('under_review', 'resubmission_required')
           AND EXISTS (
             SELECT 1 FROM public.verification_documents vd
             WHERE vd.verification_case_id = p_case_id
@@ -299,28 +299,90 @@ AS $$
         WHEN 'property' THEN ARRAY[]::public.verification_evidence_type[]
         ELSE ARRAY[]::public.verification_evidence_type[]
       END
+    ), latest AS (
+      SELECT DISTINCT ON (vd.evidence_type) vd.evidence_type, vd.storage_path
+      FROM public.verification_documents vd
+      WHERE vd.verification_case_id = p_case_id
+      ORDER BY vd.evidence_type, vd.created_at DESC, vd.id DESC
     )
-  ), latest AS (
-    SELECT DISTINCT ON (vd.evidence_type)
-      vd.evidence_type, vd.review_status, vd.storage_path
-    FROM public.verification_documents vd
-    WHERE vd.verification_case_id = p_case_id
-    ORDER BY vd.evidence_type, vd.created_at DESC, vd.id DESC
-  )
   SELECT CASE
     WHEN p_entity_type = 'property' THEN true
     WHEN NOT EXISTS (SELECT 1 FROM required) THEN false
     ELSE NOT EXISTS (
       SELECT 1 FROM required r
       LEFT JOIN latest l ON l.evidence_type = r.evidence_type
-      LEFT JOIN storage.objects so
-        ON so.bucket_id = 'verification-evidence' AND so.name = l.storage_path
-      WHERE l.evidence_type IS NULL
-         OR l.review_status <> 'approved'
-         OR so.name IS NULL
+      LEFT JOIN storage.objects so ON so.bucket_id = 'verification-evidence' AND so.name = l.storage_path
+      WHERE l.evidence_type IS NULL OR so.name IS NULL
     )
   END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.has_approved_verification_documents(
+  p_case_id uuid,
+  p_entity_type text
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, storage
+AS $$
+  WITH required(evidence_type) AS (
+    SELECT unnest(
+      CASE p_entity_type
+        WHEN 'student' THEN ARRAY['identity','student_id','address']::public.verification_evidence_type[]
+        WHEN 'landlord' THEN ARRAY['identity','ownership']::public.verification_evidence_type[]
+        WHEN 'agent' THEN ARRAY['identity']::public.verification_evidence_type[]
+        WHEN 'property' THEN ARRAY[]::public.verification_evidence_type[]
+        ELSE ARRAY[]::public.verification_evidence_type[]
+      END
+    ), latest AS (
+      SELECT DISTINCT ON (vd.evidence_type) vd.evidence_type, vd.storage_path, vd.review_status
+      FROM public.verification_documents vd
+      WHERE vd.verification_case_id = p_case_id
+      ORDER BY vd.evidence_type, vd.created_at DESC, vd.id DESC
+    )
+  SELECT CASE
+    WHEN p_entity_type = 'property' THEN true
+    WHEN NOT EXISTS (SELECT 1 FROM required) THEN false
+    ELSE NOT EXISTS (
+      SELECT 1 FROM required r
+      LEFT JOIN latest l ON l.evidence_type = r.evidence_type
+      LEFT JOIN storage.objects so ON so.bucket_id = 'verification-evidence' AND so.name = l.storage_path
+      WHERE l.evidence_type IS NULL OR l.review_status <> 'approved' OR so.name IS NULL
+    )
+  END;
+$$;
+
+REVOKE ALL ON FUNCTION public.has_approved_verification_documents(uuid, text)
+  FROM PUBLIC, anon, authenticated;
+
+-- Enforce the final approval gate at the table boundary as well as in the UI
+-- and API, so no alternate RPC can approve an incompletely reviewed case.
+CREATE OR REPLACE FUNCTION public.enforce_document_reviews_before_case_approval()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+BEGIN
+  IF NEW.status = 'approved' AND OLD.status IS DISTINCT FROM NEW.status
+     AND NOT public.has_approved_verification_documents(NEW.id, NEW.entity_type::text) THEN
+    RAISE EXCEPTION 'Every required document must be individually approved before case approval'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS verification_case_document_approval_gate
+  ON public.verification_cases;
+CREATE TRIGGER verification_case_document_approval_gate
+BEFORE UPDATE OF status ON public.verification_cases
+FOR EACH ROW EXECUTE FUNCTION public.enforce_document_reviews_before_case_approval();
+
+REVOKE ALL ON FUNCTION public.enforce_document_reviews_before_case_approval()
+  FROM PUBLIC, anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.has_required_verification_documents(uuid, text)
   FROM PUBLIC, anon, authenticated;
