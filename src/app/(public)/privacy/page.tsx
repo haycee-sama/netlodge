@@ -18,11 +18,11 @@ const privacyContact = PRIVACY_EMAIL
 const sections = [
   {
     title: "1. Who we are",
-    body: "NetLodge Technologies Ltd. (\"NetLodge\", \"we\", \"us\") is a Nigerian PropTech company registered in Lagos. We operate the NetLodge marketplace at netlodge.com. This Privacy Policy explains how we collect, use, share and protect your personal data.",
+    body: "NetLodge (\"we\", \"us\") operates the NetLodge accommodation marketplace. This Privacy Policy explains how we collect, use, share and protect your personal data.",
   },
   {
     title: "2. Data we collect",
-    body: "We collect: (a) account data — name, email, phone number, role; (b) identity verification data — government-issued ID, utility bills, ownership documents (landlords only); (c) booking and payment data — booking references, Paystack transaction references (we never store full card details); (d) usage data — pages visited, searches, devices; (e) communications — messages between students and landlords, support tickets.",
+    body: "We collect: (a) account data — name, email, phone number and role; (b) verification data — identity documents and supporting records submitted by students, landlords and agents, including property ownership and address evidence where required; (c) booking and payment data — booking references and Paystack transaction references; (d) usage data — pages visited, searches and device information; and (e) communications — messages, complaints and support tickets. Card details are handled by the payment provider; NetLodge does not store full card numbers.",
   },
   {
     title: "3. How we use your data",
@@ -34,15 +34,15 @@ const sections = [
   },
   {
     title: "5. Sharing with third parties",
-    body: "We share data with: Paystack (payment processing); Cloudinary (property image hosting); Supabase (database and authentication infrastructure); cloud hosting providers; law enforcement where legally compelled. Landlords and students can see each other's basic contact details only after a booking is confirmed.",
+    body: "We share relevant information with service providers that support hosting, authentication, storage, communications and payment processing, including Supabase, Cloudinary, Vercel and Paystack. We may also disclose information where required by law or to protect users and the Platform. Information shared with another user depends on the enquiry, booking or support interaction and is limited to what is needed for that purpose.",
   },
   {
     title: "6. International transfers",
-    body: "Some of our processors operate outside Nigeria. We only transfer data to countries with adequate data protection or under appropriate safeguards such as Standard Contractual Clauses. Nigerian student and landlord data is stored primarily in our Supabase instance.",
+    body: "Some service providers may process or store information outside Nigeria. Where personal data is transferred internationally, we take the steps required by applicable data protection law. Contact us using the details in this Policy if you need information about a particular transfer.",
   },
   {
     title: "7. Data retention",
-    body: "We retain account data for the lifetime of your account plus 6 years for tax and audit purposes. Verification documents are retained for the lifetime of the landlord account plus 3 years. Booking and payment data is retained for 7 years per Nigerian financial regulations.",
+    body: "We retain personal data for as long as it is needed for the purpose it was collected, to operate accounts and bookings, resolve disputes, maintain financial and audit records, meet legal obligations and enforce our agreements. Retention periods vary by record type and applicable requirements; we do not promise one fixed period for every category. When data is no longer required, we take steps to delete or de-identify it where appropriate.",
   },
   {
     title: "8. Your rights",
@@ -50,7 +50,7 @@ const sections = [
   },
   {
     title: "9. Security",
-    body: "We use TLS encryption in transit, AES-256 encryption at rest, and row-level security in our Supabase instance. Access to verification documents is restricted to authorised NetLodge staff. We never expose identity documents, exact room addresses, or payment credentials in public metadata.",
+    body: "We use encryption in transit, database access controls and row-level security to help protect personal data. Verification evidence is stored in private storage, and access is checked before a document can be downloaded. Access is limited according to the user's role and the record they are authorised to view. No online service can guarantee absolute security.",
   },
   {
     title: "10. Children",
