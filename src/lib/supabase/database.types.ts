@@ -2426,6 +2426,9 @@ export type Database = {
           university_id: string | null
           updated_at: string
           verification_status: string | null
+          is_premium: boolean
+          premium_placement_starts_at: string | null
+          premium_placement_ends_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2448,6 +2451,9 @@ export type Database = {
           university_id?: string | null
           updated_at?: string
           verification_status?: string | null
+          is_premium?: boolean
+          premium_placement_starts_at?: string | null
+          premium_placement_ends_at?: string | null
         }
         Update: {
           address?: string | null
