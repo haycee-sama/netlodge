@@ -18,6 +18,7 @@ import { can } from "@/lib/auth/permissions";
 
 interface VerificationDoc {
   id: string; evidence_type: string; storage_path: string; uploaded_by: string; created_at: string;
+  review_status?: "pending" | "approved" | "rejected"; review_reason?: string | null; reviewed_at?: string | null;
 }
 interface Decision {
   decision: string; reason: string; decided_at: string; reviewer: string | null;
@@ -111,6 +112,30 @@ export default function VerificationCaseDetailPage() {
     setActionLoading(null);
   }
 
+  async function decideDocument(doc: VerificationDoc, decision: "approved" | "rejected") {
+    if (decision === "rejected" && reason.trim().length < 5) {
+      toast.error("A clear reason is required", { description: "Explain exactly what is wrong and what the applicant must correct." });
+      return;
+    }
+    setActionLoading(decision === "approved" ? "approve" : "reject");
+    try {
+      const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/documents/${doc.id}/decision`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ decision, reason: decision === "rejected" ? reason.trim() : undefined }),
+      });
+      const json = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+      if (!res.ok) {
+        toast.error("Document decision failed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+        return;
+      }
+      toast.success(decision === "approved" ? "Document approved" : "Document returned for correction");
+      setReason("");
+      await loadCase();
+    } catch { toast.error("Network error"); }
+    finally { setActionLoading(null); }
+  }
+
   async function downloadDoc(doc: VerificationDoc) {
     try {
       const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/documents/${doc.id}`, { credentials: "include" });
@@ -142,7 +167,8 @@ export default function VerificationCaseDetailPage() {
   const canApprove = can(session?.role, "verification:approve");
   const canReject = can(session?.role, "verification:reject");
   const canRequestCorrection = can(session?.role, "verification:request_documents") || can(session?.role, "verification:review");
-  const canDecide = caseData.status === "under_review" && (canApprove || canReject || canRequestCorrection);
+  const allDocumentsApproved = caseData.documents.length > 0 && caseData.documents.every(doc => doc.review_status === "approved");
+  const canDecide = caseData.status === "under_review" && canApprove && allDocumentsApproved;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -184,17 +210,35 @@ export default function VerificationCaseDetailPage() {
           ) : (
             <div className="space-y-2">
               {caseData.documents.map(doc => (
-                <div key={doc.id} className="flex items-center justify-between rounded-lg border p-3">
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />
-                    <div>
-                      <p className="text-sm font-medium">{EVIDENCE_LABELS[doc.evidence_type] ?? doc.evidence_type.replace(/_/g, " ")}</p>
-                      <p className="text-xs text-muted-foreground">Uploaded {fmtDate(doc.created_at)}</p>
+                <div key={doc.id} className="rounded-lg border p-3 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2">
+                      <FileText className="h-4 w-4 mt-0.5 text-muted-foreground" aria-hidden />
+                      <div>
+                        <p className="text-sm font-medium">{EVIDENCE_LABELS[doc.evidence_type] ?? doc.evidence_type.replace(/_/g, " ")}</p>
+                        <p className="text-xs text-muted-foreground">Uploaded {fmtDate(doc.created_at)}</p>
+                        <Badge variant={doc.review_status === "approved" ? "default" : doc.review_status === "rejected" ? "destructive" : "secondary"}>
+                          {doc.review_status ?? "pending review"}
+                        </Badge>
+                        {doc.review_status === "rejected" && doc.review_reason && (
+                          <p className="mt-1 text-sm text-destructive">Correction required: {doc.review_reason}</p>
+                        )}
+                      </div>
                     </div>
+                    <Button size="sm" variant="ghost" onClick={() => downloadDoc(doc)}>
+                      <Download className="h-4 w-4" aria-hidden /> View
+                    </Button>
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => downloadDoc(doc)}>
-                    <Download className="h-4 w-4" aria-hidden /> View
-                  </Button>
+                  {caseData.status === "under_review" && (can(session?.role, "verification:review") || canReject) && (doc.review_status ?? "pending") === "pending" && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" onClick={() => decideDocument(doc, "approved")} disabled={actionLoading !== null}>
+                        Approve document
+                      </Button>
+                      <Button size="sm" variant="destructive" onClick={() => decideDocument(doc, "rejected")} disabled={actionLoading !== null || reason.trim().length < 5}>
+                        Request replacement
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -231,18 +275,7 @@ export default function VerificationCaseDetailPage() {
                   <BadgeCheck className="mr-2 h-4 w-4" aria-hidden /> Approve
                 </Button>
               )}
-              {canReject && (
-                <Button variant="destructive" onClick={() => doAction("reject")} disabled={actionLoading !== null || !reason.trim()}>
-                  {actionLoading === "reject" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
-                  <XCircle className="mr-2 h-4 w-4" aria-hidden /> Reject
-                </Button>
-              )}
-              {canRequestCorrection && (
-                <Button variant="outline" onClick={() => doAction("correction")} disabled={actionLoading !== null || !reason.trim()}>
-                  {actionLoading === "correction" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
-                  <Clock className="mr-2 h-4 w-4" aria-hidden /> Request correction
-                </Button>
-              )}
+              <p className="text-xs text-muted-foreground">Each document must be reviewed separately. Return only the document that needs correction; approve the case once all required documents are approved.</p>
             </div>
           </CardContent>
         </Card>
