@@ -15,6 +15,7 @@
     "test:unit:coverage": "vitest run --coverage",
     "test:integration": "bash scripts/tests/run-all-http-tests.sh",
     "test:provision-accounts": "tsx scripts/testing/provision-test-accounts.ts",
+    "test:provision-verification-officer": "NETLODGE_TEST_PROVISION_EMAIL=nessajoy2025@gmail.com bun run test:provision-accounts",
     "test:decrypt-accounts": "tsx scripts/testing/decrypt-test-account-credentials.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
