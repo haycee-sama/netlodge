@@ -66,7 +66,7 @@ export function BulkInventoryDialog({ propertyId, open, onOpenChange, onCreated 
     }
     if (floors.some(floor => !floor.label.trim() || floor.label.trim().length > 80 ||
       floor.roomCount < 1 || floor.roomCount > 100 || !Number.isInteger(floor.roomCount) ||
-      !Number.isInteger(floor.level) || floor.level < -10 || floor.level > 100 ||
+      !Number.isInteger(floor.level) || floor.level < -5 || floor.level > 100 ||
       !Number.isInteger(floor.start) || floor.start < 0 || floor.prefix.trim().length > 180)) {
       toast.error("Check each floor name, level, room count, prefix and starting number."); return;
     }
@@ -164,7 +164,7 @@ export function BulkInventoryDialog({ propertyId, open, onOpenChange, onCreated 
 
         <DialogFooter className="sticky bottom-0 bg-background pt-3">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
-          <Button onClick={submit} disabled={submitting || totalRooms < 1 || totalRooms > 500 || floors.some(f => !f.label.trim() || f.roomCount < 1 || f.roomCount > 100 || f.level < -10 || f.level > 100) || new Set(floors.map(f => f.level)).size !== floors.length}>
+          <Button onClick={submit} disabled={submitting || totalRooms < 1 || totalRooms > 500 || floors.some(f => !f.label.trim() || f.roomCount < 1 || f.roomCount > 100 || f.level < -5 || f.level > 100) || new Set(floors.map(f => f.level)).size !== floors.length}>
             {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <WandSparkles className="mr-2 h-4 w-4" />} Generate {totalRooms} rooms
           </Button>
         </DialogFooter>
