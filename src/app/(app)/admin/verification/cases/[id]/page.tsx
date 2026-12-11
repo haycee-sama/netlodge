@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   Loader2, AlertCircle, ArrowLeft, BadgeCheck, XCircle, Clock,
-  CheckCircle2, FileText, Download, History,
+  FileText, Download, History,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +23,7 @@ interface Decision {
 interface CaseDetail {
   id: string; entity_type: string; entity_user_id: string | null; status: string;
   submitted_at: string; reviewed_at: string | null; decision_notes: string | null; created_at: string;
+  applicant: { email: string; name: string } | null;
   documents: VerificationDoc[];
   decisions: Decision[];
 }
@@ -52,7 +53,7 @@ export default function VerificationCaseDetailPage() {
   const [caseData, setCaseData] = React.useState<CaseDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [actionLoading, setActionLoading] = React.useState<"approve" | "reject" | "correction" | null>(null);
+  const [actionLoading, setActionLoading] = React.useState<"start-review" | "reject" | "correction" | null>(null);
   const [reason, setReason] = React.useState("");
 
   async function loadCase() {
@@ -68,17 +69,34 @@ export default function VerificationCaseDetailPage() {
 
   React.useEffect(() => { loadCase(); }, [caseId]);
 
-  async function doAction(action: "approve" | "reject" | "correction") {
+  async function startReview() {
+    setActionLoading("start-review");
+    try {
+      const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/start-review`, {
+        method: "POST", credentials: "include", headers: { Accept: "application/json" },
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        toast.error("Could not start review", { description: j?.error?.message ?? `HTTP ${res.status}` });
+        return;
+      }
+      toast.success("Review started", { description: "The case is now assigned to your review workflow." });
+      await loadCase();
+    } catch { toast.error("Network error"); }
+    finally { setActionLoading(null); }
+  }
+
+  async function doAction(action: "reject" | "correction") {
     if (!reason.trim()) { toast.error("A reason is required"); return; }
     setActionLoading(action);
     try {
-      const endpoint = action === "approve" ? "approve" : action === "reject" ? "reject" : "request-correction";
+      const endpoint = action === "reject" ? "reject" : "request-correction";
       const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/${endpoint}`, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: reason.trim() }),
       });
       if (res.ok) {
-        toast.success(action === "approve" ? "Verification approved" : action === "reject" ? "Verification rejected" : "Correction requested");
+        toast.success(action === "reject" ? "Verification rejected" : "Correction requested");
         setReason("");
         loadCase();
       } else {
@@ -116,7 +134,8 @@ export default function VerificationCaseDetailPage() {
     </div>
   );
 
-  const canAct = caseData.status === "pending" || caseData.status === "under_review" || caseData.status === "resubmission_required";
+  const canStartReview = caseData.status === "pending";
+  const canDecide = caseData.status === "under_review";
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -129,6 +148,16 @@ export default function VerificationCaseDetailPage() {
         </div>
         <p className="text-sm text-muted-foreground">Submitted {fmtDate(caseData.submitted_at)}</p>
       </div>
+
+      {caseData.applicant && (
+        <Card>
+          <CardHeader><CardTitle className="text-lg">Applicant</CardTitle></CardHeader>
+          <CardContent className="space-y-1 text-sm">
+            <p className="font-medium">{caseData.applicant.name || "Name not provided"}</p>
+            <p className="text-muted-foreground">{caseData.applicant.email}</p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Documents */}
       <Card>
@@ -157,31 +186,43 @@ export default function VerificationCaseDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Decision actions */}
-      {canAct && (
+      {/* Review lifecycle: officers may start review, reject or request corrections.
+          Approval remains restricted to the separately authorized super-admin role. */}
+      {canStartReview && (
+        <Card>
+          <CardHeader><CardTitle className="text-lg">Start review</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">Claim this pending case and move it into your review queue before making a decision.</p>
+            <Button onClick={startReview} disabled={actionLoading !== null}>
+              {actionLoading === "start-review" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+              Start review
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+      {canDecide && (
         <Card>
           <CardHeader><CardTitle className="text-lg">Review decision</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="reason">Reason / notes (required)</Label>
-              <Textarea id="reason" value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder="Enter your decision reason..." disabled={actionLoading !== null} />
+              <Textarea id="reason" value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder="Explain the rejection or documents the applicant must correct..." disabled={actionLoading !== null} />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => doAction("approve")} disabled={actionLoading !== null || !reason.trim()}>
-                {actionLoading === "approve" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden />}
-                Approve
-              </Button>
               <Button variant="destructive" onClick={() => doAction("reject")} disabled={actionLoading !== null || !reason.trim()}>
-                {actionLoading === "reject" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <XCircle className="mr-2 h-4 w-4" aria-hidden />}
-                Reject
+                {actionLoading === "reject" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                <XCircle className="mr-2 h-4 w-4" aria-hidden /> Reject
               </Button>
               <Button variant="outline" onClick={() => doAction("correction")} disabled={actionLoading !== null || !reason.trim()}>
-                {actionLoading === "correction" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Clock className="mr-2 h-4 w-4" aria-hidden />}
-                Request correction
+                {actionLoading === "correction" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                <Clock className="mr-2 h-4 w-4" aria-hidden /> Request correction
               </Button>
             </div>
           </CardContent>
         </Card>
+      )}
+      {caseData.status === "resubmission_required" && (
+        <Card><CardContent className="p-4 text-sm text-muted-foreground">Waiting for the applicant to upload the requested corrections and resubmit this case.</CardContent></Card>
       )}
 
       {/* Decision notes */}
