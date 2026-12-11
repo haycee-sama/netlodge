@@ -160,7 +160,7 @@ export default function PaymentCallbackPage() {
             <h2 className="text-lg font-semibold">Payment still processing</h2>
             <p className="text-sm text-muted-foreground">
               We couldn&apos;t confirm your payment yet. This can happen if Paystack is still processing the transaction.
-              Your booking will be confirmed automatically once the webhook arrives — usually within a minute.
+              Your booking will update when Paystack confirms the payment. This may take a few minutes. Check your booking status before trying again, and do not start another payment while this attempt is pending.
             </p>
             {reference && (
               <p className="text-xs text-muted-foreground">
