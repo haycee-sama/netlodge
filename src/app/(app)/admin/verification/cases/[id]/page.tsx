@@ -258,7 +258,8 @@ export default function VerificationCaseDetailPage() {
                       {previewLoadingId === doc.id ? <LoadingIndicator size="xs" label="Loading preview" /> : <FileText className="h-4 w-4" aria-hidden />} Preview
                     </Button>
                   </div>
-                  {previewUrls[doc.id] && <MediaPreview src={previewUrls[doc.id]} title={EVIDENCE_LABELS[doc.evidence_type] ?? doc.evidence_type.replace(/_/g, " ")} />}\n                  {caseData.status === "under_review" && (can(session?.role, "verification:review") || canReject) && (doc.review_status ?? "pending") === "pending" && (
+                  {previewUrls[doc.id] && <MediaPreview src={previewUrls[doc.id]} title={EVIDENCE_LABELS[doc.evidence_type] ?? doc.evidence_type.replace(/_/g, " ")} />}
+                  {caseData.status === "under_review" && (can(session?.role, "verification:review") || canReject) && (doc.review_status ?? "pending") === "pending" && (
                     <div className="space-y-3">
                       {rejectingDocumentId === doc.id ? (
                         <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
