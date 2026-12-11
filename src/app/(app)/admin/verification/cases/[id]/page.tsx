@@ -67,8 +67,6 @@ export default function VerificationCaseDetailPage() {
   const [rejectingDocumentId, setRejectingDocumentId] = React.useState<string | null>(null);
   const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
   const [previewLoadingId, setPreviewLoadingId] = React.useState<string | null>(null);
-  const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
-  const [previewLoadingId, setPreviewLoadingId] = React.useState<string | null>(null);
 
   async function loadCase() {
     setLoading(true); setError(null);
