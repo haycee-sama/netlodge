@@ -78,8 +78,7 @@ AS $$
 DECLARE
   v_actor uuid := public.self_profile_id();
 BEGIN
-  IF auth.role() <> 'authenticated'
-     OR v_actor IS NULL
+  IF v_actor IS NULL
      OR p_uploaded_by IS DISTINCT FROM v_actor
      OR NOT public.is_account_active(v_actor)
      OR p_storage_path IS NULL
