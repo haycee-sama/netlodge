@@ -43,25 +43,29 @@ async function main() {
   console.log("=== Phase 5.4 Verification API HTTP Tests ===\n");
   const ts = Date.now();
   const users: { email: string; pw: string; id: string }[] = [];
-  for (const n of ["verA", "verB", "nonver", "officer"]) {
+  for (const n of ["verA", "verB", "nonver", "officer", "superAdmin"]) {
     const e = `${n}_${ts}@test.netlodge`;
     const { data, error } = await admin.auth.admin.createUser({ email: e, password: "Test1234!", email_confirm: true });
     if (error) { console.log(`FAIL create ${n}: ${error.message}`); process.exit(1); }
     users.push({ email: e, pw: "Test1234!", id: data.user.id });
   }
-  const [vA, vB, nonV, officer] = users;
-  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["student", "landlord", "verification_officer"]);
+  const [vA, vB, nonV, officer, superAdmin] = users;
+  const { data: roles } = await admin.from("roles").select("id, name").in("name", ["student", "verification_officer", "super_admin"]);
   const studentRoleId = roles?.find((r) => r.name === "student")?.id;
   const officerRoleId = roles?.find((r) => r.name === "verification_officer")?.id;
+  const superAdminRoleId = roles?.find((r) => r.name === "super_admin")?.id;
+  if (!studentRoleId || !officerRoleId || !superAdminRoleId) {
+    throw new Error("Required verification test roles are missing");
+  }
   for (const u of users) {
-    const { data: p } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
-    if (p) {
-      await admin.from("profiles").update({ account_status: "active" }).eq("id", p.id);
-      if (u !== nonV) {
-        const roleId = u === officer ? officerRoleId : studentRoleId;
-        await admin.from("user_roles").insert({ user_id: p.id, role_id: roleId, status: "active" });
-        if (u !== officer) await admin.from("student_profiles").upsert({ user_id: p.id });
-      }
+    const { data: p, error: profileError } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
+    if (profileError || !p) throw new Error(`Could not provision profile for ${u.email}: ${profileError?.message ?? "not found"}`);
+    await admin.from("profiles").update({ account_status: "active" }).eq("id", p.id);
+    if (u !== nonV) {
+      const roleId = u === officer ? officerRoleId : u === superAdmin ? superAdminRoleId : studentRoleId;
+      const { error: roleError } = await admin.from("user_roles").insert({ user_id: p.id, role_id: roleId, status: "active" });
+      if (roleError) throw new Error(`Could not assign test role for ${u.email}: ${roleError.message}`);
+      if (u !== officer && u !== superAdmin) await admin.from("student_profiles").upsert({ user_id: p.id });
     }
   }
 
@@ -69,6 +73,7 @@ async function main() {
   const cB = await signIn(vB.email, vB.pw);
   const cN = await signIn(nonV.email, nonV.pw);
   const cO = await signIn(officer.email, officer.pw);
+  const cSA = await signIn(superAdmin.email, superAdmin.pw);
 
   console.log("=== Authentication ===");
   check("unauthenticated GET verification → 401", (await req("GET", "/api/v1/verification", null)).status === 401);
@@ -190,13 +195,28 @@ async function main() {
   const rResub = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { resubmit: true });
   check("cannot resubmit pending case → 409", rResub.status === 409, `got ${rResub.status}`);
 
-  console.log("\\n=== Officer review lifecycle ===");
+  console.log("\\n=== Officer review, correction and final approval lifecycle ===");
   const rStartReview = await req("POST", `/api/v1/admin/verification/cases/${caseId}/start-review`, cO);
   check("verification officer starts pending case review → 200", rStartReview.status === 200, `got ${rStartReview.status}`);
-  const rOfficerReject = await req("POST", `/api/v1/admin/verification/cases/${caseId}/reject`, cO, { reason: "Integration test review outcome" });
-  check("verification officer can reject after starting review → 200", rOfficerReject.status === 200, `got ${rOfficerReject.status}`);
+
+  const officerApprove = await req("POST", `/api/v1/admin/verification/cases/${caseId}/approve`, cO, { reason: "Officer must not approve" });
+  check("verification officer cannot approve a case → 403", officerApprove.status === 403, `got ${officerApprove.status}`);
+
+  const correction = await req("POST", `/api/v1/admin/verification/cases/${caseId}/request-correction`, cO, { reason: "Please provide a clearer student identity document." });
+  check("verification officer can request applicant corrections → 200", correction.status === 200, `got ${correction.status}`);
+  const correctionState = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
+  check("correction request moves case to resubmission_required", (correctionState.json as { data?: { status?: string } })?.data?.status === "resubmission_required");
+
+  const resubmit = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { resubmit: true });
+  check("applicant can resubmit after correction request → 200", resubmit.status === 200, `got ${resubmit.status}`);
+
+  const secondReview = await req("POST", `/api/v1/admin/verification/cases/${caseId}/start-review`, cO);
+  check("officer can start review after applicant resubmits → 200", secondReview.status === 200, `got ${secondReview.status}`);
+
+  const finalApproval = await req("POST", `/api/v1/admin/verification/cases/${caseId}/approve`, cSA, { reason: "Test evidence reviewed and accepted by authorized super administrator." });
+  check("super admin can approve the resubmitted case → 200", finalApproval.status === 200, `got ${finalApproval.status}`);
   const rFinalCase = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
-  check("officer sees final rejected case state", (rFinalCase.json as { data?: { status?: string } })?.data?.status === "rejected");
+  check("officer sees final approved case state", (rFinalCase.json as { data?: { status?: string } })?.data?.status === "approved");
 
   // Cleanup
   if (caseId) {
