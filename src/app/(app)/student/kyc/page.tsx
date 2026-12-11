@@ -66,7 +66,6 @@ export default function StudentKycPage() {
   const [uploadingType, setUploadingType] = React.useState<string | null>(null);
   const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
   const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
-  const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
 
   async function refresh() {
     setLoading(true);
