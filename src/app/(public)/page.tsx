@@ -33,23 +33,14 @@ export const metadata = {
 };
 
 export default async function HomePage() {
-  const { data: liveProperties } = await fetchPropertiesServer({ page: 1, pageSize: 10 });
+  const { data: premiumProperties } = await fetchPropertiesServer({ page: 1, pageSize: 6, premiumOnly: true });
   const { data: liveUniversities } = await fetchUniversitiesServer();
   const { data: stats } = await fetchHomepageStatsServer();
   const { data: testimonials } = await fetchPublishedTestimonialsServer(6);
 
-  const featured = (liveProperties ?? []).slice(0, 6);
-
-  // "Fresh on NetLodge" carousel — recently added properties, sorted by
-  // created_at descending. The prior code used slice(6, 11) which returned
-  // an empty array whenever fewer than 7 properties existed (the QA found
-  // the carousel rendering with zero slides). Now we sort the full list by
-  // recency and take up to 6 — the carousel always has content as long as
-  // there's at least 1 property.
-  const carouselItems = (liveProperties ?? [])
-    .slice()
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-    .slice(0, 6);
+  // The homepage is reserved for active, approved premium placements.
+  // Ordinary verified listings remain discoverable through /properties.
+  const featured = premiumProperties ?? [];
 
   return (
     <>
@@ -128,9 +119,6 @@ export default async function HomePage() {
 
       {/* ------------------------------------------------- Featured listings */}
       <HomeFeaturedSection properties={featured} />
-
-      {/* --------------------------------------------- Manually-controlled carousel */}
-      <HomeFreshCarouselSection properties={carouselItems} />
 
       {/* ----------------------------------------------- Verification & trust */}
       <HomeTrustSection />
