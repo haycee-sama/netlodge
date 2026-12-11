@@ -3,7 +3,7 @@ import * as React from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
-  Loader2, AlertCircle, ArrowLeft, BadgeCheck, XCircle, Clock,
+  Loader2, AlertCircle, ArrowLeft, BadgeCheck,
   FileText, Download, History,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -166,8 +166,17 @@ export default function VerificationCaseDetailPage() {
   const canStartReview = caseData.status === "pending" && can(session?.role, "verification:review");
   const canApprove = can(session?.role, "verification:approve");
   const canReject = can(session?.role, "verification:reject");
-  const canRequestCorrection = can(session?.role, "verification:request_documents") || can(session?.role, "verification:review");
-  const allDocumentsApproved = caseData.documents.length > 0 && caseData.documents.every(doc => doc.review_status === "approved");
+  const latestDocuments = new Map<string, VerificationDoc>();
+  for (const doc of [...caseData.documents].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))) {
+    if (!latestDocuments.has(doc.evidence_type)) latestDocuments.set(doc.evidence_type, doc);
+  }
+  const requiredEvidence: Record<string, string[]> = {
+    student: ["identity", "student_id", "address"],
+    landlord: ["identity", "ownership"],
+    agent: ["identity"],
+    property: [],
+  };
+  const allDocumentsApproved = (requiredEvidence[caseData.entity_type] ?? []).every(type => latestDocuments.get(type)?.review_status === "approved");
   const canDecide = caseData.status === "under_review" && canApprove && allDocumentsApproved;
 
   return (
