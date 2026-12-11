@@ -75,10 +75,59 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return fail("conflict", `Cannot upload documents when case status is '${caseData.status}'`);
     }
 
+    // Student KYC uses a same-origin multipart upload. This avoids relying
+    // on a browser cross-origin PUT to Supabase Storage (which can fail during
+    // CORS preflight on some mobile browsers/network paths).
+    if (request.headers.get("content-type")?.toLowerCase().includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const file = formData.get("file");
+      const evidenceType = z.enum(["identity", "address", "ownership", "management_authority", "incorporation", "tax_clearance", "inspection_report", "student_id"]).safeParse(formData.get("evidence_type"));
+      if (typeof File === "undefined" || !(file instanceof File)) {
+        return fail("validation_failed", "Choose a document to upload");
+      }
+      if (!evidenceType.success) {
+        return fail("validation_failed", "Choose a valid document category");
+      }
+      if (!ALLOWED_MIME.includes(file.type)) {
+        return fail("validation_failed", "Unsupported file type. Upload a JPG, PNG, WebP, or PDF document");
+      }
+      if (file.size < 1 || file.size > MAX_SIZE) {
+        return fail("validation_failed", "The document must be smaller than 10 MB");
+      }
+
+      const storagePath = `${parsed.data}/${crypto.randomUUID()}`;
+      const svc = serviceClient();
+      const { error: uploadError } = await svc.storage
+        .from("verification-evidence")
+        .upload(storagePath, file, { contentType: file.type, upsert: false });
+      if (uploadError) {
+        return fail("storage_upload_failed", "The document could not be uploaded. Please try again.");
+      }
+
+      const { data, error } = await supabase
+        .from("verification_documents")
+        .insert({
+          verification_case_id: parsed.data,
+          evidence_type: evidenceType.data,
+          storage_path: storagePath,
+          uploaded_by: profileId,
+        })
+        .select("id, evidence_type, storage_path, uploaded_by, created_at")
+        .single();
+
+      if (error) {
+        // Do not leave an unregistered private object behind.
+        await svc.storage.from("verification-evidence").remove([storagePath]);
+        if (error.code === "23505") return fail("duplicate", "A document of this type is already registered", { status: 409 });
+        return fail("internal_error", "The document uploaded but could not be registered. Please try again.");
+      }
+      return created(data);
+    }
+
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
 
-    // Branch: upload auth request vs registration
+    // Branch: legacy signed-upload authorization vs registration
     if ("content_type" in body && "file_size" in body) {
       // Upload authorization
       const parsedBody = uploadAuthSchema.safeParse(body);
