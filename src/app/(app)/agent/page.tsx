@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertCircle, Briefcase, Building2, DoorOpen, Calendar, MessageSquare, Star, Bell, LifeBuoy, ArrowUpRight, ClipboardCheck, Wrench, ClipboardList, ShieldCheck, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 
