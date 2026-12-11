@@ -5056,6 +5056,10 @@ export type Database = {
           created_at: string
           evidence_type: Database["public"]["Enums"]["verification_evidence_type"]
           id: string
+          review_reason: string | null
+          review_status: string
+          reviewed_at: string | null
+          reviewed_by: string | null
           storage_path: string
           uploaded_by: string
           verification_case_id: string
@@ -5065,6 +5069,10 @@ export type Database = {
           created_at?: string
           evidence_type: Database["public"]["Enums"]["verification_evidence_type"]
           id?: string
+          review_reason?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           storage_path: string
           uploaded_by: string
           verification_case_id: string
@@ -5073,6 +5081,10 @@ export type Database = {
           created_at?: string
           evidence_type?: Database["public"]["Enums"]["verification_evidence_type"]
           id?: string
+          review_reason?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           storage_path?: string
           uploaded_by?: string
           verification_case_id?: string
@@ -5549,6 +5561,10 @@ export type Database = {
           p_decision_notes?: string
         }
         Returns: Database["public"]["Enums"]["verification_status"]
+      }
+      decide_verification_document: {
+        Args: { p_case_id: string; p_document_id: string; p_decision: string; p_reason?: string | null }
+        Returns: Database["public"]["Tables"]["verification_documents"]["Row"]
       }
       edit_review: {
         Args: {
