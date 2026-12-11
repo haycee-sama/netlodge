@@ -256,7 +256,7 @@ export default function StudentKycPage() {
   const requiredDocs = Array.isArray(requirements?.student?.required_documents) ? requirements.student.required_documents : [];
   const allRequiredUploaded = requiredDocs.length > 0
     && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
-  const canSubmitForReview = status === "not_submitted" && !!activeCase;
+  const canSubmitForReview = !!activeCase && (status === "not_submitted" || status === "resubmission_required");
   const missingRequiredDocs = requiredDocs.filter(req => !documents.some(d => d.evidence_type === req.evidence_type));
 
   return (
