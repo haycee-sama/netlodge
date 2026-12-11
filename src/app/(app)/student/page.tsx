@@ -131,7 +131,7 @@ export default function StudentDashboardPage() {
                     <Badge variant={data.student_profile.verification_status === "approved" ? "default" : "secondary"}>
                       KYC: {data.student_profile.verification_status || "unavailable"}
                     </Badge>
-                  ) : <Badge variant="outline">KYC: not started</Badge>}
+                  ) : <Badge variant="outline">Verification: not started</Badge>}
                 </div>
                 <div className="space-y-2 pt-2"><div className="flex items-center justify-between text-xs"><span className="text-muted-foreground">Profile completeness</span><span className="font-semibold tabular-nums">{data.stats.profile_completeness_pct}%</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.max(0, Math.min(100, data.stats.profile_completeness_pct))}%` }} /></div></div>
               </CardContent>
