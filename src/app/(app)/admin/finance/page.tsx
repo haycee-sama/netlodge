@@ -39,18 +39,37 @@ export default function FinanceDashboardPage() {
   const [data, setData] = React.useState<Overview | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
-    (async () => {
+    const controller = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    setLoading(true);
+    setError(null);
+    void (async () => {
       try {
-        const res = await fetch("/api/v1/admin/finance/overview", { credentials: "include", headers: { Accept: "application/json" } });
+        const res = await fetch("/api/v1/admin/finance/overview", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
         const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
-        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setData(json?.data ?? null);
-      } catch { setError("Network error"); }
-      setLoading(false);
+        if (!res.ok || !json?.data) throw new Error(json?.error?.message ?? "Finance overview is unavailable (HTTP " + res.status + ").");
+        if (active) setData(json.data);
+      } catch (cause) {
+        if (!active) return;
+        setError(cause instanceof Error && cause.name === "AbortError"
+          ? "This page took too long to load."
+          : cause instanceof Error ? cause.message : "Could not connect to NetLodge. Check your connection and try again.");
+      } finally {
+        window.clearTimeout(timeout);
+        if (active) setLoading(false);
+      }
     })();
-  }, []);
+    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
+  }, [reloadKey]);
 
   if (loading) return <AdminPageLoading title="Financial control room" description="Loading reconciled balances, payment exceptions and payout obligations." />;
 
@@ -59,7 +78,7 @@ export default function FinanceDashboardPage() {
       <PageHeader eyebrow="Finance" title="Finance dashboard" description="Platform financial overview — revenue, liabilities, and balances." />
 
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start justify-between gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>Try again</Button></CardContent></Card>
       ) : data ? (
         <>
           {/* Key metrics */}
