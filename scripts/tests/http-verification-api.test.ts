@@ -207,6 +207,9 @@ async function main() {
   const correctionState = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
   check("correction request moves case to resubmission_required", (correctionState.json as { data?: { status?: string } })?.data?.status === "resubmission_required");
 
+  const correctedEvidence = await reqMultipart(`/api/v1/verification/cases/${caseId}/documents`, cA);
+  check("applicant can upload corrected evidence → 201", correctedEvidence.status === 201, `got ${correctedEvidence.status}`);
+
   const resubmit = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { resubmit: true });
   check("applicant can resubmit after correction request → 200", resubmit.status === 200, `got ${resubmit.status}`);
 
@@ -217,6 +220,11 @@ async function main() {
   check("super admin can approve the resubmitted case → 200", finalApproval.status === 200, `got ${finalApproval.status}`);
   const rFinalCase = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
   check("officer sees final approved case state", (rFinalCase.json as { data?: { status?: string } })?.data?.status === "approved");
+  const { data: approvedProfile } = await admin.from("profiles").select("id").eq("auth_user_id", vA.id).single();
+  const { data: approvedStudent } = approvedProfile
+    ? await admin.from("student_profiles").select("verification_status, verified_at").eq("user_id", approvedProfile.id).single()
+    : { data: null };
+  check("final approval updates the student's verification status", approvedStudent?.verification_status === "approved" && !!approvedStudent?.verified_at);
 
   // Cleanup
   if (caseId) {
