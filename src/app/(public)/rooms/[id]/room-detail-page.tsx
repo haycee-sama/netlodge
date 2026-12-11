@@ -30,6 +30,8 @@ import { useI18n } from "@/lib/i18n/context";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
 import { authHref } from "@/lib/auth/return-to";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
+import { authHref } from "@/lib/auth/return-to";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 
 export function RoomDetailPage() {
   const params = useParams<{ id: string }>();
@@ -80,6 +82,12 @@ export function RoomDetailPage() {
         return;
       }
       setRoom(res.data);
+      if (searchParams?.get("intent") === "book") {
+        const requestedDate = searchParams.get("checkIn") ?? "";
+        if (requestedDate) setCheckIn(requestedDate);
+        setAccept(true);
+        setConfirmOpen(true);
+      }
       if (searchParams?.get("intent") === "book") {
         const requestedDate = searchParams.get("checkIn") ?? "";
         if (requestedDate) setCheckIn(requestedDate);
@@ -147,7 +155,7 @@ export function RoomDetailPage() {
     }
     if (!isSupabaseAuth) {
       setConfirmOpen(false);
-      router.push(`/register?redirect=/rooms/${room.id}`);
+      router.push(authHref("/register", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`));
       return;
     }
     if (!pricingReady) {
@@ -419,7 +427,7 @@ export function RoomDetailPage() {
 
               {!isAuthenticated && (
                 <p className="text-xs text-muted-foreground">
-                  <Link href="/login" className="text-primary hover:underline">{t("common.signIn")}</Link>{" "}
+                  <Link href={authHref("/login", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signIn")}</Link>{" "}
                   <Link href={authHref("/register", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signUp")}</Link>
                 </p>
               )}
