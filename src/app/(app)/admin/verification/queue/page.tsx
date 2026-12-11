@@ -16,6 +16,7 @@ interface CaseItem {
   reviewed_at: string | null;
   created_at: string;
   applicant: { email: string; name: string } | null;
+  property: { name: string; address: string | null } | null;
 }
 
 function statusIcon(s: string) {
@@ -125,10 +126,16 @@ export default function VerificationQueuePage() {
                      <Badge variant="outline">{c.entity_type}</Badge>
                      {statusBadge(c.status)}
                    </div>
-                   <p className="text-xs text-muted-foreground">
-                     {c.applicant?.name ?? "Unknown applicant"}
-                     {c.applicant?.email && <span> · {c.applicant.email}</span>}
-                   </p>
+                   {c.entity_type === "property" && c.property ? (
+                     <p className="text-xs text-muted-foreground">
+                       {c.property.name}{c.property.address ? <span> · {c.property.address}</span> : null}
+                     </p>
+                   ) : (
+                     <p className="text-xs text-muted-foreground">
+                       {c.applicant?.name ?? "Applicant details unavailable"}
+                       {c.applicant?.email && <span> · {c.applicant.email}</span>}
+                     </p>
+                   )}
                    <p className="text-xs text-muted-foreground">Submitted {c.submitted_at ? new Date(c.submitted_at).toLocaleDateString() : "—"}</p>
                  </div>
                  <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
