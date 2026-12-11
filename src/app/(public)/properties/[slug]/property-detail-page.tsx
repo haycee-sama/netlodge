@@ -237,6 +237,13 @@ export function PropertyDetailPage() {
           <p className="text-sm text-muted-foreground">
             {t("propertyDetail.eachUnitBookable")}
           </p>
+          {availableRooms.length === 0 && (
+            <div className="rounded-xl border border-dashed p-8 text-center">
+              <DoorOpen className="mx-auto h-7 w-7 text-muted-foreground" aria-hidden />
+              <p className="mt-2 font-medium">No rooms available right now</p>
+              <p className="mt-1 text-sm text-muted-foreground">Check back later for new availability at this property.</p>
+            </div>
+          )}
           {[
             ...floors,
             ...(availableRooms.some((room) => !room.floor_id) ? [{
@@ -330,74 +337,6 @@ export function PropertyDetailPage() {
             );
           })}
 
-          {/* Rooms not assigned to any floor */}
-          {(() => {
-            const unassignedRooms = availableRooms.filter((r) => !r.floor_id || !floors.some((f) => f.id === r.floor_id));
-            if (unassignedRooms.length === 0) return null;
-            return (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-border pb-2">
-                  <p className="text-sm font-semibold">Rooms</p>
-                  <p className="text-xs text-muted-foreground">
-                    {unassignedRooms.length} available
-                  </p>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {unassignedRooms.map((room) => {
-                    const thumb = room.unit_images?.[0];
-                    const imageCount = room.unit_images?.length ?? 0;
-                    return (
-                      <Link
-                        key={room.id}
-                        href={`/rooms/${room.id}`}
-                        className="group overflow-hidden rounded-xl border border-border bg-card transition-all hover:shadow-lg hover:-translate-y-0.5"
-                      >
-                        <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-                          {thumb?.public_url ? (
-                            <SafeImage
-                              src={thumb.public_url}
-                              alt={thumb.alt_text || `Unit ${room.identifier}`}
-                              fill
-                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                              className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-muted-foreground">
-                              <DoorOpen className="h-8 w-8" aria-hidden />
-                            </div>
-                          )}
-                          <div className="absolute left-2 top-2">
-                            <RoomStatusBadge status={room.status as any} />
-                          </div>
-                          {imageCount > 1 && (
-                            <div className="absolute bottom-2 right-2 rounded-md bg-background/90 px-2 py-0.5 text-xs font-medium text-foreground backdrop-blur-sm">
-                              {imageCount} photos
-                            </div>
-                          )}
-                        </div>
-                        <div className="space-y-1 p-3">
-                          <p className="font-medium">{room.identifier}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type} · sleeps {room.capacity}
-                            {room.bedrooms ? ` · ${room.bedrooms}br` : ""}
-                            {room.bathrooms ? ` · ${room.bathrooms}ba` : ""}
-                          </p>
-                          <p className="text-sm font-semibold text-primary">
-                            {formatNgn(room.annual_rent_kobo)}<span className="text-xs font-normal text-muted-foreground"> /yr</span>
-                          </p>
-                          <div className="pt-1">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                              View & book
-                            </span>
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
         </TabsContent>
 
         {/* Facilities */}
