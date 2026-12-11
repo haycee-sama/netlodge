@@ -96,7 +96,7 @@ export default function LandlordDashboardPage() {
                 {data.verification ? (
                   <>
                     <Badge variant={data.verification.verification_status === "approved" ? "default" : "secondary"}>
-                      {data.verification.verification_status ?? "not started"}
+                      {(data.verification.verification_status ?? "not started").replace(/_/g, " ")}
                     </Badge>
                     {data.verification.payouts_enabled ? <Badge variant="default">Payouts enabled</Badge> : <Badge variant="outline">Payouts disabled</Badge>}
                   </>
