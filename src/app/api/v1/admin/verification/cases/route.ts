@@ -30,7 +30,7 @@ export function GET(request: Request) {
     const from = (parsed.data.page - 1) * parsed.data.per_page;
     let query = supabase
       .from("verification_cases")
-      .select("id, entity_type, entity_user_id, status, submitted_at, reviewed_at, created_at", { count: "exact" })
+      .select("id, entity_type, entity_user_id, entity_property_id, status, submitted_at, reviewed_at, created_at", { count: "exact" })
       .neq("status", "not_submitted")
       .order("submitted_at", { ascending: true })
       .range(from, from + parsed.data.per_page - 1);
@@ -39,13 +39,14 @@ export function GET(request: Request) {
     const { data, count, error } = await query;
     if (error) return fail("internal_error", "Could not load verification queue");
     // Fetch applicant profiles separately (avoids the ambiguous FK embed)
-    const userIds = (data ?? []).map((c) => c.entity_user_id).filter(Boolean) as string[];
-    let profileMap: Record<string, { email: string; name: string }> = {};
+    const userIds = [...new Set((data ?? []).map((c) => c.entity_user_id).filter(Boolean) as string[])];
+    const propertyIds = [...new Set((data ?? []).map((c) => c.entity_property_id).filter(Boolean) as string[])];
+    const svc = serviceClient();
+    const profileMap: Record<string, { email: string; name: string }> = {};
     if (userIds.length > 0) {
       // The case list is already restricted by caller RLS. Use the
       // service client only for these exact visible applicant IDs because
       // profile RLS intentionally prevents officers from browsing profiles.
-      const svc = serviceClient();
       const { data: profiles, error: profileError } = await svc
         .from("profiles")
         .select("id, email, first_name, last_name")
@@ -55,11 +56,23 @@ export function GET(request: Request) {
         profileMap[p.id] = { email: p.email, name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() };
       }
     }
+    const propertyMap: Record<string, { name: string; address: string | null }> = {};
+    if (propertyIds.length > 0) {
+      const { data: properties, error: propertyError } = await svc
+        .from("properties")
+        .select("id, name, address")
+        .in("id", propertyIds);
+      if (propertyError) return fail("internal_error", "Could not load verification properties");
+      for (const property of properties ?? []) {
+        propertyMap[property.id] = { name: property.name, address: property.address };
+      }
+    }
     return ok(
       (data ?? []).map((c) => ({
         id: c.id, entity_type: c.entity_type, status: c.status,
         submitted_at: c.submitted_at, reviewed_at: c.reviewed_at, created_at: c.created_at,
         applicant: c.entity_user_id ? profileMap[c.entity_user_id] ?? null : null,
+        property: c.entity_property_id ? propertyMap[c.entity_property_id] ?? null : null,
       })),
       { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 } },
     );
