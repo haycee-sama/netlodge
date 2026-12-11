@@ -174,6 +174,14 @@ async function main() {
   const rResub = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { resubmit: true });
   check("cannot resubmit pending case → 409", rResub.status === 409, `got ${rResub.status}`);
 
+  console.log("\\n=== Officer review lifecycle ===");
+  const rStartReview = await req("POST", `/api/v1/admin/verification/cases/${caseId}/start-review`, cO);
+  check("verification officer starts pending case review → 200", rStartReview.status === 200, `got ${rStartReview.status}`);
+  const rOfficerReject = await req("POST", `/api/v1/admin/verification/cases/${caseId}/reject`, cO, { reason: "Integration test review outcome" });
+  check("verification officer can reject after starting review → 200", rOfficerReject.status === 200, `got ${rOfficerReject.status}`);
+  const rFinalCase = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
+  check("officer sees final rejected case state", (rFinalCase.json as { data?: { status?: string } })?.data?.status === "rejected");
+
   // Cleanup
   if (caseId) {
     await admin.from("verification_cases").delete().eq("id", caseId);
