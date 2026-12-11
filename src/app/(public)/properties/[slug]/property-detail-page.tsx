@@ -22,6 +22,7 @@ import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS, FACILITY_LABELS } from "@/lib/t
 import { cn } from "@/lib/utils";
 import { formatNgn } from "@/lib/utils/format";
 import { useAuth } from "@/lib/auth/auth-context";
+import { authHref } from "@/lib/auth/return-to";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
@@ -401,7 +402,7 @@ function ContactLandlordButton({ propertyId, propertySlug }: { landlordId: strin
 
   async function handleContact() {
     if (!session) {
-      router.push(`/login?redirect=/properties/${propertySlug}`);
+      router.push(authHref("/login", `/properties/${propertySlug}`));
       return;
     }
     if (session.role !== "student") {
@@ -476,7 +477,7 @@ function SaveButton({ propertyId }: { propertyId: string }) {
 
   async function toggle() {
     if (!isSupabaseAuth) {
-      router.push(`/register?redirect=${window.location.pathname}`);
+      router.push(authHref("/register", window.location.pathname));
       return;
     }
     if (!isStudent) {
