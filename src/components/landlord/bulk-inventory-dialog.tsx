@@ -47,8 +47,14 @@ export function BulkInventoryDialog({ propertyId, open, onOpenChange, onCreated 
     if (!rent || !Number.isFinite(Number(rent)) || Number(rent) <= 0 || !Number.isSafeInteger(Math.round(Number(rent) * 100))) {
       toast.error("Enter a valid annual rent greater than ₦0."); return;
     }
-    if (totalRooms < 1 || totalRooms > 500) {
-      toast.error("Create between 1 and 500 rooms per bulk upload."); return;
+    if (floors.length > 20 || totalRooms < 1 || totalRooms > 500) {
+      toast.error("A bulk upload supports up to 20 floors and 500 rooms."); return;
+    }
+    if (floors.some(floor => floor.roomCount < 1 || floor.roomCount > 100 || floor.level < -10 || floor.level > 100)) {
+      toast.error("Each floor must have 1–100 rooms and a level between -10 and 100."); return;
+    }
+    if (new Set(floors.map(floor => floor.level)).size !== floors.length) {
+      toast.error("Each floor must have a different level number."); return;
     }
     const payload = {
       floors: floors.map(floor => ({
@@ -111,15 +117,15 @@ export function BulkInventoryDialog({ propertyId, open, onOpenChange, onCreated 
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="col-span-2 space-y-1"><Label>Floor name</Label><Input value={floor.label} onChange={e => updateFloor(index, { label: e.target.value })} maxLength={80} /></div>
-                  <div className="space-y-1"><Label>Level</Label><Input type="number" value={floor.level} onChange={e => updateFloor(index, { level: Number(e.target.value) })} /></div>
-                  <div className="space-y-1"><Label>Room count</Label><Input type="number" min={1} max={500} value={floor.roomCount} onChange={e => updateFloor(index, { roomCount: Math.max(0, Math.min(500, Number(e.target.value))) })} /></div>
+                  <div className="space-y-1"><Label>Level</Label><Input type="number" min={-10} max={100} value={floor.level} onChange={e => updateFloor(index, { level: Number(e.target.value) })} /></div>
+                  <div className="space-y-1"><Label>Room count</Label><Input type="number" min={1} max={100} value={floor.roomCount} onChange={e => updateFloor(index, { roomCount: Math.max(0, Math.min(100, Number(e.target.value))) })} /></div>
                   <div className="space-y-1"><Label>Room prefix</Label><Input value={floor.prefix} onChange={e => updateFloor(index, { prefix: e.target.value })} placeholder="e.g. G" /></div>
                   <div className="space-y-1"><Label>Start number</Label><Input type="number" min={0} value={floor.start} onChange={e => updateFloor(index, { start: Math.max(0, Number(e.target.value)) })} /></div>
                 </div>
                 <p className="text-xs text-muted-foreground">Example: {floor.prefix || "Room"}-{String(floor.start).padStart(3, "0")} to {floor.prefix || "Room"}-{String(floor.start + Math.max(0, floor.roomCount - 1)).padStart(3, "0")}</p>
               </section>
             ))}
-            <Button type="button" variant="outline" className="w-full" onClick={addFloor} disabled={floors.length >= 100}><Plus className="mr-2 h-4 w-4" /> Add another floor</Button>
+            <Button type="button" variant="outline" className="w-full" onClick={addFloor} disabled={floors.length >= 20}><Plus className="mr-2 h-4 w-4" /> Add another floor</Button>
           </div>
 
           <section className="space-y-3 rounded-xl border p-3 sm:p-4">
@@ -138,7 +144,7 @@ export function BulkInventoryDialog({ propertyId, open, onOpenChange, onCreated 
 
         <DialogFooter className="sticky bottom-0 bg-background pt-3">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>Cancel</Button>
-          <Button onClick={submit} disabled={submitting || totalRooms < 1 || totalRooms > 500 || floors.some(f => !f.label.trim() || f.roomCount < 1)}>
+          <Button onClick={submit} disabled={submitting || totalRooms < 1 || totalRooms > 500 || floors.some(f => !f.label.trim() || f.roomCount < 1 || f.roomCount > 100 || f.level < -10 || f.level > 100) || new Set(floors.map(f => f.level)).size !== floors.length}>
             {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <WandSparkles className="mr-2 h-4 w-4" />} Generate {totalRooms} rooms
           </Button>
         </DialogFooter>
