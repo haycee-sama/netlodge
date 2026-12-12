@@ -191,7 +191,13 @@ export default function StudentProfilePage() {
       });
       if (res.ok) {
         toast.success("Profile updated");
-        // Refresh student_profile local state
+        setProfile((current) => current ? {
+          ...current,
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          phone: phone.trim() || null,
+        } : current);
+        // Keep the profile form and workspace header in sync without a page reload.
         setStudent((s) => s ? {
           ...s,
           university_id: universityId === "__none__" ? null : universityId,
