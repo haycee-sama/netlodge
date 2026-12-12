@@ -6,6 +6,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { serviceClient } from "@/lib/api/service-client";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,23 @@ export function GET(request: Request) {
     if (p.data.status) query = query.eq("status", p.data.status);
     const { data, error, count } = await query;
     if (error) return fail("internal_error", "Could not load payout requests");
-    return ok(data ?? [], { pagination: { page: p.data.page, perPage: p.data.per_page, total: count ?? 0 } });
+    const rows = data ?? [];
+    const bankIds = rows.map(row => row.bank_account_ref).filter((value): value is string => !!value);
+    const bankClient = serviceClient();
+    const { data: bankRows, error: bankError } = bankIds.length
+      ? await bankClient.from("bank_accounts")
+          .select("id,account_name,account_number,bank_name")
+          .in("id", bankIds)
+      : { data: [], error: null };
+    if (bankError) return fail("internal_error", "Could not load verified payout account details");
+    const bankMap = new Map((bankRows ?? []).map(bank => [bank.id, {
+      account_name: bank.account_name,
+      account_number_masked: bank.account_number.length === 10 ? `••••••${bank.account_number.slice(-4)}` : "••••",
+      bank_name: bank.bank_name,
+    }]));
+    return ok(rows.map(row => ({
+      ...row,
+      bank_account: row.bank_account_ref ? bankMap.get(row.bank_account_ref) ?? null : null,
+    })), { pagination: { page: p.data.page, perPage: p.data.per_page, total: count ?? 0 } });
   });
 }
