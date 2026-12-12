@@ -94,10 +94,9 @@ export async function signInWithEmail(
     // `role` column on `user_roles` (the table has `role_id`, not `role`)
     // — PostgREST returned an error, `roles` was null, and every user
     // silently fell back to "student". Phase 1 fix: join through roles.name.
-    // We also filter to status='active' so revoked/expired roles don't
-    // influence dashboard routing.
+    // Only active, non-expired assignments may influence dashboard routing.
     const profileId = profile?.id;
-    let matchedRole: string | null = null;
+    let matchedRole: UserRole | null = null;
     if (profileId) {
       const { data: roleRows, error: roleLookupError } = await supabase
         .from("user_roles")
