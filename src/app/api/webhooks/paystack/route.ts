@@ -540,11 +540,15 @@ export async function POST(request: Request) {
         if (attempt.student_id) {
           await notify({
             user_id: attempt.student_id,
-            type: "payment_late_success" as any,
+            type: "payment_late_success",
             title: "Payment received after cancellation",
             message: `Paystack confirmed a payment after booking ${bookingRow.reference} was cancelled. Your payment has been flagged for refund review; we will contact you with the next steps.`,
             metadata: { booking_id: attempt.booking_id, reference: txRef, refund_required: true },
-          } as any);
+            category: "critical",
+            entityType: "payment_attempt",
+            entityId: attempt.id,
+            href: "/student/payments",
+          });
         }
       } catch {
         // Notification failure is non-critical.
@@ -674,11 +678,15 @@ export async function POST(request: Request) {
       if (bookingRow?.student_id) {
         await notify({
           user_id: bookingRow.student_id,
-          type: "payment_success" as any,
+          type: "payment_success",
           title: "Payment successful",
           message: `Your payment of ₦${Number(attempt.amount_kobo) / 100} for booking ${attempt.booking_id} has been confirmed.`,
           metadata: { booking_id: attempt.booking_id, reference: txRef },
-        } as any);
+          category: "critical",
+          entityType: "payment_attempt",
+          entityId: attempt.id,
+          href: "/student/payments",
+        });
       }
     } catch {
       // Notification failure is non-critical.
