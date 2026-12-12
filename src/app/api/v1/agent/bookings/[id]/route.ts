@@ -42,13 +42,10 @@ export async function GET(
     if (scopeError) return fail("internal_error", "Lookup failed");
     if (!bookingScope) return fail("not_found", "Resource not available");
 
-    const { data: canCoordinate, error: permissionError } = await supabase.rpc("has_agent_assignment_permission", {
-      p_user: profileId,
-      p_property_id: bookingScope.property_id,
-      p_permission_code: "agent.bookings.coordinate_assigned",
-    });
-    if (permissionError) return fail("internal_error", "Could not verify booking permission");
-    if (!canCoordinate) return fail("not_found", "Resource not available");
+    // Reading a booking is part of the agent's base read permission. Do not
+    // require the separate coordinate capability here: that capability gates
+    // check-in/check-out mutations only. RLS on both reads enforces active
+    // assignment visibility and conceals expired or revoked assignments.
 
     const { data, error } = await supabase
       .from("bookings")
