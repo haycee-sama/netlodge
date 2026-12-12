@@ -82,21 +82,24 @@ export async function notify(params: NotifyParams): Promise<void> {
 }
 
 export async function notifyStudent(studentId: string, type: NotificationType, title: string, body: string, href?: string, category: NotificationCategory = "informational") {
-  return notify({ recipientIds: [studentId], type, title, body, href, category, entityType: "booking" });
+  return notify({ recipientIds: [studentId], type, title, body, href, category, entityType: "notification" });
 }
 
 export async function notifyLandlord(landlordId: string, type: NotificationType, title: string, body: string, href?: string, category: NotificationCategory = "informational") {
-  return notify({ recipientIds: [landlordId], type, title, body, href, category, entityType: "property" });
+  return notify({ recipientIds: [landlordId], type, title, body, href, category, entityType: "notification" });
 }
 
-export async function notifyVerificationOfficers(title: string, body: string, href?: string): Promise<void> {
+export async function notifyVerificationOfficers(caseId: string, title: string, body: string, href?: string): Promise<void> {
   try {
     const admin = createAdminClient();
-    const { data, error } = await admin.from("user_roles")
-      .select("user_id, roles!inner(name)")
-      .eq("roles.name", "verification_officer").eq("status", "active");
+    const { data, error } = await admin.from("verification_case_assignments")
+      .select("reviewer_id").eq("verification_case_id", caseId);
     if (error) throw error;
-    await notify({ recipientIds: (data ?? []).map((row) => row.user_id), type: "verification_update", title, body, href, category: "action_required", entityType: "verification_case" });
+    await notify({
+      recipientIds: [...new Set((data ?? []).map((row) => row.reviewer_id))],
+      type: "verification_update", title, body, href,
+      category: "action_required", entityType: "verification_case", entityId: caseId,
+    });
   } catch (error) {
     console.error("[notifyVerificationOfficers] Recipient lookup failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown_error");
   }
@@ -115,14 +118,28 @@ export async function notifyAdmins(type: NotificationType, title: string, body: 
   }
 }
 
-export async function notifySupportStaff(title: string, body: string, href?: string): Promise<void> {
+export async function notifySupportStaff(ticketId: string, title: string, body: string, href?: string): Promise<void> {
   try {
     const admin = createAdminClient();
-    const { data, error } = await admin.from("user_roles")
-      .select("user_id, roles!inner(name)")
-      .in("roles.name", ["support_staff", "support_admin", "super_admin"]).eq("status", "active");
-    if (error) throw error;
-    await notify({ recipientIds: (data ?? []).map((row) => row.user_id), type: "support_update", title, body, href, category: "action_required", entityType: "support_ticket" });
+    const { data: ticket, error: ticketError } = await admin.from("support_tickets")
+      .select("assigned_to").eq("id", ticketId).maybeSingle();
+    if (ticketError) throw ticketError;
+    if (!ticket) return;
+    let recipientIds: string[] = [];
+    if (ticket.assigned_to) {
+      recipientIds = [ticket.assigned_to];
+    } else {
+      const { data, error } = await admin.from("user_roles")
+        .select("user_id, roles!inner(name)")
+        .in("roles.name", ["support_staff", "support_admin", "super_admin", "root_admin"])
+        .eq("status", "active");
+      if (error) throw error;
+      recipientIds = (data ?? []).map((row) => row.user_id);
+    }
+    await notify({
+      recipientIds, type: "support_update", title, body, href,
+      category: "action_required", entityType: "support_ticket", entityId: ticketId,
+    });
   } catch (error) {
     console.error("[notifySupportStaff] Recipient lookup failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown_error");
   }
