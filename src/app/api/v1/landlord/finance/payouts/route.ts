@@ -22,7 +22,7 @@ export function GET(request: Request) {
   });
 }
 
-const req = z.object({ amount_kobo: z.number().int().positive(), bank_account_ref: z.string().max(200).optional(), notes: z.string().max(500).optional() }).strict();
+const req = z.object({ amount_kobo: z.number().int().positive(), bank_account_ref: z.string().uuid(), notes: z.string().max(500).optional() }).strict();
 
 export async function POST(request: Request) {
   return withErrorHandling(async () => {
@@ -33,6 +33,12 @@ export async function POST(request: Request) {
     const p = req.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
     const supabase = await createTypedClient();
+    const { data: bankAccount, error: bankAccountError } = await supabase.from("bank_accounts")
+      .select("id").eq("id", p.data.bank_account_ref).eq("user_id", profileId)
+      .eq("is_verified", true).maybeSingle();
+    if (bankAccountError || !bankAccount) {
+      return fail("validation_failed", "Choose a verified bank account saved to your NetLodge profile.");
+    }
 
     // D-10: Verification gate — payouts must be enabled (verification approved)
     // before a landlord can request a payout.
@@ -47,7 +53,7 @@ export async function POST(request: Request) {
 
     const { data, error } = await supabase.rpc("request_payout", {
       p_amount_kobo: p.data.amount_kobo, p_party_type: "landlord",
-      p_bank_account_ref: p.data.bank_account_ref ?? undefined, p_notes: p.data.notes ?? undefined,
+      p_bank_account_ref: bankAccount.id, p_notes: p.data.notes ?? undefined,
     });
     if (error) {
       const m = error.message || "";
