@@ -319,6 +319,13 @@ async function validateRecipientScope(
   if (roleError) throw roleError;
   const roles = (roleRows ?? []).map((row: any) => row.roles?.name).filter(Boolean);
   const isFinanceAdmin = roles.some((role: string) => ["finance_admin", "super_admin", "root_admin"].includes(role));
+  const hasAgentPermission = async (propertyId: string, permission: string): Promise<boolean> => {
+    const { data, error } = await svc.rpc("has_agent_assignment_permission", {
+      p_user: recipientId, p_property_id: propertyId, p_permission_code: permission,
+    });
+    if (error) throw error;
+    return data === true;
+  };
 
   if (resourceType === "admin" && !isFinanceAdmin) {
     return { allowed: false, reason: "administrator_role_inactive" };
@@ -355,6 +362,9 @@ async function validateRecipientScope(
     if (!assignment) return { allowed: false, reason: "agent_delegation_inactive" };
     if (!["property_manager", "full_authorized_manager"].includes(assignment.scope)) {
       return { allowed: false, reason: "agent_scope_insufficient" };
+    }
+    if (!await hasAgentPermission(booking.property_id, "agent.bookings.read_assigned")) {
+      return { allowed: false, reason: "agent_booking_permission_inactive" };
     }
     return { allowed: true, reason: "active_booking_delegation" };
   }
@@ -405,9 +415,10 @@ async function validateRecipientScope(
       .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
       .or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
     if (assignmentError) throw assignmentError;
-    return assignment
-      ? { allowed: true, reason: "active_conversation_delegation" }
-      : { allowed: false, reason: "agent_delegation_inactive" };
+    if (!assignment || !await hasAgentPermission(conversation.property_id, "agent.messaging.read")) {
+      return { allowed: false, reason: "agent_messaging_permission_inactive" };
+    }
+    return { allowed: true, reason: "active_conversation_delegation" };
   }
 
   if (resourceType === "property_inspection" || resourceType === "property_team_task") {
@@ -432,9 +443,10 @@ async function validateRecipientScope(
       .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
       .or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
     if (assignmentError) throw assignmentError;
-    return assignment
-      ? { allowed: true, reason: "active_delegated_work_assignment" }
-      : { allowed: false, reason: "agent_delegation_inactive" };
+    if (!assignment) return { allowed: false, reason: "agent_delegation_inactive" };
+    const permission = resourceType === "property_inspection" ? "agent.inspections.read_assigned" : "agent.team.read_assigned";
+    if (!await hasAgentPermission(item.property_id, permission)) return { allowed: false, reason: "agent_work_permission_inactive" };
+    return { allowed: true, reason: "active_delegated_work_assignment" };
   }
 
   if (resourceType === "maintenance_request") {
@@ -461,9 +473,10 @@ async function validateRecipientScope(
       .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
       .or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
     if (delegationError) throw delegationError;
-    return delegation
-      ? { allowed: true, reason: "active_maintenance_delegation" }
-      : { allowed: false, reason: "agent_delegation_inactive" };
+    if (!delegation || !await hasAgentPermission(request.property_id, "agent.maintenance.read_assigned")) {
+      return { allowed: false, reason: "agent_maintenance_permission_inactive" };
+    }
+    return { allowed: true, reason: "active_maintenance_delegation" };
   }
 
   if (resourceType === "tenant_complaint") {
@@ -484,9 +497,10 @@ async function validateRecipientScope(
       .or(`expires_at.is.null,expires_at.gt.${now}`)
       .in("scope", ["property_manager", "full_authorized_manager"]).maybeSingle();
     if (delegationError) throw delegationError;
-    return delegation
-      ? { allowed: true, reason: "active_complaint_delegation" }
-      : { allowed: false, reason: "agent_delegation_inactive" };
+    if (!delegation || !await hasAgentPermission(complaint.property_id, "agent.tenants.complaints.manage_assigned")) {
+      return { allowed: false, reason: "agent_complaint_permission_inactive" };
+    }
+    return { allowed: true, reason: "active_complaint_delegation" };
   }
 
   if (resourceType === "review") {
