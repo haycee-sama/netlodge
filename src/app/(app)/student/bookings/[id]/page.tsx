@@ -170,9 +170,27 @@ export default function BookingDetailPage() {
         cache: "no-store",
       });
       const json = (await res.json().catch(() => null)) as {
-        data?: { authorization_url?: string; reference?: string };
+        data?: {
+          authorization_url?: string;
+          reference?: string;
+          payment_status?: "success" | "reconciliation_required";
+        };
         error?: { message?: string };
       } | null;
+
+      if (res.ok && json?.data?.payment_status === "success") {
+        toast.success("Payment confirmed", { description: "Your booking has been updated." });
+        setReloadKey(value => value + 1);
+        return;
+      }
+      if (res.ok && json?.data?.payment_status === "reconciliation_required") {
+        toast.warning("Payment received — review required", {
+          description: "Do not pay again. NetLodge has recorded the provider confirmation and flagged the payment for reconciliation.",
+        });
+        setReloadKey(value => value + 1);
+        return;
+      }
+
       const authorizationUrl = json?.data?.authorization_url;
       if (!res.ok || !authorizationUrl) {
         toast.error("Payment initialization failed", {
