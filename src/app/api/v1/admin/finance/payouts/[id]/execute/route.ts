@@ -120,7 +120,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     }
 
-    if (!verified?.success || !verified.data) {
+    if (!verified || !verified.success || !verified.data) {
       const { error: recordError } = await (svc as any).rpc("record_payout_transfer_result", {
         p_attempt_id: prepared.attempt_id,
         p_provider_status: "unknown",
