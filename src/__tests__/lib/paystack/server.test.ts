@@ -25,6 +25,7 @@ import {
   getRefundByReference,
   retryRefundWithCustomerDetails,
   initiateTransfer,
+  finalizeTransfer,
   verifyTransfer,
   namesMatch,
   classifyPaymentMethod,
@@ -573,6 +574,32 @@ describe("Paystack TEST-mode enforcement", () => {
       status: "success",
       transfer_code: "TRF_test_code",
     });
+  });
+
+  it("finalizes an OTP-required transfer in TEST mode", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: true, data: { status: "pending", reference: "nlp_0123456789abcdef0123456789abcdef_1", transfer_code: "TRF_test_code" } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await finalizeTransfer("TRF_test_code", "123456");
+    expect(result.error).toBeNull();
+    expect(result.data?.status).toBe("pending");
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/transfer/finalize_transfer"),
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("does not call Paystack when a transfer OTP is malformed", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await finalizeTransfer("TRF_test_code", "12AB");
+    expect(result.error).toBeTruthy();
+    expect(result.outcomeUnknown).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("distinguishes a transfer reference that Paystack definitively cannot find", async () => {
