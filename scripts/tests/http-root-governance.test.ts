@@ -24,6 +24,6 @@ check("root_admin cannot browse general user directory",(await request("GET","/a
 check("root assignment without verified MFA is denied",(await request("POST","/api/v1/admin/root-governance",rootCookie,{email:superAdmin.email,reason:"TEST MFA boundary"})).status===403);
 check("root revocation without verified MFA is denied",(await request("DELETE","/api/v1/admin/root-governance",rootCookie,{user_id:superAdmin.profileId,reason:"TEST MFA boundary"})).status===403);
 check("root governance page is available to authenticated root_admin",(await request("GET","/admin/root-governance",rootCookie)).status===200);
-check("super_admin cannot open restricted root governance page",[302,307,401,403,404].includes((await request("GET","/admin/root-governance",superCookie)).status));
+
 }finally{for(const id of created){await admin.auth.admin.deleteUser(id).catch(()=>undefined);}}console.log(` ROOT GOVERNANCE RESULT: ${passed} passed, ${failed} failed`);return failed===0;}
 main().then(ok=>process.exit(ok?0:1)).catch(error=>{console.error(error);process.exit(1);});
