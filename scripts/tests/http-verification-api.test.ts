@@ -127,7 +127,8 @@ async function main() {
   const landlordRequirements = await req("GET", "/api/v1/verification/requirements", cL);
   const agentRequirements = await req("GET", "/api/v1/verification/requirements", cAgent);
   check("student requirements include identity, student ID and address", ((studentRequirements.json as { data?: { requirements?: { student?: { required_documents?: Array<{ evidence_type: string }> } } } })?.data?.requirements?.student?.required_documents ?? []).length === 3);
-  check("landlord requirements include identity and ownership evidence", ((landlordRequirements.json as { data?: { requirements?: { landlord?: { required_documents?: Array<{ evidence_type: string }> } } } })?.data?.requirements?.landlord?.required_documents ?? []).map(d => d.evidence_type).sort().join(",") === "identity,ownership");
+  check("landlord requirements include identity evidence", ((landlordRequirements.json as { data?: { requirements?: { landlord?: { required_documents?: Array<{ evidence_type: string }> } } } })?.data?.requirements?.landlord?.required_documents ?? []).map(d => d.evidence_type).join(",") === "identity");
+  check("landlord property requirements include ownership evidence", ((landlordRequirements.json as { data?: { requirements?: { property?: { required_documents?: Array<{ evidence_type: string }> } } } })?.data?.requirements?.property?.required_documents ?? []).some(d => d.evidence_type === "ownership"));
   check("agent requirements include identity evidence", ((agentRequirements.json as { data?: { requirements?: { agent?: { required_documents?: Array<{ evidence_type: string }> } } } })?.data?.requirements?.agent?.required_documents ?? []).map(d => d.evidence_type).join(",") === "identity");
   check("student A GET own case → 200", (await req("GET", `/api/v1/verification/cases/${caseId}`, cA)).status === 200);
   // IDOR: student B tries student A's case
