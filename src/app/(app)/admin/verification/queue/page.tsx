@@ -204,6 +204,8 @@ export default function VerificationQueuePage() {
                       {statusIcon(item.status)}
                       <Badge variant="outline">{item.entity_type}</Badge>
                       {statusBadge(item.status)}
+                      {item.submitted_at && ["pending", "under_review"].includes(item.status) && Date.now() - Date.parse(item.submitted_at) >= 72 * 60 * 60 * 1000 && <Badge variant="destructive">Overdue · 72h+</Badge>}
+                      {item.submitted_at && Date.now() - Date.parse(item.submitted_at) <= 24 * 60 * 60 * 1000 && <Badge variant="secondary">New · 24h</Badge>}
                     </div>
                     {item.entity_type === "property" && item.property ? (
                       <p className="text-xs text-muted-foreground">
@@ -215,7 +217,7 @@ export default function VerificationQueuePage() {
                         {item.applicant?.email && <span> · {item.applicant.email}</span>}
                       </p>
                     )}
-                    <p className="text-xs text-muted-foreground">Submitted {item.submitted_at ? new Date(item.submitted_at).toLocaleDateString("en-NG") : "—"}</p>
+                    <p className="text-xs text-muted-foreground">Submitted {item.submitted_at ? new Date(item.submitted_at).toLocaleString("en-NG") : "—"}</p>
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 </CardContent>
