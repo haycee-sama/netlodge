@@ -6,6 +6,7 @@ import { LogIn, AlertCircle } from "lucide-react";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/auth/password-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -16,7 +17,7 @@ import { safeReturnTo } from "@/lib/auth/return-to";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { session, isLoading } = useAuth();
+  const { session, isLoading, authError, retrySession } = useAuth();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -36,7 +37,7 @@ export default function LoginPage() {
     setError(null);
     try {
       const { signInWithEmail } = await import("@/lib/supabase/auth-service");
-      const result = await signInWithEmail(email.trim(), password);
+      const result = await signInWithEmail(email.trim().toLowerCase(), password);
       if (!result.success) {
         setError(result.error ?? "Login failed");
         setSubmitting(false);
@@ -68,6 +69,7 @@ export default function LoginPage() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {authError ? (<div role="status" className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-sm"><p>{authError}</p><Button type="button" size="sm" variant="outline" onClick={retrySession}>Retry session check</Button></div>) : null}
           {error ? (
             <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
@@ -83,7 +85,7 @@ export default function LoginPage() {
               <Label htmlFor="password">Password</Label>
               <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-foreground hover:underline">Forgot password?</Link>
             </div>
-            <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" required disabled={submitting} autoComplete="current-password" />
+            <PasswordInput id="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" required disabled={submitting} autoComplete="current-password" />
           </div>
           <Button type="submit" className="w-full" disabled={submitting || !email.trim() || !password}>
             {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <LogIn className="mr-2 h-4 w-4" aria-hidden />}
