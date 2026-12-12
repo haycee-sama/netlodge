@@ -150,6 +150,13 @@ async function main() {
   const rRootRoles = await req("GET", "/api/v1/admin/roles", cRoot);
   check("root_admin GET roles → 403 (no admin.users.read_all)", rRootRoles.status === 403, `got ${rRootRoles.status}`);
 
+  const rRootGovernance = await req("GET", "/api/v1/admin/root-governance", cRoot);
+  check("root_admin GET restricted root governance → 200", rRootGovernance.status === 200, `got ${rRootGovernance.status}`);
+  const rootGovernance = (rRootGovernance.json as { data?: { root_admins?: { email: string | null }[] } }).data;
+  check("root governance returns only root-admin holders", (rootGovernance?.root_admins ?? []).some((holder) => holder.email === rootAdm.email));
+  const rSuperRootGovernance = await req("GET", "/api/v1/admin/root-governance", cSup);
+  check("super_admin GET root governance → 403", rSuperRootGovernance.status === 403, `got ${rSuperRootGovernance.status}`);
+
   // =========================================================================
   console.log("\n=== Role detail & permissions ===");
   const rDetail = await req("GET", `/api/v1/admin/roles/${rootAdminRole.id}`, cSup);
