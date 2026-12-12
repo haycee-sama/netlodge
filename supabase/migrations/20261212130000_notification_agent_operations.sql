@@ -64,7 +64,7 @@ begin
     v_title := 'Maintenance request completed';
     v_message := 'A maintenance request has reached a final status.';
     v_category := 'informational';
-  elsif NEW.priority::text in ('urgent', 'emergency') then
+  elsif NEW.priority::text in ('high', 'urgent') then
     v_category := 'critical';
   end if;
 
@@ -150,6 +150,7 @@ returns trigger language plpgsql security definer set search_path = public, pg_t
 declare
   v_title text := 'Complaint status updated';
   v_message text := 'There is an update to a tenant complaint.';
+  v_category text := 'action_required';
   v_recipient uuid;
 begin
   if TG_OP = 'UPDATE' and NEW.status is not distinct from OLD.status then return NEW; end if;
@@ -160,6 +161,7 @@ begin
     v_title := 'Complaint resolved';
     v_message := 'A tenant complaint has reached a final status.';
   end if;
+  if NEW.priority::text in ('high', 'urgent') then v_category := 'critical'; end if;
 
   for v_recipient in
     select distinct recipient_id from (
@@ -176,7 +178,7 @@ begin
   loop
     perform public.enqueue_business_notification(
       'complaint_update', 'tenant_complaint', NEW.id, v_recipient,
-      v_title, v_message, 'action_required', case when v_recipient = NEW.requester_profile_id then '/student/complaints' when exists (select 1 from public.property_agent_assignments paa where paa.property_id = NEW.property_id and paa.agent_user_id = v_recipient and paa.status = 'approved' and paa.revoked_at is null) then '/agent/complaints' else '/landlord/complaints' end
+      v_title, v_message, v_category, case when v_recipient = NEW.requester_profile_id then '/student/complaints' when exists (select 1 from public.property_agent_assignments paa where paa.property_id = NEW.property_id and paa.agent_user_id = v_recipient and paa.status = 'approved' and paa.revoked_at is null) then '/agent/complaints' else '/landlord/complaints' end
     );
   end loop;
   return NEW;
