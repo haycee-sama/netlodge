@@ -68,9 +68,9 @@ export default function StudentRefundsPage() {
         actions={<div className="flex gap-2"><Button asChild size="sm"><Link href="/student/refunds/new"><Plus className="mr-2 h-4 w-4" aria-hidden />Request refund</Link></Button><Button size="sm" variant="ghost" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button></div>}
       />
 
-      {loading ? (
+      {loading && refunds.length === 0 ? (
         <WorkspaceLoadingScreen fullPage={false} message="Loading refund requests" />
-      ) : error ? (
+      ) : error && refunds.length === 0 ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={load}>Try again</Button></CardContent></Card>
       ) : refunds.length === 0 ? (
         <EmptyState
@@ -81,6 +81,7 @@ export default function StudentRefundsPage() {
         />
       ) : (
         <div className="space-y-3">
+          {(loading || error) && <div role={error ? "alert" : "status"} className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground">{loading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <AlertCircle className="h-3.5 w-3.5" aria-hidden />}{error ? `Showing the last successful refund history. ${error}` : "Refreshing refund requests…"}{error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={load}>Try again</Button> : null}</div>}
           {refunds.map((r) => (
             <Card key={r.id}>
               <CardContent className="space-y-2 p-4">
