@@ -147,16 +147,30 @@ async function main() {
   const cAgent = await signIn(agentUser.email, agentUser.password);
 
   // Assign the agent to the seed property.
-  await admin.from("property_agent_assignments").insert({
-    property_id: property.id,
-    landlord_user_id: seedLandlord.id,
-    agent_user_id: agentUser.profileId,
-    scope: "property_manager",
-    status: "approved",
-    approved_by: seedLandlord.id,
-    approved_at: new Date().toISOString(),
-    starts_at: new Date().toISOString().slice(0, 10),
+  const { data: agentAssignment, error: agentAssignmentError } = await admin
+    .from("property_agent_assignments")
+    .insert({
+      property_id: property.id,
+      landlord_user_id: seedLandlord.id,
+      agent_user_id: agentUser.profileId,
+      scope: "property_manager",
+      status: "approved",
+      approved_by: seedLandlord.id,
+      approved_at: new Date().toISOString(),
+      starts_at: new Date().toISOString().slice(0, 10),
+    })
+    .select("id, property_id, agent_user_id, status, starts_at, expires_at")
+    .single();
+  if (agentAssignmentError || !agentAssignment) {
+    throw new Error(`agent assignment fixture failed: ${agentAssignmentError?.message ?? "no row returned"}`);
+  }
+  const { data: assignmentIsActive, error: assignmentCheckError } = await (admin as any).rpc("has_active_assignment", {
+    p_user: agentUser.profileId,
+    p_property_id: property.id,
   });
+  if (assignmentCheckError || assignmentIsActive !== true) {
+    throw new Error(`agent assignment fixture is not active: ${assignmentCheckError?.message ?? String(assignmentIsActive)}`);
+  }
 
   // =========================================================================
   console.log("=== A. Authentication & authorization ===");
@@ -273,7 +287,7 @@ async function main() {
 
   // Agent fetches the booking (assigned to the property)
   const rAgentGet = await req("GET", `/api/v1/agent/bookings/${bookingId}`, cAgent);
-  check("agent fetches booking for assigned property → 200", rAgentGet.status === 200, `got ${rAgentGet.status}`);
+  check("agent fetches booking for assigned property → 200", rAgentGet.status === 200, `got ${rAgentGet.status} ${JSON.stringify(rAgentGet.json)}`);
 
   // =========================================================================
   console.log("\n=== D. Idempotency ===");
