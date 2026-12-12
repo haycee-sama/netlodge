@@ -361,7 +361,7 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("id, first_name, last_name, account_status")
+      .select("id, first_name, last_name, avatar_url, account_status")
       .eq("auth_user_id", user.id)
       .maybeSingle();
 
@@ -409,6 +409,7 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
       email: user.email ?? "",
       firstName: profile?.first_name ?? "",
       lastName: profile?.last_name ?? "",
+      avatarUrl: profile?.avatar_url ?? null,
       role,
       issuedAt: new Date().toISOString(),
     };
