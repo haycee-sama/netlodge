@@ -467,7 +467,7 @@ async function validateRecipientScope(
     const { data: assigned, error: maintenanceError } = await maintenanceAssignment.limit(1).maybeSingle();
     if (maintenanceError) throw maintenanceError;
     if (!assigned) return { allowed: false, reason: "maintenance_assignment_inactive" };
-    if (isAssignmentEvent) return { allowed: true, reason: "maintenance_assignment_notice" };
+    if (eventType === "assignment.revoked") return { allowed: true, reason: "maintenance_assignment_revocation_notice" };
     const { data: delegation, error: delegationError } = await svc.from("property_agent_assignments")
       .select("id").eq("agent_user_id", recipientId).eq("property_id", request.property_id)
       .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
