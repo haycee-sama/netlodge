@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { WorkspaceHero } from "@/components/shared/workspace-hero";
+import { useAuth } from "@/lib/auth/auth-context";
+import { useRouter } from "next/navigation";
 
 type RootHolder = {
   assignment_id: string;
@@ -19,6 +21,8 @@ type RootHolder = {
 };
 
 export default function RootGovernancePage() {
+  const { session, isLoading: authLoading } = useAuth();
+  const router = useRouter();
   const [holders, setHolders] = React.useState<RootHolder[]>([]);
   const [email, setEmail] = React.useState("");
   const [reason, setReason] = React.useState("");
@@ -44,7 +48,16 @@ export default function RootGovernancePage() {
     }
   }, []);
 
-  React.useEffect(() => { void load(); }, [load]);
+  React.useEffect(() => {
+    if (!authLoading && session?.role !== "root_admin") router.replace("/admin");
+  }, [authLoading, session?.role, router]);
+
+  React.useEffect(() => {
+    if (!authLoading && session?.role === "root_admin") void load();
+  }, [authLoading, session?.role, load]);
+
+  if (authLoading) return <div className="mx-auto max-w-5xl p-6 text-sm text-muted-foreground">Verifying privileged session…</div>;
+  if (session?.role !== "root_admin") return null;
 
   const assign = async (event: React.FormEvent) => {
     event.preventDefault();
