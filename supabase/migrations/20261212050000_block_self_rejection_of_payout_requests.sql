@@ -24,7 +24,7 @@ begin
   v_actor := public.self_profile_id();
   if v_actor is null then raise exception 'Not authenticated'; end if;
   if not public.is_account_active(v_actor) then raise exception 'Account not active'; end if;
-  if not public.has_permission(v_actor, 'finance.payouts.approve') then
+  if not public.has_permission(v_actor, 'finance.payout.review') then
     raise exception 'Missing permission: finance.payouts.approve';
   end if;
   if p_reason is null or btrim(p_reason) = '' then raise exception 'Reason is required'; end if;
