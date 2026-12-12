@@ -43,13 +43,12 @@ export default async function HomePage() {
       <section className="relative isolate overflow-hidden border-b border-border/70 bg-[radial-gradient(ellipse_at_82%_16%,rgba(212,170,92,.17),transparent_28%),linear-gradient(180deg,#f5f4eb_0%,var(--background)_78%)] dark:bg-[radial-gradient(ellipse_at_82%_16%,rgba(212,170,92,.08),transparent_28%),linear-gradient(180deg,#152b26_0%,var(--background)_78%)]">
         <div className="absolute inset-0 bg-grid-pattern opacity-50" aria-hidden />
         <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
-          <div className="grid items-center gap-10 lg:grid-cols-2">
+          <div className={featured[0] ? "grid items-center gap-10 lg:grid-cols-2" : "grid items-center gap-10 lg:grid-cols-1"}>
             <HeroIntro stats={{
               publishedProperties: stats?.publishedProperties ?? 0,
-              totalRooms: stats?.availableRooms ?? 0,
               universities: stats?.universities ?? 0,
             }} />
-            <div className="relative">
+            <div className={featured[0] ? "relative" : "hidden"}>
               <div className="relative aspect-[4/3] overflow-hidden rounded-[1.75rem] border border-emerald-950/10 bg-gradient-to-br from-primary/10 via-card to-muted shadow-[0_28px_80px_-34px_rgba(8,38,31,.55)]">
                 {/* Featured property image or clean gradient — no generic icon */}
                 {featured[0]?.property_images?.[0]?.public_url ? (
@@ -62,7 +61,7 @@ export default async function HomePage() {
                     priority
                   />
                 ) : (
-                  <div className="absolute inset-0 bg-grid-pattern opacity-40" aria-hidden />
+                  <div className="absolute inset-0 flex items-center justify-center bg-grid-pattern"><Building2 className="h-20 w-20 text-primary/20" aria-hidden /></div>
                 )}
                 {featured[0] && (
                   <div className="absolute inset-x-4 bottom-4 rounded-2xl border border-border/70 bg-background/95 p-4 shadow-xl backdrop-blur-xl sm:inset-x-5 sm:bottom-5">
