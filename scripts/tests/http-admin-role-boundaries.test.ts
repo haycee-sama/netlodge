@@ -60,7 +60,7 @@ async function main() {
 
   const password = "Test1234!";
   const timestamp = Date.now();
-  const users: Array<{ id: string; role: string; cookie: string }> = [];
+  const users: Array<{ id: string; profileId: string; role: string; cookie: string }> = [];
 
   try {
     for (const roleName of roleNames) {
@@ -92,7 +92,7 @@ async function main() {
       });
       if (assignError) throw assignError;
 
-      users.push({ id: data.user.id, role: roleName, cookie: await signIn(email, password) });
+      users.push({ id: data.user.id, profileId: profile.id, role: roleName, cookie: await signIn(email, password) });
     }
 
     const cookie = (role: string) => users.find((user) => user.role === role)!.cookie;
