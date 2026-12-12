@@ -79,7 +79,7 @@ export default function LandlordPayoutsPage() {
         }),
       ]);
       const payoutsJson = (await payoutsRes.json().catch(() => null)) as {
-        data?: Payout[];
+        data?: Payout[] | null;
         error?: { message?: string };
       } | null;
       const overviewJson = (await overviewRes.json().catch(() => null)) as {
@@ -94,10 +94,10 @@ export default function LandlordPayoutsPage() {
       if (!payoutsRes.ok) throw new Error(payoutsJson?.error?.message ?? `Could not load payout history (HTTP ${payoutsRes.status}).`);
       if (!overviewRes.ok) throw new Error(overviewJson?.error?.message ?? `Could not load payout balance (HTTP ${overviewRes.status}).`);
       if (!bankAccountsRes.ok) throw new Error(bankAccountsJson?.error?.message ?? `Could not load bank accounts (HTTP ${bankAccountsRes.status}).`);
-      if (!Array.isArray(payoutsJson?.data) || !overviewJson?.data || !Array.isArray(bankAccountsJson?.data)) {
+      if ((payoutsJson?.data != null && !Array.isArray(payoutsJson.data)) || !overviewJson?.data || !Array.isArray(bankAccountsJson?.data)) {
         throw new Error("The payout service returned incomplete information. Please retry.");
       }
-      setPayouts(payoutsJson.data);
+      setPayouts(Array.isArray(payoutsJson?.data) ? payoutsJson.data : []);
       setOverview(overviewJson.data);
       setBankAccounts(bankAccountsJson.data.filter(account => account.is_verified));
     } catch (cause) {
