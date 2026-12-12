@@ -22,6 +22,7 @@ export interface AuthSession {
   email: string;
   firstName: string;
   lastName: string;
+  avatarUrl: string | null;
   role: UserRole;
   /** ISO timestamp when the session was created. */
   issuedAt: string;
