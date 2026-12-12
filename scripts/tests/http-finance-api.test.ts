@@ -75,7 +75,9 @@ async function main() {
 
   // Seed data
   const { execSync } = await import("node:child_process");
-  try { execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } }); } catch {}
+  if (process.env.NETLODGE_SKIP_TEST_SEED !== "true") {
+    try { execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } }); } catch {}
+  }
 
   // Get seed landlord + property + unit
   const { data: seedLandlord } = await admin.from("profiles").select("id, email").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
