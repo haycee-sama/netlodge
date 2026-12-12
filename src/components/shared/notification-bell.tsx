@@ -85,10 +85,10 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
           .channel(`notifications:${user.id}`)
           .on("postgres_changes",
             { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
-            (payload: any) => {
-              const newNotif = payload.new as NotificationItem;
-              setItems((prev) => prev.some((item) => item.id === newNotif.id) ? prev : [newNotif, ...prev].slice(0, 8));
-              setUnreadCount((count) => count + 1);
+            () => {
+              // Re-fetch the first page and exact unread count. This also
+              // deduplicates reconnect/replay events from Supabase Realtime.
+              void fetchNotifications();
             })
           .on("postgres_changes",
             { event: "UPDATE", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
