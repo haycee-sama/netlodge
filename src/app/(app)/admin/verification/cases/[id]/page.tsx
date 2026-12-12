@@ -67,16 +67,32 @@ export default function VerificationCaseDetailPage() {
   const [rejectingDocumentId, setRejectingDocumentId] = React.useState<string | null>(null);
   const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
   const [previewLoadingId, setPreviewLoadingId] = React.useState<string | null>(null);
+  const caseRequestSequence = React.useRef(0);
 
-  async function loadCase() {
-    setLoading(true); setError(null);
+  async function loadCase(options: { silent?: boolean } = {}): Promise<boolean> {
+    const requestId = ++caseRequestSequence.current;
+    if (!options.silent) setLoading(true);
+    setError(null);
     try {
-      const res = await fetch(`/api/v1/admin/verification/cases/${caseId}`, { credentials: "include", headers: { Accept: "application/json" } });
+      const res = await fetch(`/api/v1/admin/verification/cases/${caseId}`, {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
       const json = (await res.json().catch(() => null)) as { data?: CaseDetail; error?: { message?: string } } | null;
-      if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-      else setCaseData(json?.data ?? null);
-    } catch { setError("Network error"); }
-    setLoading(false);
+      if (requestId !== caseRequestSequence.current) return false;
+      if (!res.ok || !json?.data) {
+        if (!options.silent) setError(json?.error?.message ?? `Could not load verification case (HTTP ${res.status}).`);
+        return false;
+      }
+      setCaseData(json.data);
+      return true;
+    } catch {
+      if (requestId === caseRequestSequence.current && !options.silent) setError("Network error. Check your connection and try again.");
+      return false;
+    } finally {
+      if (requestId === caseRequestSequence.current && !options.silent) setLoading(false);
+    }
   }
 
   React.useEffect(() => { loadCase(); }, [caseId]);
@@ -87,13 +103,17 @@ export default function VerificationCaseDetailPage() {
       const res = await fetch(`/api/v1/admin/verification/cases/${caseId}/start-review`, {
         method: "POST", credentials: "include", headers: { Accept: "application/json" },
       });
+      const json = (await res.json().catch(() => null)) as {
+        data?: { status?: string };
+        error?: { message?: string };
+      } | null;
       if (!res.ok) {
-        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        toast.error("Could not start review", { description: j?.error?.message ?? `HTTP ${res.status}` });
+        toast.error("Could not start review", { description: json?.error?.message ?? `HTTP ${res.status}` });
         return;
       }
-      toast.success("Review started", { description: "The case is now assigned to your review workflow." });
-      await loadCase();
+      const nextStatus = json?.data?.status ?? "under_review";
+      setCaseData(current => current ? { ...current, status: nextStatus } : current);
+      toast.success("Review started", { description: "The case is now in your review workflow." });
     } catch { toast.error("Network error"); }
     finally { setActionLoading(null); }
   }
@@ -117,7 +137,8 @@ export default function VerificationCaseDetailPage() {
       }
       toast.success(action === "approve" ? "Verification approved" : action === "reject" ? "Verification rejected" : "Correction requested");
       setReason("");
-      await loadCase();
+      const refreshed = await loadCase({ silent: true });
+      if (!refreshed) toast.error("Decision saved, but the case details could not be refreshed", { description: "Refresh this page to see the latest status and decision history." });
     } catch {
       toast.error("Could not complete the verification decision", { description: "Check your connection and refresh the case before retrying." });
     } finally {
@@ -145,7 +166,8 @@ export default function VerificationCaseDetailPage() {
       toast.success(decision === "approved" ? "Document approved" : "Document returned for correction");
       setDocumentReason("");
       setRejectingDocumentId(null);
-      await loadCase();
+      const refreshed = await loadCase({ silent: true });
+      if (!refreshed) toast.error("Document decision saved, but the case could not be refreshed", { description: "Refresh this page to see the latest document status." });
     } catch { toast.error("Network error"); }
     finally { setActionLoading(null); }
   }
@@ -162,7 +184,7 @@ export default function VerificationCaseDetailPage() {
     finally { setPreviewLoadingId(null); }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" label="Loading verification case" className="text-muted-foreground" /></div>;
+  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="xs" label="Loading verification case" className="text-muted-foreground" /></div>;
   if (error) return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Link href="/admin/verification/queue" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
@@ -280,7 +302,7 @@ export default function VerificationCaseDetailPage() {
                           <p className="text-xs text-muted-foreground">The student will see this reason. Enter at least 5 characters.</p>
                           <div className="flex flex-wrap gap-2">
                             <Button size="sm" variant="destructive" onClick={() => decideDocument(doc, "rejected")} disabled={actionLoading !== null || documentReason.trim().length < 5}>
-                              {actionLoading === "reject" ? <LoadingIndicator size="sm" className="mr-2" /> : null}
+                              {actionLoading === "reject" ? <LoadingIndicator size="xs" className="mr-2" /> : null}
                               Submit rejection
                             </Button>
                             <Button size="sm" variant="outline" onClick={() => { setRejectingDocumentId(null); setDocumentReason(""); }} disabled={actionLoading !== null}>
