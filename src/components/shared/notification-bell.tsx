@@ -2,14 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, Check, Loader2 } from "lucide-react";
+import { Bell, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -34,7 +32,35 @@ interface NotificationItem {
 const TYPE_ICON: Record<string, string> = {
   booking_update: "Bookings",
   payment_update: "Payments",
-  verification_update: "",
+  verification_update: "Verification",
+  "verification.case.assigned": "Verification",
+  "verification.case.reassigned": "Verification",
+  booking_confirmation: "Bookings",
+  booking_cancellation: "Bookings",
+  payment_success: "Payments",
+  payment_failure: "Payments",
+  payment_late_success: "Payments",
+  refund: "Refunds",
+  "refund.requested": "Refunds",
+  "refund.approved": "Refunds",
+  "refund.rejected": "Refunds",
+  "refund.processed": "Refunds",
+  "refund.failed": "Refunds",
+  payout_update: "Payouts",
+  payout_settlement: "Payouts",
+  assignment: "Assignments",
+  "assignment.created": "Assignments",
+  "assignment.approved": "Assignments",
+  "assignment.revoked": "Assignments",
+  property_update: "Property",
+  "support.ticket.created": "Support",
+  "support.ticket.assigned": "Support",
+  "support.ticket.reassigned": "Support",
+  "support.ticket.responded": "Support",
+  "support.ticket.escalated": "Support",
+  "support.ticket.resolved": "Support",
+  "support.ticket.closed": "Support",
+  "support.ticket.reopened": "Support",
   message: "Messages",
   system: "System",
   promotion: "Promotions",
