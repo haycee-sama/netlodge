@@ -93,6 +93,7 @@ export interface PublicUnitSummary {
 
 export interface PublicUniversitySummary {
   id: string;
+  city_id: string | null;
   name: string;
   short_name: string | null;
   slug: string | null;
@@ -413,6 +414,7 @@ export async function listPublicUnitsForProperty(
 // ---------------------------------------------------------------------------
 
 export async function listPublicUniversities(params?: {
+  id?: string;
   q?: string;
   page?: number;
   pageSize?: number;
@@ -432,6 +434,7 @@ export async function listPublicUniversities(params?: {
       { count: "exact" },
     );
 
+  if (params?.id) query = query.eq("id", params.id);
   if (params?.q) {
     const q = sanitizePostgrestSearch(params.q);
     query = query.or(`name.ilike.%${q}%,short_name.ilike.%${q}%`);
@@ -467,6 +470,7 @@ export async function listPublicUniversities(params?: {
 
   const items = (data ?? []).map((u: any) => ({
     id: u.id,
+    city_id: u.city_id ?? null,
     name: u.name,
     short_name: u.short_name,
     slug: u.slug,
