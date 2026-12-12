@@ -34,7 +34,7 @@ const EMAIL_EVENTS = new Set([
 const SMS_EVENTS = new Set([
   "payment_update", "payment_late_success", "payment_success", "payment_failure", "security_alert",
   "booking_confirmation", "booking_cancellation", "booking.cancelled", "payment.failed", "payment.success",
-  "payout_settlement", "payout.processed", "refund.processed", "verification.approved",
+  "payout_update", "payout_settlement", "payout.processed", "refund.processed", "verification.approved",
   "verification.rejected", "verification_update", "refund.failed",
 ]);
 

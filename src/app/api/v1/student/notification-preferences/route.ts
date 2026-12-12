@@ -26,7 +26,7 @@ export function GET() {
     if (data) return ok({ ...data, sms_enabled: data.sms_enabled && Boolean(data.sms_consent_at) });
     const defaults = { user_id: profileId, email_enabled: true, sms_enabled: false, sms_consent_at: null, push_enabled: true };
     const { data: created, error: createError } = await supabase.from("notification_preferences")
-      .insert(defaults).select("user_id, email_enabled, sms_enabled, push_enabled, updated_at").single();
+      .insert(defaults).select("user_id, email_enabled, sms_enabled, sms_consent_at, push_enabled, updated_at").single();
     if (createError) return fail("internal_error", "Could not initialize notification preferences");
     return ok(created ? { ...created, sms_enabled: created.sms_enabled && Boolean(created.sms_consent_at) } : created);
   });

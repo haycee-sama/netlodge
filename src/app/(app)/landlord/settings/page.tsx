@@ -93,8 +93,8 @@ export default function LandlordSettingsPage() {
                 disabled={saving}
               />
               <PrefRow
-                label="Push notifications"
-                description="In-app and browser push notifications"
+                label="Browser push notifications"
+                description="Device/browser alerts when supported. Your in-app inbox remains available."
                 checked={prefs.push_enabled}
                 onChange={v => updatePref("push_enabled", v)}
                 disabled={saving}
