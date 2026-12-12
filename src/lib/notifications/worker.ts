@@ -148,7 +148,7 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
       href,
     },
   });
-  if (inbox.error && inbox.error.code !== "23505") throw inbox.error;
+  if (inbox.error && !(inbox.error.code === "23505" && inbox.error.message?.includes("notifications_outbox_event_id_uidx"))) throw inbox.error;
 
   const records = channels.map((entry) => ({
     outbox_event_id: event.id,
