@@ -175,16 +175,28 @@ export async function fetchUniversitiesServer(): Promise<{
 // ---------------------------------------------------------------------------
 
 export async function fetchNeighbourhoodsServer(
-  _universityId?: string,
+  universityId?: string,
 ): Promise<{ data: NeighbourhoodSummary[] | null; error: string | null }> {
   try {
-    // The new schema has no direct university_id on neighbourhoods — they're
-    // children of cities, and universities are also children of cities. To
-    // preserve the prior UX (neighbourhoods near a university), the caller
-    // should pass the university's city_id. The _universityId parameter is
-    // accepted but ignored; Phase 5.7 returns ALL neighbourhoods.
+    if (universityId) {
+      // Neighbourhoods belong to cities, not directly to universities.
+      // Resolve the university's city and return only that city's areas.
+      const { items } = await listPublicUniversities({ id: universityId, page: 1, pageSize: 1 });
+      const university = items[0];
+      if (!university?.city_id) return { data: [], error: null };
+      const nodes = await listPublicLocations({ type: "neighbourhood", cityId: university.city_id });
+      return {
+        data: nodes.map((node: PublicLocationNode) => ({
+          id: node.id,
+          name: node.name,
+          city: university.city ?? "",
+          state: university.state ?? "",
+        })),
+        error: null,
+      };
+    }
+
     const nodes = await listPublicLocations({ type: "neighbourhood" });
-    // Fetch city names for parent_id resolution
     const cities = await listPublicLocations({ type: "city" });
     const states = await listPublicLocations({ type: "state" });
     const cityById = new Map(cities.map((c) => [c.id, c]));
