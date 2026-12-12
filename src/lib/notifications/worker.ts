@@ -17,16 +17,18 @@ const MAX_ATTEMPTS = 5;
 const EMAIL_EVENTS = new Set([
   "booking_update", "payment_update", "payment_late_success", "verification_update",
   "payout_update", "dispute_update", "delegation_update", "property_update",
-  "support_update", "security_alert", "maintenance_update",
-  "booking.created", "booking.cancelled", "payment.success", "payment.failed",
-  "refund.requested", "refund.approved", "refund.processed", "verification.approved",
-  "verification.rejected", "support.ticket.created", "support.ticket.responded",
-  "support.ticket.escalated", "assignment.created", "assignment.revoked",
+  "support_update", "security_alert", "maintenance_update", "payment_success", "payment_failure",
+  "booking_confirmation", "booking_cancellation", "payout_settlement", "dispute_update",
+  "booking.created", "booking.cancelled", "payment.success", "payment.failed", "payment_success",
+  "refund.requested", "refund.approved", "refund.rejected", "refund.processed", "verification.approved",
+  "verification.rejected", "support.ticket.created", "support.ticket.assigned", "support.ticket.reassigned",
+  "support.ticket.responded", "support.ticket.escalated", "support.ticket.resolved", "support.ticket.closed",
+  "support.ticket.reopened", "assignment.created", "assignment.revoked",
 ]);
 const SMS_EVENTS = new Set([
-  "payment_update", "payment_late_success", "security_alert",
-  "booking.cancelled", "payment.failed", "payment.success",
-  "payout.processed", "refund.processed", "verification.approved",
+  "payment_update", "payment_late_success", "payment_success", "payment_failure", "security_alert",
+  "booking_confirmation", "booking_cancellation", "booking.cancelled", "payment.failed", "payment.success",
+  "payout_settlement", "payout.processed", "refund.processed", "verification.approved",
   "verification.rejected",
 ]);
 
@@ -107,7 +109,7 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
     .maybeSingle();
   if (prefsError) throw prefsError;
 
-  const category = stringValue(payload.category, "informational");
+  const category = effectiveCategory(event.event_type, payload.category);
   const channels: Array<{ channel: Channel; status: string; provider: string | null; reason?: string }> = [
     { channel: "in_app", status: "pending", provider: "netlodge" },
     {
@@ -165,6 +167,7 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
     ]);
     if (profileError || prefsError || outboxError) throw profileError ?? prefsError ?? outboxError;
     if (!profile || !outbox) return await finishSkipped(svc, delivery.id, "recipient_or_event_missing");
+    if (["suspended", "deactivated", "banned"].includes(profile.account_status) && outbox.event_type !== "security_alert") return await finishSkipped(svc, delivery.id, "recipient_account_inactive");
 
     const payload = asObject(outbox.payload);
     const title = stringValue(payload.title, "NetLodge update").slice(0, 200);
@@ -199,7 +202,7 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
 
     if (delivery.channel === "sms") {
       if (prefs?.sms_enabled !== true) return await finishSkipped(svc, delivery.id, "user_preference_disabled");
-      if (!SMS_EVENTS.has(outbox.event_type) || stringValue(payload.category, "informational") !== "critical") {
+      if (!SMS_EVENTS.has(outbox.event_type) || effectiveCategory(outbox.event_type, payload.category) !== "critical") {
         return await finishSkipped(svc, delivery.id, "event_not_eligible");
       }
       const key = process.env.TERMII_API_KEY;
@@ -259,6 +262,12 @@ async function finishSkipped(svc: any, id: string, reason: string): Promise<"ski
   return "skipped";
 }
 
+function effectiveCategory(eventType: string, supplied: unknown): string {
+  if (typeof supplied === "string" && supplied.length) return supplied;
+  if (SMS_EVENTS.has(eventType) || /security|refund\.processed|payout\.processed/.test(eventType)) return "critical";
+  if (/\.assigned|\.escalated|\.rejected|\.approved|payment|booking/.test(eventType)) return "action_required";
+  return "informational";
+}
 function normalizeNigerianPhone(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const phone = value.replace(/[\s\-()]/g, "");
