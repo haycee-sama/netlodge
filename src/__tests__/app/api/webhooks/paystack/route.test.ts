@@ -101,7 +101,7 @@ describe("Paystack webhook ingress guard", () => {
   });
 
   it("acknowledges a signed but unsupported event without claiming it", async () => {
-    const body = JSON.stringify({ event: "transfer.success", data: { reference: "test-ref" } });
+    const body = JSON.stringify({ event: "customeridentification.success", data: { reference: "test-ref" } });
     const response = await POST(request(body, signature(body)));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ status: "ignored", reason: "unsupported event" });
