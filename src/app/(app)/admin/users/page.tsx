@@ -12,6 +12,8 @@ interface UserItem {
   id: string; email: string; first_name: string | null; last_name: string | null;
   account_status: string; email_verified_at: string | null; created_at: string;
 }
+interface RoleOption { id: string; name: string; display_name: string; is_administrative: boolean; is_assignable_via_api: boolean; }
+interface RoleAssignment { id: string; role_id: string; role_name: string; role_display_name: string; status: string; assigned_at: string; expires_at: string | null; }
 
 function statusBadge(s: string) {
   const map: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
@@ -29,6 +31,14 @@ export default function AdminUsersPage() {
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [page, setPage] = React.useState(1);
   const [total, setTotal] = React.useState(0);
+  const [selectedUser, setSelectedUser] = React.useState<UserItem | null>(null);
+  const [assignments, setAssignments] = React.useState<RoleAssignment[]>([]);
+  const [roleOptions, setRoleOptions] = React.useState<RoleOption[]>([]);
+  const [accessLoading, setAccessLoading] = React.useState(false);
+  const [accessBusy, setAccessBusy] = React.useState(false);
+  const [accessError, setAccessError] = React.useState<string | null>(null);
+  const [selectedRole, setSelectedRole] = React.useState("");
+  const [accessReason, setAccessReason] = React.useState("");
   const perPage = 20;
 
   async function loadPage(p: number, s: string, st: string) {
@@ -46,7 +56,50 @@ export default function AdminUsersPage() {
     setLoading(false);
   }
 
-  React.useEffect(() => { loadPage(1, "", "all"); }, []);
+  React.useEffect(() => {
+    void loadPage(1, "", "all");
+    void (async () => {
+      try {
+        const res = await fetch("/api/v1/admin/roles", { credentials: "include", headers: { Accept: "application/json" } });
+        const json = await res.json().catch(() => null) as { data?: RoleOption[] } | null;
+        if (res.ok) setRoleOptions(json?.data ?? []);
+      } catch { /* The access panel reports unavailable role data when opened. */ }
+    })();
+  }, []);
+
+  async function openAccess(user: UserItem) {
+    if (selectedUser?.id === user.id) { setSelectedUser(null); return; }
+    setSelectedUser(user);
+    setAssignments([]);
+    setAccessError(null);
+    setAccessLoading(true);
+    try {
+      const res = await fetch(`/api/v1/admin/users/${user.id}/roles`, { credentials: "include", headers: { Accept: "application/json" } });
+      const json = await res.json().catch(() => null) as { data?: { assignments?: RoleAssignment[] }; error?: { message?: string } } | null;
+      if (!res.ok) throw new Error(json?.error?.message ?? `Could not load role history (HTTP ${res.status}).`);
+      setAssignments(json?.data?.assignments ?? []);
+    } catch (cause) {
+      setAccessError(cause instanceof Error ? cause.message : "Could not load role history.");
+    } finally { setAccessLoading(false); }
+  }
+
+  async function submitRoleChange(method: "POST" | "DELETE", roleId: string) {
+    if (!selectedUser || !accessReason.trim()) { setAccessError("A reason is required for every role change."); return; }
+    setAccessBusy(true); setAccessError(null);
+    try {
+      const res = await fetch(`/api/v1/admin/users/${selectedUser.id}/roles${method === "DELETE" ? `/${roleId}` : ""}`, {
+        method, credentials: "include", headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(method === "POST" ? { role_id: roleId, reason: accessReason.trim() } : { reason: accessReason.trim() }),
+      });
+      const json = await res.json().catch(() => null) as { error?: { message?: string } } | null;
+      if (!res.ok) throw new Error(json?.error?.message ?? `Role change failed (HTTP ${res.status}).`);
+      setAccessReason("");
+      await openAccess(selectedUser);
+      setSelectedUser(selectedUser);
+    } catch (cause) {
+      setAccessError(cause instanceof Error ? cause.message : "Role change failed.");
+    } finally { setAccessBusy(false); }
+  }
 
   function onSearch() { setPage(1); loadPage(1, search, statusFilter); }
   function onStatusChange(v: string) { setStatusFilter(v); setPage(1); loadPage(1, search, v); }
@@ -88,16 +141,49 @@ export default function AdminUsersPage() {
                 <th className="px-3 py-2 text-left font-medium text-muted-foreground">Email</th>
                 <th className="px-3 py-2 text-left font-medium text-muted-foreground">Status</th>
                 <th className="px-3 py-2 text-left font-medium text-muted-foreground">Joined</th>
+                <th className="px-3 py-2 text-right font-medium text-muted-foreground">Access</th>
               </tr>
             </thead>
             <tbody>
               {users.map(u => (
-                <tr key={u.id} className="border-b last:border-0 hover:bg-muted/30">
-                  <td className="px-3 py-2">{[u.first_name, u.last_name].filter(Boolean).join(" ") || "—"}</td>
-                  <td className="px-3 py-2 text-xs">{u.email}</td>
-                  <td className="px-3 py-2">{statusBadge(u.account_status)}</td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">{fmtDate(u.created_at)}</td>
-                </tr>
+                <React.Fragment key={u.id}>
+                  <tr className="border-b last:border-0 hover:bg-muted/30">
+                    <td className="px-3 py-2">{[u.first_name, u.last_name].filter(Boolean).join(" ") || "—"}</td>
+                    <td className="px-3 py-2 text-xs">{u.email}</td>
+                    <td className="px-3 py-2">{statusBadge(u.account_status)}</td>
+                    <td className="px-3 py-2 text-xs text-muted-foreground">{fmtDate(u.created_at)}</td>
+                    <td className="px-3 py-2 text-right"><Button size="sm" variant="outline" onClick={() => void openAccess(u)}>{selectedUser?.id === u.id ? "Close" : "Manage roles"}</Button></td>
+                  </tr>
+                  {selectedUser?.id === u.id ? (
+                    <tr className="border-b bg-muted/20">
+                      <td colSpan={5} className="p-4">
+                        <div className="space-y-4">
+                          <div><p className="text-sm font-semibold">Role assignments · {u.email}</p><p className="mt-1 text-xs text-muted-foreground">Changes require a reason and are processed by the protected role-management API and database RPCs.</p></div>
+                          {accessLoading ? <p className="text-sm text-muted-foreground">Loading role history…</p> : assignments.length ? (
+                            <div className="space-y-2">
+                              {assignments.map(a => <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background p-3">
+                                <div><p className="text-sm font-medium">{a.role_display_name}</p><p className="text-xs text-muted-foreground">{a.role_name} · Assigned {fmtDate(a.assigned_at)}{a.expires_at ? ` · Expires ${fmtDate(a.expires_at)}` : ""}</p></div>
+                                <div className="flex items-center gap-2"><Badge variant={a.status === "active" ? "default" : "secondary"}>{a.status}</Badge>
+                                  {a.status === "active" && !["root_admin", "super_admin"].includes(a.role_name) ? <Button size="sm" variant="outline" disabled={accessBusy || !accessReason.trim()} onClick={() => void submitRoleChange("DELETE", a.role_id)}>Revoke</Button> : null}
+                                </div>
+                              </div>)}
+                            </div>
+                          ) : <p className="text-sm text-muted-foreground">No role assignment history was returned.</p>}
+                          <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+                            <select aria-label="Administrative role" value={selectedRole} onChange={e => setSelectedRole(e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+                              <option value="">Select assignable admin role</option>
+                              {roleOptions.filter(r => r.is_administrative && r.is_assignable_via_api).map(r => <option key={r.id} value={r.id}>{r.display_name}</option>)}
+                            </select>
+                            <Input value={accessReason} onChange={e => setAccessReason(e.target.value)} placeholder="Reason for assigning or revoking access" maxLength={1000} />
+                            <Button size="sm" disabled={accessBusy || !selectedRole || !accessReason.trim()} onClick={() => void submitRoleChange("POST", selectedRole)}>{accessBusy ? "Saving…" : "Assign role"}</Button>
+                          </div>
+                          <p className="text-xs text-muted-foreground">Super Admin and Root Admin are restricted roles and cannot be assigned through this ordinary API flow. Root-level changes require the separate break-glass authorization path. Self-assignment, self-revocation and removal of the last root administrator are blocked server-side.</p>
+                          {accessError ? <p role="alert" className="text-sm text-destructive">{accessError}</p> : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                </React.Fragment>
               ))}
             </tbody>
           </table>
