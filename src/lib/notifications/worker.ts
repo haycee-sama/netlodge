@@ -334,6 +334,14 @@ async function validateRecipientScope(
       .eq("landlord_user_id", recipientId).eq("is_primary_owner", true).maybeSingle();
     if (ownerError) throw ownerError;
     if (owner) return { allowed: true, reason: "property_owner" };
+    if (isAssignmentEvent) {
+      const { data: party, error: partyError } = await svc.from("property_agent_assignments")
+        .select("id").eq("property_id", resourceId)
+        .or(`agent_user_id.eq.${recipientId},landlord_user_id.eq.${recipientId}`)
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (partyError) throw partyError;
+      if (party) return { allowed: true, reason: "assignment_party" };
+    }
     if (!roles.includes("agent")) return { allowed: false, reason: "property_recipient_mismatch" };
 
     let assignmentQuery = svc.from("property_agent_assignments")
