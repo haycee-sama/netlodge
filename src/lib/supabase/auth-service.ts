@@ -318,7 +318,8 @@ export async function updatePassword(
 
 /**
  * Get the current session from Supabase.
- * Returns null if no session or if Supabase is not configured.
+ * Returns null for a genuine signed-out or invalid-account state. Throws
+ * lookup/network errors so AuthProvider can show a retryable session error.
  */
 export async function getCurrentSession(): Promise<SupabaseSession | null> {
   try {
