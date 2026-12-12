@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Building2, Plus } from "lucide-react";
+import { Loader2, AlertCircle, Building2, Plus, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -105,7 +105,7 @@ export default function LandlordPropertiesPage() {
     setCreating(false);
   }
 
-  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading properties" />;
+  if (loading && rows.length === 0) return <WorkspaceLoadingScreen fullPage={false} message="Loading properties" />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -113,10 +113,10 @@ export default function LandlordPropertiesPage() {
         eyebrow="Properties"
         title="Your properties"
         description="Manage your listings."
-        actions={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add property</Button>}
+        actions={<div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button><Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add property</Button></div>}
       />
 
-      {error ? (
+      {error && rows.length === 0 ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : rows.length === 0 ? (
         <EmptyState
@@ -127,6 +127,7 @@ export default function LandlordPropertiesPage() {
         />
       ) : (
         <div className="space-y-3">
+          {(loading || error) && <div role={error ? "alert" : "status"} className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground">{loading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <AlertCircle className="h-3.5 w-3.5" aria-hidden />}{error ? `Showing the last successful property list. ${error}` : "Refreshing properties…"}{error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={() => setReloadKey(value => value + 1)}>Try again</Button> : null}</div>}
           {rows.map((row) => {
             const p = row.property;
             if (!p) return null;
