@@ -231,6 +231,7 @@ type University = {
 
 export function HomeWhereWeAreSection({ universities }: { universities: University[] }) {
   const { t } = useI18n();
+  if (universities.length === 0) return null;
   return (
     <section className="border-y border-border bg-card/20">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
