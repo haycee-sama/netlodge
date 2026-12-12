@@ -489,7 +489,7 @@ async function main() {
     // =========================================================================
     console.log("\n=== G. Failed transfer retry and ledger reconciliation ===");
     const rPayout3 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, {
-      amount_kobo: 500,
+      amount_kobo: 50000,
       bank_account_ref: payoutBank?.id,
       notes: "Transfer retry regression",
     });
@@ -518,7 +518,7 @@ async function main() {
         check("failed transfer keeps payout approved and reserved",
           !failedError && failedOutcome === "failed" &&
           afterFailed?.status === "approved" && afterFailed.transfer_status === "failed",
-          `outcome=${failedOutcome}, state=${JSON.stringify(afterFailed)}`);
+          `outcome=${failedOutcome}, error=${failedError?.message ?? "none"}, state=${JSON.stringify(afterFailed)}`);
 
         const { data: prepared2, error: prepare2Error } = await admin.rpc("prepare_payout_transfer", {
           p_payout_id: payout3Id, p_actor_user_id: payoutChecker.profileId,
