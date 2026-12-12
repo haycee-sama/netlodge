@@ -100,8 +100,8 @@ USING (
 
 REVOKE ALL ON public.verification_case_assignments FROM anon, PUBLIC;
 REVOKE ALL ON public.verification_case_assignment_history FROM anon, PUBLIC;
-GRANT SELECT ON public.verification_case_assignments TO authenticated;
-GRANT SELECT ON public.verification_case_assignment_history TO authenticated;
+GRANT SELECT ON public.verification_case_assignments TO authenticated, service_role;
+GRANT SELECT ON public.verification_case_assignment_history TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.list_verification_reviewers(
   p_entity_type public.verification_entity_type
@@ -115,10 +115,22 @@ AS $function$
 DECLARE
   v_actor uuid := public.self_profile_id();
   v_permission text;
+  v_read_permission text;
 BEGIN
   IF v_actor IS NULL OR NOT public.is_account_active(v_actor)
      OR NOT public.has_permission(v_actor, 'verification.cases.assign') THEN
     RAISE EXCEPTION 'Not authorized to list verification reviewers' USING ERRCODE = '42501';
+  END IF;
+
+  v_read_permission := CASE p_entity_type
+    WHEN 'student' THEN 'verification.students.read'
+    WHEN 'landlord' THEN 'verification.landlords.read'
+    WHEN 'agent' THEN 'verification.agents.read'
+    WHEN 'property' THEN 'verification.properties.read'
+  END;
+  IF NOT public.has_permission(v_actor, v_read_permission)
+     AND NOT public.has_permission(v_actor, 'admin.users.read_all') THEN
+    RAISE EXCEPTION 'Not authorized to view reviewers for this applicant type' USING ERRCODE = '42501';
   END IF;
 
   v_permission := CASE p_entity_type
