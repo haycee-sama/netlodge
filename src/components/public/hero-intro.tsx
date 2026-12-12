@@ -9,7 +9,6 @@ import { useI18n } from "@/lib/i18n/context";
 
 interface HomepageStats {
   publishedProperties?: number;
-  totalRooms?: number;
   universities?: number;
 }
 
@@ -47,14 +46,10 @@ export function HeroIntro({ stats }: { stats: HomepageStats }) {
           </Link>
         </Button>
       </div>
-      <dl className="grid max-w-lg grid-cols-3 gap-3 border-t border-border/70 pt-5 text-sm sm:gap-5 sm:text-base">
+      <dl className="grid max-w-lg grid-cols-2 gap-3 border-t border-border/70 pt-5 text-sm sm:gap-5 sm:text-base">
         <div className="space-y-0.5 min-w-0">
           <dt className="text-muted-foreground text-xs sm:text-sm truncate">{t("hero.stats.verifiedProperties")}</dt>
           <dd className="font-display text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{stats?.publishedProperties ?? 0}</dd>
-        </div>
-        <div className="space-y-0.5 min-w-0">
-          <dt className="text-muted-foreground text-xs sm:text-sm truncate">{t("hero.stats.availableRooms")}</dt>
-          <dd className="font-display text-xl font-bold tabular-nums sm:text-2xl">{stats?.totalRooms ?? 0}</dd>
         </div>
         <div className="space-y-0.5 min-w-0">
           <dt className="text-muted-foreground text-xs sm:text-sm truncate">{t("nav.universities")}</dt>
