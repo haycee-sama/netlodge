@@ -231,15 +231,17 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
   } catch (error) {
     const message = safeError(error);
     const attempt = delivery.attempts;
-    const terminal = attempt >= MAX_ATTEMPTS;
+    const errorName = error && typeof error === "object" && "name" in error ? String((error as { name: unknown }).name) : "";
+    const ambiguousTermii = delivery.channel === "sms" && (error instanceof TypeError || ["AbortError", "TimeoutError"].includes(errorName));
+    const terminal = attempt >= MAX_ATTEMPTS || ambiguousTermii;
     const delaySeconds = Math.min(3600, 30 * (2 ** Math.max(0, attempt - 1)));
     const nextRetry = terminal ? null : new Date(Date.now() + delaySeconds * 1000).toISOString();
     await svc.from("notification_delivery_logs").update({
       status: "failed",
       lease_expires_at: null,
       next_retry_at: nextRetry,
-      failure_code: "provider_error",
-      failure_message: message,
+      failure_code: ambiguousTermii ? "provider_outcome_unknown" : "provider_error",
+      failure_message: ambiguousTermii ? "Termii response was not confirmed. Reconcile with the provider before retrying." : message,
       last_error_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }).eq("id", delivery.id).eq("status", "processing");

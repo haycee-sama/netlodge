@@ -74,9 +74,9 @@ begin
   update public.notification_delivery_logs d
      set status = 'failed',
          lease_expires_at = null,
-         next_retry_at = coalesce(d.next_retry_at, now()),
-         failure_code = coalesce(d.failure_code, 'worker_lease_expired'),
-         failure_message = coalesce(d.failure_message, 'Delivery worker lease expired'),
+         next_retry_at = case when d.channel = 'sms' then null else coalesce(d.next_retry_at, now()) end,
+         failure_code = case when d.channel = 'sms' then 'provider_outcome_unknown' else coalesce(d.failure_code, 'worker_lease_expired') end,
+         failure_message = case when d.channel = 'sms' then 'SMS provider outcome is unknown after worker lease expiry; reconcile before retrying' else coalesce(d.failure_message, 'Delivery worker lease expired') end,
          last_error_at = now(),
          updated_at = now()
    where d.status = 'processing'
@@ -102,7 +102,7 @@ begin
      where (
        d.status = 'pending'
        or (d.status = 'failed' and d.attempts < 5
-           and (d.next_retry_at is null or d.next_retry_at <= now()))
+           and d.next_retry_at is not null and d.next_retry_at <= now())
      )
      order by d.created_at
      limit p_limit
