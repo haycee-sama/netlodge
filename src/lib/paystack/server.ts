@@ -563,7 +563,7 @@ export async function initiateTransfer(params: {
   recipientCode: string;
   reference: string;
   reason?: string;
-}): Promise<{ data: { transferCode: string; status: string } | null; error: string | null }> {
+}): Promise<{ data: { transferCode: string; status: string } | null; error: string | null; outcomeUnknown?: boolean }> {
   if (!Number.isSafeInteger(params.amountKobo) || params.amountKobo <= 0 ||
       !params.recipientCode || params.recipientCode.length > 100 ||
       !params.reference || params.reference.length > 100 ||
@@ -590,16 +590,71 @@ export async function initiateTransfer(params: {
       }),
     });
     const json = await res.json();
-    if (!json.status) return { data: null, error: json.message || "Failed to initiate transfer" };
+    if (!res.ok || !json.status) {
+      return { data: null, error: json.message || "Failed to initiate transfer", outcomeUnknown: false };
+    }
+    const transferCode = json.data?.transfer_code;
+    const transferStatus = json.data?.status;
+    if (typeof transferCode !== "string" || !transferCode || typeof transferStatus !== "string" || !transferStatus) {
+      return { data: null, error: "Paystack accepted the transfer but returned an incomplete response", outcomeUnknown: true };
+    }
     return {
-      data: {
-        transferCode: json.data.transfer_code as string,
-        status: json.data.status as string,
-      },
+      data: { transferCode, status: transferStatus },
       error: null,
+      outcomeUnknown: false,
     };
   } catch (e: any) {
-    return { data: null, error: e.message };
+    // A timeout or connection reset may occur after Paystack accepted the
+    // transfer. The caller must verify this exact reference before retrying.
+    return { data: null, error: e.message || "Network error initiating transfer", outcomeUnknown: true };
+  }
+}
+
+/** Verify an existing Paystack transfer by the merchant reference. */
+export async function verifyTransfer(reference: string): Promise<{
+  success: boolean;
+  data?: { reference: string; amount: number; currency: string; status: string; transfer_code?: string; id?: number };
+  error?: string;
+  notFound?: boolean;
+}> {
+  if (!/^[a-z0-9_-]{16,50}$/.test(reference)) {
+    return { success: false, error: "Invalid Paystack transfer reference" };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) {
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  }
+  try {
+    const response = await fetch(
+      `${PAYSTACK_BASE_URL}/transfer/verify/${encodeURIComponent(reference)}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${secretKey}` },
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    const json = await response.json();
+    if (!response.ok || !json.status || !json.data) {
+      const message = json.message || "Paystack transfer verification failed";
+      return {
+        success: false,
+        error: message,
+        notFound: response.status === 404 || /transfer.{0,40}not found|reference.{0,40}not found/i.test(message),
+      };
+    }
+    return {
+      success: true,
+      data: {
+        reference: String(json.data.reference ?? ""),
+        amount: Number(json.data.amount),
+        currency: String(json.data.currency ?? "").toUpperCase(),
+        status: String(json.data.status ?? ""),
+        transfer_code: typeof json.data.transfer_code === "string" ? json.data.transfer_code : undefined,
+        id: typeof json.data.id === "number" ? json.data.id : undefined,
+      },
+    };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Network error verifying transfer" };
   }
 }
 
