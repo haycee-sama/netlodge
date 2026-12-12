@@ -196,7 +196,7 @@ export async function POST(
             });
           }
           return fail(
-            "payment_initialization_not_found",
+            "conflict",
             "Paystack confirmed that checkout was not created. You can safely retry payment.",
             { status: 503, details: { payment_attempt_id: attemptId, reference, retryable: true } },
           );
@@ -226,7 +226,7 @@ export async function POST(
               severity: "critical",
               new_value: { reference, recovery: "success_missing_requested_amount" },
             });
-            return fail("payment_reconciliation_required", "Paystack reports a payment, but its amount could not be safely verified. Do not pay again; the payment has been held for review.", {
+            return fail("internal_error", "Paystack reports a payment, but its amount could not be safely verified. Do not pay again; the payment has been held for review.", {
               status: 503, details: { payment_attempt_id: attemptId, reference, retryable: false },
             });
           }
@@ -250,7 +250,7 @@ export async function POST(
             console.error("[payment] verified ambiguous initialization could not be settled", {
               attemptId, code: settlementError.code,
             });
-            return fail("payment_reconciliation_required", "Paystack confirmed payment, but NetLodge could not finish settlement. Do not pay again; the payment is queued for reconciliation.", {
+            return fail("internal_error", "Paystack confirmed payment, but NetLodge could not finish settlement. Do not pay again; the payment is queued for reconciliation.", {
               status: 503, details: { payment_attempt_id: attemptId, reference, retryable: false },
             });
           }
@@ -280,11 +280,11 @@ export async function POST(
             } as any,
           });
           if (failureError) {
-            return fail("payment_reconciliation_required", "Paystack reports that this payment did not complete, but NetLodge could not save that result. Please contact support before retrying.", {
+            return fail("internal_error", "Paystack reports that this payment did not complete, but NetLodge could not save that result. Please contact support before retrying.", {
               status: 503, details: { payment_attempt_id: attemptId, reference, retryable: false },
             });
           }
-          return fail("payment_not_completed", "Paystack confirms that this checkout did not complete. You can retry payment.", {
+          return fail("conflict", "Paystack confirms that this checkout did not complete. You can retry payment.", {
             status: 409, details: { payment_attempt_id: attemptId, reference, retryable: true },
           });
         }
@@ -317,7 +317,7 @@ export async function POST(
           });
         }
         return fail(
-          "payment_reconciliation_required",
+          "internal_error",
           "We could not safely recover the Paystack checkout link. This payment has been held for reconciliation. Do not retry or make another payment; NetLodge will verify its status.",
           { status: 503, details: { payment_attempt_id: attemptId, reference, retryable: false } },
         );
