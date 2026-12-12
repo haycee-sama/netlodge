@@ -113,7 +113,7 @@ export default function AdminNotificationsPage() {
             {["in_app", "email", "sms"].map((channel) => <div key={channel} className="rounded-lg border p-3">
               <p className="text-sm font-medium capitalize">{channel.replace("_", " ")}</p>
               <p className="mt-1 text-xl font-semibold tabular-nums">{deliveryHealth.channels?.[channel]?.sent ?? 0} sent</p>
-              <p className="text-xs text-muted-foreground">{deliveryHealth.channels?.[channel]?.pending ?? 0} pending · {deliveryHealth.channels?.[channel]?.failed ?? 0} failed · {deliveryHealth.channels?.[channel]?.skipped ?? 0} skipped</p>
+              <p className="text-xs text-muted-foreground">{deliveryHealth.channels?.[channel]?.pending ?? 0} pending · {deliveryHealth.channels?.[channel]?.processing ?? 0} processing · {deliveryHealth.channels?.[channel]?.failed ?? 0} failed · {deliveryHealth.channels?.[channel]?.skipped ?? 0} skipped</p>
             </div>)}
           </div>
           <div className="flex flex-wrap gap-3 text-sm">
