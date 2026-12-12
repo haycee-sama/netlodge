@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, Wallet, TrendingUp, Banknote, AlertTriangle, Scale, Search } from "lucide-react";
+import { AlertCircle, Wallet, TrendingUp, Banknote, AlertTriangle, Scale, Search, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
@@ -40,6 +40,7 @@ export default function FinanceDashboardPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [reloadKey, setReloadKey] = React.useState(0);
+  const [lastUpdated, setLastUpdated] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -57,7 +58,7 @@ export default function FinanceDashboardPage() {
         });
         const json = (await res.json().catch(() => null)) as { data?: Overview; error?: { message?: string } } | null;
         if (!res.ok || !json?.data) throw new Error(json?.error?.message ?? "Finance overview is unavailable (HTTP " + res.status + ").");
-        if (active) setData(json.data);
+        if (active) { setData(json.data); setLastUpdated(new Date().toISOString()); }
       } catch (cause) {
         if (!active) return;
         setError(cause instanceof Error && cause.name === "AbortError"
@@ -71,11 +72,17 @@ export default function FinanceDashboardPage() {
     return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
   }, [reloadKey]);
 
-  if (loading) return <AdminPageLoading title="Financial control room" description="Loading reconciled balances, payment exceptions and payout obligations." />;
+  React.useEffect(() => {
+    const interval = window.setInterval(() => setReloadKey(value => value + 1), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  if (loading && !data) return <AdminPageLoading title="Financial control room" description="Loading reconciled balances, payment exceptions and payout obligations." />;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <PageHeader eyebrow="Finance" title="Finance dashboard" description="Platform financial overview — revenue, liabilities, and balances." />
+      <PageHeader eyebrow="Finance" title="Finance dashboard" description="Platform financial overview — revenue, liabilities, and balances." actions={<Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden />{loading ? "Refreshing" : "Refresh"}</Button>} />
+      <p className="text-xs text-muted-foreground">{loading ? "Refreshing financial snapshot…" : "Automatically refreshed every 60 seconds"}{lastUpdated ? ` · Last successful update ${new Date(lastUpdated).toLocaleTimeString("en-NG")}` : ""}</p>
 
       {error ? (
         <Card><CardContent className="flex flex-col items-start justify-between gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>Try again</Button></CardContent></Card>
