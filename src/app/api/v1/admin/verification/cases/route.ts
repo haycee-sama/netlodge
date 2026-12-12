@@ -112,7 +112,11 @@ export function GET(request: Request) {
     const caseIds = (data ?? []).map((c) => c.id);
     const assignmentMap: Record<string, { reviewer_id: string; assigned_at: string; reviewer: { email: string; name: string } | null }> = {};
     if (caseIds.length > 0) {
-      const { data: assignments, error: assignmentError } = await svc
+      // Read assignments through the caller's session. The table's RLS policy
+      // exposes only assignments for cases the reviewer is allowed to read;
+      // using the service client here bypasses that row-level boundary
+      // unnecessarily and makes this lookup depend on elevated credentials.
+      const { data: assignments, error: assignmentError } = await supabase
         .from("verification_case_assignments")
         .select("verification_case_id, reviewer_id, assigned_at")
         .in("verification_case_id", caseIds);
