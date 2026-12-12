@@ -342,7 +342,10 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
     // state fail closed. Do not silently turn an invalid profile into a
     // student session.
     if (profileError) throw profileError;
-    if (!profile) return null;
+    if (!profile) {
+      await supabase.auth.signOut();
+      return null;
+    }
     if (profile.account_status !== "active") {
       await supabase.auth.signOut();
       return null;
@@ -363,7 +366,10 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
       return roles.map((role) => role?.name).filter((name): name is string => Boolean(name));
     });
     const role = resolvePrimaryRole(roleNames);
-    if (!role) return null;
+    if (!role) {
+      await supabase.auth.signOut();
+      return null;
+    }
 
     return {
       userId: user.id,
