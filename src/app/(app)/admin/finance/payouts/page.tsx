@@ -13,6 +13,8 @@ interface Payout {
   bank_account_ref: string | null; notes: string | null; created_at: string;
   reviewed_at: string | null; reviewed_by: string | null;
   request_user_id: string; rejection_reason: string | null;
+  bank_account?: { account_name: string; account_number_masked: string; bank_name: string } | null;
+  transfer_status?: string;
 }
 
 function koboToNaira(k: number): string {
@@ -84,6 +86,41 @@ export default function AdminPayoutsPage() {
     }
   }
 
+  async function execute(id: string) {
+    if (actionLoading) return;
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/payouts/${id}/execute`, {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => null)) as {
+        data?: { payout_id?: string; payout_status?: string; transfer_status?: string };
+        error?: { message?: string };
+      } | null;
+      if (!res.ok || json?.data?.payout_id !== id) {
+        toast.error("Transfer could not be confirmed", {
+          description: json?.error?.message ?? "Refresh payout status before taking another action.",
+        });
+        setReloadKey(value => value + 1);
+        return;
+      }
+      if (json.data.payout_status === "executed") {
+        toast.success("Payout executed and reconciled");
+      } else {
+        toast.info("Transfer submitted", { description: `Paystack status: ${json.data.transfer_status ?? "pending"}.` });
+      }
+      await load(statusFilter);
+    } catch {
+      toast.error("Transfer outcome is unknown", { description: "Refresh the payout record. Do not start another transfer while its status is uncertain." });
+      setReloadKey(value => value + 1);
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
   async function reject(id: string) {
     if (actionLoading) return;
     const reason = window.prompt("Why is this payout being rejected? This reason will be recorded.");
@@ -147,20 +184,25 @@ export default function AdminPayoutsPage() {
                    <Badge variant="outline">{p.party_type}</Badge>
                    {statusBadge(p.status)}
                  </div>
-                 {p.bank_account_ref && <p className="text-xs text-muted-foreground truncate">Bank: {p.bank_account_ref}</p>}
+                 {p.bank_account && <p className="text-xs text-muted-foreground truncate">Bank: {p.bank_account.bank_name} · {p.bank_account.account_name} · {p.bank_account.account_number_masked}</p>}
+                 {p.transfer_status && p.transfer_status !== "not_started" && <p className="text-xs text-muted-foreground">Transfer: {p.transfer_status}</p>}
                  {p.notes && <p className="text-xs text-muted-foreground italic">{p.notes}</p>}
                  <p className="text-xs text-muted-foreground">{fmtDate(p.created_at)}</p>
                </div>
-               {p.status === "pending" && (
+               {(p.status === "pending" || p.status === "approved") && (
                  <div className="flex gap-2">
                    <Button size="sm" onClick={() => approve(p.id)} disabled={actionLoading === p.id}>
                      {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
                      Approve
                    </Button>
-                   <Button size="sm" variant="destructive" onClick={() => reject(p.id)} disabled={actionLoading === p.id}>
+                   {p.status === "pending" && <Button size="sm" variant="destructive" onClick={() => reject(p.id)} disabled={actionLoading === p.id}>
                      {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <XCircle className="h-4 w-4" aria-hidden />}
                      Reject
-                   </Button>
+                   </Button>}
+                   {p.status === "approved" && <Button size="sm" onClick={() => execute(p.id)} disabled={actionLoading === p.id}>
+                     {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Banknote className="h-4 w-4" aria-hidden />}
+                     Execute transfer
+                   </Button>}
                  </div>
                )}
              </CardContent>
