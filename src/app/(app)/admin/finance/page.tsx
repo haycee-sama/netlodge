@@ -121,8 +121,10 @@ export default function FinanceDashboardPage() {
           </div>
 
           {/* Quick links */}
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-            <QuickLink href="/admin/finance/transactions" icon={<Search className="h-4 w-4" aria-hidden />} label="Transaction explorer" />
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+            <QuickLink href="/admin/finance/transactions" icon={<Search className="h-4 w-4" aria-hidden />} label="Transactions" />
+            <QuickLink href="/admin/finance/payouts" icon={<Banknote className="h-4 w-4" aria-hidden />} label="Payout review" />
+            <QuickLink href="/admin/finance/refunds" icon={<Wallet className="h-4 w-4" aria-hidden />} label="Refund review" />
             <QuickLink href="/admin/finance/reconciliation" icon={<Scale className="h-4 w-4" aria-hidden />} label="Reconciliation" />
             <QuickLink href="/admin/finance/payment-exceptions" icon={<AlertTriangle className="h-4 w-4" aria-hidden />} label="Payment exceptions" />
             <QuickLink href="/admin/finance/ledger" icon={<Wallet className="h-4 w-4" aria-hidden />} label="Ledger" />
