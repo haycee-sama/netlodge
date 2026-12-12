@@ -30,7 +30,7 @@ export function GET(request: Request) {
     const { data, error, count } = await query;
     if (error) return fail("internal_error", "Could not load payout requests");
     const rows = data ?? [];
-    const bankIds = rows.map(row => row.bank_account_ref).filter((value): value is string => !!value);
+    const bankIds = rows.map(row => row.bank_account_ref).filter((value): value is string => !!value && /^[0-9a-f-]{36}$/i.test(value));
     const bankClient = serviceClient();
     const { data: bankRows, error: bankError } = bankIds.length
       ? await bankClient.from("bank_accounts")
