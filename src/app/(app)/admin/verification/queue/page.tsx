@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import Link from "next/link";
-import { Loader2, AlertCircle, BadgeCheck, XCircle, Clock, ChevronRight, ChevronLeft } from "lucide-react";
+import { AlertCircle, BadgeCheck, XCircle, Clock, ChevronRight, ChevronLeft } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,7 @@ export default function VerificationQueuePage() {
   function onStatusChange(v: string) { setStatusFilter(v); void load(v, typeFilter, 1); }
   function onTypeChange(v: string) { setTypeFilter(v); void load(statusFilter, v, 1); }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" className="text-muted-foreground" /></div>;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
