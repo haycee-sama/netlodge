@@ -5,7 +5,8 @@ import { AlertCircle, BadgeCheck, FileText, Clock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
-import { AdminPageHeader as PageHeader, AdminPageLoading } from "@/components/admin/admin-page-components";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-page-components";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 
 interface Data {
   verification_cases: { pending: number; under_review: number; approved: number; rejected: number; resubmission_required: number };
@@ -58,7 +59,7 @@ export default function VerificationDashboardPage() {
     return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
   }, [reloadKey]);
 
-  if (loading) return <AdminPageLoading title="Verification workspace" description="Loading identity and property verification cases." />;
+  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" label="Loading verification workspace" /></div>;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
