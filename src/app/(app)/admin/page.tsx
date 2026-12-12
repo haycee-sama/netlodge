@@ -142,11 +142,8 @@ export default function AdminDashboardPage() {
 
   if (session?.role === "root_admin") {
     const rootLinks = [
-      { label: "Administrator accounts", detail: "Review privileged accounts and their access.", href: "/admin/users", icon: Users },
-      { label: "Roles and permissions", detail: "Govern privileged access and permission assignments.", href: "/admin/roles", icon: ShieldCheck },
+      { label: "Root governance", detail: "Assign or revoke only root-admin access using exact-email lookup and audited safeguards.", href: "/admin/root-governance", icon: ShieldCheck },
       { label: "System health", detail: "Inspect infrastructure, pending work and security signals.", href: "/admin/system-health", icon: Activity },
-      { label: "Security audit", detail: "Review critical and sensitive platform activity.", href: "/admin/audit-logs", icon: ScrollText },
-      { label: "Platform configuration", detail: "Review controlled configuration and approval workflows.", href: "/admin/config", icon: Settings },
     ];
     return (
       <div className="mx-auto max-w-7xl space-y-7">
