@@ -271,7 +271,7 @@ async function finishSkipped(svc: any, id: string, reason: string): Promise<"ski
 }
 
 async function validateRecipientScope(svc: any, recipientId: string, eventType: string, resourceType: string, resourceId: string): Promise<{ allowed: boolean; reason: string }> {
-  if (/assignment|delegation/.test(eventType)) return { allowed: true, reason: "assignment_event" };
+  if (/^assignment\\./.test(eventType) || /delegation/.test(eventType) || eventType === "verification.case.reassigned") return { allowed: true, reason: "assignment_event" };
   const { data: roleRows, error } = await svc.from("user_roles").select("roles!inner(name)").eq("user_id", recipientId).eq("status", "active").is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
   if (error) throw error;
   const roles = (roleRows ?? []).map((row: any) => row.roles?.name).filter(Boolean);
@@ -294,7 +294,8 @@ async function validateRecipientScope(svc: any, recipientId: string, eventType: 
     const { data: ticket, error: ticketError } = await svc.from("support_tickets").select("requester_id,assigned_to").eq("id", resourceId).maybeSingle();
     if (ticketError) throw ticketError;
     if (!ticket) return { allowed: false, reason: "support_ticket_scope_missing" };
-    if (ticket.requester_id !== recipientId && ticket.assigned_to !== recipientId && !isSupportAdmin) {
+    const isAssignedSupportStaff = ticket.assigned_to === recipientId && roles.some((role: string) => ["support_staff", "support_admin", "super_admin", "root_admin"].includes(role));
+    if (ticket.requester_id !== recipientId && !isAssignedSupportStaff && !isSupportAdmin) {
       return { allowed: false, reason: "support_assignment_inactive" };
     }
   }
