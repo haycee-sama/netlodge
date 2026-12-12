@@ -295,6 +295,102 @@ async function main() {
         check("duplicate success webhook does not duplicate ledger lines",
           duplicateOutcome === "already_executed" && duplicateLedgerCount === 2,
           `outcome=${duplicateOutcome}, ledgerLines=${duplicateLedgerCount}`);
+
+        const { data: reversalOutcome, error: reversalError } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: prepared.attempt_id,
+          p_provider_status: "reversed",
+          p_provider_data: {
+            reference: prepared.transfer_reference,
+            amount: Number(prepared.amount_kobo),
+            currency: prepared.currency,
+            status: "reversed",
+            transfer_code: "TRF_TEST_PAYOUT_1",
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const { data: reversedPayout } = await admin.from("payout_requests")
+          .select("status,transfer_status,executed_at,executed_by,ledger_transaction_id")
+          .eq("id", payoutId).single();
+        check("Paystack reversal restores approved payout reservation",
+          !reversalError && reversalOutcome === "reversed" &&
+          reversedPayout?.status === "approved" && reversedPayout.transfer_status === "reversed" &&
+          !reversedPayout.executed_at && !reversedPayout.executed_by,
+          `outcome=${reversalOutcome}, payout=${JSON.stringify(reversedPayout)}`);
+        const { data: reversalLedger } = await admin.from("financial_ledger_entries")
+          .select("account_code,debit_kobo,credit_kobo,reversal_of_id")
+          .eq("source_type", "payout_execution_reversal").eq("source_id", payoutId);
+        const reversalDebit = (reversalLedger ?? []).reduce((sum, entry) => sum + Number(entry.debit_kobo), 0);
+        const reversalCredit = (reversalLedger ?? []).reduce((sum, entry) => sum + Number(entry.credit_kobo), 0);
+        check("transfer reversal posts a balanced immutable reversal pair",
+          reversalLedger?.length === 2 && reversalDebit === 1000 && reversalCredit === 1000 &&
+          reversalLedger.every(entry => !!entry.reversal_of_id),
+          JSON.stringify({ entries: reversalLedger, reversalDebit, reversalCredit }));
+
+        const { data: duplicateReversal } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: prepared.attempt_id,
+          p_provider_status: "reversed",
+          p_provider_data: {
+            reference: prepared.transfer_reference,
+            amount: Number(prepared.amount_kobo),
+            currency: prepared.currency,
+            status: "reversed",
+            transfer_code: "TRF_TEST_PAYOUT_1",
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const { count: reversalCount } = await admin.from("financial_ledger_entries")
+          .select("id", { count: "exact", head: true })
+          .eq("source_type", "payout_execution_reversal").eq("source_id", payoutId);
+        check("duplicate reversal webhook does not duplicate reversal entries",
+          duplicateReversal === "already_reversed" && reversalCount === 2,
+          `outcome=${duplicateReversal}, reversalLines=${reversalCount}`);
+
+        const { data: retryAfterReversal, error: retryAfterReversalError } = await admin.rpc("prepare_payout_transfer", {
+          p_payout_id: payoutId,
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const reversedRetry = Array.isArray(retryAfterReversal) ? retryAfterReversal[0] : retryAfterReversal;
+        check("reversed payout can be retried with a new reference",
+          !retryAfterReversalError && !!reversedRetry?.attempt_id &&
+          reversedRetry.transfer_reference !== prepared.transfer_reference,
+          retryAfterReversalError?.message ?? JSON.stringify(reversedRetry));
+        if (reversedRetry?.attempt_id) {
+          const { data: finalOutcome, error: finalError } = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: reversedRetry.attempt_id,
+            p_provider_status: "success",
+            p_provider_data: {
+              reference: reversedRetry.transfer_reference,
+              amount: Number(reversedRetry.amount_kobo),
+              currency: reversedRetry.currency,
+              status: "success",
+              transfer_code: "TRF_TEST_PAYOUT_RETRY_AFTER_REVERSAL",
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          check("retry after reversal executes payout again", !finalError && finalOutcome === "executed",
+            finalError?.message ?? String(finalOutcome));
+        }
+
+        const transferClaimRef = `NL-TRANSFER-WEBHOOK-${Date.now()}`;
+        const transferClaims = await Promise.all([
+          admin.rpc("claim_paystack_webhook", {
+            p_event_type: "transfer.reversed",
+            p_reference: transferClaimRef,
+            p_raw_payload: { event: "transfer.reversed", data: { reference: transferClaimRef } },
+          }),
+          admin.rpc("claim_paystack_webhook", {
+            p_event_type: "transfer.reversed",
+            p_reference: transferClaimRef,
+            p_raw_payload: { event: "transfer.reversed", data: { reference: transferClaimRef } },
+          }),
+        ]);
+        const claimedRows = transferClaims.map(result => {
+          const rows = Array.isArray(result.data) ? result.data : result.data ? [result.data] : [];
+          return rows[0];
+        });
+        check("transfer webhook claim serializes concurrent duplicate deliveries",
+          transferClaims.every(result => !result.error) && claimedRows.filter(row => row?.claimed === true).length === 1,
+          JSON.stringify({ errors: transferClaims.map(result => result.error?.message), claims: claimedRows }));
       }
     }
 
