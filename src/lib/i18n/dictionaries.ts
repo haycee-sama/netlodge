@@ -553,6 +553,7 @@ export type TranslationKey =
   | "home.whereWeAre.viewAll"
   | "home.whereWeAre.verified"
   | "home.whereWeAre.pending"
+  | "home.whereWeAre.listings"
   | "home.categories.eyebrow"
   | "home.categories.title"
   | "home.categories.subtitle"
@@ -1003,6 +1004,7 @@ const en: Translations = {
   "home.whereWeAre.viewAll": "All campuses",
   "home.whereWeAre.verified": "Verified",
   "home.whereWeAre.pending": "Pending verification",
+  "home.whereWeAre.listings": "verified listings",
   "home.categories.eyebrow": "Browse by room type",
   "home.categories.title": "Pick a space that fits your life",
   "home.categories.subtitle": "From self-contain to shared rooms, every option is a real unit you can inspect and book.",
@@ -1930,6 +1932,7 @@ const ig: Translations = {
   "home.whereWeAre.viewAll": "Mahadum niile",
   "home.whereWeAre.verified": "A nyochara",
   "home.whereWeAre.pending": "Ka a na-enyocha",
+  "home.whereWeAre.listings": "ndepụta ụlọ a nyochara",
   "home.categories.eyebrow": "Chọọ site n'ụdị ọnụ ụlọ",
   "home.categories.title": "Họrọ ebe obibi dabara n'ụdị ndụ gị",
   "home.categories.subtitle": "Site na self-contain ruo n'ọnụ ụlọ a na-ekerịta, nhọrọ ọ bụla bụ ezigbo ebe obibi ị nwere ike ilele ma debe.",
@@ -2856,6 +2859,7 @@ const yo: Translations = {
   "home.whereWeAre.viewAll": "Gbogbo yunifásítì",
   "home.whereWeAre.verified": "A fìmọ̀lẹ̀",
   "home.whereWeAre.pending": "A ń yẹ̀wò",
+  "home.whereWeAre.listings": "àwọn ilé tí a fìdí rẹ̀ múlẹ̀",
   "home.categories.eyebrow": "Ṣàwárí nípa irú yàrá",
   "home.categories.title": "Yan ibùgbé tó bá ìgbésí ayé rẹ mu",
   "home.categories.subtitle": "Láti ilé alágbàáyé (self-contain) dé yàrá tí ọ̀pọ̀ ènìyàn ń pín, gbogbo àṣàyàn jẹ́ ibùgbé gidi tí o lè yẹ̀ wò, tí o sì lè ṣe ìforúkọsílẹ̀ fún.",
@@ -3782,6 +3786,7 @@ const ha: Translations = {
   "home.whereWeAre.viewAll": "Dukkan jami'o'i",
   "home.whereWeAre.verified": "An tabbatar",
   "home.whereWeAre.pending": "Ana tabbatarwa",
+  "home.whereWeAre.listings": "jerin gidaje da aka tantance",
   "home.categories.eyebrow": "Bincika bisa nau'in ɗaki",
   "home.categories.title": "Zaɓi masaukin da ya dace da rayuwarka",
   "home.categories.subtitle": "Daga self-contain zuwa ɗakunan da mutane ke rabawa, kowane zaɓi masauki ne na gaske da za ka iya dubawa da yin ajiyarsa.",
