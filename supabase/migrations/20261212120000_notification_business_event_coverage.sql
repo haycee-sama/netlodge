@@ -363,7 +363,7 @@ for each row execute function public.notify_student_agent_message();
 
 -- Payout lifecycle: notify the payee and finance queue without exposing bank details.
 create or replace function public.notify_payout_lifecycle()
-returns trigger language plpgsql security definer set search_path = public, pg_temp as $
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_event text; v_title text; v_message text; v_category text := 'action_required';
   v_finance record; v_href text;
@@ -412,7 +412,7 @@ begin
   end if;
   return NEW;
 end;
-$;
+$$;
 drop trigger if exists payout_requests_notification_lifecycle on public.payout_requests;
 create trigger payout_requests_notification_lifecycle
 after insert or update of status, transfer_status on public.payout_requests
