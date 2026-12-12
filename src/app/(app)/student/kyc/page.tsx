@@ -133,7 +133,7 @@ export default function StudentKycPage() {
         setDocuments([]);
       }
     } catch { toast.error("Network error"); }
-    setSubmitting(false);
+    finally { setSubmitting(false); }
   }
 
   async function uploadDocument(evidenceType: string, file: File) {
@@ -225,7 +225,7 @@ export default function StudentKycPage() {
       toast.success("Case resubmitted for review");
       refresh();
     } catch { toast.error("Network error"); }
-    setSubmitting(false);
+    finally { setSubmitting(false); }
   }
 
   async function submitForReview() {
@@ -242,10 +242,10 @@ export default function StudentKycPage() {
       toast.success("Verification case submitted", { description: "A verification officer will review your documents shortly." });
       refresh();
     } catch { toast.error("Network error"); }
-    setSubmitting(false);
+    finally { setSubmitting(false); }
   }
 
-  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading verification" />;
+  if (loading && !requirements) return <WorkspaceLoadingScreen fullPage={false} message="Loading verification" />;
 
   const status = activeCase?.status ?? "not_submitted";
   const canStartCase = !activeCase || status === "expired";
@@ -263,12 +263,13 @@ export default function StudentKycPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Verification" title="Verify your student account" description="Upload your ID, student ID and proof of address." />
+      <PageHeader eyebrow="Verification" title="Verify your student account" description="Upload your ID, student ID and proof of address." actions={<Button size="sm" variant="outline" onClick={refresh} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>} />
 
-      {error ? (
+      {error && !requirements ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={refresh}>Try again</Button></CardContent></Card>
       ) : (
         <>
+          {error ? <Card className="border-destructive/20"><CardContent className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground" role="alert"><span>{`Showing the last successfully loaded verification data. ${error}`}</span><Button size="sm" variant="outline" onClick={refresh} disabled={loading}>Retry</Button></CardContent></Card> : null}
           {/* Status card */}
           <Card><CardContent className="space-y-3 p-6">
             <div className="flex items-center justify-between">
