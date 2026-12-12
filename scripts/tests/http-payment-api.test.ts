@@ -102,7 +102,11 @@ async function provisionUser(suffix: string, roleName: string) {
     await admin.from("landlord_profiles").upsert({ user_id: profileId, verification_status: "approved", verified_at: "2026-01-01T00:00:00Z" });
   }
   if (roleName === "student") {
-    await admin.from("student_profiles").upsert({ user_id: profileId });
+    await admin.from("student_profiles").upsert({
+      user_id: profileId,
+      verification_status: "approved",
+      verified_at: "2026-01-01T00:00:00Z",
+    });
   }
   return { email, password: "Test1234!", profileId, userId };
 }
