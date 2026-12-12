@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS public.verification_case_assignments (
 
 CREATE INDEX IF NOT EXISTS verification_case_assignments_reviewer_idx
   ON public.verification_case_assignments (reviewer_id, assigned_at DESC);
+CREATE INDEX IF NOT EXISTS verification_case_assignments_assigned_by_idx
+  ON public.verification_case_assignments (assigned_by);
 
 CREATE TABLE IF NOT EXISTS public.verification_case_assignment_history (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -58,6 +60,12 @@ CREATE TABLE IF NOT EXISTS public.verification_case_assignment_history (
 
 CREATE INDEX IF NOT EXISTS verification_case_assignment_history_case_idx
   ON public.verification_case_assignment_history (verification_case_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS verification_case_assignment_history_previous_reviewer_idx
+  ON public.verification_case_assignment_history (previous_reviewer_id);
+CREATE INDEX IF NOT EXISTS verification_case_assignment_history_new_reviewer_idx
+  ON public.verification_case_assignment_history (new_reviewer_id);
+CREATE INDEX IF NOT EXISTS verification_case_assignment_history_changed_by_idx
+  ON public.verification_case_assignment_history (changed_by);
 
 ALTER TABLE public.verification_case_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.verification_case_assignment_history ENABLE ROW LEVEL SECURITY;
