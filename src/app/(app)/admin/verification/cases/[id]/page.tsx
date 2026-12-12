@@ -3,7 +3,7 @@ import * as React from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
-  Loader2, AlertCircle, ArrowLeft, BadgeCheck,
+  AlertCircle, ArrowLeft, BadgeCheck,
   FileText, History,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -162,7 +162,7 @@ export default function VerificationCaseDetailPage() {
     finally { setPreviewLoadingId(null); }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="md" label="Loading verification case" className="text-muted-foreground" /></div>;
+  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" label="Loading verification case" className="text-muted-foreground" /></div>;
   if (error) return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Link href="/admin/verification/queue" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
@@ -280,7 +280,7 @@ export default function VerificationCaseDetailPage() {
                           <p className="text-xs text-muted-foreground">The student will see this reason. Enter at least 5 characters.</p>
                           <div className="flex flex-wrap gap-2">
                             <Button size="sm" variant="destructive" onClick={() => decideDocument(doc, "rejected")} disabled={actionLoading !== null || documentReason.trim().length < 5}>
-                              {actionLoading === "reject" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+                              {actionLoading === "reject" ? <LoadingIndicator size="sm" className="mr-2" /> : null}
                               Submit rejection
                             </Button>
                             <Button size="sm" variant="outline" onClick={() => { setRejectingDocumentId(null); setDocumentReason(""); }} disabled={actionLoading !== null}>
@@ -315,7 +315,7 @@ export default function VerificationCaseDetailPage() {
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">Move this case to Under review before taking action.</p>
             <Button onClick={startReview} disabled={actionLoading !== null}>
-              {actionLoading === "start-review" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+              {actionLoading === "start-review" && <LoadingIndicator size="sm" className="mr-2" />}
               Start review
             </Button>
           </CardContent>
@@ -332,7 +332,7 @@ export default function VerificationCaseDetailPage() {
             <div className="flex flex-wrap gap-2">
               {canApprove && (
                 <Button onClick={() => doAction("approve")} disabled={actionLoading !== null || !reason.trim()}>
-                  {actionLoading === "approve" && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                  {actionLoading === "approve" && <LoadingIndicator size="sm" className="mr-2" />}
                   <BadgeCheck className="mr-2 h-4 w-4" aria-hidden /> Approve
                 </Button>
               )}
