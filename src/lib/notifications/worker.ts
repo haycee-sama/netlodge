@@ -336,6 +336,7 @@ async function validateRecipientScope(svc: any, recipientId: string, eventType: 
 }
 function effectiveCategory(eventType: string, supplied: unknown): string {
   if (typeof supplied === "string" && supplied.length) return supplied;
+  if (eventType === "payout_update") return "action_required";
   if (SMS_EVENTS.has(eventType) || /security|refund\.processed|payout\.processed/.test(eventType)) return "critical";
   if (/\.assigned|\.escalated|\.rejected|\.approved|payment|booking/.test(eventType)) return "action_required";
   return "informational";
