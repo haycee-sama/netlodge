@@ -10,7 +10,7 @@ fi
 set -a
 source .env.local
 set +a
-if [[ "${NEXT_PUBLIC_SUPABASE_URL:-}" != *"mmepornkpjfuvsmbzrlg"* ]]; then
+if [[ "${NEXT_PUBLIC_SUPABASE_URL:-}" != *"mmepornkpjfuvsmbzrlg"* && ! ( "${NEXT_PUBLIC_SUPABASE_URL:-}" == *"127.0.0.1"* && "${NETLODGE_ALLOW_LOCAL_TEST_DB:-}" == "true" ) ]]; then
   echo "ERROR: refusing to run Phase 3 integration tests against a non-TEST Supabase project." >&2
   exit 2
 fi

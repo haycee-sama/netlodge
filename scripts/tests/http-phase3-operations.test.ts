@@ -15,7 +15,7 @@ const ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 const SVC = process.env.SUPABASE_SECRET_KEY!;
 const BASE = "http://localhost:3001";
 if (!URL || !ANON || !SVC) throw new Error("TEST Supabase environment variables are required");
-if (!URL.includes("mmepornkpjfuvsmbzrlg")) throw new Error("Refusing to run Phase 3 fixtures outside the configured NetLodge TEST project");
+if (!URL.includes("mmepornkpjfuvsmbzrlg") && !(URL.includes("127.0.0.1") && process.env.NETLODGE_ALLOW_LOCAL_TEST_DB === "true")) throw new Error("Refusing to run Phase 3 fixtures outside the configured NetLodge TEST project or explicitly opted-in disposable local database");
 
 const admin = createClient(URL, SVC, { auth: { persistSession: false } });
 let passed = 0;
@@ -128,7 +128,7 @@ async function main() {
       "agent.maintenance.assign_assigned", "agent.maintenance.update_assigned",
       "agent.inspections.read_assigned", "agent.inspections.schedule_assigned",
       "agent.inspections.perform_assigned", "agent.team.read_assigned",
-      "agent.team.assign_tasks_assigned",
+      "agent.team.assign_tasks_assigned", "agent.tenants.complaints.manage_assigned",
     ]);
     await grant(assignmentSame, [
       "agent.maintenance.read_assigned", "agent.maintenance.update_assigned",
@@ -154,6 +154,13 @@ async function main() {
       title: "TEST cross-property assignment", assigned_agent_profile_id: agentOtherProperty.profileId,
     });
     check("cross-property inspection assignee is rejected", crossInspection.status === 403, `got ${crossInspection.status}`);
+    const inspectionId = inspection.json?.data?.id;
+    if (inspectionId) {
+      const started = await request("POST", `/api/v1/agent/inspections/${inspectionId}/transition`, agentACookie, { status: "in_progress" });
+      check("Agent starts scheduled inspection → 200", started.status === 200, `got ${started.status}`);
+      const completed = await request("POST", `/api/v1/agent/inspections/${inspectionId}/transition`, agentACookie, { status: "completed", outcome: "TEST inspection completed" });
+      check("Agent completes inspection with outcome → 200", completed.status === 200, `got ${completed.status}`);
+    } else check("inspection response includes id for lifecycle test", false);
 
     console.log("\n=== Phase 3 team-task property binding ===");
     const task = await request("POST", "/api/v1/agent/team-tasks", agentACookie, {
@@ -166,6 +173,11 @@ async function main() {
       assigned_agent_profile_id: agentOtherProperty.profileId,
     });
     check("cross-property task assignee is rejected", crossTask.status === 403, `got ${crossTask.status}`);
+    const taskId = task.json?.data?.id;
+    if (taskId) {
+      const taskTransition = await request("POST", `/api/v1/agent/team-tasks/${taskId}/transition`, sameCookie, { status: "in_progress", message: "TEST assigned agent started task" });
+      check("assigned same-property Agent transitions team task → 200", taskTransition.status === 200, `got ${taskTransition.status}`);
+    } else check("team-task response includes id for lifecycle test", false);
 
     console.log("\n=== Phase 3 Agent maintenance intake and isolation ===");
     const maintenance = await request("POST", "/api/v1/agent/maintenance", agentACookie, {

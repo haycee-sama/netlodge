@@ -180,3 +180,9 @@ jobs:
           bash scripts/tests/run-inventory-tests.sh
           bash scripts/tests/run-payment-tests.sh
           bash scripts/tests/run-finance-tests.sh
+          # Additional role-isolation and delegated-operations acceptance on the same disposable database.
+          bash scripts/tests/run-agent-tests.sh
+          bash scripts/tests/run-phase3-operations-tests.sh
+          bash scripts/tests/run-support-api-tests.sh
+          bash scripts/tests/run-admin-role-boundary-tests.sh
+          bash scripts/tests/run-root-governance-tests.sh
