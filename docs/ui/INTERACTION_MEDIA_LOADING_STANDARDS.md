@@ -42,6 +42,7 @@ Use the smallest indicator that accurately describes the loading scope:
 | Icon-only button / tiny inline action | 12–16 px (`xs`) | Replace the action icon; disable only that control |
 | Button / compact row | 16–20 px (`sm`) | Keep the label visible where space allows |
 | Card, panel or section fetch | 24 px (`md`) | Center within that panel; keep the rest of the page usable |
+| Authentication and verification waits | 16–20 px (`sm`) | Use the shared compact `LoadingIndicator`; avoid oversized branded loaders for these routine waits |
 | Full-page initial load or route transition | 36–40 px (`lg`) | Use a branded/skeleton page shell only when the whole route is unavailable |
 
 Prefer skeletons for predictable content layouts and spinners for indeterminate actions. Do not cover an entire page when one card or button is loading. Every loading state must have an accessible status label, prevent duplicate submission for the affected action, and return to an actionable error/retry state on failure.
