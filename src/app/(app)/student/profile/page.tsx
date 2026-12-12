@@ -136,6 +136,7 @@ export default function StudentProfilePage() {
       if (json?.data?.avatar_url) {
         setAvatarUrl(json.data.avatar_url);
         setProfile((p) => p ? { ...p, avatar_url: json.data!.avatar_url } : p);
+        window.dispatchEvent(new CustomEvent("netlodge:avatar-updated", { detail: { avatarUrl: json.data.avatar_url } }));
         toast.success("Profile photo updated");
       }
     } catch (e) {
