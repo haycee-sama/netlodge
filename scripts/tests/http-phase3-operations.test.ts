@@ -71,7 +71,7 @@ async function createUser(prefix: string, roleName: "agent" | "landlord") {
     });
     if (agentError) throw new Error(`Agent profile failed: ${agentError.message}`);
   } else {
-    const { error: landlordError } = await admin.from("landlord_profiles").upsert({ user_id: profile.id });
+    const { error: landlordError } = await admin.from("landlord_profiles").upsert({ user_id: profile.id, verification_status: "approved", verified_at: new Date().toISOString() });
     if (landlordError) throw new Error(`Landlord profile failed: ${landlordError.message}`);
   }
   return { id: data.user.id, profileId: profile.id, email, password };
