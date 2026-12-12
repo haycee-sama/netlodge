@@ -76,10 +76,18 @@ begin
        'verification_cases_notification_decision',
        'verification_case_assignment_notifications',
        'property_agent_assignment_notifications',
-       'student_agent_message_notification'
+       'student_agent_message_notification',
+       'property_inspections_notification_lifecycle',
+       'maintenance_requests_notification_lifecycle',
+       'maintenance_assignments_notification_lifecycle',
+       'tenant_complaints_notification_lifecycle',
+       'tenant_complaint_updates_notification',
+       'property_team_tasks_notification_lifecycle',
+       'property_team_task_updates_notification',
+       'maintenance_work_updates_notification'
      );
-  if v_count <> 8 then
-    raise exception 'expected 8 business notification triggers, found %', v_count;
+  if v_count <> 16 then
+    raise exception 'expected 16 business notification triggers, found %', v_count;
   end if;
 end;
 $$;

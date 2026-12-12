@@ -17,7 +17,10 @@ Run the unit suite with `bun run test:unit`. Run the SQL contract assertions aft
 | Termii ambiguous timeout | Adapter returns outcome-unknown, not retry | Confirm no automatic resend after lease expiry; reconcile provider manually |
 | SMS opt-in absent | Database default false and consent timestamp assertion | Confirm legacy true rows without consent timestamp are skipped |
 | Invalid/unverified phone | Nigerian number normalization unit tests; worker requires verified phone | Confirm invalid and unverified phone records are skipped |
-| Revoked/expired delegation | Worker checks approved status, revoked_at, starts_at and expires_at | Revoke assignment after enqueue but before delivery; verify agent channel is skipped |
+| Revoked/expired delegation | Worker checks approved status, revoked_at, starts_at and expires_at for booking, conversation, inspection, maintenance, complaint and task alerts | Revoke assignment after enqueue but before delivery; verify agent channel is skipped |
+| Delegated maintenance assignment revoked | Maintenance assignment event and resource resolver check the assignment record | Unassign an agent after enqueue; verify no subsequent maintenance content is sent |
+| Reviewer reassignment | Worker checks current verification_case_assignments row | Reassign a case before delivery; old reviewer must not receive case content |
+| Owner-only listing changes | Agent listing route resolves current property_ownerships | Update a listing as an agent; all current owners receive one in-app notice |
 | Insufficient agent scope | Worker restricts booking alerts to property_manager/full_authorized_manager | Test listing_agent cannot receive booking-operation alerts |
 | Reviewer reassignment | Worker checks current verification_case_assignments row | Reassign a case before delivery; old reviewer must not receive case content |
 | Cross-account inbox access | User-scoped list/read/read-all APIs and RLS | Use two isolated test accounts; verify list, mark-one and read-all cannot cross users |
