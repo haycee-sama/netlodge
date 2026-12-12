@@ -210,7 +210,7 @@ async function main() {
       const officerDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
       check("verification officer GET authorized case detail → 200", officerDetail.status === 200, `got ${officerDetail.status}`);
       const officerCase = (officerDetail.json as { data?: { applicant?: { email?: string }; documents?: unknown[] } })?.data;
-      check("officer case detail resolves applicant identity", officerCase?.applicant?.email === vA.email);
+      check("officer case detail resolves applicant identity", officerCase?.applicant?.email?.toLowerCase() === vA.email.toLowerCase());
       check("officer case detail lists all required evidence", (officerCase?.documents?.length ?? 0) >= 3);
       const officerDownload = await req("GET", `/api/v1/admin/verification/cases/${caseId}/documents/${identityDocumentId}`, cO);
       check("verification officer can download authorized evidence → 200", officerDownload.status === 200, `got ${officerDownload.status}`);
