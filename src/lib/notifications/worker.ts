@@ -1,0 +1,283 @@
+import "server-only";
+
+import { serviceClient } from "@/lib/api/service-client";
+
+type Channel = "in_app" | "email" | "sms";
+type Payload = Record<string, unknown>;
+type ClaimedOutbox = {
+  id: string; event_type: string; resource_type: string; resource_id: string;
+  recipient_id: string; payload: unknown; attempt_count: number;
+};
+type ClaimedDelivery = {
+  id: string; outbox_event_id: string; recipient_id: string; channel: Channel;
+  provider: string | null; attempts: number; metadata: Record<string, unknown> | null;
+};
+
+const MAX_ATTEMPTS = 5;
+const EMAIL_EVENTS = new Set([
+  "booking_update", "payment_update", "payment_late_success", "verification_update",
+  "payout_update", "dispute_update", "delegation_update", "property_update",
+  "support_update", "security_alert", "maintenance_update",
+  "booking.created", "booking.cancelled", "payment.success", "payment.failed",
+  "refund.requested", "refund.approved", "refund.processed", "verification.approved",
+  "verification.rejected", "support.ticket.created", "support.ticket.responded",
+  "support.ticket.escalated", "assignment.created", "assignment.revoked",
+]);
+const SMS_EVENTS = new Set([
+  "payment_update", "payment_late_success", "security_alert",
+  "booking.cancelled", "payment.failed", "payment.success",
+  "payout.processed", "refund.processed", "verification.approved",
+  "verification.rejected",
+]);
+
+export async function runNotificationWorker(batchSize = 20) {
+  const svc = serviceClient() as any;
+  const bounded = Math.max(1, Math.min(50, Math.floor(batchSize) || 20));
+  const recovery = await svc.rpc("recover_stalled_outbox_events");
+  if (recovery.error) throw new Error("Could not recover stalled notification events");
+
+  const claim = await svc.rpc("claim_outbox_events", {
+    p_limit: bounded,
+    p_lease_seconds: 120,
+  });
+  if (claim.error) throw new Error("Could not claim notification events");
+
+  const outboxEvents: ClaimedOutbox[] = Array.isArray(claim.data) ? claim.data : [];
+  let queued = 0;
+  let failed = 0;
+  for (const event of outboxEvents) {
+    try {
+      await initializeEventChannels(svc, event);
+      const completed = await svc.rpc("complete_outbox_event", { p_event_id: event.id });
+      if (completed.error) throw completed.error;
+      queued++;
+    } catch (error) {
+      failed++;
+      await svc.rpc("fail_outbox_event", {
+        p_event_id: event.id,
+        p_error_message: safeError(error),
+        p_max_attempts: MAX_ATTEMPTS,
+      });
+    }
+  }
+
+  const deliveryClaim = await svc.rpc("claim_notification_delivery_logs", {
+    p_limit: bounded * 3,
+    p_lease_seconds: 120,
+  });
+  if (deliveryClaim.error) throw new Error("Could not claim channel delivery records");
+  const deliveries: ClaimedDelivery[] = Array.isArray(deliveryClaim.data) ? deliveryClaim.data : [];
+  let sent = 0;
+  let skipped = 0;
+  let retrying = 0;
+  for (const delivery of deliveries) {
+    const outcome = await deliverChannel(svc, delivery);
+    if (outcome === "sent") sent++;
+    else if (outcome === "skipped") skipped++;
+    else retrying++;
+  }
+
+  return {
+    claimed_events: outboxEvents.length,
+    events_queued: queued,
+    event_failures: failed,
+    claimed_channels: deliveries.length,
+    channels_sent: sent,
+    channels_skipped: skipped,
+    channels_retrying: retrying,
+  };
+}
+
+async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
+  const payload = asObject(event.payload);
+  const title = stringValue(payload.title, "NetLodge update").slice(0, 200);
+  const body = stringValue(payload.message ?? payload.body, "You have a new NetLodge update.").slice(0, 5000);
+  const href = safeHref(payload.href);
+
+  const { data: profile, error: profileError } = await svc.from("profiles")
+    .select("id, email, phone")
+    .eq("id", event.recipient_id)
+    .maybeSingle();
+  if (profileError) throw profileError;
+  if (!profile) throw new Error("Notification recipient does not exist");
+
+  const { data: prefs, error: prefsError } = await svc.from("notification_preferences")
+    .select("email_enabled, sms_enabled, push_enabled")
+    .eq("user_id", event.recipient_id)
+    .maybeSingle();
+  if (prefsError) throw prefsError;
+
+  const category = stringValue(payload.category, "informational");
+  const channels: Array<{ channel: Channel; status: string; provider: string | null; reason?: string }> = [
+    { channel: "in_app", status: "pending", provider: "netlodge" },
+    {
+      channel: "email",
+      status: prefs?.email_enabled === false || !EMAIL_EVENTS.has(event.event_type) ? "skipped" : "pending",
+      provider: "resend",
+      reason: prefs?.email_enabled === false ? "user_preference_disabled" : !EMAIL_EVENTS.has(event.event_type) ? "event_not_eligible" : undefined,
+    },
+    {
+      channel: "sms",
+      status: prefs?.sms_enabled !== true || category !== "critical" || !SMS_EVENTS.has(event.event_type) ? "skipped" : "pending",
+      provider: "termii",
+      reason: prefs?.sms_enabled !== true ? "user_preference_disabled" : category !== "critical" || !SMS_EVENTS.has(event.event_type) ? "event_not_eligible" : undefined,
+    },
+  ];
+
+  // In-app is inserted first and protected by a unique event/recipient index.
+  const inbox = await svc.from("notifications").insert({
+    user_id: event.recipient_id,
+    type: event.event_type,
+    title,
+    body,
+    data: {
+      outbox_event_id: event.id,
+      resource_type: event.resource_type,
+      resource_id: event.resource_id,
+      href,
+    },
+  });
+  if (inbox.error && inbox.error.code !== "23505") throw inbox.error;
+
+  const records = channels.map((entry) => ({
+    outbox_event_id: event.id,
+    recipient_id: event.recipient_id,
+    channel: entry.channel,
+    status: entry.channel === "in_app" ? "sent" : entry.status,
+    provider: entry.provider,
+    sent_at: entry.channel === "in_app" ? new Date().toISOString() : null,
+    failure_code: entry.reason ?? null,
+    failure_message: entry.reason ?? null,
+    metadata: { event_type: event.event_type, category },
+  }));
+
+  const ledger = await svc.from("notification_delivery_logs")
+    .upsert(records, { onConflict: "outbox_event_id,channel", ignoreDuplicates: true });
+  if (ledger.error) throw ledger.error;
+}
+
+async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sent" | "skipped" | "retry"> {
+  try {
+    const [{ data: profile, error: profileError }, { data: prefs, error: prefsError }, { data: outbox, error: outboxError }] = await Promise.all([
+      svc.from("profiles").select("id,email,phone").eq("id", delivery.recipient_id).maybeSingle(),
+      svc.from("notification_preferences").select("email_enabled,sms_enabled").eq("user_id", delivery.recipient_id).maybeSingle(),
+      svc.from("notification_outbox").select("event_type,payload,resource_type,resource_id").eq("id", delivery.outbox_event_id).maybeSingle(),
+    ]);
+    if (profileError || prefsError || outboxError) throw profileError ?? prefsError ?? outboxError;
+    if (!profile || !outbox) return await finishSkipped(svc, delivery.id, "recipient_or_event_missing");
+
+    const payload = asObject(outbox.payload);
+    const title = stringValue(payload.title, "NetLodge update").slice(0, 200);
+    const body = stringValue(payload.message ?? payload.body, "You have a new NetLodge update.").slice(0, 5000);
+    const href = safeHref(payload.href);
+    if (delivery.channel === "email") {
+      if (prefs?.email_enabled === false) return await finishSkipped(svc, delivery.id, "user_preference_disabled");
+      if (!profile.email) return await finishSkipped(svc, delivery.id, "email_address_missing");
+      const key = process.env.RESEND_API_KEY;
+      const from = process.env.RESEND_FROM_EMAIL;
+      if (!key || !from) return await finishSkipped(svc, delivery.id, "resend_not_configured");
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": `${delivery.outbox_event_id}-email`,
+        },
+        body: JSON.stringify({
+          from,
+          to: [profile.email],
+          subject: title.replace(/[\r\n]/g, " "),
+          html: `<div>${escapeHtml(body).replace(/\n/g, "<br>")}</div>${href ? `<p><a href="${escapeHtml(new URL(href, process.env.NEXT_PUBLIC_APP_URL ?? "https://netlodge.ng").toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
+        }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.id) throw new Error(`resend_http_${response.status}`);
+      await markSent(svc, delivery.id, "resend", String(result.id));
+      return "sent";
+    }
+
+    if (delivery.channel === "sms") {
+      if (prefs?.sms_enabled !== true) return await finishSkipped(svc, delivery.id, "user_preference_disabled");
+      if (!SMS_EVENTS.has(outbox.event_type) || stringValue(payload.category, "informational") !== "critical") {
+        return await finishSkipped(svc, delivery.id, "event_not_eligible");
+      }
+      const key = process.env.TERMII_API_KEY;
+      const sender = process.env.TERMII_SENDER_ID;
+      if (!key || !sender) return await finishSkipped(svc, delivery.id, "termii_not_configured");
+      const phone = normalizeNigerianPhone(profile.phone);
+      if (!phone) return await finishSkipped(svc, delivery.id, "valid_nigerian_phone_missing");
+      const message = `NetLodge: ${title}. ${body}`.slice(0, 918);
+      const response = await fetch("https://api.ng.termii.com/api/sms/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ api_key: key, to: phone, from: sender, sms: message, type: "plain", channel: "generic" }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.code !== "ok" || !result.message_id) throw new Error(`termii_http_${response.status}`);
+      await markSent(svc, delivery.id, "termii", String(result.message_id));
+      return "sent";
+    }
+
+    return await finishSkipped(svc, delivery.id, "unsupported_channel");
+  } catch (error) {
+    const message = safeError(error);
+    const attempt = delivery.attempts;
+    const terminal = attempt >= MAX_ATTEMPTS;
+    const delaySeconds = Math.min(3600, 30 * (2 ** Math.max(0, attempt - 1)));
+    const nextRetry = terminal ? null : new Date(Date.now() + delaySeconds * 1000).toISOString();
+    await svc.from("notification_delivery_logs").update({
+      status: "failed",
+      lease_expires_at: null,
+      next_retry_at: nextRetry,
+      failure_code: "provider_error",
+      failure_message: message,
+      last_error_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", delivery.id).eq("status", "processing");
+    return "retry";
+  }
+}
+
+async function markSent(svc: any, id: string, provider: string, messageId: string) {
+  const { error } = await svc.from("notification_delivery_logs").update({
+    status: "sent", provider, provider_message_id: messageId,
+    sent_at: new Date().toISOString(), lease_expires_at: null,
+    next_retry_at: null, failure_code: null, failure_message: null,
+    updated_at: new Date().toISOString(),
+  }).eq("id", id).eq("status", "processing");
+  if (error) throw error;
+}
+
+async function finishSkipped(svc: any, id: string, reason: string): Promise<"skipped"> {
+  const { error } = await svc.from("notification_delivery_logs").update({
+    status: "skipped", lease_expires_at: null, next_retry_at: null,
+    failure_code: reason, failure_message: reason, updated_at: new Date().toISOString(),
+  }).eq("id", id).eq("status", "processing");
+  if (error) throw error;
+  return "skipped";
+}
+
+function normalizeNigerianPhone(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const phone = value.replace(/[\s\-()]/g, "");
+  if (/^234\d{10}$/.test(phone)) return phone;
+  if (/^\+234\d{10}$/.test(phone)) return phone.slice(1);
+  if (/^0\d{10}$/.test(phone)) return `234${phone.slice(1)}`;
+  return null;
+}
+function asObject(value: unknown): Payload { return value && typeof value === "object" && !Array.isArray(value) ? value as Payload : {}; }
+function stringValue(value: unknown, fallback: string): string { return typeof value === "string" && value.length ? value : fallback; }
+function safeHref(value: unknown): string | null {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.includes("\\") || /[\r\n]/.test(value)) return null;
+  return value.slice(0, 500);
+}
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+}
+function safeError(error: unknown): string {
+  const message = error instanceof Error ? error.message : "unknown_error";
+  return message.replace(/(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/g, "[redacted]")
+    .replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 300);
+}
