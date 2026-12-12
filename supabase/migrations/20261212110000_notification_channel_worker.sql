@@ -6,6 +6,30 @@ alter table public.notification_delivery_logs
   add column if not exists lease_expires_at timestamptz,
   add column if not exists last_error_at timestamptz;
 
+-- Consolidate duplicate inbox rows created by the previous at-least-once worker.
+-- Keep the oldest row and preserve its read state if any duplicate was read.
+with ranked as (
+  select id, user_id, data ->> 'outbox_event_id' as event_id,
+         row_number() over (partition by user_id, data ->> 'outbox_event_id' order by created_at, id) as rn,
+         bool_or(read_at is not null) over (partition by user_id, data ->> 'outbox_event_id') as any_read
+    from public.notifications
+   where data ? 'outbox_event_id'
+)
+update public.notifications n
+   set read_at = coalesce(n.read_at, case when ranked.any_read then now() else null end)
+  from ranked
+ where n.id = ranked.id and ranked.rn = 1;
+
+with ranked as (
+  select id,
+         row_number() over (partition by user_id, data ->> 'outbox_event_id' order by created_at, id) as rn
+    from public.notifications
+   where data ? 'outbox_event_id'
+)
+delete from public.notifications n
+ using ranked
+ where n.id = ranked.id and ranked.rn > 1;
+
 create unique index if not exists notifications_outbox_event_id_uidx
   on public.notifications (user_id, ((data ->> 'outbox_event_id')))
   where data ? 'outbox_event_id';
@@ -51,6 +75,18 @@ begin
    where d.status = 'processing'
      and d.lease_expires_at < now()
      and d.attempts < 5;
+
+  update public.notification_delivery_logs d
+     set status = 'failed',
+         lease_expires_at = null,
+         next_retry_at = null,
+         failure_code = 'max_attempts_exceeded',
+         failure_message = 'Maximum delivery attempts exceeded',
+         last_error_at = now(),
+         updated_at = now()
+   where d.status = 'processing'
+     and d.lease_expires_at < now()
+     and d.attempts >= 5;
 
   return query
   with candidates as (
