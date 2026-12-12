@@ -2,6 +2,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePropertyOwnership } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { notify } from "@/lib/notifications/notify";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
     const supabase = await createTypedClient();
     const { error } = await supabase.from("units").update(parsed.data).eq("id", unitId).eq("property_id", propertyId);
     if (error) return fail("internal_error", "Update failed");
+    await notify({ recipientIds: [profileId], type: "property_update", title: "Room inventory updated", body: "A room or unit in your property inventory was updated.", href: `/landlord/properties/${propertyId}/inventory`, category: "informational", entityType: "property", entityId: propertyId });
     return ok({ updated: true });
   });
 }
