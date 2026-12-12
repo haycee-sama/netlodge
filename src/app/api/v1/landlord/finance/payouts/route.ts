@@ -15,9 +15,11 @@ export function GET(request: Request) {
     const { profileId } = await requirePermission("landlord.finance.read_own");
     const rl = await enforceRateLimit(`${profileId}:landlord:payouts:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const { data } = await supabase.from("payout_requests").select("id,amount_kobo,currency,status,party_type,bank_account_ref,notes,created_at,reviewed_at,rejection_reason,cancellation_reason,transfer_status,transfer_error,executed_at")
+    const { data, error } = await supabase.from("payout_requests").select("id,amount_kobo,currency,status,party_type,bank_account_ref,notes,created_at,reviewed_at,rejection_reason,cancellation_reason,transfer_status,transfer_error,executed_at")
       .eq("request_user_id", profileId).eq("party_type", "landlord")
       .order("created_at", { ascending: false });
+    if (error) return fail("internal_error", "Could not load payout history");
+    // No matching rows is a successful empty history, not a service failure.
     return ok(data ?? []);
   });
 }
