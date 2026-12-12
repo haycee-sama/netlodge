@@ -59,7 +59,8 @@ BEGIN
     SET status='unknown', provider_response=p_provider_data, failure_reason=v_reason, updated_at=now()
     WHERE id=p_attempt_id;
     UPDATE public.payout_requests
-    SET transfer_status='unknown', transfer_error=v_reason, updated_at=now()
+    SET transfer_status=CASE WHEN status='executed' THEN transfer_status ELSE 'unknown' END,
+        transfer_error=v_reason, updated_at=now()
     WHERE id=v_payout.id;
     INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
     VALUES('finance.payout_transfer_mismatch',p_actor_user_id,'payout_request',v_payout.id,'critical',
