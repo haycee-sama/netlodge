@@ -421,6 +421,7 @@ async function main() {
       check("webhook claim wins exactly once during cancellation race", raceWebhook.claimed, JSON.stringify(raceWebhook));
       check("webhook/cancellation race has one consistent winner", !raceWebhook.error && raceConsistent,
         `cancel=${raceCancel.status}, webhookError=${raceWebhook.error?.message}, booking=${raceBookingAfter?.status}, payment=${JSON.stringify(raceAttemptAfter)}`);
+      await admin.from("webhook_events").delete().eq("reference", raceReference);
     }
   }
 
