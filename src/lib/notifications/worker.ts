@@ -276,7 +276,6 @@ async function validateRecipientScope(svc: any, recipientId: string, eventType: 
   if (error) throw error;
   const roles = (roleRows ?? []).map((row: any) => row.roles?.name).filter(Boolean);
   const isFinanceAdmin = roles.some((role: string) => ["finance_admin", "super_admin", "root_admin"].includes(role));
-  const isSupportAdmin = roles.some((role: string) => ["support_admin", "super_admin", "root_admin"].includes(role));
   if (resourceType === "admin" && !isFinanceAdmin) return { allowed: false, reason: "administrator_role_inactive" };
   if (resourceType === "refund") {
     const { data: refund, error: refundError } = await svc.from("refunds").select("requested_by").eq("id", resourceId).maybeSingle();
