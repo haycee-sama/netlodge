@@ -351,7 +351,6 @@ function FacilitiesTab({ propertyId }: { propertyId: string }) {
 
   async function load() {
     setLoading(true);
-    setError(null);
     try {
       const res = await fetch(`/api/v1/landlord/properties/${propertyId}/facilities`, { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: string[] } | null;
