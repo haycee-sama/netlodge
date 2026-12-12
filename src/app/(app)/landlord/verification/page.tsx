@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import Link from "next/link";
-import { Loader2, AlertCircle, Upload, FileText, Trash2, RefreshCw, BadgeCheck, Clock, XCircle, ArrowRight } from "lucide-react";
+import { AlertCircle, Upload, FileText, Trash2, RefreshCw, BadgeCheck, Clock, XCircle, ArrowRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -234,7 +235,7 @@ export default function LandlordVerificationPage() {
     setSubmitting(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" className="text-muted-foreground" /></div>;
 
   const status = activeCase?.status ?? "not_submitted";
   const canStartCase = !activeCase || status === "expired";
@@ -306,7 +307,7 @@ export default function LandlordVerificationPage() {
               <p className="text-xs text-muted-foreground">Accepted formats: {requirements?.landlord?.accepted_file_types.map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.landlord?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
               {canStartCase ? (
                 <Button onClick={startSubmission} disabled={submitting}>
-                  {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
+                  {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
                   Start verification
                 </Button>
               ) : (
@@ -324,7 +325,7 @@ export default function LandlordVerificationPage() {
                           {doc ? (
                             <div className="flex items-center gap-1">
                               <Button variant="outline" size="sm" onClick={() => downloadDocument(doc.id)} disabled={!!downloadingId}>
-                                {downloadingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileText className="h-4 w-4" aria-hidden />}
+                                {downloadingId === doc.id ? <LoadingIndicator size="sm" /> : <FileText className="h-4 w-4" aria-hidden />}
                                 <span className="ml-1">Preview</span>
                               </Button>
                               <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc.id)} disabled={!activeCase || !["not_submitted", "rejected", "resubmission_required"].includes(activeCase.status)} className="text-destructive">
@@ -337,7 +338,7 @@ export default function LandlordVerificationPage() {
                               disabled={!!isUploading}
                               onFile={(file) => uploadDocument(req.evidence_type, file)}
                               label={isUploading ? "Uploading…" : "Upload"}
-                              icon={isUploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
+                              icon={isUploading ? <LoadingIndicator size="sm" /> : <Upload className="h-4 w-4" aria-hidden />}
                             />
                           )}
                         </div>
@@ -360,7 +361,7 @@ export default function LandlordVerificationPage() {
                                   disabled={!!uploadingType}
                                   onFile={(file) => uploadDocument(req.evidence_type, file)}
                                   label={isUploading ? "Uploading replacement…" : "Upload corrected document"}
-                                  icon={isUploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
+                                  icon={isUploading ? <LoadingIndicator size="sm" /> : <Upload className="h-4 w-4" aria-hidden />}
                                 />
                               </div>
                             )}
@@ -383,7 +384,7 @@ export default function LandlordVerificationPage() {
               </p>
               <div className="flex items-center gap-2">
                 <Button onClick={submitForReview} disabled={submitting}>
-                  {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
+                  {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
                   Submit for review
                 </Button>
                 <span className="text-xs text-muted-foreground">{documents.length} document{documents.length === 1 ? "" : "s"} uploaded</span>
@@ -397,7 +398,7 @@ export default function LandlordVerificationPage() {
               <p className="text-sm font-semibold">Resubmit for review</p>
               <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit for review.</p>
               <Button onClick={resubmitCase} disabled={submitting || !allRequiredUploaded}>
-                {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden />}
+                {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden />}
                 Resubmit case
               </Button>
             </CardContent></Card>
