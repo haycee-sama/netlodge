@@ -116,6 +116,7 @@ export default function StudentDashboardPage() {
         <Card className="border-destructive/20"><CardContent className="flex flex-col items-start gap-3 p-6 text-sm text-destructive sm:flex-row sm:items-center"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)} disabled={loading}>Try again</Button></CardContent></Card>
       ) : data ? (
         <>
+          {error ? <Card className="border-destructive/20"><CardContent className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground" role="alert"><span>{`Showing your last successful dashboard data. ${error}`}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>Retry</Button></CardContent></Card> : null}
           {/* Profile summary + verification */}
           <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
             <Card>
