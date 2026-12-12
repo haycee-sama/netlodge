@@ -1,4 +1,5 @@
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { serviceClient } from "@/lib/api/service-client";
 import { createTransferRecipient, listBanks, namesMatch, resolveBankAccount } from "@/lib/paystack/server";
 
 export type SafeBankAccount = {
@@ -73,7 +74,8 @@ export async function verifyAndSaveOwnBankAccount(
     };
   }
 
-  const { data: existing, error: existingError } = await supabase.from("bank_accounts")
+  const svc = serviceClient();
+  const { data: existing, error: existingError } = await svc.from("bank_accounts")
     .select("id,is_verified,verification_reference,is_default")
     .eq("user_id", profileId)
     .eq("account_number", resolved.data.accountNumber)
@@ -81,7 +83,7 @@ export async function verifyAndSaveOwnBankAccount(
     .maybeSingle();
   if (existingError) return { data: null, error: "Could not check your saved bank accounts." };
   if (existing?.is_verified && existing.verification_reference) {
-    const { data: saved } = await supabase.from("bank_accounts")
+    const { data: saved } = await svc.from("bank_accounts")
       .select("id,account_name,account_number,bank_name,bank_code,is_verified,is_default,created_at")
       .eq("id", existing.id).single();
     return { data: saved ? presentAccount(saved) : null, error: saved ? null : "Could not load the verified account." };
@@ -96,7 +98,7 @@ export async function verifyAndSaveOwnBankAccount(
     return { data: null, error: recipient.error ?? "Paystack could not register this payout recipient." };
   }
 
-  const { count } = await supabase.from("bank_accounts")
+  const { count } = await svc.from("bank_accounts")
     .select("id", { count: "exact", head: true }).eq("user_id", profileId);
   const values = {
     user_id: profileId,
@@ -111,9 +113,9 @@ export async function verifyAndSaveOwnBankAccount(
   };
 
   const save = existing
-    ? await supabase.from("bank_accounts").update(values).eq("id", existing.id)
+    ? await svc.from("bank_accounts").update(values).eq("id", existing.id)
       .select("id,account_name,account_number,bank_name,bank_code,is_verified,is_default,created_at").single()
-    : await supabase.from("bank_accounts").insert(values)
+    : await svc.from("bank_accounts").insert(values)
       .select("id,account_name,account_number,bank_name,bank_code,is_verified,is_default,created_at").single();
 
   if (save.error || !save.data) {
