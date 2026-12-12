@@ -307,12 +307,12 @@ BEGIN
     (
       v_txn_id,'payout_execution','payout_execution',v_payout.id,v_payable_account,
       v_payout.amount_kobo,0,'NGN','Approved payout executed to verified bank account',now(),
-      coalesce(p_actor_user_id,v_payout.reviewed_by),'payout:'||v_payout.id::text||':'||p_attempt_id::text
+      coalesce(p_actor_user_id,v_payout.reviewed_by),'payout:'||v_payout.id::text||':'||p_attempt_id::text||':debit
     ),
     (
       v_txn_id,'payout_execution','payout_execution',v_payout.id,'5000',
       0,v_payout.amount_kobo,'NGN','Paystack payout transfer clearing',now(),
-      coalesce(p_actor_user_id,v_payout.reviewed_by),'payout:'||v_payout.id::text||':'||p_attempt_id::text
+      coalesce(p_actor_user_id,v_payout.reviewed_by),'payout:'||v_payout.id::text||':'||p_attempt_id::text||':credit
     )
     ON CONFLICT (source_type,source_id,idempotency_key)
       WHERE idempotency_key IS NOT NULL DO NOTHING;
