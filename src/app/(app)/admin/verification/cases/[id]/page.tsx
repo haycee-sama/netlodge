@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -33,6 +34,8 @@ interface CaseDetail {
   property: { name: string; address: string | null } | null;
   documents: VerificationDoc[];
   decisions: Decision[];
+  assignment: { reviewer_id: string; assigned_at: string; assigned_by: { email: string; name: string } | null; reviewer: { email: string; name: string } | null } | null;
+  assignment_history: Array<{ id: string; action: string; note: string | null; created_at: string; previous_reviewer: { email: string; name: string } | null; new_reviewer: { email: string; name: string } | null; changed_by: { email: string; name: string } | null }>;
 }
 
 const EVIDENCE_LABELS: Record<string, string> = {
@@ -70,6 +73,9 @@ export default function VerificationCaseDetailPage() {
   const [rejectingDocumentId, setRejectingDocumentId] = React.useState<string | null>(null);
   const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
   const [previewLoadingId, setPreviewLoadingId] = React.useState<string | null>(null);
+  const [reviewerOptions, setReviewerOptions] = React.useState<Array<{ id: string; first_name: string; last_name: string; email: string }>>([]);
+  const [selectedReviewerId, setSelectedReviewerId] = React.useState("__unassigned__");
+  const [savingAssignment, setSavingAssignment] = React.useState(false);
   const caseRequestSequence = React.useRef(0);
 
   async function loadCase(options: { silent?: boolean } = {}): Promise<boolean> {
@@ -100,6 +106,36 @@ export default function VerificationCaseDetailPage() {
 
   React.useEffect(() => { loadCase(); }, [caseId]);
 
+  React.useEffect(() => {
+    if (!caseData || !can(session?.role, "verification:assign")) return;
+    let active = true;
+    void fetch("/api/v1/admin/verification/reviewers?entity_type=" + caseData.entity_type, { credentials: "include", cache: "no-store" })
+      .then(async response => {
+        const json = await response.json().catch(() => null) as { data?: Array<{ id: string; first_name: string; last_name: string; email: string }>; error?: { message?: string } } | null;
+        if (!response.ok) throw new Error(json?.error?.message ?? "Could not load reviewers");
+        if (active) setReviewerOptions(Array.isArray(json?.data) ? json.data : []);
+      }).catch(error => { if (active) toast.error("Reviewer list unavailable", { description: error instanceof Error ? error.message : "Try again." }); });
+    return () => { active = false; };
+  }, [caseData?.entity_type, session?.role]);
+
+  React.useEffect(() => { setSelectedReviewerId(caseData?.assignment?.reviewer_id ?? "__unassigned__"); }, [caseData?.id, caseData?.assignment?.reviewer_id]);
+
+  async function saveAssignment() {
+    if (!caseData || savingAssignment) return;
+    setSavingAssignment(true);
+    try {
+      const response = await fetch("/api/v1/admin/verification/cases/bulk-assign", {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ case_ids: [caseId], reviewer_id: selectedReviewerId === "__unassigned__" ? null : selectedReviewerId }),
+      });
+      const json = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not update reviewer assignment");
+      toast.success("Reviewer ownership updated");
+      await loadCase({ silent: true });
+    } catch (error) { toast.error("Assignment failed", { description: error instanceof Error ? error.message : "Please try again." }); }
+    finally { setSavingAssignment(false); }
+  }
   async function startReview() {
     setActionLoading("start-review");
     try {
@@ -248,6 +284,24 @@ export default function VerificationCaseDetailPage() {
         </Card>
       )}
 
+      <Card>
+        <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><History className="h-4 w-4" aria-hidden /> Reviewer ownership</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm"><p className="font-medium">{caseData.assignment?.reviewer?.name || caseData.assignment?.reviewer?.email || "Unassigned"}</p><p className="text-xs text-muted-foreground">{caseData.assignment ? "Assigned " + fmtDate(caseData.assignment.assigned_at) : "No reviewer currently owns this case."}</p></div>
+            {can(session?.role, "verification:assign") && (
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <Select value={selectedReviewerId} onValueChange={setSelectedReviewerId}>
+                  <SelectTrigger className="w-full sm:w-[260px]" aria-label="Assign case to reviewer"><SelectValue placeholder="Choose reviewer" /></SelectTrigger>
+                  <SelectContent><SelectItem value="__unassigned__">Unassign case</SelectItem>{reviewerOptions.map(reviewer => <SelectItem key={reviewer.id} value={reviewer.id}>{(reviewer.first_name + " " + reviewer.last_name).trim() || reviewer.email}</SelectItem>)}</SelectContent>
+                </Select>
+                <Button onClick={saveAssignment} disabled={savingAssignment || selectedReviewerId === (caseData.assignment?.reviewer_id ?? "__unassigned__")}>{savingAssignment ? <LoadingIndicator size="xs" className="mr-2" /> : null}Save assignment</Button>
+              </div>
+            )}
+          </div>
+          {caseData.assignment_history?.length ? <div className="space-y-2 border-t pt-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ownership history</p>{caseData.assignment_history.map(entry => <div key={entry.id} className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{entry.action.replace(/_/g, " ")}</span>{" · " + fmtDate(entry.created_at)}{" · by " + (entry.changed_by?.name || entry.changed_by?.email || "Unknown reviewer")}{entry.new_reviewer ? " · to " + (entry.new_reviewer.name || entry.new_reviewer.email) : " · no owner"}{entry.note ? " — " + entry.note : ""}</div>)}</div> : <p className="border-t pt-3 text-xs text-muted-foreground">No ownership changes have been recorded.</p>}
+        </CardContent>
+      </Card>
       {/* Documents */}
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><FileText className="h-4 w-4" aria-hidden /> Submitted documents ({caseData.documents?.length ?? 0})</CardTitle></CardHeader>
