@@ -418,8 +418,9 @@ async function main() {
           raceAttemptAfter?.status === "success" &&
           raceAttemptAfter?.reconciliation_status === "ok" &&
           raceCancel.status !== 200);
-      check("cancellation/settlement race has one consistent winner", !raceSettlement.error && raceConsistent,
-        `cancel=${raceCancel.status}, settlementError=${raceSettlement.error?.message}, booking=${raceBookingAfter?.status}, payment=${JSON.stringify(raceAttemptAfter)}`);
+      check("webhook claim wins exactly once during cancellation race", raceWebhook.claimed, JSON.stringify(raceWebhook));
+      check("webhook/cancellation race has one consistent winner", !raceWebhook.error && raceConsistent,
+        `cancel=${raceCancel.status}, webhookError=${raceWebhook.error?.message}, booking=${raceBookingAfter?.status}, payment=${JSON.stringify(raceAttemptAfter)}`);
     }
   }
 
