@@ -135,6 +135,7 @@ export default function StudentBookingsPage() {
         <EmptyState icon={<Calendar className="h-5 w-5" aria-hidden />} title="No bookings yet" description="Browse properties and book your accommodation." />
       ) : (
         <div className="space-y-3">
+          {(loading || error) && <div role={error ? "alert" : "status"} className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground">{loading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <AlertCircle className="h-3.5 w-3.5" aria-hidden />}{error ? `Showing the last successful booking data. ${error}` : "Refreshing bookings…"}{error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={() => setReloadKey(value => value + 1)}>Try again</Button> : null}</div>}
           {bookings.map(b => (
             <Card key={b.id} className="transition-colors hover:bg-muted/20">
               <CardContent className="flex items-center justify-between gap-3 p-4">
