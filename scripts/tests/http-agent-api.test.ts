@@ -153,8 +153,18 @@ async function main() {
   const { data: agentIsActive } = await admin.rpc("is_account_active", {
     p_user: profiles[agA.email],
   });
+  const { data: landlordSelfProfile } = await landlordClient.rpc("self_profile_id");
+  const { data: landlordOwnsProperty, error: ownsPropertyError } = await landlordClient.rpc("owns_property", {
+    p_user: llProf.id, p_property_id: propA?.id,
+  });
+  const { data: landlordOwnsAssignmentProperty, error: ownsAssignmentError } = await landlordClient.rpc("owns_property", {
+    p_user: llProf.id, p_property_id: assignmentDiagnostic?.property_id,
+  });
+  const { data: assignmentRowsForOwner } = await admin.from("property_ownerships")
+    .select("property_id,landlord_user_id")
+    .eq("landlord_user_id", llProf.id);
   console.log("DELEGATION_DIAGNOSTIC", JSON.stringify({
-    landlordCanAuthorize, landlordPermissionError: landlordPermissionError?.message ?? null,
+    landlordCanAuthorize, landlordPermissionError: landlordPermissionError?.message ?? null,\n    landlordSelfProfile, landlordOwnsProperty, ownsPropertyError: ownsPropertyError?.message ?? null, landlordOwnsAssignmentProperty, ownsAssignmentError: ownsAssignmentError?.message ?? null, assignmentRowsForOwner,
     assignmentDiagnostic, agentHasRole, agentIsActive,
   }));
   for (const assignmentId of [asgA?.id, asgB?.id]) {
