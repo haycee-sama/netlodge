@@ -96,8 +96,10 @@ async function main() {
   // Seed reference data + a landlord with a published property + units, if not already present.
   // Reuse the Phase 5.7 seed (idempotent).
   console.log("seeding reference data...");
-  const { execSync } = await import("node:child_process");
-  try { execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } }); } catch {}
+  if (process.env.NETLODGE_SKIP_TEST_SEED !== "true") {
+    const { execSync } = await import("node:child_process");
+    execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "inherit", env: { ...process.env } });
+  }
 
   // Fetch the seed landlord + first published property + its units.
   const { data: seedLandlord } = await admin.from("profiles")
