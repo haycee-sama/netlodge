@@ -305,7 +305,8 @@ BEGIN
     FROM public.verification_case_assignments
     WHERE verification_case_id = OLD.id;
     IF v_owner IS NOT NULL AND v_owner IS DISTINCT FROM v_actor
-       AND NOT public.has_permission(v_actor, 'admin.users.manage') THEN
+       AND NOT public.has_permission(v_actor, 'admin.users.manage')
+       AND coalesce(auth.role(), '') <> 'service_role' THEN
       RAISE EXCEPTION 'This verification case is owned by another reviewer'
         USING ERRCODE = '42501';
     END IF;
