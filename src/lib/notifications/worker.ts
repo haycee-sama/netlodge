@@ -161,13 +161,15 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
 async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sent" | "skipped" | "retry"> {
   try {
     const [{ data: profile, error: profileError }, { data: prefs, error: prefsError }, { data: outbox, error: outboxError }] = await Promise.all([
-      svc.from("profiles").select("id,email,phone").eq("id", delivery.recipient_id).maybeSingle(),
+      svc.from("profiles").select("id,email,phone,account_status").eq("id", delivery.recipient_id).maybeSingle(),
       svc.from("notification_preferences").select("email_enabled,sms_enabled").eq("user_id", delivery.recipient_id).maybeSingle(),
       svc.from("notification_outbox").select("event_type,payload,resource_type,resource_id").eq("id", delivery.outbox_event_id).maybeSingle(),
     ]);
     if (profileError || prefsError || outboxError) throw profileError ?? prefsError ?? outboxError;
     if (!profile || !outbox) return await finishSkipped(svc, delivery.id, "recipient_or_event_missing");
     if (["suspended", "deactivated", "banned"].includes(profile.account_status) && outbox.event_type !== "security_alert") return await finishSkipped(svc, delivery.id, "recipient_account_inactive");
+    const authorization = await validateRecipientScope(svc, delivery.recipient_id, outbox.event_type, outbox.resource_type, outbox.resource_id);
+    if (!authorization.allowed) return await finishSkipped(svc, delivery.id, authorization.reason);
 
     const payload = asObject(outbox.payload);
     const title = stringValue(payload.title, "NetLodge update").slice(0, 200);
@@ -262,6 +264,38 @@ async function finishSkipped(svc: any, id: string, reason: string): Promise<"ski
   return "skipped";
 }
 
+async function validateRecipientScope(svc: any, recipientId: string, eventType: string, resourceType: string, resourceId: string): Promise<{ allowed: boolean; reason: string }> {
+  if (/assignment|delegation/.test(eventType)) return { allowed: true, reason: "assignment_event" };
+  const { data: roleRows, error } = await svc.from("user_roles").select("roles!inner(name)").eq("user_id", recipientId).eq("status", "active");
+  if (error) throw error;
+  const roles = (roleRows ?? []).map((row: any) => row.roles?.name).filter(Boolean);
+  if (roles.includes("agent") && ["booking", "property"].includes(resourceType)) {
+    let propertyId = resourceId;
+    if (resourceType === "booking") {
+      const { data: booking, error: bookingError } = await svc.from("bookings").select("property_id").eq("id", resourceId).maybeSingle();
+      if (bookingError) throw bookingError;
+      if (!booking) return { allowed: false, reason: "booking_scope_missing" };
+      propertyId = booking.property_id;
+    }
+    const now = new Date().toISOString();
+    const { data: assignment, error: assignmentError } = await svc.from("property_agent_assignments")
+      .select("id,scope").eq("agent_user_id", recipientId).eq("property_id", propertyId)
+      .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
+      .or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
+    if (assignmentError) throw assignmentError;
+    if (!assignment) return { allowed: false, reason: "agent_delegation_inactive" };
+    if (resourceType === "booking" && !["property_manager", "full_authorized_manager"].includes(assignment.scope)) {
+      return { allowed: false, reason: "agent_scope_insufficient" };
+    }
+  }
+  if (roles.includes("verification_officer") && resourceType === "verification_case") {
+    const { data: assignment, error: assignmentError } = await svc.from("verification_case_assignments")
+      .select("verification_case_id").eq("verification_case_id", resourceId).eq("reviewer_id", recipientId).maybeSingle();
+    if (assignmentError) throw assignmentError;
+    if (!assignment) return { allowed: false, reason: "verification_case_not_assigned" };
+  }
+  return { allowed: true, reason: "scope_valid" };
+}
 function effectiveCategory(eventType: string, supplied: unknown): string {
   if (typeof supplied === "string" && supplied.length) return supplied;
   if (SMS_EVENTS.has(eventType) || /security|refund\.processed|payout\.processed/.test(eventType)) return "critical";
