@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, UserPlus, AlertCircle, GraduationCap, Building2, Briefcase } from "lucide-react";
+import { UserPlus, AlertCircle, GraduationCap, Building2, Briefcase } from "lucide-react";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -137,7 +138,7 @@ export default function RegisterPage() {
             <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required disabled={submitting} autoComplete="new-password" />
           </div>
           <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <UserPlus className="mr-2 h-4 w-4" aria-hidden />}
+            {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <UserPlus className="mr-2 h-4 w-4" aria-hidden />}
             Create account
           </Button>
           <p className="text-center text-sm text-muted-foreground">
