@@ -25,6 +25,7 @@ import {
   getRefundByReference,
   retryRefundWithCustomerDetails,
   initiateTransfer,
+  verifyTransfer,
   namesMatch,
   classifyPaymentMethod,
   calculatePaystackFee,
@@ -533,6 +534,56 @@ describe("Paystack TEST-mode enforcement", () => {
     expect(result.data).toBeNull();
     expect(result.error).toContain("Invalid");
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("marks a timed-out transfer initialization as ambiguous", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("socket timeout")));
+    const result = await initiateTransfer({
+      amountKobo: 100_000,
+      recipientCode: "RCP_TEST",
+      reference: "nlp_0123456789abcdef0123456789abcdef_1",
+    });
+    expect(result.data).toBeNull();
+    expect(result.outcomeUnknown).toBe(true);
+  });
+
+  it("verifies a transfer by its exact reference and returns amount/currency/status", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({
+        status: true,
+        data: {
+          reference: "nlp_0123456789abcdef0123456789abcdef_1",
+          amount: 100_000,
+          currency: "NGN",
+          status: "success",
+          transfer_code: "TRF_test_code",
+          id: 123,
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const result = await verifyTransfer("nlp_0123456789abcdef0123456789abcdef_1");
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({
+      reference: "nlp_0123456789abcdef0123456789abcdef_1",
+      amount: 100_000,
+      currency: "NGN",
+      status: "success",
+      transfer_code: "TRF_test_code",
+    });
+  });
+
+  it("distinguishes a transfer reference that Paystack definitively cannot find", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: false, message: "Transfer reference not found" }),
+      { status: 404, headers: { "content-type": "application/json" } },
+    )));
+    const result = await verifyTransfer("nlp_0123456789abcdef0123456789abcdef_1");
+    expect(result.success).toBe(false);
+    expect(result.notFound).toBe(true);
   });
 
   it("blocks verification, refunds and transfers when a live key is configured", async () => {
