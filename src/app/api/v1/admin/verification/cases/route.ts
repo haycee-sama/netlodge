@@ -101,12 +101,40 @@ export function GET(request: Request) {
         propertyMap[property.id] = { name: property.name, address: property.address };
       }
     }
+    const caseIds = (data ?? []).map((c) => c.id);
+    const assignmentMap: Record<string, { reviewer_id: string; assigned_at: string; reviewer: { email: string; name: string } | null }> = {};
+    if (caseIds.length > 0) {
+      const { data: assignments, error: assignmentError } = await svc
+        .from("verification_case_assignments")
+        .select("verification_case_id, reviewer_id, assigned_at")
+        .in("verification_case_id", caseIds);
+      if (assignmentError) return fail("internal_error", "Could not load reviewer ownership");
+      const reviewerIds = [...new Set((assignments ?? []).map((item) => item.reviewer_id))];
+      const reviewerMap: Record<string, { email: string; name: string }> = {};
+      if (reviewerIds.length > 0) {
+        const { data: reviewers, error: reviewerError } = await svc
+          .from("profiles")
+          .select("id, email, first_name, last_name")
+          .in("id", reviewerIds);
+        if (reviewerError) return fail("internal_error", "Could not load assigned reviewer details");
+        for (const reviewer of reviewers ?? []) reviewerMap[reviewer.id] = {
+          email: reviewer.email,
+          name: `${reviewer.first_name ?? ""} ${reviewer.last_name ?? ""}`.trim(),
+        };
+      }
+      for (const assignment of assignments ?? []) assignmentMap[assignment.verification_case_id] = {
+        reviewer_id: assignment.reviewer_id,
+        assigned_at: assignment.assigned_at,
+        reviewer: reviewerMap[assignment.reviewer_id] ?? null,
+      };
+    }
     return ok(
       (data ?? []).map((c) => ({
         id: c.id, entity_type: c.entity_type, status: c.status,
         submitted_at: c.submitted_at, reviewed_at: c.reviewed_at, created_at: c.created_at,
         applicant: c.entity_user_id ? profileMap[c.entity_user_id] ?? null : null,
         property: c.entity_property_id ? propertyMap[c.entity_property_id] ?? null : null,
+        assignment: assignmentMap[c.id] ?? null,
       })),
       { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 } },
     );
