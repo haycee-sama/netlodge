@@ -591,7 +591,9 @@ export async function initiateTransfer(params: {
     });
     const json = await res.json();
     if (!res.ok || !json.status) {
-      return { data: null, error: json.message || "Failed to initiate transfer", outcomeUnknown: false };
+      const message = json.message || "Failed to initiate transfer";
+      const mayAlreadyExist = /already|duplicate|exists|pending/i.test(message);
+      return { data: null, error: message, outcomeUnknown: mayAlreadyExist };
     }
     const transferCode = json.data?.transfer_code;
     const transferStatus = json.data?.status;
