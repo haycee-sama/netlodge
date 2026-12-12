@@ -106,11 +106,37 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
   const href = safeHref(payload.href);
 
   const { data: profile, error: profileError } = await svc.from("profiles")
-    .select("id, email, phone")
+    .select("id, email, phone, account_status")
     .eq("id", event.recipient_id)
     .maybeSingle();
   if (profileError) throw profileError;
   if (!profile) throw new Error("Notification recipient does not exist");
+
+  const category = effectiveCategory(event.event_type, payload.category);
+  const inactive = ["suspended", "deactivated", "banned"].includes(profile.account_status) && event.event_type !== "security_alert";
+  const authorization = inactive
+    ? { allowed: false, reason: "recipient_account_inactive" }
+    : await validateRecipientScope(svc, event.recipient_id, event.event_type, event.resource_type, event.resource_id);
+  if (!authorization.allowed) {
+    const skipped = [
+      { channel: "in_app", provider: "netlodge" },
+      { channel: "email", provider: "resend" },
+      { channel: "sms", provider: "termii" },
+    ].map((entry) => ({
+      outbox_event_id: event.id,
+      recipient_id: event.recipient_id,
+      channel: entry.channel,
+      status: "skipped",
+      provider: entry.provider,
+      failure_code: authorization.reason,
+      failure_message: authorization.reason,
+      metadata: { event_type: event.event_type, category },
+    }));
+    const { error } = await svc.from("notification_delivery_logs")
+      .upsert(skipped, { onConflict: "outbox_event_id,channel", ignoreDuplicates: true });
+    if (error) throw error;
+    return;
+  }
 
   const { data: prefs, error: prefsError } = await svc.from("notification_preferences")
     .select("email_enabled, sms_enabled, sms_consent_at, push_enabled")
@@ -118,7 +144,6 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
     .maybeSingle();
   if (prefsError) throw prefsError;
 
-  const category = effectiveCategory(event.event_type, payload.category);
   const channels: Array<{ channel: Channel; status: string; provider: string | null; reason?: string }> = [
     { channel: "in_app", status: "pending", provider: "netlodge" },
     {
