@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Loader2, AlertCircle, Save, Camera, X } from "lucide-react";
+import { Loader2, AlertCircle, Save, Camera, X, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -218,14 +218,14 @@ export default function StudentProfilePage() {
     setSaving(false);
   }
 
-  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading your profile" />;
+  if (loading && !profile) return <WorkspaceLoadingScreen fullPage={false} message="Loading your profile" />;
 
   const initials = `${(firstName || "?")[0] ?? "?"}${(lastName || "?")[0] ?? "?"}`.toUpperCase();
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Profile" title="Your profile" description="Manage your account information and academic details." />
-      {error ? (
+      <PageHeader eyebrow="Profile" title="Your profile" description="Manage your account information and academic details." actions={<Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>} />
+      {error && !profile ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : profile ? (
         <>
