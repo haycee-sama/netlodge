@@ -7,7 +7,7 @@ function response(status: number, body: unknown) {
 
 describe("notification provider adapters", () => {
   it("does not call Resend when credentials are missing", async () => {
-    const fetcher = vi.fn();
+    const fetcher = vi.fn<typeof fetch>();
     await expect(sendResendEmail({
       to: "user@example.com", subject: "Test", html: "Test", idempotencyKey: "evt-email",
       fetcher,
@@ -16,17 +16,18 @@ describe("notification provider adapters", () => {
   });
 
   it("sends a deterministic idempotency key to Resend", async () => {
-    const fetcher = vi.fn().mockResolvedValue(response(200, { id: "re_123" }));
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(200, { id: "re_123" }));
     const result = await sendResendEmail({
       apiKey: "test-key", from: "notifications@example.com", to: "user@example.com",
       subject: "Booking confirmed", html: "Confirmed", idempotencyKey: "outbox-1-email", fetcher,
     });
     expect(result).toEqual({ status: "sent", messageId: "re_123" });
-    expect(fetcher.mock.calls[0][1].headers["Idempotency-Key"]).toBe("outbox-1-email");
+    const init = fetcher.mock.calls[0][1] as RequestInit;
+    expect(new Headers(init.headers).get("Idempotency-Key")).toBe("outbox-1-email");
   });
 
   it("retries transient Resend provider outages", async () => {
-    const fetcher = vi.fn().mockResolvedValue(response(503, { message: "unavailable" }));
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(503, { message: "unavailable" }));
     await expect(sendResendEmail({
       apiKey: "test-key", from: "notifications@example.com", to: "user@example.com",
       subject: "Test", html: "Test", idempotencyKey: "outbox-2-email", fetcher,
@@ -34,14 +35,14 @@ describe("notification provider adapters", () => {
   });
 
   it("does not call Termii without explicit provider credentials", async () => {
-    const fetcher = vi.fn();
+    const fetcher = vi.fn<typeof fetch>();
     await expect(sendTermiiSms({ to: "2348031234567", message: "Test", fetcher }))
       .resolves.toEqual({ status: "skipped", reason: "termii_not_configured" });
     expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("returns unknown rather than retrying an ambiguous Termii timeout", async () => {
-    const fetcher = vi.fn().mockRejectedValue(new TypeError("network timeout"));
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("network timeout"));
     await expect(sendTermiiSms({
       apiKey: "test-key", senderId: "NetLodge", to: "2348031234567", message: "Test", fetcher,
     })).resolves.toEqual({ status: "unknown", errorCode: "termii_outcome_unknown" });

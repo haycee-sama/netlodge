@@ -1,5 +1,3 @@
-import "server-only";
-
 export type ProviderResult =
   | { status: "sent"; messageId: string }
   | { status: "skipped"; reason: string }

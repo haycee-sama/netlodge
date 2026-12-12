@@ -78,10 +78,12 @@ export async function runNotificationWorker(batchSize = 20) {
   let sent = 0;
   let skipped = 0;
   let retrying = 0;
+  let channelFailures = 0;
   for (const delivery of deliveries) {
     const outcome = await deliverChannel(svc, delivery);
     if (outcome === "sent") sent++;
     else if (outcome === "skipped") skipped++;
+    else if (outcome === "failed") channelFailures++;
     else retrying++;
   }
 
@@ -93,6 +95,7 @@ export async function runNotificationWorker(batchSize = 20) {
     channels_sent: sent,
     channels_skipped: skipped,
     channels_retrying: retrying,
+    channels_failed: channelFailures,
   };
 }
 
@@ -164,7 +167,7 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
   if (ledger.error) throw ledger.error;
 }
 
-async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sent" | "skipped" | "retry"> {
+async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sent" | "skipped" | "retry" | "failed"> {
   let providerAccepted = false;
   try {
     const [{ data: profile, error: profileError }, { data: prefs, error: prefsError }, { data: outbox, error: outboxError }] = await Promise.all([
@@ -243,7 +246,7 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
       last_error_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }).eq("id", delivery.id).eq("status", "processing");
-    return "retry";
+    return terminal ? "failed" : "retry";
 
   }
 }
