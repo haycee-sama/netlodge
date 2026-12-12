@@ -126,20 +126,8 @@ export function RoleShell({ role, children }: RoleShellProps) {
   const { session, isLoading, authError, retrySession, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
-  const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    setAvatarUrl(session?.avatarUrl ?? null);
-  }, [session?.userId, session?.avatarUrl]);
-
-  React.useEffect(() => {
-    const handleAvatarUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<{ avatarUrl?: string | null }>).detail;
-      if (detail && "avatarUrl" in (detail ?? {})) setAvatarUrl(detail.avatarUrl ?? null);
-    };
-    window.addEventListener("netlodge:avatar-updated", handleAvatarUpdate);
-    return () => window.removeEventListener("netlodge:avatar-updated", handleAvatarUpdate);
-  }, []);
+  const avatarUrl = session?.avatarUrl ?? null;
 
   // Nav-filter context — currently only `landlordVerified` is populated.
   // Fetched once per landlord session via a lightweight count-only query
