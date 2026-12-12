@@ -314,6 +314,70 @@ async function main() {
     }
 
     // =========================================================================
+    // =========================================================================
+    console.log("\n=== G. Failed transfer retry and ledger reconciliation ===");
+    const rPayout3 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, {
+      amount_kobo: 500,
+      bank_account_ref: payoutBank?.id,
+      notes: "Transfer retry regression",
+    });
+    const payout3Id = (rPayout3.json as { data?: { payout_id?: string } }).data?.payout_id;
+    check("third payout fixture requested", rPayout3.status === 200 && !!payout3Id, `status=${rPayout3.status}`);
+    if (payout3Id) {
+      const approve3 = await req("POST", `/api/v1/admin/finance/payouts/${payout3Id}/approve`, cChecker, {});
+      check("checker approves retry fixture", approve3.status === 200, `status=${approve3.status}`);
+      const { data: prepared1, error: prepare1Error } = await admin.rpc("prepare_payout_transfer", {
+        p_payout_id: payout3Id, p_actor_user_id: payoutChecker.profileId,
+      });
+      const attempt1 = Array.isArray(prepared1) ? prepared1[0] : prepared1;
+      check("first transfer attempt is prepared", !prepare1Error && !!attempt1?.attempt_id, prepare1Error?.message ?? "");
+      if (attempt1?.attempt_id) {
+        const { data: failedOutcome, error: failedError } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: attempt1.attempt_id,
+          p_provider_status: "failed",
+          p_provider_data: {
+            reference: attempt1.transfer_reference, amount: Number(attempt1.amount_kobo),
+            currency: attempt1.currency, status: "failed", failure_reason: "Insufficient Paystack test balance",
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const { data: afterFailed } = await admin.from("payout_requests")
+          .select("status,transfer_status").eq("id", payout3Id).single();
+        check("failed transfer keeps payout approved and reserved",
+          !failedError && failedOutcome === "failed" &&
+          afterFailed?.status === "approved" && afterFailed.transfer_status === "failed",
+          `outcome=${failedOutcome}, state=${JSON.stringify(afterFailed)}`);
+
+        const { data: prepared2, error: prepare2Error } = await admin.rpc("prepare_payout_transfer", {
+          p_payout_id: payout3Id, p_actor_user_id: payoutChecker.profileId,
+        });
+        const attempt2 = Array.isArray(prepared2) ? prepared2[0] : prepared2;
+        check("retry creates a new transfer reference after definitive failure",
+          !prepare2Error && !!attempt2?.attempt_id && attempt2.transfer_reference !== attempt1.transfer_reference,
+          prepare2Error?.message ?? JSON.stringify({ first: attempt1.transfer_reference, second: attempt2?.transfer_reference }));
+        if (attempt2?.attempt_id) {
+          const { data: retryOutcome, error: retryError } = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: attempt2.attempt_id,
+            p_provider_status: "success",
+            p_provider_data: {
+              reference: attempt2.transfer_reference, amount: Number(attempt2.amount_kobo),
+              currency: attempt2.currency, status: "success", transfer_code: "TRF_TEST_PAYOUT_RETRY",
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          check("retry success executes payout", !retryError && retryOutcome === "executed",
+            retryError?.message ?? String(retryOutcome));
+          const { data: retryLedger } = await admin.from("financial_ledger_entries")
+            .select("debit_kobo,credit_kobo").eq("source_type", "payout_execution").eq("source_id", payout3Id);
+          check("retry execution records one balanced double-entry pair",
+            retryLedger?.length === 2 &&
+            retryLedger.reduce((sum, entry) => sum + Number(entry.debit_kobo), 0) === 500 &&
+            retryLedger.reduce((sum, entry) => sum + Number(entry.credit_kobo), 0) === 500,
+            JSON.stringify(retryLedger));
+        }
+      }
+    }
+
     console.log("\n=== G. Reconciliation ===");
     const rRecon = await req("GET", "/api/v1/admin/finance/reconciliation", cFin);
     check("finance_admin GET reconciliation → 200", rRecon.status === 200);
