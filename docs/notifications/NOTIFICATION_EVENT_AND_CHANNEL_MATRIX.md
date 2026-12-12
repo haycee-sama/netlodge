@@ -65,11 +65,11 @@ Branch: `feature/agent-delegated-operations`
 ## Existing implementation findings (branch audit)
 
 - Existing durable `notification_outbox` and lease-based worker are present.
-- Existing worker inserts in-app rows and attempts Resend email, but email is not independently recorded/retried after in-app completion.
-- Existing worker currently treats `push_enabled=false` as suppression of the in-app inbox. This conflates web push with in-app and must be corrected.
-- Termii helper exists, but the outbox worker does not dispatch SMS through it.
+- The shared worker creates an idempotent in-app inbox row and independent `in_app`, `email` and `sms` delivery records. Resend and Termii are dispatched from those records, not from the outbox completion path.
+- `push_enabled` never suppresses in-app delivery. Web push remains a separate, not-yet-implemented channel.
+- Termii is integrated through the channel worker. SMS requires explicit opt-in (`sms_consent_at`), a verified Nigerian phone number, a critical eligible event and a valid sender ID.
 - `sendEmailNotification` is a compatibility no-op; it must not be treated as an email sender.
-- Student list/read endpoints exist; dedicated landlord and agent list/read APIs are absent in this branch audit.
+- A role-independent inbox API is used by the shared notification bell in the common authenticated role shell, so student, landlord, agent and admin dashboards share the same user-scoped inbox.
 - Landlord preference API is currently the only role-specific preference surface found. Preferences should be shared across roles because they belong to the user, not the active role.
 - Notification producers must be audited across booking, payment, verification, property, inventory, assignment, messaging, maintenance, reviews, support, payouts/refunds, role administration and security. A helper existing in the codebase does not prove an event producer calls it.
 
@@ -96,3 +96,28 @@ Add authenticated aggregate queue health, per-channel delivery metrics, stuck le
 ## Important limitation
 
 This branch-only change does not apply migrations to the connected Supabase project or configure Vercel secrets. Those are separate deployment actions. Do not mark provider delivery as live until real credentials, sender verification, cron invocation and end-to-end provider tests pass.
+
+
+## Current implementation status (2026-12-12)
+
+### Implemented in `feature/agent-delegated-operations`
+
+- **Delivery ledger:** unique outbox-event/channel key; idempotent inbox key; independent channel status, provider ID, attempts, retry time, lease and failure diagnostics.
+- **Worker:** one shared processor behind both cron and internal entry points; bounded event and channel claims; `SKIP LOCKED`; per-channel retry backoff; outbox completion only after inbox creation and channel records are persisted.
+- **Resend:** stable event-derived idempotency key, verified sender configuration requirement, response ID persistence, bounded timeout and retry handling.
+- **Termii:** Nigerian number normalization, sender ID validation, verified phone requirement, explicit SMS consent, critical-event allowlist and bounded retries for explicit transient HTTP failures.
+- **Ambiguous SMS outcome:** because Termii does not expose a documented idempotency key in this integration, a timeout or expired worker lease is marked `provider_outcome_unknown` and is not automatically resent. Reconcile with Termii before any manual retry.
+- **Transactional event producers:** booking lifecycle, failed payment, refund state/provider changes, payout state/transfer changes, verification decisions, reviewer assignments, property-agent assignment changes and student-agent messages. Student-landlord messaging, reviews and support already had transactional outbox producers.
+- **Inventory:** the landlord bulk inventory API queues one summary notification after the atomic floor/room operation succeeds.
+- **Recipient validation:** current account state, active agent delegation window/scope and current verification reviewer assignment are checked before external delivery.
+- **Dashboard integration:** the common `RoleShell` renders the same bell on all role dashboards. The bell now uses user-scoped read APIs, reads the href from notification data and reconciles unread counts on realtime changes.
+- **Admin monitoring:** permission-gated channel counts, recent sent/failed/skipped records, retry timestamps, open outbox count and provider configuration readiness. Secrets and recipient contact details are not returned.
+- **SMS consent:** database default is opt-out. Historical rows without an explicit consent timestamp are not eligible for SMS until the user enables it through preferences.
+
+### Known limits and deployment gates
+
+- Web Push is not yet implemented; the ledger reserves its channel but the worker does not dispatch it.
+- Provider `sent` means accepted by Resend/Termii, not confirmed delivered to an inbox or handset. Provider delivery receipts/webhooks are not wired.
+- Termii's lack of a documented idempotency key means uncertain outcomes require operator reconciliation rather than automatic retry.
+- The new migrations are committed but **not applied** to the connected Supabase project. Vercel provider credentials and a verified Resend sender are not configured by this code change.
+- Existing database-generated types were updated for SMS consent; regenerate them from the target Supabase schema after applying migrations and compare before release.
