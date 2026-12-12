@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Heart, MapPin, DoorOpen, Trash2 } from "lucide-react";
+import { Loader2, AlertCircle, Heart, MapPin, DoorOpen, Trash2, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -84,12 +84,12 @@ export default function StudentFavouritesPage() {
     setRemovingId(null);
   }
 
-  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading saved properties" />;
+  if (loading && favs.length === 0) return <WorkspaceLoadingScreen fullPage={false} message="Loading saved properties" />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader eyebrow="Favourites" title="Saved properties" description="Properties you've saved for later." />
-      {error ? (
+      <PageHeader eyebrow="Favourites" title="Saved properties" description="Properties you've saved for later." actions={<Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>} />
+      {error && favs.length === 0 ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : favs.length === 0 ? (
         <EmptyState
@@ -99,6 +99,8 @@ export default function StudentFavouritesPage() {
           action={<Button asChild variant="outline"><Link href="/properties">Browse properties</Link></Button>}
         />
       ) : (
+        <>
+        {(loading || error) && <div role={error ? "alert" : "status"} className="mb-3 flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground">{loading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <AlertCircle className="h-3.5 w-3.5" aria-hidden />}{error ? `Showing the last successful saved properties. ${error}` : "Refreshing saved properties…"}{error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={() => setReloadKey(value => value + 1)}>Try again</Button> : null}</div>}
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {favs.map(f => {
             if (!f.property || f.unavailable) {
@@ -166,6 +168,7 @@ export default function StudentFavouritesPage() {
             );
           })}
         </div>
+        </>
       )}
     </div>
   );
