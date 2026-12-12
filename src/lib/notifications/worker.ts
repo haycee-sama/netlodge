@@ -277,7 +277,6 @@ async function validateRecipientScope(svc: any, recipientId: string, eventType: 
   const roles = (roleRows ?? []).map((row: any) => row.roles?.name).filter(Boolean);
   const isFinanceAdmin = roles.some((role: string) => ["finance_admin", "super_admin", "root_admin"].includes(role));
   const isSupportAdmin = roles.some((role: string) => ["support_admin", "super_admin", "root_admin"].includes(role));
-  const isSupportStaff = roles.some((role: string) => ["support_staff", "support_admin", "super_admin", "root_admin"].includes(role));
   if (resourceType === "admin" && !isFinanceAdmin) return { allowed: false, reason: "administrator_role_inactive" };
   if (resourceType === "refund") {
     const { data: refund, error: refundError } = await svc.from("refunds").select("requested_by").eq("id", resourceId).maybeSingle();
@@ -295,10 +294,21 @@ async function validateRecipientScope(svc: any, recipientId: string, eventType: 
     const { data: ticket, error: ticketError } = await svc.from("support_tickets").select("requester_id,assigned_to").eq("id", resourceId).maybeSingle();
     if (ticketError) throw ticketError;
     if (!ticket) return { allowed: false, reason: "support_ticket_scope_missing" };
-    const isAssignedSupportStaff = ticket.assigned_to === recipientId && isSupportStaff;
-    const isUnassignedQueueRecipient = ticket.assigned_to === null && isSupportStaff && ["support.ticket.created", "support.ticket.responded", "support.ticket.reopened"].includes(eventType);
-    if (ticket.requester_id !== recipientId && !isAssignedSupportStaff && !isUnassignedQueueRecipient && !isSupportAdmin) {
-      return { allowed: false, reason: "support_assignment_inactive" };
+    if (ticket.requester_id !== recipientId) {
+      const [readPermission, manageAllPermission] = await Promise.all([
+        svc.rpc("has_permission", { p_user: recipientId, p_permission: "support.tickets.read" }),
+        svc.rpc("has_permission", { p_user: recipientId, p_permission: "support.tickets.manage_all" }),
+      ]);
+      if (readPermission.error || manageAllPermission.error) throw readPermission.error ?? manageAllPermission.error;
+      const canReadQueue = readPermission.data === true;
+      const canManageAll = manageAllPermission.data === true;
+      const assigned = ticket.assigned_to === recipientId && canReadQueue;
+      const unassignedQueue = ticket.assigned_to === null && canReadQueue &&
+        ["support.ticket.created", "support.ticket.responded", "support.ticket.reopened"].includes(eventType);
+      const escalationSupervisor = eventType === "support.ticket.escalated" && canManageAll;
+      if (!assigned && !unassignedQueue && !escalationSupervisor) {
+        return { allowed: false, reason: "support_permission_or_assignment_inactive" };
+      }
     }
   }
   if (roles.includes("agent") && ["booking", "property", "conversation"].includes(resourceType)) {
