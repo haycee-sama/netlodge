@@ -447,7 +447,7 @@ async function main() {
       amount_kobo: Number(lateCost?.total_kobo ?? 0), currency: "NGN",
       status: "initialized", reconciliation_status: "ok",
     }).select("id").single();
-    const lateCancel = await req("POST", `/api/v1/student/bookings/${lateBookingId}/cancel`, cStuLifecycle, { reason: "Cancelled before late payment" });
+    const lateCancel = await req("POST", `/api/v1/student/bookings/${lateBookingId}/cancel`, cStuLate, { reason: "Cancelled before late payment" });
     const lateSettlement = lateAttempt && lateCost ? await admin.rpc("process_verified_payment", {
       p_attempt_id: lateAttempt.id,
       p_provider_data: {
