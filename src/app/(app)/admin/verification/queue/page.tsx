@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/shared/page-components";
 import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 
 interface CaseItem {
   id: string;
@@ -20,6 +21,7 @@ interface CaseItem {
   created_at: string;
   applicant: { email: string; name: string } | null;
   property: { name: string; address: string | null } | null;
+  assignment: { reviewer_id: string; assigned_at: string; reviewer: { email: string; name: string } | null } | null;
 }
 
 const PER_PAGE = 20;
@@ -50,6 +52,10 @@ export default function VerificationQueuePage() {
   const [dateFrom, setDateFrom] = React.useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("date_from") ?? "" : "");
   const [dateTo, setDateTo] = React.useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("date_to") ?? "" : "");
   const [total, setTotal] = React.useState(0);
+  const [selectedCaseIds, setSelectedCaseIds] = React.useState<string[]>([]);
+  const [reviewers, setReviewers] = React.useState<Array<{ id: string; first_name: string; last_name: string; email: string }>>([]);
+  const [selectedReviewerId, setSelectedReviewerId] = React.useState("");
+  const [assigning, setAssigning] = React.useState(false);
   const requestSequence = React.useRef(0);
   const hasLoaded = React.useRef(false);
 
@@ -90,6 +96,7 @@ export default function VerificationQueuePage() {
       }
 
       setCases(json.data);
+      setSelectedCaseIds([]);
       setTotal(json.meta?.pagination?.total ?? 0);
       setPage(pageNumber);
       hasLoaded.current = true;
@@ -109,6 +116,53 @@ export default function VerificationQueuePage() {
     void load(statusFilter, typeFilter, page, search, dateFrom, dateTo);
   }, [load]);
 
+  const selectedCases = cases.filter(item => selectedCaseIds.includes(item.id));
+  const selectedEntityType = selectedCases[0]?.entity_type ?? null;
+
+  React.useEffect(() => {
+    if (!selectedEntityType) { setReviewers([]); setSelectedReviewerId(""); return; }
+    let active = true;
+    void fetch("/api/v1/admin/verification/reviewers?entity_type=" + selectedEntityType, {
+      credentials: "include", headers: { Accept: "application/json" }, cache: "no-store",
+    }).then(async response => {
+      const json = await response.json().catch(() => null) as { data?: Array<{ id: string; first_name: string; last_name: string; email: string }>; error?: { message?: string } } | null;
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not load eligible reviewers");
+      if (active) setReviewers(Array.isArray(json?.data) ? json.data : []);
+    }).catch(error => {
+      if (active) { setReviewers([]); toast.error("Reviewer list unavailable", { description: error instanceof Error ? error.message : "Try again." }); }
+    });
+    return () => { active = false; };
+  }, [selectedEntityType]);
+
+  function toggleCaseSelection(item: CaseItem, checked: boolean) {
+    if (checked) {
+      const currentType = selectedCases[0]?.entity_type;
+      if (currentType && currentType !== item.entity_type) {
+        toast.error("Select one applicant type at a time", { description: "Bulk assignment is limited to one verification type per operation." });
+        return;
+      }
+      setSelectedCaseIds(current => current.includes(item.id) ? current : [...current, item.id]);
+    } else setSelectedCaseIds(current => current.filter(id => id !== item.id));
+  }
+
+  async function assignSelectedCases() {
+    if (!selectedCaseIds.length || !selectedReviewerId || assigning) return;
+    setAssigning(true);
+    try {
+      const response = await fetch("/api/v1/admin/verification/cases/bulk-assign", {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ case_ids: selectedCaseIds, reviewer_id: selectedReviewerId }),
+      });
+      const json = await response.json().catch(() => null) as { data?: { changed?: number }; error?: { message?: string } } | null;
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not assign selected cases");
+      toast.success("Reviewer assignment updated", { description: String(json?.data?.changed ?? 0) + " case(s) assigned or updated." });
+      setSelectedCaseIds([]); setSelectedReviewerId("");
+      await load(statusFilter, typeFilter, page, search, dateFrom, dateTo);
+    } catch (error) {
+      toast.error("Assignment failed", { description: error instanceof Error ? error.message : "Please try again." });
+    } finally { setAssigning(false); }
+  }
   function onStatusChange(value: string) {
     setStatusFilter(value);
     setPage(1);
@@ -141,7 +195,7 @@ export default function VerificationQueuePage() {
         <div className="relative min-w-[220px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden /><Input value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void load(statusFilter, typeFilter, 1, search, dateFrom, dateTo); }} placeholder="Search applicant, email or property" aria-label="Search applicant name, email or property" className="pl-9" /></div>
         <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} aria-label="Submitted from date" className="w-auto" />
         <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} aria-label="Submitted to date" className="w-auto" />
-        <Button size="sm" variant="outline" onClick={() => void load(statusFilter, typeFilter, 1)}>Apply</Button>
+        <Button size="sm" variant="outline" onClick={() => void load(statusFilter, typeFilter, 1, search, dateFrom, dateTo)}>Apply</Button>
         <Select value={statusFilter} onValueChange={onStatusChange}>
           <SelectTrigger className="w-[160px]" aria-label="Filter by case status"><SelectValue /></SelectTrigger>
           <SelectContent>
