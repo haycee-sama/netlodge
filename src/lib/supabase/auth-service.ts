@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { UserRole } from "@/lib/types";
+import { activeRoleExpiryFilter, resolvePrimaryRole } from "@/lib/auth/role-resolution";
 
 /**
  * Supabase authentication service.
@@ -22,24 +23,6 @@ export interface SupabaseSession {
   issuedAt: string;
 }
 
-/**
- * PostgREST embeds a many-to-one relationship as an object, while a
- * one-to-many relationship is an array. Be tolerant of either shape so
- * active role assignments are not lost during login/session restoration.
- */
-type RoleRelation = { name?: string | null } | null;
-type UserRoleJoin = {
-  roles?: RoleRelation | RoleRelation[] | null;
-};
-
-function extractActiveRoleNames(rows: UserRoleJoin[] | null | undefined): string[] {
-  return (rows ?? []).flatMap(({ roles }) => {
-    const relatedRoles = Array.isArray(roles) ? roles : roles ? [roles] : [];
-    return relatedRoles
-      .map((role) => role?.name)
-      .filter((name): name is string => Boolean(name));
-  });
-}
 
 export async function signInWithEmail(
   email: string,
@@ -95,12 +78,14 @@ export async function signInWithEmail(
       };
     }
 
-    // Check if the account is suspended — if so, sign out and block.
-    if (profile?.account_status === "suspended") {
+    // Fail closed: only explicitly active accounts may establish a session.
+    if (profile.account_status !== "active") {
       await supabase.auth.signOut();
       return {
         success: false,
-        error: "Your account has been suspended. Please contact support@netlodge.ng if you believe this is an error.",
+        error: profile.account_status === "suspended"
+          ? "Your account has been suspended. Please contact support@netlodge.ng if you believe this is an error."
+          : "Your account is not active. Please contact support@netlodge.ng for assistance.",
       };
     }
 
@@ -118,7 +103,8 @@ export async function signInWithEmail(
         .from("user_roles")
         .select("roles(name)")
         .eq("user_id", profileId)
-        .eq("status", "active");
+        .eq("status", "active")
+        .or(activeRoleExpiryFilter());
 
       if (roleLookupError) {
         await supabase.auth.signOut();
@@ -128,23 +114,12 @@ export async function signInWithEmail(
         };
       }
 
-      const roleNames = extractActiveRoleNames(roleRows as UserRoleJoin[] | null);
-
-      // Prioritize non-student roles so landlords/agents/admins land on
-      // their own dashboard, not /student. Admin roles take priority
-      // over marketplace roles. DB role names: student, landlord, agent,
-      // operations_admin, risk_admin, root_admin, super_admin,
-      // finance_admin, support_admin, support_supervisor,
-      // verification_officer. The TS UserRole type uses 'manager' (no
-      // property_manager role exists in the catalogue) and 'support_staff'
-      // (DB uses 'support_admin' — we normalize below).
-      const rolePriority = [
-        "root_admin", "super_admin", "finance_admin", "operations_admin",
-        "risk_admin", "support_supervisor", "support_admin",
-        "verification_officer",
-        "landlord", "agent", "student",
-      ];
-      matchedRole = rolePriority.find((r) => roleNames.includes(r)) ?? null;
+      const roleNames = (roleRows ?? []).flatMap((row) => {
+        const relation = row.roles as { name?: string | null } | { name?: string | null }[] | null;
+        const roles = Array.isArray(relation) ? relation : relation ? [relation] : [];
+        return roles.map((role) => role?.name).filter((name): name is string => Boolean(name));
+      });
+      matchedRole = resolvePrimaryRole(roleNames);
     }
 
     // If no active role could be resolved, fail explicitly rather than
@@ -162,11 +137,7 @@ export async function signInWithEmail(
     //   support_admin → support_staff
     //   (no property_manager role exists in the DB catalogue — if the
     //    value ever appears, treat it as 'manager'.)
-    const role: UserRole = (
-      matchedRole === "support_admin" ? "support_staff"
-      : matchedRole === "property_manager" ? "manager"
-      : matchedRole
-    ) as UserRole;
+    const role = matchedRole as UserRole;
 
     return {
       success: true,
@@ -359,50 +330,37 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
 
     if (!user) return null;
 
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("id, first_name, last_name, avatar_url, account_status")
       .eq("auth_user_id", user.id)
       .maybeSingle();
 
-    // Check if account is suspended or deactivated (account_status is the
-    // real column; the old code queried a non-existent `status` column).
-    if (profile?.account_status === "suspended" || profile?.account_status === "deactivated") {
+    // Missing profiles, profile-query failures and every non-active account
+    // state fail closed. Do not silently turn an invalid profile into a
+    // student session.
+    if (profileError || !profile) return null;
+    if (profile.account_status !== "active") {
       await supabase.auth.signOut();
       return null;
     }
 
-    // Resolve role via user_roles → roles join (the old code queried a
-    // non-existent `role` column on `user_roles`; see signInWithEmail for
-    // the full explanation).
-    let matchedRole: string | null = null;
-    if (profile?.id) {
-      const { data: roleRows } = await supabase
-        .from("user_roles")
-        .select("roles(name)")
-        .eq("user_id", profile.id)
-        .eq("status", "active");
-      const roleNames = extractActiveRoleNames(roleRows as UserRoleJoin[] | null);
-      const rolePriority = [
-        "root_admin", "super_admin", "finance_admin", "operations_admin",
-        "risk_admin", "support_supervisor", "support_admin",
-        "verification_officer",
-        "landlord", "agent", "student",
-      ];
-      matchedRole = rolePriority.find((r) => roleNames.includes(r)) ?? null;
-    }
+    // Resolve the same unexpired active role assignments used at sign-in.
+    const { data: roleRows, error: roleLookupError } = await supabase
+      .from("user_roles")
+      .select("roles(name)")
+      .eq("user_id", profile.id)
+      .eq("status", "active")
+      .or(activeRoleExpiryFilter());
 
-    if (!matchedRole) {
-      // No resolvable role — treat as unauthenticated so the user is sent
-      // to /login rather than silently given a student session.
-      return null;
-    }
-
-    const role: UserRole = (
-      matchedRole === "support_admin" ? "support_staff"
-      : matchedRole === "property_manager" ? "manager"
-      : matchedRole
-    ) as UserRole;
+    if (roleLookupError) return null;
+    const roleNames = (roleRows ?? []).flatMap((row) => {
+      const relation = row.roles as { name?: string | null } | { name?: string | null }[] | null;
+      const roles = Array.isArray(relation) ? relation : relation ? [relation] : [];
+      return roles.map((role) => role?.name).filter((name): name is string => Boolean(name));
+    });
+    const role = resolvePrimaryRole(roleNames);
+    if (!role) return null;
 
     return {
       userId: user.id,
