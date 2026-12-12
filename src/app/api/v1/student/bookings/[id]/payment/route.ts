@@ -404,14 +404,28 @@ export async function GET(
 
     if (error) return fail("internal_error", "Lookup failed");
 
-    // Return every attempt. A booking may have several failed/abandoned
-    // attempts before one succeeds; the UI needs the full, safe history.
+    // An empty result means the booking does not belong to this student (or
+    // has no payment attempt yet). Conceal cross-student booking existence.
+    const attempts = data ?? [];
+    if (attempts.length === 0) return fail("not_found", "Payment not found");
+
+    // Preserve the convenient latest-attempt fields consumed by checkout
+    // status views, while returning the complete safe retry history as well.
+    const latest = attempts[0];
     return ok({
-      attempts: (data ?? []).map((row) => ({
+      payment_attempt_id: latest.id,
+      reference: latest.reference,
+      status: latest.status,
+      amount_kobo: Number(latest.amount_kobo),
+      currency: latest.currency,
+      reconciliation_status: latest.reconciliation_status,
+      created_at: latest.created_at,
+      updated_at: latest.updated_at,
+      attempts: attempts.map((row) => ({
         payment_attempt_id: row.id,
         reference: row.reference,
         status: row.status,
-        amount_kobo: row.amount_kobo,
+        amount_kobo: Number(row.amount_kobo),
         currency: row.currency,
         reconciliation_status: row.reconciliation_status,
         created_at: row.created_at,
