@@ -96,7 +96,7 @@ begin
         union all
         select po.landlord_user_id
           from public.property_ownerships po
-         where po.property_id = NEW.property_id and po.is_primary_owner = true
+         where po.property_id = NEW.property_id
         union all
         select paa.agent_user_id
           from public.property_agent_assignments paa
@@ -228,11 +228,12 @@ begin
   if NEW.status::text in ('approved', 'rejected', 'resubmission_required') then v_category := 'critical'; end if;
 
   if NEW.entity_type::text = 'property' and NEW.entity_property_id is not null then
-    select po.landlord_user_id into v_owner
-      from public.property_ownerships po
-     where po.property_id = NEW.entity_property_id and po.is_primary_owner = true
-     limit 1;
-    perform public.enqueue_business_notification(v_event, 'verification_case', NEW.id, v_owner, v_title, v_message, v_category, '/landlord/verification');
+    for v_owner in
+      select po.landlord_user_id from public.property_ownerships po
+       where po.property_id = NEW.entity_property_id
+    loop
+      perform public.enqueue_business_notification(v_event, 'verification_case', NEW.id, v_owner, v_title, v_message, v_category, '/landlord/verification');
+    end loop;
   elsif NEW.entity_user_id is not null then
     perform public.enqueue_business_notification(v_event, 'verification_case', NEW.id, NEW.entity_user_id, v_title, v_message, v_category,
       case NEW.entity_type::text when 'student' then '/student/verification' when 'landlord' then '/landlord/verification' when 'agent' then '/agent/verification' else '/admin/verification/queue' end);

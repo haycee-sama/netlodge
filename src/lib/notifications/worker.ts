@@ -342,7 +342,7 @@ async function validateRecipientScope(
 
     const { data: owner, error: ownerError } = await svc.from("property_ownerships")
       .select("property_id").eq("property_id", booking.property_id)
-      .eq("landlord_user_id", recipientId).eq("is_primary_owner", true).maybeSingle();
+      .eq("landlord_user_id", recipientId).maybeSingle();
     if (ownerError) throw ownerError;
     if (owner) return { allowed: true, reason: "booking_property_owner" };
 
