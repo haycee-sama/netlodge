@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { useAuth } from "@/lib/auth/auth-context";
 import { homeRouteForRole } from "@/lib/auth/permissions";
 import { safeReturnTo } from "@/lib/auth/return-to";
@@ -33,7 +33,7 @@ export default function CallbackPage() {
   return (
     <div className="flex min-h-[200px] items-center justify-center">
       <div className="space-y-2 text-center">
-        <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" aria-label="Processing" />
+        <LoadingIndicator size="sm" label="Processing authentication" className="mx-auto text-muted-foreground" />
         <p className="text-sm text-muted-foreground">Completing authentication...</p>
       </div>
     </div>
