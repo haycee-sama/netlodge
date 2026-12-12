@@ -170,7 +170,7 @@ BEGIN
   IF p_case_ids IS NULL OR cardinality(p_case_ids) < 1 OR cardinality(p_case_ids) > 50 THEN
     RAISE EXCEPTION 'Select between 1 and 50 cases' USING ERRCODE = '22023';
   END IF;
-  SELECT count(DISTINCT x) INTO v_requested FROM unnest(p_case_ids) AS x;
+  SELECT count(DISTINCT case_id) INTO v_requested FROM unnest(p_case_ids) AS ids(case_id);
   IF v_requested <> cardinality(p_case_ids) THEN
     RAISE EXCEPTION 'Duplicate case IDs are not allowed' USING ERRCODE = '22023';
   END IF;
