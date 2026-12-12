@@ -6,6 +6,7 @@ import { UserPlus, AlertCircle, GraduationCap, Building2, Briefcase } from "luci
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/auth/password-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
@@ -49,7 +50,7 @@ export default function RegisterPage() {
     try {
       const { signUpWithEmail } = await import("@/lib/supabase/auth-service");
       const result = await signUpWithEmail({
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         password,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
@@ -88,7 +89,8 @@ export default function RegisterPage() {
 
           {/* Role selection */}
           <div className="space-y-2">
-            <Label>I am a...</Label>
+            <fieldset disabled={submitting} className="space-y-2">
+            <legend className="text-sm font-medium">I am a...</legend>
             <div className="grid grid-cols-3 gap-2">
               {roleOptions.map((opt) => (
                 <button
@@ -106,10 +108,11 @@ export default function RegisterPage() {
               ))}
             </div>
             <p className="text-xs text-muted-foreground">{roleOptions.find(o => o.value === role)?.description}</p>
+            </fieldset>
           </div>
 
           {error ? (
-            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
               <span>{error}</span>
             </div>
@@ -131,11 +134,11 @@ export default function RegisterPage() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" required disabled={submitting} autoComplete="new-password" />
+            <PasswordInput id="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" required disabled={submitting} autoComplete="new-password" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="confirmPassword">Confirm password</Label>
-            <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required disabled={submitting} autoComplete="new-password" />
+            <PasswordInput id="confirmPassword" name="confirmPassword" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required disabled={submitting} autoComplete="new-password" />
           </div>
           <Button type="submit" className="w-full" disabled={submitting}>
             {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <UserPlus className="mr-2 h-4 w-4" aria-hidden />}
