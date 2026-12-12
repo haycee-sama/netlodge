@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Calendar, Download, CreditCard, ChevronRight, Home } from "lucide-react";
+import { Loader2, AlertCircle, Calendar, Download, CreditCard, ChevronRight, Home, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -124,12 +124,12 @@ export default function StudentBookingsPage() {
     setPayingId(null);
   }
 
-  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading your bookings" />;
+  if (loading && bookings.length === 0) return <WorkspaceLoadingScreen fullPage={false} message="Loading your bookings" />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader eyebrow="Bookings" title="Your bookings" description="View and manage your accommodation bookings." />
-      {error ? (
+      <PageHeader eyebrow="Bookings" title="Your bookings" description="View and manage your accommodation bookings." actions={<Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>} />
+      {error && bookings.length === 0 ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : bookings.length === 0 ? (
         <EmptyState icon={<Calendar className="h-5 w-5" aria-hidden />} title="No bookings yet" description="Browse properties and book your accommodation." />
