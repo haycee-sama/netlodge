@@ -15,6 +15,7 @@ interface Payout {
   request_user_id: string; rejection_reason: string | null;
   bank_account?: { account_name: string; account_number_masked: string; bank_name: string } | null;
   transfer_status?: string;
+  can_review?: boolean;
 }
 
 function koboToNaira(k: number): string {
@@ -189,7 +190,7 @@ export default function AdminPayoutsPage() {
                  {p.notes && <p className="text-xs text-muted-foreground italic">{p.notes}</p>}
                  <p className="text-xs text-muted-foreground">{fmtDate(p.created_at)}</p>
                </div>
-               {(p.status === "pending" || p.status === "approved") && (
+               {p.can_review && (p.status === "pending" || p.status === "approved") && (
                  <div className="flex gap-2">
                    <Button size="sm" onClick={() => approve(p.id)} disabled={actionLoading === p.id}>
                      {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
