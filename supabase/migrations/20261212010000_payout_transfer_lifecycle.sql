@@ -5,6 +5,14 @@
 
 BEGIN;
 
+-- A client must never be able to forge is_verified or a Paystack recipient
+-- code. Only the server-side account-resolution flow may write bank_accounts.
+DROP POLICY IF EXISTS bank_accounts_insert_own ON public.bank_accounts;
+DROP POLICY IF EXISTS bank_accounts_update_own ON public.bank_accounts;
+DROP POLICY IF EXISTS bank_accounts_delete_own ON public.bank_accounts;
+REVOKE INSERT, UPDATE, DELETE ON public.bank_accounts FROM anon, authenticated;
+GRANT SELECT ON public.bank_accounts TO authenticated;
+
 ALTER TABLE public.payout_requests
   ADD COLUMN IF NOT EXISTS transfer_reference text,
   ADD COLUMN IF NOT EXISTS transfer_code text,
