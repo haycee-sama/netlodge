@@ -62,15 +62,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return fail("internal_error", "The payout transfer preparation returned incomplete data.");
     }
 
-    let verified = await verifyTransfer(prepared.transfer_reference);
-
     // Only a brand-new attempt is initialized. Existing pending/unknown
     // references are verified, never initialized again.
-    if (
-      !verified.success &&
-      !verified.notFound &&
-      prepared.attempt_status === "initiating"
-    ) {
+    let verified = prepared.attempt_status === "initiating"
+      ? null
+      : await verifyTransfer(prepared.transfer_reference);
+
+    if (prepared.attempt_status === "initiating") {
       const initialized = await initiateTransfer({
         amountKobo: Number(prepared.amount_kobo),
         recipientCode: prepared.recipient_code,
@@ -115,7 +113,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     }
 
-    if (!verified.success || !verified.data) {
+    if (!verified?.success || !verified.data) {
       const { error: recordError } = await (svc as any).rpc("record_payout_transfer_result", {
         p_attempt_id: prepared.attempt_id,
         p_provider_status: "unknown",
