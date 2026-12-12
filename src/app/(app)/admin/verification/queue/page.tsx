@@ -53,7 +53,7 @@ export default function VerificationQueuePage() {
   const requestSequence = React.useRef(0);
   const hasLoaded = React.useRef(false);
 
-  const load = React.useCallback(async (status: string, type: string, pageNumber = 1) => {
+  const load = React.useCallback(async (status: string, type: string, pageNumber = 1, q = "", fromDate = "", toDate = "") => {
     const requestId = ++requestSequence.current;
     const firstLoad = !hasLoaded.current;
     if (firstLoad) setLoading(true);
@@ -64,9 +64,9 @@ export default function VerificationQueuePage() {
       const params = new URLSearchParams({ page: String(pageNumber), per_page: String(PER_PAGE) });
       if (status !== "all") params.set("status", status);
       if (type !== "all") params.set("entity_type", type);
-      if (search.trim().length >= 2) params.set("q", search.trim());
-      if (dateFrom) params.set("date_from", dateFrom);
-      if (dateTo) params.set("date_to", dateTo);
+      if (q.trim().length >= 2) params.set("q", q.trim());
+      if (fromDate) params.set("date_from", fromDate);
+      if (toDate) params.set("date_to", toDate);
       window.history.replaceState(null, "", `/admin/verification/queue?${params.toString()}`);
       const res = await fetch(`/api/v1/admin/verification/cases?${params}`, {
         credentials: "include",
@@ -106,23 +106,23 @@ export default function VerificationQueuePage() {
   }, []);
 
   React.useEffect(() => {
-    void load("pending", "all", 1);
+    void load(statusFilter, typeFilter, page, search, dateFrom, dateTo);
   }, [load]);
 
   function onStatusChange(value: string) {
     setStatusFilter(value);
     setPage(1);
-    void load(value, typeFilter, 1);
+    void load(value, typeFilter, 1, search, dateFrom, dateTo);
   }
 
   function onTypeChange(value: string) {
     setTypeFilter(value);
     setPage(1);
-    void load(statusFilter, value, 1);
+    void load(statusFilter, value, 1, search, dateFrom, dateTo);
   }
 
   function refresh() {
-    void load(statusFilter, typeFilter, page);
+    void load(statusFilter, typeFilter, page, search, dateFrom, dateTo);
   }
 
   if (loading) {
@@ -138,7 +138,7 @@ export default function VerificationQueuePage() {
       <PageHeader eyebrow="Verification" title="Review queue" description="Review submitted cases by status and applicant type." />
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden /><Input value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void load(statusFilter, typeFilter, 1); }} placeholder="Search applicant, email or property" aria-label="Search applicant name, email or property" className="pl-9" /></div>
+        <div className="relative min-w-[220px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden /><Input value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void load(statusFilter, typeFilter, 1, search, dateFrom, dateTo); }} placeholder="Search applicant, email or property" aria-label="Search applicant name, email or property" className="pl-9" /></div>
         <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} aria-label="Submitted from date" className="w-auto" />
         <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} aria-label="Submitted to date" className="w-auto" />
         <Button size="sm" variant="outline" onClick={() => void load(statusFilter, typeFilter, 1)}>Apply</Button>
@@ -231,10 +231,10 @@ export default function VerificationQueuePage() {
         <div className="flex items-center justify-between border-t pt-4">
           <p className="text-xs text-muted-foreground">Page {page} of {Math.max(1, Math.ceil(total / PER_PAGE))}</p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load(statusFilter, typeFilter, page - 1)} disabled={refreshing || page <= 1}>
+            <Button variant="outline" size="sm" onClick={() => void load(statusFilter, typeFilter, page - 1, search, dateFrom, dateTo)} disabled={refreshing || page <= 1}>
               <ChevronLeft className="mr-1 h-4 w-4" aria-hidden /> Previous
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void load(statusFilter, typeFilter, page + 1)} disabled={refreshing || page >= Math.ceil(total / PER_PAGE)}>
+            <Button variant="outline" size="sm" onClick={() => void load(statusFilter, typeFilter, page + 1, search, dateFrom, dateTo)} disabled={refreshing || page >= Math.ceil(total / PER_PAGE)}>
               Next <ChevronRight className="ml-1 h-4 w-4" aria-hidden />
             </Button>
           </div>
