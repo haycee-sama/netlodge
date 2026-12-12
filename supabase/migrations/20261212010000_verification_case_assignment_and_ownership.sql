@@ -13,6 +13,27 @@ WHERE r.name IN ('verification_officer', 'super_admin', 'root_admin')
   AND p.code = 'verification.cases.assign'
 ON CONFLICT (role_id, permission_id) DO NOTHING;
 
+INSERT INTO public.permissions (code, description, category) VALUES
+  ('verification.landlords.read', 'Read landlord verification submissions', 'verification'),
+  ('verification.landlords.review', 'Review landlord verification submissions', 'verification'),
+  ('verification.agents.read', 'Read agent verification submissions', 'verification'),
+  ('verification.agents.review', 'Review agent verification submissions', 'verification'),
+  ('verification.properties.read', 'Read property verification submissions', 'verification'),
+  ('verification.properties.review', 'Review property verification submissions', 'verification')
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public.role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM public.roles r
+CROSS JOIN public.permissions p
+WHERE r.name IN ('super_admin', 'root_admin')
+  AND p.code IN (
+    'verification.students.read', 'verification.students.review',
+    'verification.landlords.read', 'verification.landlords.review',
+    'verification.agents.read', 'verification.agents.review',
+    'verification.properties.read', 'verification.properties.review'
+  )
+ON CONFLICT (role_id, permission_id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS public.verification_case_assignments (
   verification_case_id uuid PRIMARY KEY REFERENCES public.verification_cases(id) ON DELETE CASCADE,
   reviewer_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
