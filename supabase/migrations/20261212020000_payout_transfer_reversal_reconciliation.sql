@@ -25,6 +25,7 @@ DECLARE
   v_reason text;
   v_original_debit uuid;
   v_original_credit uuid;
+  v_attempt_execution_txn uuid;
 BEGIN
   IF p_provider_status NOT IN ('pending','success','failed','reversed','unknown')
      OR p_provider_data IS NULL THEN
@@ -74,6 +75,12 @@ BEGIN
   IF v_attempt.status='reversed' AND p_provider_status='reversed' THEN
     RETURN 'already_reversed';
   END IF;
+  -- A reversal is valid only for an attempt that previously succeeded. A late
+  -- reversal notification for a failed/pending/unknown attempt must never
+  -- reverse a different, newer successful payout attempt.
+  IF p_provider_status='reversed' AND v_attempt.status<>'success' THEN
+    RETURN 'stale_reversal_ignored';
+  END IF;
   IF v_payout.status='executed' AND p_provider_status<>'reversed' THEN
     RETURN 'already_executed';
   END IF;
@@ -83,15 +90,28 @@ BEGIN
   -- history. A subsequent attempt gets a new provider reference.
   IF p_provider_status='reversed' AND v_payout.status='executed' THEN
     v_payable_account := CASE WHEN v_payout.party_type='landlord' THEN '3000' ELSE '4000' END;
+    -- Resolve the original journal by this exact transfer attempt, then ensure
+    -- it is still the payout's current execution. This prevents a delayed
+    -- reversal for an older transfer from undoing a later successful retry.
+    SELECT transaction_id INTO v_attempt_execution_txn
+    FROM public.financial_ledger_entries
+    WHERE source_type='payout_execution'
+      AND source_id=v_payout.id
+      AND idempotency_key='payout:'||v_payout.id::text||':'||p_attempt_id::text||':debit'
+    LIMIT 1;
+    IF v_attempt_execution_txn IS NULL
+       OR v_attempt_execution_txn IS DISTINCT FROM v_payout.ledger_transaction_id THEN
+      RETURN 'stale_reversal_ignored';
+    END IF;
     SELECT id INTO v_original_debit
     FROM public.financial_ledger_entries
-    WHERE transaction_id=v_payout.ledger_transaction_id
+    WHERE transaction_id=v_attempt_execution_txn
       AND account_code=v_payable_account AND debit_kobo=v_payout.amount_kobo
       AND reversal_of_id IS NULL
     ORDER BY created_at DESC LIMIT 1;
     SELECT id INTO v_original_credit
     FROM public.financial_ledger_entries
-    WHERE transaction_id=v_payout.ledger_transaction_id
+    WHERE transaction_id=v_attempt_execution_txn
       AND account_code='5000' AND credit_kobo=v_payout.amount_kobo
       AND reversal_of_id IS NULL
     ORDER BY created_at DESC LIMIT 1;
@@ -157,7 +177,7 @@ BEGIN
     SET status='executed',transfer_status='success',
         transfer_code=coalesce(v_transfer_code,transfer_code),
         executed_at=now(),executed_by=coalesce(p_actor_user_id,reviewed_by),
-        transfer_error=NULL,updated_at=now()
+        transfer_error=NULL,ledger_transaction_id=v_txn_id,updated_at=now()
     WHERE id=v_payout.id;
 
     INSERT INTO public.financial_ledger_entries(
@@ -177,10 +197,6 @@ BEGIN
     )
     ON CONFLICT (source_type,source_id,idempotency_key)
       WHERE idempotency_key IS NOT NULL DO NOTHING;
-
-    UPDATE public.payout_requests
-    SET ledger_transaction_id=v_txn_id
-    WHERE id=v_payout.id;
 
     INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
     VALUES('finance.payout_executed',coalesce(p_actor_user_id,v_payout.reviewed_by),
