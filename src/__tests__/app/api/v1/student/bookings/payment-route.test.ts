@@ -64,7 +64,7 @@ function setup(existingStatus = "initialized") {
   const auditQuery = queryBuilder({ error: null });
 
   const svc = {
-    rpc: vi.fn(async (_name: string) => ({ data: null, error: null })),
+    rpc: vi.fn(async (_name: string): Promise<{ data: unknown; error: null }> => ({ data: null, error: null })),
     from: vi.fn((table: string) => {
       if (table === "payment_attempts") {
         let selected = "";
