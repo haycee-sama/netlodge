@@ -79,15 +79,24 @@ async function main() {
   // Units
   const { data: unitA } = await admin.from("units").insert({ property_id: propA?.id, name: "A-Room1", unit_type: "single_room", rent_kobo: 25000000 }).select().single();
   const { data: unitB } = await admin.from("units").insert({ property_id: propB?.id, name: "B-Room1", unit_type: "self_contain", rent_kobo: 30000000 }).select().single();
-  // Assignments: agentA→propA (approved), agentB→propB (approved), agentA→propB (expired)
-  const { data: asgA } = await admin.from("property_agent_assignments").insert({
-    property_id: propA?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
-    scope: "listing_agent", status: "approved", starts_at: new Date().toISOString().split("T")[0],
-  }).select().single();
-  const { data: asgB } = await admin.from("property_agent_assignments").insert({
-    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agB.email],
-    scope: "listing_agent", status: "approved", starts_at: new Date().toISOString().split("T")[0],
-  }).select().single();
+  // Use the same invite/approve APIs as the product; direct insertion bypasses
+  // approval metadata and no longer represents a valid current assignment.
+  async function createApprovedAssignment(propertyId: string, agentProfileId: string) {
+    const invitation = await req("POST", "/api/v1/landlord/agents", cLandlord, {
+      property_id: propertyId, agent_user_id: agentProfileId,
+    });
+    const assignmentId = (invitation.json as { data?: { assignment_id?: string } } | null)?.data?.assignment_id;
+    if (invitation.status !== 200 || !assignmentId) {
+      throw new Error(`Agent invitation fixture failed: ${invitation.status} ${JSON.stringify(invitation.json)}`);
+    }
+    const approval = await req("POST", `/api/v1/landlord/agents/${assignmentId}/approve`, cLandlord);
+    if (approval.status !== 200) {
+      throw new Error(`Agent approval fixture failed: ${approval.status} ${JSON.stringify(approval.json)}`);
+    }
+    return { id: assignmentId };
+  }
+  const asgA = propA?.id ? await createApprovedAssignment(propA.id, profiles[agA.email]) : null;
+  const asgB = propB?.id ? await createApprovedAssignment(propB.id, profiles[agB.email]) : null;
   const { data: asgExpired } = await admin.from("property_agent_assignments").insert({
     property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
     scope: "listing_agent", status: "expired",
@@ -124,7 +133,7 @@ async function main() {
       cLandlord,
       { permissions: delegatedCapabilities },
     );
-    check("owner grants property-scoped Agent capabilities → 200", grant.status === 200, `got ${grant.status}`);
+    check("owner grants property-scoped Agent capabilities → 200", grant.status === 200, `got ${grant.status} ${JSON.stringify(grant.json)}`);
   }
 
   const cA = await signIn(agA.email, agA.pw);
@@ -277,7 +286,7 @@ async function main() {
     await admin.from("property_ownerships").insert({ property_id: propInvite.id, landlord_user_id: llProf.id });
     const invite = await fetch(`${BASE}/api/v1/landlord/agents`, {
       method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
-      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email], scope: "listing_agent" }),
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email] }),
     });
     const inviteBody = await invite.json().catch(() => null) as { data?: { assignment_id?: string } } | null;
     check("landlord invites active agent → 200", invite.status === 200, `got ${invite.status}`);
