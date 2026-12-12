@@ -207,6 +207,10 @@ def ensure_seed_landlord():
         "assigned_by": profile_id,
     }).execute()
 
+    student_role = admin.table("roles").select("id").eq("name", "student").maybe_single().execute()
+    if student_role and student_role.data:
+        admin.table("user_roles").update({"status": "revoked"}).eq("user_id", profile_id).eq("role_id", student_role.data["id"]).eq("status", "active").execute()
+
     return profile_id
 
 
