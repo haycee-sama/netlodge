@@ -2,6 +2,7 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, created, fail } from "@/lib/api/response";
 import { requirePropertyOwnership } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { notify } from "@/lib/notifications/notify";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +65,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
       console.error("[landlord/units/bulk] inventory generation failed", { propertyId, code: error.code, message: error.message });
       return fail("internal_error", "Rooms could not be created. No partial inventory was saved.");
     }
+    await notify({
+      recipientIds: [profileId],
+      type: "property_update",
+      title: "Room inventory updated",
+      body: "Your floor and room inventory upload was saved successfully.",
+      href: `/landlord/properties/${propertyId}/inventory`,
+      category: "informational",
+      entityType: "property",
+      entityId: propertyId,
+    });
     return created(data);
   });
 }
