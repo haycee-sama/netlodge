@@ -43,13 +43,13 @@ async function main() {
   console.log("=== Phase 5.4 Verification API HTTP Tests ===\n");
   const ts = Date.now();
   const users: { email: string; pw: string; id: string }[] = [];
-  for (const n of ["verA", "verB", "nonver", "officer", "superAdmin", "landlord", "agent"]) {
+  for (const n of ["verA", "verB", "nonver", "officer", "officer2", "superAdmin", "landlord", "agent"]) {
     const e = `${n}_${ts}@test.netlodge`;
     const { data, error } = await admin.auth.admin.createUser({ email: e, password: "Test1234!", email_confirm: true });
     if (error) { console.log(`FAIL create ${n}: ${error.message}`); process.exit(1); }
     users.push({ email: e, pw: "Test1234!", id: data.user.id });
   }
-  const [vA, vB, nonV, officer, superAdmin, landlord, agent] = users;
+  const [vA, vB, nonV, officer, officer2, superAdmin, landlord, agent] = users;
   const { data: roles } = await admin.from("roles").select("id, name") .in("name", ["student", "landlord", "agent", "verification_officer", "super_admin"]);
   const studentRoleId = roles?.find((r) => r.name === "student")?.id;
   const officerRoleId = roles?.find((r) => r.name === "verification_officer")?.id;
@@ -79,6 +79,7 @@ async function main() {
   const cB = await signIn(vB.email, vB.pw);
   const cN = await signIn(nonV.email, nonV.pw);
   const cO = await signIn(officer.email, officer.pw);
+  const cO2 = await signIn(officer2.email, officer2.pw);
   const cSA = await signIn(superAdmin.email, superAdmin.pw);
   const cL = await signIn(landlord.email, landlord.pw);
   const cAgent = await signIn(agent.email, agent.pw);
@@ -194,6 +195,7 @@ async function main() {
       check("verification metrics returns complete status counts", metrics.status === 200 && ["pending", "under_review", "approved", "rejected", "resubmission_required"].every(key => typeof metricCounts?.[key] === "number"), `got ${metrics.status}`);
       const assignment = await req("POST", "/api/v1/admin/verification/cases/bulk-assign", cO, { case_ids: [caseId], reviewer_id: officerProfile?.id, note: "Initial reviewer assignment test" });
       check("authorized reviewer can claim queue ownership", assignment.status === 200, `got ${assignment.status}`);
+      check("different reviewer cannot start an assigned case", (await req("POST", `/api/v1/admin/verification/cases/${caseId}/start-review`, cO2)).status === 403);
       const assignedDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
       const assignedCase = (assignedDetail.json as { data?: { assignment?: { reviewer?: { email?: string } } | null; assignment_history?: unknown[] } })?.data;
       check("case detail shows current reviewer and ownership history", assignedCase?.assignment?.reviewer?.email === officer.email && (assignedCase.assignment_history?.length ?? 0) >= 1);
