@@ -2135,6 +2135,8 @@ export type Database = {
           cancellation_reason: string | null
           created_at: string
           currency: string
+          executed_at: string | null
+          executed_by: string | null
           id: string
           ledger_transaction_id: string | null
           notes: string | null
@@ -2145,6 +2147,10 @@ export type Database = {
           reviewed_at: string | null
           reviewed_by: string | null
           status: Database["public"]["Enums"]["payout_status"]
+          transfer_code: string | null
+          transfer_error: string | null
+          transfer_reference: string | null
+          transfer_status: string
           updated_at: string
         }
         ComputedFields: never
@@ -2154,6 +2160,8 @@ export type Database = {
           cancellation_reason?: string | null
           created_at?: string
           currency?: string
+          executed_at?: string | null
+          executed_by?: string | null
           id?: string
           ledger_transaction_id?: string | null
           notes?: string | null
@@ -2164,6 +2172,10 @@ export type Database = {
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["payout_status"]
+          transfer_code?: string | null
+          transfer_error?: string | null
+          transfer_reference?: string | null
+          transfer_status?: string
           updated_at?: string
         }
         Update: {
@@ -2172,6 +2184,8 @@ export type Database = {
           cancellation_reason?: string | null
           created_at?: string
           currency?: string
+          executed_at?: string | null
+          executed_by?: string | null
           id?: string
           ledger_transaction_id?: string | null
           notes?: string | null
@@ -2182,6 +2196,10 @@ export type Database = {
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: Database["public"]["Enums"]["payout_status"]
+          transfer_code?: string | null
+          transfer_error?: string | null
+          transfer_reference?: string | null
+          transfer_status?: string
           updated_at?: string
         }
         Relationships: [
@@ -2195,6 +2213,79 @@ export type Database = {
           {
             foreignKeyName: "payout_requests_reviewed_by_fkey"
             columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payout_requests_executed_by_fkey"
+            columns: ["executed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payout_transfer_attempts: {
+        Row: {
+          amount_kobo: number
+          attempt_number: number
+          created_at: string
+          currency: string
+          failure_reason: string | null
+          id: string
+          payout_id: string
+          provider_response: Json | null
+          recipient_code: string
+          reference: string
+          requested_by: string
+          status: string
+          transfer_code: string | null
+          updated_at: string
+        }
+        Insert: {
+          amount_kobo: number
+          attempt_number: number
+          created_at?: string
+          currency?: string
+          failure_reason?: string | null
+          id?: string
+          payout_id: string
+          provider_response?: Json | null
+          recipient_code: string
+          reference: string
+          requested_by: string
+          status?: string
+          transfer_code?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount_kobo?: number
+          attempt_number?: number
+          created_at?: string
+          currency?: string
+          failure_reason?: string | null
+          id?: string
+          payout_id?: string
+          provider_response?: Json | null
+          recipient_code?: string
+          reference?: string
+          requested_by?: string
+          status?: string
+          transfer_code?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payout_transfer_attempts_payout_id_fkey"
+            columns: ["payout_id"]
+            isOneToOne: false
+            referencedRelation: "payout_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payout_transfer_attempts_requested_by_fkey"
+            columns: ["requested_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -5625,6 +5716,26 @@ export type Database = {
           claimed: boolean
           event_id: string
         }[]
+      }
+      prepare_payout_transfer: {
+        Args: { p_actor_user_id: string; p_payout_id: string }
+        Returns: {
+          amount_kobo: number
+          attempt_id: string
+          attempt_status: string
+          currency: string
+          recipient_code: string
+          transfer_reference: string
+        }[]
+      }
+      record_payout_transfer_result: {
+        Args: {
+          p_actor_user_id?: string | null
+          p_attempt_id: string
+          p_provider_data: Json
+          p_provider_status: string
+        }
+        Returns: string
       }
       complete_outbox_event: {
         Args: { p_event_id: string }
