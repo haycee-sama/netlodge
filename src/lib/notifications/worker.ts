@@ -343,7 +343,7 @@ async function validateRecipientScope(
       assignmentQuery = assignmentQuery.eq("status", "approved").is("revoked_at", null)
         .lte("starts_at", now).or(`expires_at.is.null,expires_at.gt.${now}`);
     }
-    const { data: assignment, error: assignmentError } = await assignmentQuery.maybeSingle();
+    const { data: assignment, error: assignmentError } = await assignmentQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (assignmentError) throw assignmentError;
     return assignment
       ? { allowed: true, reason: isAssignmentEvent ? "assignment_party" : "active_property_delegation" }
@@ -369,6 +369,21 @@ async function validateRecipientScope(
     return assignment
       ? { allowed: true, reason: "active_conversation_delegation" }
       : { allowed: false, reason: "agent_delegation_inactive" };
+  }
+
+  if (resourceType === "review") {
+    const { data: review, error } = await svc.from("reviews")
+      .select("student_id,property_id").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    if (!review) return { allowed: false, reason: "review_scope_missing" };
+    if (review.student_id === recipientId) return { allowed: true, reason: "review_student" };
+    const { data: owner, error: ownerError } = await svc.from("property_ownerships")
+      .select("property_id").eq("property_id", review.property_id)
+      .eq("landlord_user_id", recipientId).eq("is_primary_owner", true).maybeSingle();
+    if (ownerError) throw ownerError;
+    return owner
+      ? { allowed: true, reason: "review_property_owner" }
+      : { allowed: false, reason: "review_recipient_mismatch" };
   }
 
   if (resourceType === "refund") {
