@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PageHeader } from "@/components/shared/page-components";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth/auth-context";
+import { can } from "@/lib/auth/permissions";
 
 interface CaseItem {
   id: string;
@@ -41,6 +43,8 @@ function statusBadge(s: string) {
 }
 
 export default function VerificationQueuePage() {
+  const { session } = useAuth();
+  const canAssign = can(session?.role, "verification:assign");
   const [cases, setCases] = React.useState<CaseItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -120,7 +124,7 @@ export default function VerificationQueuePage() {
   const selectedEntityType = selectedCases[0]?.entity_type ?? null;
 
   React.useEffect(() => {
-    if (!selectedEntityType) { setReviewers([]); setSelectedReviewerId(""); return; }
+    if (!selectedEntityType || !canAssign) { setReviewers([]); setSelectedReviewerId(""); return; }
     let active = true;
     void fetch("/api/v1/admin/verification/reviewers?entity_type=" + selectedEntityType, {
       credentials: "include", headers: { Accept: "application/json" }, cache: "no-store",
@@ -132,7 +136,7 @@ export default function VerificationQueuePage() {
       if (active) { setReviewers([]); toast.error("Reviewer list unavailable", { description: error instanceof Error ? error.message : "Try again." }); }
     });
     return () => { active = false; };
-  }, [selectedEntityType]);
+  }, [selectedEntityType, canAssign]);
 
   function toggleCaseSelection(item: CaseItem, checked: boolean) {
     if (checked) {
@@ -224,7 +228,7 @@ export default function VerificationQueuePage() {
         <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">{total} {total === 1 ? "case" : "cases"}</span>
       </div>
 
-      {selectedCaseIds.length > 0 && (
+      {canAssign && selectedCaseIds.length > 0 && (
         <Card>
           <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
@@ -267,7 +271,7 @@ export default function VerificationQueuePage() {
         <div className="space-y-3" aria-label="Verification cases">
           {cases.map(item => (
             <div key={item.id} className="flex items-center gap-3">
-              <input type="checkbox" checked={selectedCaseIds.includes(item.id)} onChange={event => toggleCaseSelection(item, event.target.checked)} aria-label="Select verification case" className="h-4 w-4 shrink-0 accent-primary" />
+              {canAssign ? <input type="checkbox" checked={selectedCaseIds.includes(item.id)} onChange={event => toggleCaseSelection(item, event.target.checked)} aria-label="Select verification case" className="h-4 w-4 shrink-0 accent-primary" /> : <span className="w-4 shrink-0" aria-hidden />}
               <Link href={`/admin/verification/cases/${item.id}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`} className="block min-w-0 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
               <Card className="transition-colors hover:bg-muted/30">
                 <CardContent className="flex items-center justify-between gap-3 p-4">
