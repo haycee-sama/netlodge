@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, LogIn, AlertCircle } from "lucide-react";
+import { LogIn, AlertCircle } from "lucide-react";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,7 +55,7 @@ export default function LoginPage() {
   }
 
   if (isLoading) {
-    return <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading" /></div>;
+    return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" /></div>;
   }
 
   return (
@@ -82,7 +83,7 @@ export default function LoginPage() {
             <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" required disabled={submitting} autoComplete="current-password" />
           </div>
           <Button type="submit" className="w-full" disabled={submitting || !email.trim() || !password}>
-            {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <LogIn className="mr-2 h-4 w-4" aria-hidden />}
+            {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <LogIn className="mr-2 h-4 w-4" aria-hidden />}
             Sign in
           </Button>
           <p className="text-center text-sm text-muted-foreground">
