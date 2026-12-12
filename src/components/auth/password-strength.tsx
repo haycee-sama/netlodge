@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { Check, Circle } from "lucide-react";
 
 type CheckItem = {
