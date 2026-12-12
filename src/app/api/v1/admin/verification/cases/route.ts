@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   per_page: z.coerce.number().int().min(1).max(50).default(20),
-  status: z.enum(["pending", "under_review", "approved", "rejected", "resubmission_required", "expired"]).optional(),
-  entity_type: z.enum(["student", "landlord", "agent", "property"]).optional(),
+  status: z.enum(["all", "pending", "under_review", "approved", "rejected", "resubmission_required", "expired"]).optional(),
+  entity_type: z.enum(["all", "student", "landlord", "agent", "property"]).optional(),
   q: z.string().trim().min(2).max(120).optional(),
   date_from: z.string().date().optional(),
   date_to: z.string().date().optional(),
@@ -56,8 +56,8 @@ export function GET(request: Request) {
       .neq("status", "not_submitted")
       .order("submitted_at", { ascending: true })
       .range(from, from + parsed.data.per_page - 1);
-    if (parsed.data.status) query = query.eq("status", parsed.data.status);
-    if (parsed.data.entity_type) query = query.eq("entity_type", parsed.data.entity_type);
+    if (parsed.data.status && parsed.data.status !== "all") query = query.eq("status", parsed.data.status);
+    if (parsed.data.entity_type && parsed.data.entity_type !== "all") query = query.eq("entity_type", parsed.data.entity_type);
     if (parsed.data.date_from) query = query.gte("submitted_at", parsed.data.date_from + "T00:00:00.000Z");
     if (parsed.data.date_to) {
       const end = new Date(parsed.data.date_to + "T00:00:00.000Z");
