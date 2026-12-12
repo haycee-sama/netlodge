@@ -15,7 +15,7 @@ export function GET() {
     const { profileId } = await requirePermission("referrer.finance.read_own");
     const rl = await enforceRateLimit(`${profileId}:referrer:payouts:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const { data, error } = await supabase .from("payout_requests").select("id, amount_kobo, currency, status, party_type, notes, created_at, reviewed_at, rejection_reason, cancellation_reason")
+    const { data, error } = await supabase .from("payout_requests").select("id, amount_kobo, currency, status, party_type, notes, created_at, reviewed_at, rejection_reason, cancellation_reason, transfer_status, transfer_error, executed_at")
       .eq("request_user_id", profileId).eq("party_type", "referrer")
       .order("created_at", { ascending: false });
     if (error) return fail("internal_error", "Could not load payout history");
