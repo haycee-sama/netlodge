@@ -213,6 +213,28 @@ async function main() {
     const otherQueue = await request("GET", `/api/v1/agent/maintenance?property_id=${propertyA.id}`, otherCookie);
     check("other-property Agent cannot read Property A maintenance", otherQueue.status === 200 && (otherQueue.json?.data ?? []).length === 0, `got ${otherQueue.status} ${JSON.stringify(otherQueue.json).slice(0,180)}`);
 
+    console.log("\\n=== Phase 3 complaint workflow and property isolation ===");
+    const { data: complaintA, error: complaintAError } = await admin.from("tenant_complaints").insert({
+      property_id: propertyA.id, requester_profile_id: owner.profileId,
+      category: "other", priority: "normal", subject: "TEST complaint for assigned property",
+      description: "Synthetic complaint used to verify delegated complaint handling.",
+    }).select("id").single();
+    const { data: complaintB, error: complaintBError } = await admin.from("tenant_complaints").insert({
+      property_id: propertyB.id, requester_profile_id: owner.profileId,
+      category: "other", priority: "normal", subject: "TEST complaint for another property",
+      description: "Synthetic complaint used to verify cross-property denial.",
+    }).select("id").single();
+    if (complaintAError || complaintBError || !complaintA || !complaintB) {
+      check("complaint fixtures created", false, complaintAError?.message ?? complaintBError?.message ?? "missing row");
+    } else {
+      const complaintQueue = await request("GET", "/api/v1/agent/complaints", agentACookie);
+      check("Agent reads only complaints within delegated property scope → 200", complaintQueue.status === 200 && (complaintQueue.json?.data ?? []).some((row: {id:string}) => row.id === complaintA.id) && !(complaintQueue.json?.data ?? []).some((row: {id:string}) => row.id === complaintB.id), `got ${complaintQueue.status}`);
+      const acknowledged = await request("POST", `/api/v1/agent/complaints/${complaintA.id}/transition`, agentACookie, { status: "acknowledged", message: "TEST complaint acknowledged" });
+      check("Agent acknowledges complaint for assigned property → 200", acknowledged.status === 200, `got ${acknowledged.status}`);
+      const crossComplaint = await request("POST", `/api/v1/agent/complaints/${complaintB.id}/transition`, agentACookie, { status: "acknowledged", message: "Must be denied" });
+      check("Agent cannot transition complaint for another property → 403", crossComplaint.status === 403, `got ${crossComplaint.status}`);
+    }
+
     console.log("\n=== Phase 3 summary ===");
     console.log(`RESULT: ${passed} passed, ${failed} failed`);
     return failed === 0;
