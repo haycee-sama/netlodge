@@ -9,7 +9,6 @@ import {
   fetchPropertiesServer,
   fetchUniversitiesServer,
   fetchHomepageStatsServer,
-  fetchPublishedTestimonialsServer,
 } from "@/lib/supabase/property-server";
 import {
   HomeCategoriesSection,
@@ -20,10 +19,7 @@ import {
   HomeFeaturedPropertyBadge,
   HomeSponsoredBadge,
   HomeFeaturedSection,
-  HomeStudentBenefitsSection,
   HomeLandlordCtaSection,
-  HomeHowItWorksCtaSection,
-  HomeTestimonialsSection,
 } from "@/components/public/home-sections";
 
 export const metadata = {
@@ -36,7 +32,6 @@ export default async function HomePage() {
   const { data: premiumProperties } = await fetchPropertiesServer({ page: 1, pageSize: 6, premiumOnly: true });
   const { data: liveUniversities } = await fetchUniversitiesServer();
   const { data: stats } = await fetchHomepageStatsServer();
-  const { data: testimonials } = await fetchPublishedTestimonialsServer(6);
 
   // The homepage is reserved for active, approved premium placements.
   // Ordinary verified listings remain discoverable through /properties.
@@ -107,7 +102,7 @@ export default async function HomePage() {
         slug: u.slug,
         city: u.city,
         state: u.state,
-        verification_status: (u as any).verification_status,
+        total_listings: u.totalListings,
       }))} />
 
       {/* ----------------------------------------------- Accommodation types */}
@@ -120,26 +115,9 @@ export default async function HomePage() {
       <HomeTrustSection />
 
       {/* ------------------------------------------------- Student benefits */}
-      <HomeStudentBenefitsSection />
 
       {/* ---------------------------------------------- Landlord onboarding */}
       <HomeLandlordCtaSection />
-
-      {/* ------------------------------------------------------- Testimonials */}
-      <HomeTestimonialsSection
-        testimonials={(testimonials ?? []).map((tm: any) => ({
-          id: tm.id,
-          quote: tm.quote,
-          rating: tm.rating,
-          authorName: tm.authorName,
-          authorRole: tm.authorRole,
-          authorUniversity: tm.authorUniversity,
-          authorLevel: tm.authorLevel,
-        }))}
-      />
-
-      {/* ------------------------------------------------------- How it works CTA */}
-      <HomeHowItWorksCtaSection hasTestimonials={!!(testimonials && testimonials.length > 0)} />
 
       {/* -------------------------------------------------------------- FAQs */}
       <HomeFaqsSection />
