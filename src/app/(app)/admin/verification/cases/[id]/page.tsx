@@ -337,7 +337,7 @@ export default function VerificationCaseDetailPage() {
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">Move this case to Under review before taking action.</p>
             <Button onClick={startReview} disabled={actionLoading !== null}>
-              {actionLoading === "start-review" && <LoadingIndicator size="sm" className="mr-2" />}
+              {actionLoading === "start-review" && <LoadingIndicator size="xs" className="mr-2" />}
               Start review
             </Button>
           </CardContent>
@@ -354,7 +354,7 @@ export default function VerificationCaseDetailPage() {
             <div className="flex flex-wrap gap-2">
               {canApprove && (
                 <Button onClick={() => doAction("approve")} disabled={actionLoading !== null || !reason.trim()}>
-                  {actionLoading === "approve" && <LoadingIndicator size="sm" className="mr-2" />}
+                  {actionLoading === "approve" && <LoadingIndicator size="xs" className="mr-2" />}
                   <BadgeCheck className="mr-2 h-4 w-4" aria-hidden /> Approve
                 </Button>
               )}
