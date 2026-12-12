@@ -106,6 +106,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [retryKey]);
 
+  React.useEffect(() => {
+    const handleAvatarUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ avatarUrl?: string | null }>).detail;
+      if (!detail || !("avatarUrl" in detail)) return;
+      setSession((current) => current ? { ...current, avatarUrl: detail.avatarUrl ?? null } : current);
+    };
+    window.addEventListener("netlodge:avatar-updated", handleAvatarUpdated);
+    return () => window.removeEventListener("netlodge:avatar-updated", handleAvatarUpdated);
+  }, []);
   const retrySession = React.useCallback(() => {
     setRetryKey((value) => value + 1);
   }, []);
