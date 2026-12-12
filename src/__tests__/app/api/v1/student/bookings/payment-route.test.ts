@@ -62,6 +62,8 @@ function setup(existingStatus = "initialized") {
   });
   const updateQuery = queryBuilder({ error: null });
   const auditQuery = queryBuilder({ error: null });
+  const paymentUpdate = vi.fn(() => updateQuery);
+  const auditInsert = vi.fn(() => auditQuery);
 
   const svc = {
     rpc: vi.fn(async (_name: string): Promise<{ data: unknown; error: null }> => ({ data: null, error: null })),
@@ -73,17 +75,17 @@ function setup(existingStatus = "initialized") {
             selected = columns;
             return selected.includes("paystack_authorization_url") ? existingAttemptQuery : settledAttemptQuery;
           },
-          update: vi.fn(() => updateQuery),
+          update: paymentUpdate,
         };
       }
       if (table === "bookings") return { select: vi.fn(() => bookingQuery) };
-      if (table === "audit_logs") return { insert: vi.fn(() => auditQuery) };
+      if (table === "audit_logs") return { insert: auditInsert };
       throw new Error(`unexpected table: ${table}`);
     }),
   };
   mocks.serviceClient.mockReturnValue(svc);
   mocks.getPaymentCallbackUrl.mockReturnValue("http://localhost/callback");
-  return { svc, updateQuery, auditQuery };
+  return { svc, paymentUpdate, auditInsert };
 }
 
 async function post() {
@@ -125,7 +127,7 @@ describe("student payment initialization ambiguity recovery", () => {
   });
 
   it("holds an existing pending provider transaction for reconciliation instead of creating another attempt", async () => {
-    const { svc, updateQuery, auditQuery } = setup();
+    const { svc, paymentUpdate, auditInsert } = setup();
     mocks.initializeTransaction.mockResolvedValue({
       success: false, outcomeUnknown: true, error: "response lost after provider acceptance",
     });
@@ -140,11 +142,11 @@ describe("student payment initialization ambiguity recovery", () => {
     expect(response.status).toBe(503);
     expect(body).toMatchObject({ error: expect.anything() });
     expect(mocks.verifyTransaction).toHaveBeenCalledWith(reference);
-    expect(updateQuery.update).toHaveBeenCalledWith(expect.objectContaining({
+    expect(paymentUpdate).toHaveBeenCalledWith(expect.objectContaining({
       status: "processing",
       reconciliation_status: "provider_verification_failed",
     }));
-    expect(auditQuery.insert).toHaveBeenCalled();
+    expect(auditInsert).toHaveBeenCalled();
     expect(svc.rpc).not.toHaveBeenCalledWith("record_payment_failure", expect.anything());
     expect(svc.rpc).not.toHaveBeenCalledWith("process_verified_payment", expect.anything());
   });
