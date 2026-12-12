@@ -18,6 +18,7 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { randomUUID } from "node:crypto";
 import { sendEmailNotification } from "@/lib/notifications/email";
 import { sendCriticalSmsToUser } from "@/lib/notifications/sms";
 

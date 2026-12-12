@@ -169,6 +169,7 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
       resource_type: event.resource_type,
       resource_id: event.resource_id,
       title,
+      href: typeof payload.href === "string" && payload.href.startsWith("/") && !payload.href.startsWith("//") ? payload.href : null,
     };
 
     const { error: insertErr } = await svc.from("notifications").insert({

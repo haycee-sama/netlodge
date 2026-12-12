@@ -226,6 +226,7 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
       resource_type: event.resource_type,
       resource_id: event.resource_id,
       title,
+      href: typeof payload.href === "string" && payload.href.startsWith("/") && !payload.href.startsWith("//") ? payload.href : null,
     };
 
     const { error: insertErr } = await svc.from("notifications").insert({
@@ -253,16 +254,17 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
     // Email delivery (Tier 3): send via Resend if email_enabled and
     // RESEND_API_KEY is configured. Email failure does NOT fail the
     // outbox event — in-app was already delivered successfully.
-    if (prefs?.email_enabled !== false && recipient?.email && process.env.RESEND_API_KEY) {
+    if (prefs?.email_enabled !== false && recipient?.email && process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) {
       try {
         const { Resend } = await import("resend");
         const resend = new Resend(process.env.RESEND_API_KEY);
-        await resend.emails.send({
-          from: "NetLodge <notifications@netlodge.ng>",
+        const emailResult = await resend.emails.send({
+          from: process.env.RESEND_FROM_EMAIL,
           to: recipient.email,
           subject: title.slice(0, 200).replace(/[\\r\\n]/g, " "),
           html: `<p>${escapeHtml(body.slice(0, 10000))}</p><hr><p style="color:#999;font-size:12px">This is an automated notification from NetLodge.</p>`,
         });
+        if (emailResult.error) throw new Error(emailResult.error.message);
       } catch (emailErr) {
         // Log but don't fail — in-app delivery already succeeded.
         console.error(`[worker] Email delivery failed for event ${event.id}: ${sanitizeError(emailErr)}`);
