@@ -48,7 +48,9 @@ export function GET() {
       ? await svc.from("profiles").select("id,email,account_status").in("id", userIds)
       : { data: [], error: null };
     if (profileError) return fail("internal_error", "Could not load root-admin account details.");
-    const profileMap = new Map((profiles ?? []).map(row => [row.id, row]));
+    type RootProfile = { id: string; email: string | null; account_status: string | null };
+    const profileRows = (profiles ?? []) as unknown as RootProfile[];
+    const profileMap = new Map<string, RootProfile>(profileRows.map((row): [string, RootProfile] => [row.id, row]));
     return ok({
       root_admins: (assignments ?? []).map(row => {
         const profile = profileMap.get(row.user_id);
