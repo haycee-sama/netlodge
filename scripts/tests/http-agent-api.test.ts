@@ -69,7 +69,7 @@ async function main() {
     await admin.from("profiles").update({ account_status: "active" }).eq("id", llProf.id);
     const { data: lr } = await admin.from("roles").select("id").eq("name", "landlord").single();
     await admin.from("user_roles").insert({ user_id: llProf.id, role_id: lr?.id, status: "active" });
-    await admin.from("landlord_profiles").upsert({ user_id: llProf.id, verification_status: "verified", verified_at: new Date().toISOString() });
+    await admin.from("landlord_profiles").upsert({ user_id: llProf.id, verification_status: "approved", verified_at: new Date().toISOString() });
   }
   const cLandlord = await signIn(llData?.user?.email ?? "", "Test1234!");
   const { data: propA } = await admin.from("properties").insert({ name: "AgentPropA", property_type: "hostel_block", status: "published" }).select().single();
