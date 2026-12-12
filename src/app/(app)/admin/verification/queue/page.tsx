@@ -1,8 +1,9 @@
 "use client";
+
 import * as React from "react";
-import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import Link from "next/link";
-import { AlertCircle, BadgeCheck, XCircle, Clock, ChevronRight, ChevronLeft } from "lucide-react";
+import { AlertCircle, BadgeCheck, XCircle, Clock, ChevronRight, ChevronLeft, RefreshCw } from "lucide-react";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,8 @@ interface CaseItem {
   applicant: { email: string; name: string } | null;
   property: { name: string; address: string | null } | null;
 }
+
+const PER_PAGE = 20;
 
 function statusIcon(s: string) {
   if (s === "approved") return <BadgeCheck className="h-4 w-4 text-green-500" aria-hidden />;
@@ -37,61 +40,98 @@ function statusBadge(s: string) {
 export default function VerificationQueuePage() {
   const [cases, setCases] = React.useState<CaseItem[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [refreshing, setRefreshing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [statusFilter, setStatusFilter] = React.useState("pending");
   const [typeFilter, setTypeFilter] = React.useState("all");
   const [page, setPage] = React.useState(1);
   const [total, setTotal] = React.useState(0);
   const requestSequence = React.useRef(0);
-  const perPage = 20;
+  const hasLoaded = React.useRef(false);
 
-  async function load(status: string, type: string, pageNumber = 1) {
+  const load = React.useCallback(async (status: string, type: string, pageNumber = 1) => {
     const requestId = ++requestSequence.current;
-    setLoading(true); setError(null);
+    const firstLoad = !hasLoaded.current;
+    if (firstLoad) setLoading(true);
+    else setRefreshing(true);
+    setError(null);
+
     try {
-      const params = new URLSearchParams({ page: String(pageNumber), per_page: String(perPage) });
+      const params = new URLSearchParams({ page: String(pageNumber), per_page: String(PER_PAGE) });
       if (status !== "all") params.set("status", status);
       if (type !== "all") params.set("entity_type", type);
       const res = await fetch(`/api/v1/admin/verification/cases?${params}`, {
-        credentials: "include", headers: { Accept: "application/json" }, cache: "no-store",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
       });
       const json = (await res.json().catch(() => null)) as {
-        data?: CaseItem[]; pagination?: { total?: number; page?: number };
+        data?: CaseItem[];
+        pagination?: { total?: number; page?: number };
         error?: { message?: string };
       } | null;
+
       if (requestId !== requestSequence.current) return;
       if (!res.ok) {
-        setError(json?.error?.message ?? `HTTP ${res.status}`);
-        setCases([]);
-        setTotal(0);
-      } else {
-        setCases(json?.data ?? []);
-        setTotal(json?.pagination?.total ?? 0);
-        setPage(pageNumber);
+        setError(json?.error?.message ?? `Could not load cases (HTTP ${res.status}).`);
+        return;
       }
+      if (!Array.isArray(json?.data)) {
+        setError("The verification queue returned an unexpected response. Please try again.");
+        return;
+      }
+
+      setCases(json.data);
+      setTotal(json.pagination?.total ?? 0);
+      setPage(pageNumber);
+      hasLoaded.current = true;
     } catch {
       if (requestId === requestSequence.current) {
-        setError("Network error");
-        setCases([]);
+        setError("Network error. Check your connection and try again.");
       }
     } finally {
-      if (requestId === requestSequence.current) setLoading(false);
+      if (requestId === requestSequence.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
+  }, []);
+
+  React.useEffect(() => {
+    void load("pending", "all", 1);
+  }, [load]);
+
+  function onStatusChange(value: string) {
+    setStatusFilter(value);
+    setPage(1);
+    void load(value, typeFilter, 1);
   }
 
-  React.useEffect(() => { void load(statusFilter, typeFilter, 1); }, []);
+  function onTypeChange(value: string) {
+    setTypeFilter(value);
+    setPage(1);
+    void load(statusFilter, value, 1);
+  }
 
-  function onStatusChange(v: string) { setStatusFilter(v); void load(v, typeFilter, 1); }
-  function onTypeChange(v: string) { setTypeFilter(v); void load(statusFilter, v, 1); }
+  function refresh() {
+    void load(statusFilter, typeFilter, page);
+  }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" className="text-muted-foreground" /></div>;
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12" role="status" aria-label="Loading verification queue">
+        <LoadingIndicator size="xs" label="Loading verification queue" className="text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader eyebrow="Verification" title="Review queue" description="Review submitted cases by status and applicant type." />
+
       <div className="flex flex-wrap items-center gap-2">
         <Select value={statusFilter} onValueChange={onStatusChange}>
-          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[160px]" aria-label="Filter by case status"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="pending">Pending</SelectItem>
             <SelectItem value="under_review">Under review</SelectItem>
@@ -102,7 +142,7 @@ export default function VerificationQueuePage() {
           </SelectContent>
         </Select>
         <Select value={typeFilter} onValueChange={onTypeChange}>
-          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[160px]" aria-label="Filter by applicant type"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All types</SelectItem>
             <SelectItem value="student">Students</SelectItem>
@@ -111,48 +151,76 @@ export default function VerificationQueuePage() {
             <SelectItem value="property">Properties</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="ghost" size="sm" onClick={() => load(statusFilter, typeFilter, page)} disabled={loading}>Refresh</Button>
-        <span className="ml-auto text-xs text-muted-foreground">{total} cases</span>
+        <Button variant="ghost" size="sm" onClick={refresh} disabled={refreshing} aria-label="Refresh verification queue">
+          {refreshing ? <LoadingIndicator size="xs" label="Refreshing queue" className="mr-2" /> : <RefreshCw className="mr-2 h-3.5 w-3.5" aria-hidden />}
+          Refresh
+        </Button>
+        <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">{total} {total === 1 ? "case" : "cases"}</span>
       </div>
-      {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> :
-       cases.length === 0 ? <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">No cases match this filter.</CardContent></Card> :
-       <div className="space-y-3">
-         {cases.map(c => (
-           <Link key={c.id} href={`/admin/verification/cases/${c.id}`}>
-             <Card className="transition-colors hover:bg-muted/30">
-               <CardContent className="flex items-center justify-between gap-3 p-4">
-                 <div className="min-w-0 flex-1 space-y-1">
-                   <div className="flex items-center gap-2">
-                     {statusIcon(c.status)}
-                     <Badge variant="outline">{c.entity_type}</Badge>
-                     {statusBadge(c.status)}
-                   </div>
-                   {c.entity_type === "property" && c.property ? (
-                     <p className="text-xs text-muted-foreground">
-                       {c.property.name}{c.property.address ? <span> · {c.property.address}</span> : null}
-                     </p>
-                   ) : (
-                     <p className="text-xs text-muted-foreground">
-                       {c.applicant?.name ?? "Applicant details unavailable"}
-                       {c.applicant?.email && <span> · {c.applicant.email}</span>}
-                     </p>
-                   )}
-                   <p className="text-xs text-muted-foreground">Submitted {c.submitted_at ? new Date(c.submitted_at).toLocaleDateString() : "—"}</p>
-                 </div>
-                 <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
-               </CardContent>
-             </Card>
-           </Link>
-         ))}
-       </div>}
-      {!error && total > perPage && (
+
+      {error && (
+        <Card role="alert">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+            <span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden />{error}</span>
+            <Button size="sm" variant="outline" onClick={refresh} disabled={refreshing}>
+              {refreshing && <LoadingIndicator size="xs" className="mr-2" />}
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {refreshing && (
+        <p className="text-xs text-muted-foreground" role="status">
+          <LoadingIndicator size="xs" className="mr-2 align-middle" />Updating results…
+        </p>
+      )}
+
+      {!error && cases.length === 0 ? (
+        <Card><CardContent className="p-6 text-center">
+          <p className="font-medium">No cases to review</p>
+          <p className="mt-1 text-sm text-muted-foreground">There are no verification cases matching these filters.</p>
+        </CardContent></Card>
+      ) : cases.length > 0 ? (
+        <div className="space-y-3" aria-label="Verification cases">
+          {cases.map(item => (
+            <Link key={item.id} href={`/admin/verification/cases/${item.id}`} className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+              <Card className="transition-colors hover:bg-muted/30">
+                <CardContent className="flex items-center justify-between gap-3 p-4">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {statusIcon(item.status)}
+                      <Badge variant="outline">{item.entity_type}</Badge>
+                      {statusBadge(item.status)}
+                    </div>
+                    {item.entity_type === "property" && item.property ? (
+                      <p className="text-xs text-muted-foreground">
+                        {item.property.name}{item.property.address ? <span> · {item.property.address}</span> : null}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {item.applicant?.name ?? "Applicant details unavailable"}
+                        {item.applicant?.email && <span> · {item.applicant.email}</span>}
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">Submitted {item.submitted_at ? new Date(item.submitted_at).toLocaleDateString("en-NG") : "—"}</p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                </CardContent>
+              </Card>
+            </Link>
+          ))}
+        </div>
+      ) : null}
+
+      {!error && total > PER_PAGE && (
         <div className="flex items-center justify-between border-t pt-4">
-          <p className="text-xs text-muted-foreground">Page {page} of {Math.max(1, Math.ceil(total / perPage))}</p>
+          <p className="text-xs text-muted-foreground">Page {page} of {Math.max(1, Math.ceil(total / PER_PAGE))}</p>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => load(statusFilter, typeFilter, page - 1)} disabled={loading || page <= 1}>
+            <Button variant="outline" size="sm" onClick={() => void load(statusFilter, typeFilter, page - 1)} disabled={refreshing || page <= 1}>
               <ChevronLeft className="mr-1 h-4 w-4" aria-hidden /> Previous
             </Button>
-            <Button variant="outline" size="sm" onClick={() => load(statusFilter, typeFilter, page + 1)} disabled={loading || page >= Math.ceil(total / perPage)}>
+            <Button variant="outline" size="sm" onClick={() => void load(statusFilter, typeFilter, page + 1)} disabled={refreshing || page >= Math.ceil(total / PER_PAGE)}>
               Next <ChevronRight className="ml-1 h-4 w-4" aria-hidden />
             </Button>
           </div>
