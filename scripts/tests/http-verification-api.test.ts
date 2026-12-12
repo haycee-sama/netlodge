@@ -70,7 +70,7 @@ async function main() {
   for (const u of users) {
     const { data: p, error: profileError } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
     if (profileError || !p) throw new Error(`Could not provision profile for ${u.email}: ${profileError?.message ?? "not found"}`);
-    await admin.from("profiles").update({ account_status: "active", first_name: u.email.split("_")[0], last_name: "Applicant" }).eq("id", p.id);
+    await admin.from("profiles").update({ account_status: "active", first_name: u.email.split("_")[0], last_name: "Applicant", email: u.email }).eq("id", p.id);
     if (u !== nonV) {
       const roleId = (u === officer || u === officer2) ? officerRoleId
         : u === superAdmin ? superAdminRoleId
@@ -211,6 +211,38 @@ async function main() {
       const officerCase = (officerDetail.json as { data?: { applicant?: { email?: string }; documents?: unknown[] } })?.data;
       check("officer case detail resolves applicant identity", officerCase?.applicant?.email === vA.email);
       check("officer case detail lists all required evidence", (officerCase?.documents?.length ?? 0) >= 3);
+      const officerDownload = await req("GET", `/api/v1/admin/verification/cases/${caseId}/documents/${identityDocumentId}`, cO);
+      check("verification officer can download authorized evidence → 200", officerDownload.status === 200, `got ${officerDownload.status}`);
+      // Keep evidence attached for the document-by-document review lifecycle below.
+    }
+  }
+
+  console.log("\n=== Invalid upload ===");
+  // Invalid MIME type
+  const rBadMime = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+    content_type: "image/svg+xml", file_size: 1000, evidence_type: "identity",
+  });
+  check("SVG rejected", rBadMime.status === 400 || rBadMime.status === 422, `got ${rBadMime.status}`);
+  // Oversized
+  const rBig = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
+    content_type: "image/png", file_size: 20 * 1024 * 1024, evidence_type: "identity",
+  });
+  check("oversized rejected", rBig.status === 400 || rBig.status === 422, `got ${rBig.status}`);
+
+  console.log("\n=== Resubmission ===");
+  // Can't resubmit a pending case
+  const rResub = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { resubmit: true });
+  check("cannot resubmit pending case → 409", rResub.status === 409, `got ${rResub.status}`);
+
+  const submitCase = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { submit_for_review: true });
+  check("applicant submits complete evidence → 200", submitCase.status === 200, `got ${submitCase.status}`);
+  const bIdentity = await reqMultipart(`/api/v1/verification/cases/${caseIdB}/documents`, cB, "identity");
+  const bStudentId = await reqMultipart(`/api/v1/verification/cases/${caseIdB}/documents`, cB, "student_id");
+  const bAddress = await reqMultipart(`/api/v1/verification/cases/${caseIdB}/documents`, cB, "address");
+  check("student B uploads required evidence for bulk case", bIdentity.status === 201 && bStudentId.status === 201 && bAddress.status === 201);
+  const submitCaseB = await req("PATCH", `/api/v1/verification/cases/${caseIdB}`, cB, { submit_for_review: true });
+  check("student B submits second case for bulk assignment", submitCaseB.status === 200, `got ${submitCaseB.status}`);
+
       const { data: officerProfile } = await admin.from("profiles").select("id").eq("auth_user_id", officer.id).single();
       const metrics = await req("GET", "/api/v1/admin/verification/metrics", cO);
       const metricCounts = (metrics.json as { data?: { verification_cases?: Record<string, number> } })?.data?.verification_cases;
@@ -241,31 +273,7 @@ async function main() {
       const unassignedDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
       const unassignedCase = (unassignedDetail.json as { data?: { assignment?: unknown; assignment_history?: unknown[] } })?.data;
       check("unassignment is retained in ownership history", unassignedCase?.assignment == null && (unassignedCase?.assignment_history?.length ?? 0) >= 2);
-      const officerDownload = await req("GET", `/api/v1/admin/verification/cases/${caseId}/documents/${identityDocumentId}`, cO);
-      check("verification officer can download authorized evidence → 200", officerDownload.status === 200, `got ${officerDownload.status}`);
-      // Keep evidence attached for the document-by-document review lifecycle below.
-    }
-  }
 
-  console.log("\n=== Invalid upload ===");
-  // Invalid MIME type
-  const rBadMime = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
-    content_type: "image/svg+xml", file_size: 1000, evidence_type: "identity",
-  });
-  check("SVG rejected", rBadMime.status === 400 || rBadMime.status === 422, `got ${rBadMime.status}`);
-  // Oversized
-  const rBig = await req("POST", `/api/v1/verification/cases/${caseId}/documents`, cA, {
-    content_type: "image/png", file_size: 20 * 1024 * 1024, evidence_type: "identity",
-  });
-  check("oversized rejected", rBig.status === 400 || rBig.status === 422, `got ${rBig.status}`);
-
-  console.log("\n=== Resubmission ===");
-  // Can't resubmit a pending case
-  const rResub = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { resubmit: true });
-  check("cannot resubmit pending case → 409", rResub.status === 409, `got ${rResub.status}`);
-
-  const submitCase = await req("PATCH", `/api/v1/verification/cases/${caseId}`, cA, { submit_for_review: true });
-  check("applicant submits complete evidence → 200", submitCase.status === 200, `got ${submitCase.status}`);
 
   console.log("\n=== Document-by-document review and targeted resubmission ===");
   const rStartReview = await req("POST", `/api/v1/admin/verification/cases/${caseId}/start-review`, cO);
