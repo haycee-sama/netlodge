@@ -19,11 +19,9 @@
  *   3. For each claimed event:
  *        a. Resolve recipient profile. Missing recipient → fail_outbox_event
  *           with a clear error message.
- *        b. Load notification_preferences. If push_enabled (in-app) is
- *           explicitly false, skip the in-app insert but mark the event as
- *           delivered (preference-based suppression is not a delivery failure).
- *           Email/SMS channels are not yet integrated — see
- *           docs/notification-delivery-operations.md.
+ *        b. Load notification_preferences for optional external channels.
+ *           In-app inbox delivery is unconditional and independent of the
+ *           web-push preference. Email/SMS use their own channel preferences.
  *        c. Insert a notifications row using the correct schema columns
  *           (user_id, type, title, body, data). The payload.message becomes
  *           the notification body; the full payload is preserved in data.
@@ -204,21 +202,9 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
       return "failed";
     }
 
-    // push_enabled is the in-app / push equivalent in the current schema.
-    // If a user has explicitly disabled push, suppress the in-app insert but
-    // mark the event as delivered (suppression is not a failure).
-    // prefs?.push_enabled === null/undefined means "default on" (no
-    // preference set yet) — we deliver.
-    if (prefs && prefs.push_enabled === false) {
-      const { error: suppressCompleteErr } = await svc.rpc("complete_outbox_event", {
-        p_event_id: event.id,
-      });
-      if (suppressCompleteErr) {
-        await failEvent(svc, event.id, `Suppression completion error: ${sanitizeError(suppressCompleteErr)}`);
-        return "failed";
-      }
-      return "suppressed";
-    }
+    // In-app inbox delivery is the durable baseline and is independent
+    // from browser/device push preferences. push_enabled controls only the
+    // optional web-push channel; it must never hide an in-app notification.
 
     // Insert the in-app notification. CRITICAL: use the correct column names
     // from the `notifications` table schema (id, user_id, type, title, body,
