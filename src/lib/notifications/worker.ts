@@ -20,7 +20,7 @@ const EMAIL_EVENTS = new Set([
   "support_update", "security_alert", "maintenance_update", "payment_success", "payment_failure",
   "booking_confirmation", "booking_cancellation", "payout_settlement", "dispute_update",
   "booking.created", "booking.cancelled", "payment.success", "payment.failed", "payment_success",
-  "refund.requested", "refund.approved", "refund.rejected", "refund.processed", "verification.approved",
+  "refund.requested", "refund.approved", "refund.rejected", "refund.processed", "refund.failed", "verification.approved",
   "verification.rejected", "support.ticket.created", "support.ticket.assigned", "support.ticket.reassigned",
   "support.ticket.responded", "support.ticket.escalated", "support.ticket.resolved", "support.ticket.closed",
   "support.ticket.reopened", "assignment.created", "assignment.approved", "assignment.revoked",

@@ -361,4 +361,61 @@ create trigger student_agent_message_notification
 after insert on public.messages
 for each row execute function public.notify_student_agent_message();
 
+-- Payout lifecycle: notify the payee and finance queue without exposing bank details.
+create or replace function public.notify_payout_lifecycle()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $
+declare
+  v_event text; v_title text; v_message text; v_category text := 'action_required';
+  v_finance record; v_href text;
+begin
+  if TG_OP = 'INSERT' then
+    v_event := 'payout_update'; v_title := 'Payout request received';
+    v_message := 'Your payout request has been received and is awaiting review.';
+  elsif NEW.status is distinct from OLD.status then
+    if NEW.status::text = 'executed' then
+      v_event := 'payout_settlement'; v_title := 'Payout completed';
+      v_message := 'Your payout has been marked as completed.'; v_category := 'critical';
+    elsif NEW.status::text = 'rejected' then
+      v_event := 'payout_update'; v_title := 'Payout request declined';
+      v_message := 'Your payout request was declined. Sign in to review the decision.';
+    elsif NEW.status::text = 'approved' then
+      v_event := 'payout_update'; v_title := 'Payout approved';
+      v_message := 'Your payout request has been approved for processing.';
+    else
+      v_event := 'payout_update'; v_title := 'Payout status updated';
+      v_message := 'There is an update to your payout request.';
+    end if;
+  elsif TG_OP = 'UPDATE' and NEW.transfer_status is distinct from OLD.transfer_status then
+    v_event := 'payout_update'; v_title := 'Payout transfer update';
+    v_message := 'There is an update to your payout transfer.';
+    if NEW.transfer_status in ('failed', 'reversed') then v_category := 'critical'; end if;
+  else
+    return NEW;
+  end if;
+
+  v_href := case NEW.party_type::text when 'landlord' then '/landlord/payouts' else '/agent/earnings' end;
+  perform public.enqueue_business_notification(v_event, 'payout_request', NEW.id, NEW.request_user_id, v_title, v_message, v_category, v_href);
+
+  if TG_OP = 'INSERT' and NEW.status::text = 'pending' then
+    for v_finance in
+      select ur.user_id
+        from public.user_roles ur
+        join public.roles r on r.id = ur.role_id
+        join public.profiles p on p.id = ur.user_id
+       where r.name in ('finance_admin', 'super_admin', 'root_admin')
+         and ur.status = 'active' and p.account_status = 'active'
+    loop
+      perform public.enqueue_business_notification('payout_update', 'payout_request', NEW.id, v_finance.user_id,
+        'Payout requires review', 'A payout request is waiting in the finance queue.',
+        'action_required', '/admin/finance/payouts');
+    end loop;
+  end if;
+  return NEW;
+end;
+$;
+drop trigger if exists payout_requests_notification_lifecycle on public.payout_requests;
+create trigger payout_requests_notification_lifecycle
+after insert or update of status, transfer_status on public.payout_requests
+for each row execute function public.notify_payout_lifecycle();
+
 commit;
