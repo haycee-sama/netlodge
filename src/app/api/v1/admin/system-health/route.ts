@@ -76,7 +76,17 @@ export function GET() {
       .limit(10);
     if (auditError) return fail("internal_error", "Could not load recent critical audit events");
 
-    // 4. Storage buckets
+    // 4. Recent unresolved security events. This is a dedicated append-only
+    // investigation feed; never infer security incidents from generic audit text.
+    const { data: securityEvents, error: securityEventsError } = await svc
+      .from("security_events")
+      .select("id, category, outcome, severity, description, actor_user_id, resource_type, created_at")
+      .is("disposition", null)
+      .order("created_at", { ascending: false })
+      .limit(12);
+    if (securityEventsError) return fail("internal_error", "Could not load security investigation events");
+
+    // 5. Storage buckets
     const { data: buckets, error: bucketsError } = await svc
       .from("storage.buckets")
       .select("id, name, public")
@@ -107,6 +117,7 @@ export function GET() {
         failed_notifications: failedNotifications.count ?? 0,
       },
       recent_critical_events: recentAudit ?? [],
+      security_events: securityEvents ?? [],
       storage_buckets: buckets ?? [],
       configuration: {
         payouts_enabled: payoutsEnabled,
