@@ -37,7 +37,7 @@ export function GET(request: Request) {
     let matchingUserIds: string[] | null = null;
     let matchingPropertyIds: string[] | null = null;
     if (parsed.data.q) {
-      const term = parsed.data.q.replace(/[,%()_*]/g, " ").trim();
+      const term = parsed.data.q.replace(/[,%()]/g, " ").trim();
       if (!term) return ok([], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: 0 } });
       const nameParts = term.split(/\s+/).filter(Boolean);
       const [emailResult, nameResult, propertyResult, fullNameResult] = await Promise.all([
