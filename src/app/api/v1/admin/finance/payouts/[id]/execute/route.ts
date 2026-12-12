@@ -157,6 +157,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return fail("internal_error", "Paystack returned a transfer status, but NetLodge could not reconcile it.");
     }
 
+    if (provider.status === "otp") {
+      await svc.from("payout_requests").update({
+        transfer_error: "Paystack OTP required to finalize this transfer.",
+      }).eq("id", parsed.data);
+    }
+
     const ctx = getRequestContext(request);
     await svc.from("audit_logs").insert({
       action: "finance.payout_execution_checked",
@@ -183,6 +189,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       transfer_attempt_id: prepared.attempt_id,
       transfer_reference: prepared.transfer_reference,
       transfer_status: normalizedStatus,
+      requires_otp: provider.status === "otp",
       payout_status: outcome === "executed" || outcome === "already_executed" ? "executed" : "approved",
     });
   });
