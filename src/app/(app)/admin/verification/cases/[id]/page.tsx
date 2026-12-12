@@ -232,7 +232,7 @@ export default function VerificationCaseDetailPage() {
   );
   if (!caseData) return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link href="/admin/verification/queue" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
+      <Link href={queueReturnTo} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
       <Card><CardContent className="p-6 text-sm text-muted-foreground">Case not found.</CardContent></Card>
     </div>
   );
@@ -256,7 +256,7 @@ export default function VerificationCaseDetailPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="space-y-1">
-        <Link href="/admin/verification/queue" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
+        <Link href={queueReturnTo} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold tracking-tight">Verification case</h1>
           <Badge variant="outline">{caseData.entity_type}</Badge>
