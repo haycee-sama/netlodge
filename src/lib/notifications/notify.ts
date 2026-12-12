@@ -14,7 +14,8 @@ export type NotificationType =
   | "security_alert" | "maintenance_update" | "delegation_update"
   | "property_update" | "review_update" | "support_update" | "payment_late_success"
   | "refund.requested" | "refund.approved" | "refund.rejected" | "refund.processed" | "refund.failed"
-  | "payout_settlement" | "assignment.created" | "assignment.approved" | "assignment.revoked";
+  | "payout_settlement" | "assignment.created" | "assignment.approved" | "assignment.revoked"
+  | "maintenance_update" | "complaint_update" | "inspection_update" | "team_task_update";
 
 export interface NotifyParams {
   recipientIds?: string[];

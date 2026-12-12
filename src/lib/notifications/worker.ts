@@ -410,6 +410,85 @@ async function validateRecipientScope(
       : { allowed: false, reason: "agent_delegation_inactive" };
   }
 
+  if (resourceType === "property_inspection" || resourceType === "property_team_task") {
+    const table = resourceType === "property_inspection" ? "property_inspections" : "property_team_tasks";
+    const { data: item, error } = await svc.from(table)
+      .select("property_id,assigned_agent_profile_id,created_by_profile_id")
+      .eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    if (!item) return { allowed: false, reason: "delegated_work_item_missing" };
+    const { data: owner, error: ownerError } = await svc.from("property_ownerships")
+      .select("property_id").eq("property_id", item.property_id)
+      .eq("landlord_user_id", recipientId).maybeSingle();
+    if (ownerError) throw ownerError;
+    if (owner) return { allowed: true, reason: "delegated_work_owner" };
+    const isAssignedAgent = item.assigned_agent_profile_id === recipientId;
+    const isCreator = item.created_by_profile_id === recipientId;
+    if ((!isAssignedAgent && !isCreator) || !roles.includes("agent")) {
+      return { allowed: false, reason: "delegated_work_recipient_mismatch" };
+    }
+    const { data: assignment, error: assignmentError } = await svc.from("property_agent_assignments")
+      .select("id").eq("agent_user_id", recipientId).eq("property_id", item.property_id)
+      .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
+      .or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
+    if (assignmentError) throw assignmentError;
+    return assignment
+      ? { allowed: true, reason: "active_delegated_work_assignment" }
+      : { allowed: false, reason: "agent_delegation_inactive" };
+  }
+
+  if (resourceType === "maintenance_request") {
+    const { data: request, error } = await svc.from("maintenance_requests")
+      .select("property_id,requester_profile_id").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    if (!request) return { allowed: false, reason: "maintenance_request_missing" };
+    if (request.requester_profile_id === recipientId) return { allowed: true, reason: "maintenance_requester" };
+    const { data: owner, error: ownerError } = await svc.from("property_ownerships")
+      .select("property_id").eq("property_id", request.property_id)
+      .eq("landlord_user_id", recipientId).maybeSingle();
+    if (ownerError) throw ownerError;
+    if (owner) return { allowed: true, reason: "maintenance_property_owner" };
+    if (!roles.includes("agent")) return { allowed: false, reason: "maintenance_recipient_mismatch" };
+    let maintenanceAssignment = svc.from("maintenance_assignments")
+      .select("id").eq("request_id", resourceId).eq("assigned_agent_profile_id", recipientId);
+    if (!isAssignmentEvent) maintenanceAssignment = maintenanceAssignment.is("unassigned_at", null);
+    const { data: assigned, error: maintenanceError } = await maintenanceAssignment.limit(1).maybeSingle();
+    if (maintenanceError) throw maintenanceError;
+    if (!assigned) return { allowed: false, reason: "maintenance_assignment_inactive" };
+    if (isAssignmentEvent) return { allowed: true, reason: "maintenance_assignment_notice" };
+    const { data: delegation, error: delegationError } = await svc.from("property_agent_assignments")
+      .select("id").eq("agent_user_id", recipientId).eq("property_id", request.property_id)
+      .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
+      .or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
+    if (delegationError) throw delegationError;
+    return delegation
+      ? { allowed: true, reason: "active_maintenance_delegation" }
+      : { allowed: false, reason: "agent_delegation_inactive" };
+  }
+
+  if (resourceType === "tenant_complaint") {
+    const { data: complaint, error } = await svc.from("tenant_complaints")
+      .select("property_id,requester_profile_id").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    if (!complaint) return { allowed: false, reason: "tenant_complaint_missing" };
+    if (complaint.requester_profile_id === recipientId) return { allowed: true, reason: "complaint_requester" };
+    const { data: owner, error: ownerError } = await svc.from("property_ownerships")
+      .select("property_id").eq("property_id", complaint.property_id)
+      .eq("landlord_user_id", recipientId).maybeSingle();
+    if (ownerError) throw ownerError;
+    if (owner) return { allowed: true, reason: "complaint_property_owner" };
+    if (!roles.includes("agent")) return { allowed: false, reason: "complaint_recipient_mismatch" };
+    const { data: delegation, error: delegationError } = await svc.from("property_agent_assignments")
+      .select("id").eq("agent_user_id", recipientId).eq("property_id", complaint.property_id)
+      .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
+      .or(`expires_at.is.null,expires_at.gt.${now}`)
+      .in("scope", ["property_manager", "full_authorized_manager"]).maybeSingle();
+    if (delegationError) throw delegationError;
+    return delegation
+      ? { allowed: true, reason: "active_complaint_delegation" }
+      : { allowed: false, reason: "agent_delegation_inactive" };
+  }
+
   if (resourceType === "review") {
     const { data: review, error } = await svc.from("reviews")
       .select("student_id,property_id").eq("id", resourceId).maybeSingle();
