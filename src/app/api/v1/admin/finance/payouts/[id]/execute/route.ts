@@ -43,10 +43,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // Payout execution is deliberately disabled until the full TEST transfer,
     // webhook and reconciliation suite is approved.
     if (process.env.PAYOUTS_ENABLED !== "true") {
-      return fail("forbidden", "Payout execution is disabled while financial reconciliation is being validated.");
+      return fail("unauthorized", "Payout execution is disabled while financial reconciliation is being validated.");
     }
     if (!isPaystackTestKey(process.env.PAYSTACK_SECRET_KEY || "")) {
-      return fail("forbidden", "Only a Paystack TEST secret key is permitted for payout execution.");
+      return fail("unauthorized", "Only a Paystack TEST secret key is permitted for payout execution.");
     }
 
     const svc = serviceClient();
