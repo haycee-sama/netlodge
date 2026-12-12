@@ -540,6 +540,30 @@ async function main() {
             retryLedger.reduce((sum, entry) => sum + Number(entry.debit_kobo), 0) === 50000 &&
             retryLedger.reduce((sum, entry) => sum + Number(entry.credit_kobo), 0) === 50000,
             JSON.stringify(retryLedger));
+
+          const staleFailedAttemptReversal = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: attempt1.attempt_id,
+            p_provider_status: "reversed",
+            p_provider_data: {
+              reference: attempt1.transfer_reference,
+              amount: Number(attempt1.amount_kobo),
+              currency: attempt1.currency,
+              status: "reversed",
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          const { data: payoutAfterStaleEvent } = await admin.from("payout_requests")
+            .select("status,transfer_status,ledger_transaction_id").eq("id", payout3Id).single();
+          const { count: payout3ReversalLines } = await admin.from("financial_ledger_entries")
+            .select("id", { count: "exact", head: true })
+            .eq("source_type", "payout_execution_reversal").eq("source_id", payout3Id);
+          check("late reversal for a definitively failed attempt cannot reverse the successful retry",
+            !staleFailedAttemptReversal.error &&
+            staleFailedAttemptReversal.data === "stale_reversal_ignored" &&
+            payoutAfterStaleEvent?.status === "executed" &&
+            payoutAfterStaleEvent.transfer_status === "success" &&
+            payout3ReversalLines === 0,
+            JSON.stringify({ outcome: staleFailedAttemptReversal.data, error: staleFailedAttemptReversal.error?.message, payout: payoutAfterStaleEvent, reversalLines: payout3ReversalLines }));
         }
       }
     }
