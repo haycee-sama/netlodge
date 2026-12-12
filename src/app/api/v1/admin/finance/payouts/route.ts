@@ -32,6 +32,10 @@ export function GET(request: Request) {
     const rows = data ?? [];
     const bankIds = rows.map(row => row.bank_account_ref).filter((value): value is string => !!value && /^[0-9a-f-]{36}$/i.test(value));
     const bankClient = serviceClient();
+    const { data: canReview } = await (bankClient as any).rpc("has_permission", {
+      p_user: profileId,
+      p_permission: "finance.payouts.approve",
+    });
     const { data: bankRows, error: bankError } = bankIds.length
       ? await bankClient.from("bank_accounts")
           .select("id,account_name,account_number,bank_name")
@@ -46,6 +50,7 @@ export function GET(request: Request) {
     return ok(rows.map(row => ({
       ...row,
       bank_account: row.bank_account_ref ? bankMap.get(row.bank_account_ref) ?? null : null,
+      can_review: canReview === true,
     })), { pagination: { page: p.data.page, perPage: p.data.per_page, total: count ?? 0 } });
   });
 }
