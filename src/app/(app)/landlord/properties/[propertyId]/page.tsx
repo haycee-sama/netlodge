@@ -392,7 +392,7 @@ function FacilitiesTab({ propertyId }: { propertyId: string }) {
     } catch { toast.error("Network error"); }
   }
 
-  if (loading && units.length === 0) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading && facilities.length === 0) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
     <Card>
