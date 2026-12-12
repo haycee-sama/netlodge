@@ -57,11 +57,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     // query. Resolve only this applicant and the reviewers already present in
     // this authorized case's decision history; do not grant profile browsing.
     const svc = serviceClient();
-    const [{ data: assignment }, { data: assignmentHistory, error: assignmentHistoryError }] = await Promise.all([
+    const [{ data: assignment, error: assignmentError }, { data: assignmentHistory, error: assignmentHistoryError }] = await Promise.all([
       svc.from("verification_case_assignments").select("verification_case_id, reviewer_id, assigned_by, assigned_at, updated_at").eq("verification_case_id", parsed.data).maybeSingle(),
       svc.from("verification_case_assignment_history").select("id, previous_reviewer_id, new_reviewer_id, changed_by, action, note, created_at").eq("verification_case_id", parsed.data).order("created_at", { ascending: false }),
     ]);
-    if (assignmentHistoryError) return fail("internal_error", "Could not load reviewer ownership history");
+    if (assignmentError || assignmentHistoryError) return fail("internal_error", "Could not load reviewer ownership");
     const profileIds = [...new Set([
       ...(caseData.entity_user_id ? [caseData.entity_user_id] : []),
       ...(decisions ?? []).map((d) => d.decided_by),
