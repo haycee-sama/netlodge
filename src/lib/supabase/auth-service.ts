@@ -17,6 +17,7 @@ export interface SupabaseSession {
   email: string;
   firstName: string;
   lastName: string;
+  avatarUrl: string | null;
   role: UserRole;
   issuedAt: string;
 }
@@ -82,7 +83,7 @@ export async function signInWithEmail(
     // failed and made the suspended-account check dead code).
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, first_name, last_name, account_status")
+      .select("id, first_name, last_name, avatar_url, account_status")
       .eq("auth_user_id", data.user.id)
       .maybeSingle();
 
@@ -174,6 +175,7 @@ export async function signInWithEmail(
         email: data.user.email ?? email,
         firstName: profile?.first_name ?? "",
         lastName: profile?.last_name ?? "",
+        avatarUrl: profile?.avatar_url ?? null,
         role,
         issuedAt: new Date().toISOString(),
       },
