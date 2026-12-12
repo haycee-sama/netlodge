@@ -79,11 +79,11 @@ export default function LandlordDashboardPage() {
     };
   }, [reloadKey]);
 
-  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading your property portfolio" />;
+  if (loading && !data) return <WorkspaceLoadingScreen fullPage={false} message="Loading your property portfolio" />;
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      <WorkspaceHero eyebrow="Landlord workspace" title="Your property portfolio, under control" description="Manage your listings, occupancy, bookings and the people you trust to help run your properties." note="Delegate operational work to Agents without giving away ownership or financial control." action={<Link href="/landlord/properties" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Manage properties</Link>} />
+      <WorkspaceHero eyebrow="Landlord workspace" title="Your property portfolio, under control" description="Manage your listings, occupancy, bookings and the people you trust to help run your properties." note="Delegate operational work to Agents without giving away ownership or financial control." onRefresh={() => setReloadKey(value => value + 1)} refreshing={loading} action={<Link href="/landlord/properties" className="inline-flex h-10 items-center rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Manage properties</Link>} />
 
       {error ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" />Try again</Button></CardContent></Card>
