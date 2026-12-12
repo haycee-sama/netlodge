@@ -129,7 +129,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           amount: Number(prepared.amount_kobo),
           currency: prepared.currency,
           status: "unknown",
-          failure_reason: verified.error ?? "Paystack transfer verification is inconclusive.",
+          failure_reason: verified?.error ?? "Paystack transfer verification is inconclusive.",
         },
         p_actor_user_id: profileId,
       });
