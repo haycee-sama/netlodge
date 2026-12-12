@@ -56,14 +56,19 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     // Case visibility is established above through the caller's RLS-scoped
     // query. Resolve only this applicant and the reviewers already present in
     // this authorized case's decision history; do not grant profile browsing.
-    const profileIds = [
-      ...(caseData.entity_user_id ? [caseData.entity_user_id] : []),
-      ...new Set([
-        ...(decisions ?? []).map((d) => d.decided_by),
-        ...(documentDecisions ?? []).map((d) => d.decided_by),
-      ].filter(Boolean) as string[]),
-    ];
     const svc = serviceClient();
+    const [{ data: assignment }, { data: assignmentHistory, error: assignmentHistoryError }] = await Promise.all([
+      svc.from("verification_case_assignments").select("verification_case_id, reviewer_id, assigned_by, assigned_at, updated_at").eq("verification_case_id", parsed.data).maybeSingle(),
+      svc.from("verification_case_assignment_history").select("id, previous_reviewer_id, new_reviewer_id, changed_by, action, note, created_at").eq("verification_case_id", parsed.data).order("created_at", { ascending: false }),
+    ]);
+    if (assignmentHistoryError) return fail("internal_error", "Could not load reviewer ownership history");
+    const profileIds = [...new Set([
+      ...(caseData.entity_user_id ? [caseData.entity_user_id] : []),
+      ...(decisions ?? []).map((d) => d.decided_by),
+      ...(documentDecisions ?? []).map((d) => d.decided_by),
+      ...(assignment ? [assignment.reviewer_id, assignment.assigned_by] : []),
+      ...(assignmentHistory ?? []).flatMap((item) => [item.previous_reviewer_id, item.new_reviewer_id, item.changed_by]),
+    ].filter(Boolean) as string[])];
     const profileMap: Record<string, { email: string; name: string }> = {};
     if (profileIds.length > 0) {
       const { data: profiles, error: profileError } = await svc
@@ -95,6 +100,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       ...caseData,
       applicant,
       property,
+      assignment: assignment ? {
+        reviewer_id: assignment.reviewer_id,
+        assigned_at: assignment.assigned_at,
+        assigned_by: profileMap[assignment.assigned_by] ?? null,
+        reviewer: profileMap[assignment.reviewer_id] ?? null,
+      } : null,
+      assignment_history: (assignmentHistory ?? []).map((item) => ({
+        id: item.id,
+        action: item.action,
+        note: item.note,
+        created_at: item.created_at,
+        previous_reviewer: item.previous_reviewer_id ? profileMap[item.previous_reviewer_id] ?? null : null,
+        new_reviewer: item.new_reviewer_id ? profileMap[item.new_reviewer_id] ?? null : null,
+        changed_by: profileMap[item.changed_by] ?? null,
+      })),
       documents: (docs ?? []).map((doc) => ({
         ...doc,
         review_history: (documentDecisions ?? [])
