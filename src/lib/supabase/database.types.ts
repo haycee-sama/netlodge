@@ -1914,6 +1914,7 @@ export type Database = {
           prefs?: NonNullable<Json>
           push_enabled?: boolean
           sms_enabled?: boolean
+          sms_consent_at?: string | null
           updated_at?: string
           user_id?: string
         }
