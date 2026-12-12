@@ -88,7 +88,7 @@ async function provisionUser(suffix: string, roleName: string) {
       user_id: profileId,
       verification_status: "approved",
       verified_at: "2026-01-01T00:00:00Z",
-    });
+    }, { onConflict: "user_id" });
     if (studentProfileError) throw new Error(`student KYC fixture failed: ${studentProfileError.message}`);
     const { data: isStudentVerified, error: verificationCheckError } = await (admin as any).rpc("is_verified", {
       p_user: profileId,
