@@ -325,8 +325,10 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
     const supabase = createClient();
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser();
 
+    if (authError) throw authError;
     if (!user) return null;
 
     const { data: profile, error: profileError } = await supabase
@@ -338,7 +340,8 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
     // Missing profiles, profile-query failures and every non-active account
     // state fail closed. Do not silently turn an invalid profile into a
     // student session.
-    if (profileError || !profile) return null;
+    if (profileError) throw profileError;
+    if (!profile) return null;
     if (profile.account_status !== "active") {
       await supabase.auth.signOut();
       return null;
@@ -352,7 +355,7 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
       .eq("status", "active")
       .or(activeRoleExpiryFilter());
 
-    if (roleLookupError) return null;
+    if (roleLookupError) throw roleLookupError;
     const roleNames = (roleRows ?? []).flatMap((row) => {
       const relation = row.roles as { name?: string | null } | { name?: string | null }[] | null;
       const roles = Array.isArray(relation) ? relation : relation ? [relation] : [];
@@ -370,8 +373,9 @@ export async function getCurrentSession(): Promise<SupabaseSession | null> {
       role,
       issuedAt: new Date().toISOString(),
     };
-  } catch {
-    // Supabase not configured or network error — return null
-    return null;
+  } catch (error) {
+    // Let AuthProvider distinguish a failed session check from a genuine
+    // signed-out state and offer a retry instead of redirecting to login.
+    throw error;
   }
 }
