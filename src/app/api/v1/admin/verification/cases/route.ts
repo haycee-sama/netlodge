@@ -40,15 +40,18 @@ export function GET(request: Request) {
       const term = parsed.data.q.replace(/[,%()_*]/g, " ").trim();
       if (!term) return ok([], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: 0 } });
       const nameParts = term.split(/\s+/).filter(Boolean);
-      const [profileResult, propertyResult, fullNameResult] = await Promise.all([
-        svc.from("profiles").select("id").or("email.ilike.%"+term+"%,first_name.ilike.%"+term+"%,last_name.ilike.%"+term+"%").limit(500),
+      const [emailResult, nameResult, propertyResult, fullNameResult] = await Promise.all([
+        svc.from("profiles").select("id").ilike("email", "%"+term+"%").limit(500),
+        nameParts.length === 1
+          ? svc.from("profiles").select("id").or("first_name.ilike.%"+term+"%,last_name.ilike.%"+term+"%").limit(500)
+          : Promise.resolve({ data: [], error: null }),
         svc.from("properties").select("id").ilike("name", "%"+term+"%").limit(500),
         nameParts.length > 1
           ? svc.from("profiles").select("id").ilike("first_name", "%"+nameParts[0]+"%").ilike("last_name", "%"+nameParts.slice(1).join(" ")+"%").limit(500)
           : Promise.resolve({ data: [], error: null }),
       ]);
-      if (profileResult.error || propertyResult.error || fullNameResult.error) return fail("internal_error", "Could not search verification applicants");
-      matchingUserIds = [...new Set([...(profileResult.data ?? []), ...(fullNameResult.data ?? [])].map((item) => item.id))];
+      if (emailResult.error || nameResult.error || propertyResult.error || fullNameResult.error) return fail("internal_error", "Could not search verification applicants");
+      matchingUserIds = [...new Set([...(emailResult.data ?? []), ...(nameResult.data ?? []), ...(fullNameResult.data ?? [])].map((item) => item.id))];
       matchingPropertyIds = (propertyResult.data ?? []).map((item) => item.id);
       if (matchingUserIds.length === 0 && matchingPropertyIds.length === 0) {
         return ok([], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: 0 } });
