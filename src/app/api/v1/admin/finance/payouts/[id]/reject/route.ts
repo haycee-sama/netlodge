@@ -29,6 +29,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     if (error) {
       const m = error.message || "";
+      if (/cannot reject your own payout request/i.test(m)) return fail("unauthorized", "You cannot reject your own payout request.");
       if (/not pending/i.test(m)) return fail("conflict", "Payout is not pending");
       if (/missing permission/i.test(m)) return fail("missing_permission", m);
       return fail("internal_error", "Rejection failed");
