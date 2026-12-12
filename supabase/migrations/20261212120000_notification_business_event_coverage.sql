@@ -299,7 +299,6 @@ declare
   v_event text;
   v_title text;
   v_message text;
-  v_recipient uuid;
 begin
   if TG_OP = 'INSERT' then
     v_event := 'assignment.created'; v_title := 'Property assignment invitation'; v_message := 'You have a new property assignment invitation.';
