@@ -51,7 +51,7 @@ export default function AgentSettingsPage() {
           <p className="text-sm text-muted-foreground">Choose how you want to receive notifications about assignments, bookings, and messages.</p>
           <div className="space-y-3">
             <PrefRow label="Email notifications" description="Assignment updates, booking alerts, messages" checked={prefs.email_enabled} onChange={v => updatePref("email_enabled", v)} disabled={saving} />
-            <PrefRow label="SMS notifications" description="Urgent alerts via SMS (may incur charges)" checked={prefs.sms_enabled} onChange={v => updatePref("sms_enabled", v)} disabled={saving} />
+            <PrefRow label="SMS notifications" description="Critical alerts only. Requires explicit opt-in and a verified Nigerian phone number." checked={prefs.sms_enabled} onChange={v => updatePref("sms_enabled", v)} disabled={saving} />
             <PrefRow label="Push notifications" description="In-app and browser push notifications" checked={prefs.push_enabled} onChange={v => updatePref("push_enabled", v)} disabled={saving} />
           </div>
         </CardContent>

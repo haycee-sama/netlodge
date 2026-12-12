@@ -87,7 +87,7 @@ export default function LandlordSettingsPage() {
               />
               <PrefRow
                 label="SMS notifications"
-                description="Urgent alerts via SMS (may incur charges)"
+                description="Critical alerts only. Requires explicit opt-in and a verified Nigerian phone number."
                 checked={prefs.sms_enabled}
                 onChange={v => updatePref("sms_enabled", v)}
                 disabled={saving}
