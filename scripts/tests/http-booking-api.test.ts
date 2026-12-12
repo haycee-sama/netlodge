@@ -82,7 +82,13 @@ async function provisionUser(suffix: string, roleName: string) {
     });
   }
   if (roleName === "student") {
-    await admin.from("student_profiles").upsert({ user_id: profileId });
+    // Booking integration cases exercise the post-KYC booking lifecycle.
+    // Keep KYC approval explicit in this disposable fixture.
+    await admin.from("student_profiles").upsert({
+      user_id: profileId,
+      verification_status: "approved",
+      verified_at: "2026-01-01T00:00:00Z",
+    });
   }
   if (roleName === "agent") {
     await admin.from("agent_profiles").upsert({ user_id: profileId, verification_status: "approved", verified_at: "2026-01-01T00:00:00Z" });
