@@ -37,7 +37,7 @@ begin
   loop
     perform public.enqueue_business_notification(
       'inspection_update', 'property_inspection', NEW.id, v_recipient,
-      v_title, v_message, 'action_required', '/landlord/inspections'
+      v_title, v_message, 'action_required', case when v_recipient = NEW.assigned_agent_profile_id then '/agent/inspections' else '/landlord/inspections' end
     );
   end loop;
   return NEW;
@@ -81,7 +81,7 @@ begin
   loop
     perform public.enqueue_business_notification(
       'maintenance_update', 'maintenance_request', NEW.id, v_recipient,
-      v_title, v_message, v_category, '/landlord/maintenance'
+      v_title, v_message, v_category, case when v_recipient = NEW.requester_profile_id then '/student/maintenance' when exists (select 1 from public.maintenance_assignments ma where ma.request_id = NEW.id and ma.assigned_agent_profile_id = v_recipient and ma.unassigned_at is null) then '/agent/maintenance' else '/landlord/maintenance' end
     );
   end loop;
   return NEW;
@@ -176,7 +176,7 @@ begin
   loop
     perform public.enqueue_business_notification(
       'complaint_update', 'tenant_complaint', NEW.id, v_recipient,
-      v_title, v_message, 'action_required', '/landlord/complaints'
+      v_title, v_message, 'action_required', case when v_recipient = NEW.requester_profile_id then '/student/complaints' when exists (select 1 from public.property_agent_assignments paa where paa.property_id = NEW.property_id and paa.agent_user_id = v_recipient and paa.status = 'approved' and paa.revoked_at is null) then '/agent/complaints' else '/landlord/complaints' end
     );
   end loop;
   return NEW;
@@ -249,7 +249,7 @@ begin
   loop
     perform public.enqueue_business_notification(
       'team_task_update', 'property_team_task', NEW.id, v_recipient,
-      v_title, v_message, 'action_required', '/landlord/team'
+      v_title, v_message, 'action_required', case when v_recipient = NEW.assigned_agent_profile_id then '/agent/team-tasks' else '/landlord/team' end
     );
   end loop;
   return NEW;
@@ -281,7 +281,7 @@ begin
     perform public.enqueue_business_notification(
       'team_task_update', 'property_team_task', v_task.id, v_recipient,
       'New task update', 'There is a new update on a property team task.',
-      'action_required', '/landlord/team'
+      'action_required', case when v_recipient = v_task.assigned_agent_profile_id then '/agent/team-tasks' else '/landlord/team' end
     );
   end loop;
   return NEW;
@@ -315,7 +315,7 @@ begin
     perform public.enqueue_business_notification(
       'maintenance_update', 'maintenance_request', v_request.id, v_recipient,
       'New maintenance update', 'There is a new update on a maintenance request.',
-      'action_required', '/landlord/maintenance'
+      'action_required', case when v_recipient = v_request.requester_profile_id then '/student/maintenance' when exists (select 1 from public.maintenance_assignments ma where ma.request_id = v_request.id and ma.assigned_agent_profile_id = v_recipient and ma.unassigned_at is null) then '/agent/maintenance' else '/landlord/maintenance' end
     );
   end loop;
   return NEW;
