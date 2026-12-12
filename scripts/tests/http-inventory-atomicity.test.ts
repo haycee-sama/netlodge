@@ -43,7 +43,7 @@ async function main() {
   const propertyId = ownership.property_id as string;
   const before = await countFor(propertyId);
   const runSuffix = Date.now().toString();
-  const floorBase = 50 + (Date.now() % 150);
+  const floorBase = 50 + (Date.now() % 40);
 
   console.log("=== Bulk inventory transaction atomicity ===");
 
