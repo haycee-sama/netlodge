@@ -166,8 +166,6 @@ export function SearchPageContent() {
         setFacets(null); // facets are not currently exposed by the live search API.
       }).catch((cause: unknown) => {
         if (!active) return;
-        setResults([]);
-        setTotal(0);
         setSearchError(cause instanceof Error ? cause.message : "Search is temporarily unavailable. Please try again.");
       }).finally(() => { if (active) setLoading(false); });
     }, 180);
@@ -449,7 +447,7 @@ export function SearchPageContent() {
             </div>
           </div>
 
-          {loading ? (
+          {loading && results.length === 0 ? (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="space-y-2">
@@ -459,7 +457,7 @@ export function SearchPageContent() {
                 </div>
               ))}
             </div>
-          ) : searchError ? (
+          ) : searchError && results.length === 0 ? (
             <EmptyState
               icon={<Building2 className="h-5 w-5" aria-hidden />}
               title="Search is temporarily unavailable"
@@ -478,15 +476,21 @@ export function SearchPageContent() {
               }
             />
           ) : viewMode === "map" ? (
-            <React.Suspense fallback={<div className="h-[400px] animate-pulse rounded-xl bg-muted/40" />}>
+            <>
+              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">Showing previous results because the latest search failed: {searchError} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>Try again</Button></div> : null}
+              <React.Suspense fallback={<div className="h-[400px] animate-pulse rounded-xl bg-muted/40" />}>
               <DynamicPropertyMap properties={results} />
-            </React.Suspense>
+              </React.Suspense>
+            </>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <>
+              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">Showing previous results because the latest search failed: {searchError} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>Try again</Button></div> : null}
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {results.map((p) => (
                 <PropertyCardAdapter key={p.id} property={p} />
               ))}
-            </div>
+              </div>
+            </>
           )}
         </section>
       </div>
