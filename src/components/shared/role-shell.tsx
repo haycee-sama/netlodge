@@ -79,7 +79,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/shared/logo";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
@@ -126,6 +126,16 @@ export function RoleShell({ role, children }: RoleShellProps) {
   const { session, isLoading, authError, retrySession, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const handleAvatarUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ avatarUrl?: string | null }>).detail;
+      if (detail && typeof detail.avatarUrl === "string") setAvatarUrl(detail.avatarUrl);
+    };
+    window.addEventListener("netlodge:avatar-updated", handleAvatarUpdate);
+    return () => window.removeEventListener("netlodge:avatar-updated", handleAvatarUpdate);
+  }, []);
 
   // Nav-filter context — currently only `landlordVerified` is populated.
   // Fetched once per landlord session via a lightweight count-only query
