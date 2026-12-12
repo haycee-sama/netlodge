@@ -83,6 +83,7 @@ async function main() {
   const property = (seedProps ?? [])[0];
   const { data: seedUnits } = await admin.from("units").select("id, property_id").eq("property_id", property.id).limit(1);
   const unit = (seedUnits ?? [])[0];
+  if (!seedLandlord || !property || !unit) throw new Error("Seed landlord, property or unit fixture is missing");
   const cLandlord = await signIn("seed_landlord_phase57@test.netlodge", "Test1234!");
 
   // Provision users
