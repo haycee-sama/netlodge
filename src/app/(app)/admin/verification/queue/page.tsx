@@ -62,8 +62,8 @@ export default function VerificationQueuePage() {
 
     try {
       const params = new URLSearchParams({ page: String(pageNumber), per_page: String(PER_PAGE) });
-      if (status !== "all") params.set("status", status);
-      if (type !== "all") params.set("entity_type", type);
+      params.set("status", status);
+      params.set("entity_type", type);
       if (q.trim().length >= 2) params.set("q", q.trim());
       if (fromDate) params.set("date_from", fromDate);
       if (toDate) params.set("date_to", toDate);
