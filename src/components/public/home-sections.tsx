@@ -218,7 +218,7 @@ export function HomeFinalCtaSection() {
   );
 }
 
-// ─── "Where we are" horizontal scrollable university strip ───────────
+// ─── Campus coverage & ecosystem marquee ────────────────────────────
 type University = {
   id: string;
   name: string;
@@ -229,70 +229,122 @@ type University = {
   total_listings: number;
 };
 
+const PLATFORM_PROVIDERS = [
+  { name: "Paystack", detail: "Payments", mark: "paystack" },
+  { name: "Supabase", detail: "Database & authentication", mark: "supabase" },
+  { name: "Vercel", detail: "Platform hosting", mark: "vercel" },
+] as const;
+
+function CampusMark({ label }: { label: string }) {
+  return (
+    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/[0.07] font-display text-sm font-extrabold tracking-tight text-primary">
+      {label.slice(0, 7)}
+    </span>
+  );
+}
+
 export function HomeWhereWeAreSection({ universities }: { universities: University[] }) {
   const { t } = useI18n();
-  if (universities.length === 0) return null;
+  const campusCopies = [...universities, ...universities];
+  const providerCopies = [...PLATFORM_PROVIDERS, ...PLATFORM_PROVIDERS];
+
   return (
-    <section className="border-y border-border bg-card/20">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mb-6 flex items-center justify-between">
+    <section className="overflow-hidden border-y border-border bg-card/20">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
               {t("home.whereWeAre.eyebrow")}
             </p>
-            <h2 className="mt-1 font-display text-xl font-bold tracking-tight sm:text-2xl">
+            <h2 className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">
               {t("home.whereWeAre.title")}
             </h2>
+            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+              Discover the campuses and communities where students can find accommodation through NetLodge.
+            </p>
           </div>
           <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
             <Link href="/universities">
               {t("home.whereWeAre.viewAll")}
+              <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
             </Link>
           </Button>
         </div>
 
-        <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar">
-          {universities.map((u) => {
-            const img = u.slug === "university-of-lagos"
-              ? "/university/unilag.jpg"
-              : u.slug === "university-of-nigeria-nsukka"
-                ? "/university/unn.jpg"
-                : null;
-            return (
-              <Link
-                key={u.id}
-                href={`/universities/${u.slug}`}
-                className="group relative h-32 w-56 shrink-0 overflow-hidden rounded-xl border border-border transition-all hover:shadow-lg hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {img ? (
-                  <SafeImage
-                    src={img}
-                    alt={u.name}
-                    fill
-                    sizes="224px"
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                ) : (
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-card to-accent/20" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-white/90">
-                    {u.short_name}
-                  </p>
-                  <p className="text-sm font-medium text-white truncate">
-                    {u.name}
-                  </p>
-                  <p className="mt-0.5 text-[10px] text-white/70">
-                    {u.city}, {u.state}
-                  </p>
-                  <p className="mt-1 text-[10px] font-medium text-white/90">
-                    {u.total_listings} {t("home.whereWeAre.listings")}
-                  </p>
-                </div>
-              </Link>
-            );
-          })}
+        {universities.length > 0 ? (
+          <div className="nl-marquee" aria-label="Universities and campuses served by NetLodge">
+            <div className="nl-marquee-track">
+              {campusCopies.map((u, index) => (
+                <Link
+                  key={`${u.id}-${index}`}
+                  href={`/universities/${u.slug}`}
+                  tabIndex={index >= universities.length ? -1 : undefined}
+                  aria-hidden={index >= universities.length ? true : undefined}
+                  className="group flex min-w-[245px] items-center gap-3 rounded-2xl border border-border/80 bg-background/90 px-4 py-3 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.035]"
+                >
+                  <CampusMark label={u.short_name || u.name} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-foreground">{u.name}</span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">{u.city}{u.state ? `, ${u.state}` : ""}</span>
+                  </span>
+                  <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
+                </Link>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-border bg-background/70 px-5 py-6 text-sm text-muted-foreground">
+            Our campus directory is being updated. Check back soon for the latest coverage.
+          </div>
+        )}
+
+        <div className="mt-10 grid gap-5 border-t border-border/70 pt-8 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+          <div className="min-w-0">
+            <div className="mb-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Technology & payment providers
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                The services that help power secure payments and a reliable NetLodge experience.
+              </p>
+            </div>
+            <div className="nl-marquee nl-marquee--reverse" aria-label="Technology and payment providers">
+              <div className="nl-marquee-track">
+                {providerCopies.map((provider, index) => (
+                  <div
+                    key={`${provider.name}-${index}`}
+                    aria-hidden={index >= PLATFORM_PROVIDERS.length ? true : undefined}
+                    className="flex min-w-[190px] items-center gap-3 rounded-xl border border-border/70 bg-background px-4 py-3"
+                  >
+                    <span className={cn(
+                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[11px] font-black tracking-tight",
+                      provider.mark === "paystack" && "bg-[#00C3F7]/10 text-[#087FA5]",
+                      provider.mark === "supabase" && "bg-[#3ECF8E]/10 text-[#16865B]",
+                      provider.mark === "vercel" && "bg-foreground/5 text-foreground",
+                    )}>
+                      {provider.mark === "paystack" ? "P" : provider.mark === "supabase" ? "S" : "▲"}
+                    </span>
+                    <span>
+                      <span className="block text-sm font-bold text-foreground">{provider.name}</span>
+                      <span className="block text-xs text-muted-foreground">{provider.detail}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-2xl border border-primary/20 bg-primary/[0.045] p-4 sm:flex-row sm:items-center md:max-w-[320px] md:flex-col md:items-start">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-foreground">Want to work with us?</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                Universities, student communities and accommodation partners are welcome.
+              </p>
+            </div>
+            <Button asChild size="sm" className="shrink-0">
+              <Link href="/contact">Become a partner <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden /></Link>
+            </Button>
+          </div>
         </div>
       </div>
     </section>
