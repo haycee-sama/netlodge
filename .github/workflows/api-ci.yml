@@ -178,3 +178,4 @@ jobs:
           bash scripts/tests/run-inventory-tests.sh
           bash scripts/tests/run-payment-tests.sh
           bash scripts/tests/run-finance-tests.sh
+          bash scripts/tests/run-verification-tests.sh
