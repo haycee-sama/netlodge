@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
 import {
-  MapPin, Building2, DoorOpen, Layers, Home, Loader2, ChevronRight,
+  MapPin, Building2, DoorOpen, Layers, Home, ChevronRight,
   CheckCircle2, Info, Heart, MessageSquare,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, EmptyState, StatCard } from "@/components/shared/page-components";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { ReviewSection } from "@/components/shared/review-section";
 import { VerificationBadge, PropertyStatusBadge, RoomStatusBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
@@ -42,30 +43,52 @@ export function PropertyDetailPage() {
 
   React.useEffect(() => {
     if (!params.slug) return;
+    let active = true;
     setLoading(true);
-    fetchPropertyBySlug(params.slug).then(async (res) => {
-      if (res.error || !res.data) {
-        setError(res.error ?? "Property not found");
-        setLoading(false);
-        return;
+    setError(null);
+    setActiveImageIdx(0);
+
+    void (async () => {
+      try {
+        const res = await fetchPropertyBySlug(params.slug);
+        if (!active) return;
+        if (res.error || !res.data) {
+          setError(res.error ?? "Property not found");
+          setProperty(null);
+          setFloors([]);
+          setRooms([]);
+          return;
+        }
+
+        setProperty(res.data);
+        // Fetch floors and currently available rooms in parallel. A failed
+        // secondary query must not discard the verified property details.
+        const [floorsRes, roomsRes] = await Promise.all([
+          fetchFloors(res.data.id),
+          fetchRentableUnits({ propertyId: res.data.id, status: "available" }),
+        ]);
+        if (!active) return;
+        setFloors(floorsRes.data ?? []);
+        setRooms(roomsRes.data ?? []);
+      } catch (cause) {
+        if (!active) return;
+        setProperty(null);
+        setFloors([]);
+        setRooms([]);
+        setError(cause instanceof Error ? cause.message : "Property details could not be loaded. Please try again.");
+      } finally {
+        if (active) setLoading(false);
       }
-      setProperty(res.data);
-      // Fetch floors and rooms in parallel
-      const [floorsRes, roomsRes] = await Promise.all([
-        fetchFloors(res.data.id),
-        fetchRentableUnits({ propertyId: res.data.id, status: "available" }),
-      ]);
-      if (floorsRes.data) setFloors(floorsRes.data);
-      if (roomsRes.data) setRooms(roomsRes.data);
-      setLoading(false);
-    });
+    })();
+
+    return () => { active = false; };
   }, [params.slug]);
 
   if (loading) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+          <LoadingIndicator size="sm" label="Loading property details" />
         </div>
       </div>
     );
