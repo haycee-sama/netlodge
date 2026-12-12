@@ -16,7 +16,7 @@ import { safeReturnTo } from "@/lib/auth/return-to";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { session, isLoading, signOut } = useAuth();
+  const { session, isLoading } = useAuth();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -42,12 +42,15 @@ export default function LoginPage() {
         setSubmitting(false);
         return;
       }
-      if (result.session) {
-        const dest = safeReturnTo(new URLSearchParams(window.location.search).get("redirect"), homeRouteForRole(result.session.role));
-        toast.success("Welcome back!");
-        router.replace(dest);
-        router.refresh();
+      if (!result.session) {
+        setError("We couldn't complete sign-in. Please try again.");
+        setSubmitting(false);
+        return;
       }
+      const dest = safeReturnTo(new URLSearchParams(window.location.search).get("redirect"), homeRouteForRole(result.session.role));
+      toast.success("Welcome back!");
+      router.replace(dest);
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred");
       setSubmitting(false);
