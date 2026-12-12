@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
-import { Loader2, AlertCircle, Banknote, Plus, TrendingUp, Wallet, Clock, CheckCircle2 } from "lucide-react";
+import { AlertCircle, Banknote, Plus, TrendingUp, Wallet, Clock, CheckCircle2 } from "lucide-react";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -166,7 +167,7 @@ export default function LandlordPayoutsPage() {
     }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" /></div>;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -262,7 +263,7 @@ export default function LandlordPayoutsPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>Cancel</Button>
             <Button onClick={requestPayout} disabled={creating || !form.bankAccountRef}>
-              {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Banknote className="mr-2 h-4 w-4" aria-hidden />}
+              {creating ? <LoadingIndicator size="sm" className="mr-2" /> : <Banknote className="mr-2 h-4 w-4" aria-hidden />}
               Submit request
             </Button>
           </DialogFooter>
