@@ -74,8 +74,24 @@ async function main() {
   const cLandlord = await signIn(llData?.user?.email ?? "", "Test1234!");
   const { data: propA } = await admin.from("properties").insert({ name: "AgentPropA", property_type: "hostel_block", status: "published" }).select().single();
   const { data: propB } = await admin.from("properties").insert({ name: "AgentPropB", property_type: "apartment_building", status: "published" }).select().single();
-  await admin.from("property_ownerships").insert({ property_id: propA?.id, landlord_user_id: llProf?.id });
-  await admin.from("property_ownerships").insert({ property_id: propB?.id, landlord_user_id: llProf?.id });
+  if (!llProf?.id || !propA?.id || !propB?.id) throw new Error("Landlord/property fixtures are incomplete");
+  const { error: ownershipAError } = await admin.from("property_ownerships").insert({ property_id: propA.id, landlord_user_id: llProf.id });
+  const { error: ownershipBError } = await admin.from("property_ownerships").insert({ property_id: propB.id, landlord_user_id: llProf.id });
+  if (ownershipAError || ownershipBError) throw new Error(`Property ownership fixture failed: ${ownershipAError?.message ?? ownershipBError?.message}`);
+  const cookieJar = new Map(cLandlord.split(";").map((part) => {
+    const separator = part.indexOf("=");
+    return [part.slice(0, separator).trim(), part.slice(separator + 1).trim()] as [string, string];
+  }));
+  const landlordClient = createServerClient(URL, ANON, {
+    cookies: {
+      getAll: () => Array.from(cookieJar.entries()).map(([name, value]) => ({ name, value })),
+      setAll: (values) => values.forEach(({ name, value }) => cookieJar.set(name, value)),
+    },
+  });
+  const { data: ownerCanAccessA, error: ownerAccessError } = await landlordClient.rpc("owns_property", {
+    p_user: llProf.id, p_property_id: propA.id,
+  });
+  if (ownerAccessError || !ownerCanAccessA) throw new Error(`Authenticated landlord ownership check failed: ${ownerAccessError?.message ?? "owns_property returned false"}`);
   // Units
   const { data: unitA } = await admin.from("units").insert({ property_id: propA?.id, name: "A-Room1", unit_type: "single_room", rent_kobo: 25000000 }).select().single();
   const { data: unitB } = await admin.from("units").insert({ property_id: propB?.id, name: "B-Room1", unit_type: "self_contain", rent_kobo: 30000000 }).select().single();
