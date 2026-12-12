@@ -115,7 +115,7 @@ async function main() {
 
   await user.auth.signOut();
   console.log(`\n==== INVENTORY ATOMICITY RESULT: ${passed} passed, ${failed} failed ====`);
-  process.exitCode = failed === 0 ? 0 : 1;
+  process.exit(failed === 0 ? 0 : 1);
 }
 
 main().catch(error => {
