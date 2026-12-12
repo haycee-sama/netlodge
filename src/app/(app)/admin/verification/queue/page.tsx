@@ -60,6 +60,11 @@ export default function VerificationQueuePage() {
   const [reviewers, setReviewers] = React.useState<Array<{ id: string; first_name: string; last_name: string; email: string }>>([]);
   const [selectedReviewerId, setSelectedReviewerId] = React.useState("");
   const [assigning, setAssigning] = React.useState(false);
+  const queueReturnParams = new URLSearchParams({ status: statusFilter, entity_type: typeFilter, page: String(page) });
+  if (search.trim().length >= 2) queueReturnParams.set("q", search.trim());
+  if (dateFrom) queueReturnParams.set("date_from", dateFrom);
+  if (dateTo) queueReturnParams.set("date_to", dateTo);
+  const queueReturnTo = "/admin/verification/queue?" + queueReturnParams.toString();
   const requestSequence = React.useRef(0);
   const hasLoaded = React.useRef(false);
 
@@ -272,7 +277,7 @@ export default function VerificationQueuePage() {
           {cases.map(item => (
             <div key={item.id} className="flex items-center gap-3">
               {canAssign ? <input type="checkbox" checked={selectedCaseIds.includes(item.id)} onChange={event => toggleCaseSelection(item, event.target.checked)} aria-label="Select verification case" className="h-4 w-4 shrink-0 accent-primary" /> : <span className="w-4 shrink-0" aria-hidden />}
-              <Link href={`/admin/verification/cases/${item.id}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`} className="block min-w-0 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+              <Link href={`/admin/verification/cases/${item.id}?returnTo=${encodeURIComponent(queueReturnTo)}`} className="block min-w-0 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
               <Card className="transition-colors hover:bg-muted/30">
                 <CardContent className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0 flex-1 space-y-1">
