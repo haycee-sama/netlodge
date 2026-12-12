@@ -116,8 +116,10 @@ async function main() {
   console.log("=== Phase 7 Payment Integration HTTP Tests ===\n");
 
   // Seed reference data (idempotent).
-  const { execSync } = await import("node:child_process");
-  try { execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } }); } catch {}
+  if (process.env.NETLODGE_SKIP_TEST_SEED !== "true") {
+    const { execSync } = await import("node:child_process");
+    execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "inherit", env: { ...process.env } });
+  }
 
   // Get seed landlord + property + unit.
   const { data: seedLandlord } = await admin.from("profiles")
