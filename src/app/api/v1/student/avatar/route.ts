@@ -27,7 +27,7 @@ import { isSupportedAvatarSignature } from "@/lib/security/image-signature";
 export const dynamic = "force-dynamic";
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
-const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
+const MAX_SIZE = 2 * 1024 * 1024; // 2 MiB — matches the avatars storage bucket limit
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -45,7 +45,7 @@ export function POST(request: Request) {
     const file = formData.get("file");
     if (!(file instanceof File)) return fail("invalid_request", "No file provided");
     if (file.size === 0) return fail("validation_failed", "File is empty");
-    if (file.size > MAX_SIZE) return fail("validation_failed", "File exceeds 5 MB limit");
+    if (file.size > MAX_SIZE) return fail("validation_failed", "File exceeds 2 MB limit");
     const mime = file.type;
     if (!ALLOWED_MIME.includes(mime as typeof ALLOWED_MIME[number])) {
       return fail("validation_failed", "Unsupported file type. Accepted: JPEG, PNG, WebP.");
