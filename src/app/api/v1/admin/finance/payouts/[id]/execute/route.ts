@@ -23,6 +23,13 @@ function firstRow(value: unknown): PreparedTransfer | null {
   return (value as PreparedTransfer | null) ?? null;
 }
 
+function normalizePaystackTransferStatus(status: string): "pending" | "success" | "failed" | "reversed" | "unknown" {
+  if (status === "success" || status === "failed" || status === "reversed" || status === "pending") return status;
+  if (["otp", "blocked", "received"].includes(status)) return "pending";
+  if (["rejected", "abandoned"].includes(status)) return "failed";
+  return "unknown";
+}
+
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
     const { id } = await params;
@@ -131,9 +138,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
 
     const provider = verified.data;
+    const normalizedStatus = normalizePaystackTransferStatus(provider.status);
     const { data: outcome, error: recordError } = await (svc as any).rpc("record_payout_transfer_result", {
       p_attempt_id: prepared.attempt_id,
-      p_provider_status: provider.status,
+      p_provider_status: normalizedStatus,
       p_provider_data: {
         reference: provider.reference,
         amount: provider.amount,
@@ -162,6 +170,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         attempt_id: prepared.attempt_id,
         reference: prepared.transfer_reference,
         provider_status: provider.status,
+        normalized_status: normalizedStatus,
         outcome,
       },
     });
@@ -173,7 +182,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       payout_id: parsed.data,
       transfer_attempt_id: prepared.attempt_id,
       transfer_reference: prepared.transfer_reference,
-      transfer_status: provider.status,
+      transfer_status: normalizedStatus,
       payout_status: outcome === "executed" || outcome === "already_executed" ? "executed" : "approved",
     });
   });
