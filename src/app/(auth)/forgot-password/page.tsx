@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
     setError(null);
     try {
       const { resetPasswordForEmail } = await import("@/lib/supabase/auth-service");
-      const result = await resetPasswordForEmail(email.trim());
+      const result = await resetPasswordForEmail(email.trim().toLowerCase());
       if (!result.success) {
         setError(result.error ?? "Could not send reset email");
         setSubmitting(false);
@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error ? (
-            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden /><span>{error}</span>
             </div>
           ) : null}
