@@ -85,6 +85,7 @@ export default function AdminUsersPage() {
 
   async function submitRoleChange(method: "POST" | "DELETE", roleId: string) {
     if (!selectedUser || !accessReason.trim()) { setAccessError("A reason is required for every role change."); return; }
+    if (method === "DELETE" && !window.confirm("Revoke this role from " + selectedUser.email + "? This action will be recorded in the audit trail.")) return;
     setAccessBusy(true); setAccessError(null);
     try {
       const res = await fetch(`/api/v1/admin/users/${selectedUser.id}/roles${method === "DELETE" ? `/${roleId}` : ""}`, {
@@ -94,8 +95,10 @@ export default function AdminUsersPage() {
       const json = await res.json().catch(() => null) as { error?: { message?: string } } | null;
       if (!res.ok) throw new Error(json?.error?.message ?? `Role change failed (HTTP ${res.status}).`);
       setAccessReason("");
-      await openAccess(selectedUser);
-      setSelectedUser(selectedUser);
+      const refreshed = await fetch(`/api/v1/admin/users/${selectedUser.id}/roles`, { credentials: "include", headers: { Accept: "application/json" } });
+      const refreshedJson = await refreshed.json().catch(() => null) as { data?: { assignments?: RoleAssignment[] }; error?: { message?: string } } | null;
+      if (!refreshed.ok) throw new Error(refreshedJson?.error?.message ?? "Role change succeeded, but the refreshed role history could not be loaded.");
+      setAssignments(refreshedJson?.data?.assignments ?? []);
     } catch (cause) {
       setAccessError(cause instanceof Error ? cause.message : "Role change failed.");
     } finally { setAccessBusy(false); }
