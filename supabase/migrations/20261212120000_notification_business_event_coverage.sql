@@ -234,7 +234,8 @@ begin
      limit 1;
     perform public.enqueue_business_notification(v_event, 'verification_case', NEW.id, v_owner, v_title, v_message, v_category, '/landlord/verification');
   elsif NEW.entity_user_id is not null then
-    perform public.enqueue_business_notification(v_event, 'verification_case', NEW.id, NEW.entity_user_id, v_title, v_message, v_category, '/student/verification');
+    perform public.enqueue_business_notification(v_event, 'verification_case', NEW.id, NEW.entity_user_id, v_title, v_message, v_category,
+      case NEW.entity_type::text when 'student' then '/student/verification' when 'landlord' then '/landlord/verification' when 'agent' then '/agent/verification' else '/admin/verification/queue' end);
   end if;
   return NEW;
 end;

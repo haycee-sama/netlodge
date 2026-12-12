@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export type NotificationCategory = "critical" | "action_required" | "informational" | "engagement";
 export type NotificationType =
   | "booking_update" | "payment_update" | "verification_update" | "message"
-  | "system" | "promotion" | "payout_update" | "dispute_update"
+  | "system" | "promotion" | "payout_update" | "dispute_update" | "payment_success" | "payment_failure" | "booking_confirmation" | "booking_cancellation"
   | "security_alert" | "maintenance_update" | "delegation_update"
   | "property_update" | "review_update" | "support_update" | "payment_late_success";
 
@@ -105,7 +105,7 @@ export async function notifyAdmins(type: NotificationType, title: string, body: 
     const admin = createAdminClient();
     const { data, error } = await admin.from("user_roles")
       .select("user_id, roles!inner(name)")
-      .in("roles.name", ["finance_admin", "super_admin"]).eq("status", "active");
+      .in("roles.name", ["finance_admin", "super_admin", "root_admin"]).eq("status", "active");
     if (error) throw error;
     await notify({ recipientIds: (data ?? []).map((row) => row.user_id), type, title, body, href, category, entityType: "admin" });
   } catch (error) {
