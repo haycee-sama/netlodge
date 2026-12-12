@@ -172,13 +172,22 @@ async function main() {
   if (readPermissionError || !readPermission) {
     throw new Error(`agent assignment permission fixture missing: ${readPermissionError?.message ?? "no permission row"}`);
   }
-  const { error: assignmentGrantError } = await admin
+  const assignmentOwnerClient = createClient(URL, ANON, { auth: { persistSession: false } });
+  const { error: assignmentOwnerSignInError } = await assignmentOwnerClient.auth.signInWithPassword({
+    email: "seed_landlord_phase57@test.netlodge",
+    password: "Test1234!",
+  });
+  if (assignmentOwnerSignInError) {
+    throw new Error(`assignment owner sign-in failed: ${assignmentOwnerSignInError.message}`);
+  }
+  const { error: assignmentGrantError } = await assignmentOwnerClient
     .from("property_agent_assignment_permissions")
     .insert({
       assignment_id: agentAssignment.id,
       permission_id: readPermission.id,
       granted_by: seedLandlord.id,
     });
+  await assignmentOwnerClient.auth.signOut();
   if (assignmentGrantError) {
     throw new Error(`agent assignment current-owner grant fixture failed: ${assignmentGrantError.message}`);
   }
