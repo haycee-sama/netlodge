@@ -12,7 +12,9 @@ export type NotificationType =
   | "booking_update" | "payment_update" | "verification_update" | "message"
   | "system" | "promotion" | "payout_update" | "dispute_update" | "payment_success" | "payment_failure" | "booking_confirmation" | "booking_cancellation"
   | "security_alert" | "maintenance_update" | "delegation_update"
-  | "property_update" | "review_update" | "support_update" | "payment_late_success";
+  | "property_update" | "review_update" | "support_update" | "payment_late_success"
+  | "refund.requested" | "refund.approved" | "refund.rejected" | "refund.processed" | "refund.failed"
+  | "payout_settlement" | "assignment.created" | "assignment.approved" | "assignment.revoked";
 
 export interface NotifyParams {
   recipientIds?: string[];
