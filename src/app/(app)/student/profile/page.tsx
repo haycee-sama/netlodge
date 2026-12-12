@@ -85,6 +85,9 @@ export default function StudentProfilePage() {
             setLastName(p.last_name ?? "");
             setPhone(p.phone ?? "");
             setAvatarUrl(p.avatar_url ?? null);
+            if (p.avatar_url) {
+              window.dispatchEvent(new CustomEvent("netlodge:avatar-updated", { detail: { avatarUrl: p.avatar_url } }));
+            }
           }
           if (s) {
             setStudent(s);
