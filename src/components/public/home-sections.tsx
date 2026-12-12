@@ -226,7 +226,7 @@ type University = {
   slug: string;
   city: string;
   state: string;
-  verification_status?: string;
+  total_listings: number;
 };
 
 export function HomeWhereWeAreSection({ universities }: { universities: University[] }) {
@@ -257,7 +257,6 @@ export function HomeWhereWeAreSection({ universities }: { universities: Universi
               : u.slug === "university-of-nigeria-nsukka"
                 ? "/university/unn.jpg"
                 : null;
-            const verified = u.verification_status === "approved";
             return (
               <Link
                 key={u.id}
@@ -284,7 +283,10 @@ export function HomeWhereWeAreSection({ universities }: { universities: Universi
                     {u.name}
                   </p>
                   <p className="mt-0.5 text-[10px] text-white/70">
-                    {u.city}, {u.state} · {verified ? t("home.whereWeAre.verified") : t("home.whereWeAre.pending")}
+                    {u.city}, {u.state}
+                  </p>
+                  <p className="mt-1 text-[10px] font-medium text-white/90">
+                    {u.total_listings} {t("home.whereWeAre.listings")}
                   </p>
                 </div>
               </Link>
