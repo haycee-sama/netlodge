@@ -89,7 +89,6 @@ export default function FinanceDashboardPage() {
       ) : data ? (
         <>
           {error ? <Card><CardContent className="p-3 text-sm text-amber-700 dark:text-amber-300">Could not refresh the latest figures. Showing the last successful financial snapshot: {error}</CardContent></Card> : null}
-        <>
           {/* Key metrics */}
           <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
             <MetricCard icon={<Wallet className="h-4 w-4" aria-hidden />} label="Gross booking value" value={koboToNaira(data.metrics.gross_booking_value_kobo)} />
