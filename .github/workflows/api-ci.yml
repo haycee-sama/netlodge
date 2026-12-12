@@ -136,8 +136,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # db reset may stop API containers; restart the full stack before
-          # generating local API keys and running HTTP-level integration tests.
+          # db reset may leave optional API containers stopped. Restart the
+          # complete local stack so Auth and PostgREST are available to tests.
+          supabase stop --no-backup || true
           supabase start
           eval "$(supabase status -o env)"
           cat > .env.local <<EOF
@@ -153,6 +154,9 @@ jobs:
           CLOUDINARY_API_SECRET=local_test_secret
           NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=local-test
           EOF
+          set -a
+          source .env.local
+          set +a
           export NETLODGE_ALLOW_LOCAL_TEST_DB=true
           python3 scripts/db/seed_public_discovery.py
           # Reuse one deterministic seed across suites. Payment settlement writes
