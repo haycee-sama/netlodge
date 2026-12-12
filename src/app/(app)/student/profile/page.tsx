@@ -118,8 +118,8 @@ export default function StudentProfilePage() {
       e.target.value = "";
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("File too large", { description: "Maximum size is 5 MB." });
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("File too large", { description: "Maximum size is 2 MB for profile photos." });
       e.target.value = "";
       return;
     }
