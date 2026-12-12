@@ -193,7 +193,7 @@ declare
   v_complaint public.tenant_complaints;
   v_recipient uuid;
 begin
-  if NEW.visibility::text <> 'tenant_visible' then return NEW; end if;
+  if NEW.visibility::text <> 'tenant_visible' or NEW.update_type::text <> 'note' then return NEW; end if;
   select * into v_complaint from public.tenant_complaints where id = NEW.complaint_id;
   if not found then return NEW; end if;
 
@@ -266,6 +266,7 @@ declare
   v_task public.property_team_tasks;
   v_recipient uuid;
 begin
+  if NEW.from_status is distinct from NEW.to_status then return NEW; end if;
   select * into v_task from public.property_team_tasks where id = NEW.task_id;
   if not found then return NEW; end if;
   for v_recipient in
@@ -298,7 +299,7 @@ declare
   v_request public.maintenance_requests;
   v_recipient uuid;
 begin
-  if NEW.visibility::text <> 'tenant_visible' then return NEW; end if;
+  if NEW.visibility::text <> 'tenant_visible' or NEW.update_type::text <> 'note' then return NEW; end if;
   select * into v_request from public.maintenance_requests where id = NEW.request_id;
   if not found then return NEW; end if;
   for v_recipient in
