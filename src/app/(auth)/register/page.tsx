@@ -7,6 +7,7 @@ import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/auth/password-input";
+import { PasswordStrength } from "@/components/auth/password-strength";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
@@ -135,13 +136,14 @@ export default function RegisterPage() {
           <div className="space-y-1.5">
             <Label htmlFor="password">Password</Label>
             <PasswordInput id="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" required disabled={submitting} autoComplete="new-password" />
+            <PasswordStrength password={password} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="confirmPassword">Confirm password</Label>
             <PasswordInput id="confirmPassword" name="confirmPassword" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required disabled={submitting} autoComplete="new-password" />
           </div>
           <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <UserPlus className="mr-2 h-4 w-4" aria-hidden />}
+            {submitting ? <LoadingIndicator size="xs" className="mr-2" /> : <UserPlus className="mr-2 h-4 w-4" aria-hidden />}
             Create account
           </Button>
           <p className="text-center text-sm text-muted-foreground">
