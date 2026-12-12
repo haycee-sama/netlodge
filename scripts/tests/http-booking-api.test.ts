@@ -164,12 +164,34 @@ async function main() {
   if (agentAssignmentError || !agentAssignment) {
     throw new Error(`agent assignment fixture failed: ${agentAssignmentError?.message ?? "no row returned"}`);
   }
-  const { data: assignmentIsActive, error: assignmentCheckError } = await (admin as any).rpc("has_active_assignment", {
-    p_user: agentUser.profileId,
-    p_property_id: property.id,
-  });
-  if (assignmentCheckError || assignmentIsActive !== true) {
-    throw new Error(`agent assignment fixture is not active: ${assignmentCheckError?.message ?? String(assignmentIsActive)}`);
+  const { data: readPermission, error: readPermissionError } = await admin
+    .from("permissions")
+    .select("id")
+    .eq("code", "agent.units.manage_assigned")
+    .single();
+  if (readPermissionError || !readPermission) {
+    throw new Error(`agent assignment permission fixture missing: ${readPermissionError?.message ?? "no permission row"}`);
+  }
+  const { error: assignmentGrantError } = await admin
+    .from("property_agent_assignment_permissions")
+    .insert({
+      assignment_id: agentAssignment.id,
+      permission_id: readPermission.id,
+      granted_by: seedLandlord.id,
+    });
+  if (assignmentGrantError) {
+    throw new Error(`agent assignment current-owner grant fixture failed: ${assignmentGrantError.message}`);
+  }
+  const { data: assignmentIsActive, error: assignmentCheckError } = await admin
+    .from("property_agent_assignments")
+    .select("id,status,starts_at,expires_at")
+    .eq("id", agentAssignment.id)
+    .eq("status", "approved")
+    .lte("starts_at", new Date().toISOString().slice(0, 10))
+    .or(`expires_at.is.null,expires_at.gte.${new Date().toISOString().slice(0, 10)}`)
+    .maybeSingle();
+  if (assignmentCheckError || !assignmentIsActive) {
+    throw new Error(`agent assignment fixture is not active: ${assignmentCheckError?.message ?? "assignment not found or outside effective dates"}`);
   }
 
   // =========================================================================
