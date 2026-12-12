@@ -5044,6 +5044,29 @@ export type Database = {
           },
         ]
       }
+      verification_case_assignments: {
+        Row: { verification_case_id: string; reviewer_id: string; assigned_by: string; assigned_at: string; updated_at: string }
+        Insert: { verification_case_id: string; reviewer_id: string; assigned_by: string; assigned_at?: string; updated_at?: string }
+        Update: { verification_case_id?: string; reviewer_id?: string; assigned_by?: string; assigned_at?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "verification_case_assignments_verification_case_id_fkey"; columns: ["verification_case_id"]; isOneToOne: true; referencedRelation: "verification_cases"; referencedColumns: ["id"] },
+          { foreignKeyName: "verification_case_assignments_reviewer_id_fkey"; columns: ["reviewer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "verification_case_assignments_assigned_by_fkey"; columns: ["assigned_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }
+        ]
+        ComputedFields: never
+      }
+      verification_case_assignment_history: {
+        Row: { id: string; verification_case_id: string; previous_reviewer_id: string | null; new_reviewer_id: string | null; changed_by: string; action: string; note: string | null; created_at: string }
+        Insert: { id?: string; verification_case_id: string; previous_reviewer_id?: string | null; new_reviewer_id?: string | null; changed_by: string; action: string; note?: string | null; created_at?: string }
+        Update: { id?: string; verification_case_id?: string; previous_reviewer_id?: string | null; new_reviewer_id?: string | null; changed_by?: string; action?: string; note?: string | null; created_at?: string }
+        Relationships: [
+          { foreignKeyName: "verification_case_assignment_history_verification_case_id_fkey"; columns: ["verification_case_id"]; isOneToOne: false; referencedRelation: "verification_cases"; referencedColumns: ["id"] },
+          { foreignKeyName: "verification_case_assignment_history_previous_reviewer_id_fkey"; columns: ["previous_reviewer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "verification_case_assignment_history_new_reviewer_id_fkey"; columns: ["new_reviewer_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+          { foreignKeyName: "verification_case_assignment_history_changed_by_fkey"; columns: ["changed_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }
+        ]
+        ComputedFields: never
+      }
       verification_cases: {
         Row: {
           created_at: string
@@ -5498,6 +5521,14 @@ export type Database = {
       }
     }
     Functions: {
+      assign_verification_cases: {
+        Args: { p_case_ids: string[]; p_reviewer_id: string | null; p_note?: string | null }
+        Returns: number
+      }
+      list_verification_reviewers: {
+        Args: { p_entity_type: Database["public"]["Enums"]["verification_entity_type"] }
+        Returns: { id: string; first_name: string; last_name: string; email: string }[]
+      }
       ensure_property_verification_case: {
         Args: { p_property_id: string }
         Returns: string
