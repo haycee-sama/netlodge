@@ -665,7 +665,7 @@ export async function finalizeTransfer(
   transferCode: string,
   otp: string,
 ): Promise<{ data: { status: string; reference?: string; transferCode?: string } | null; error: string | null; outcomeUnknown?: boolean }> {
-  if (!/^TRF_[A-Za-z0-9]+$/.test(transferCode) || !/^\d{4,8}$/.test(otp)) {
+  if (!/^TRF_[A-Za-z0-9_-]+$/.test(transferCode) || !/^\d{4,8}$/.test(otp)) {
     return { data: null, error: "A valid transfer code and OTP are required.", outcomeUnknown: false };
   }
   const secretKey = getPaystackTestSecretKey();
