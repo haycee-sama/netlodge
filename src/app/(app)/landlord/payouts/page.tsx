@@ -17,6 +17,14 @@ interface Payout {
   reviewed_at: string | null; reviewed_by: string | null;
 }
 
+interface BankAccount {
+  id: string;
+  account_name: string;
+  account_number_masked: string;
+  bank_name: string;
+  is_verified: boolean;
+}
+
 interface Overview {
   gross_allocated_kobo: number;
   pending_payout_kobo: number;
@@ -31,7 +39,7 @@ function koboToNaira(k: number): string {
 
 function statusBadge(s: string) {
   const map: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
-    approved: "default", paid: "default", pending: "outline",
+    approved: "default", executed: "default", pending: "outline",
     rejected: "destructive", cancelled: "destructive",
   };
   return <Badge variant={map[s] ?? "secondary"}>{s}</Badge>;
@@ -40,6 +48,7 @@ function statusBadge(s: string) {
 export default function LandlordPayoutsPage() {
   const [payouts, setPayouts] = React.useState<Payout[]>([]);
   const [overview, setOverview] = React.useState<Overview | null>(null);
+  const [bankAccounts, setBankAccounts] = React.useState<BankAccount[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -51,13 +60,18 @@ export default function LandlordPayoutsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [payoutsRes, overviewRes] = await Promise.all([
+      const [payoutsRes, overviewRes, bankAccountsRes] = await Promise.all([
         fetch("/api/v1/landlord/finance/payouts", {
           credentials: "include",
           headers: { Accept: "application/json" },
           cache: "no-store",
         }),
         fetch("/api/v1/landlord/finance/overview", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        }),
+        fetch("/api/v1/landlord/bank-accounts", {
           credentials: "include",
           headers: { Accept: "application/json" },
           cache: "no-store",
@@ -71,14 +85,20 @@ export default function LandlordPayoutsPage() {
         data?: Overview;
         error?: { message?: string };
       } | null;
+      const bankAccountsJson = (await bankAccountsRes.json().catch(() => null)) as {
+        data?: BankAccount[];
+        error?: { message?: string };
+      } | null;
 
       if (!payoutsRes.ok) throw new Error(payoutsJson?.error?.message ?? `Could not load payout history (HTTP ${payoutsRes.status}).`);
       if (!overviewRes.ok) throw new Error(overviewJson?.error?.message ?? `Could not load payout balance (HTTP ${overviewRes.status}).`);
-      if (!Array.isArray(payoutsJson?.data) || !overviewJson?.data) {
+      if (!bankAccountsRes.ok) throw new Error(bankAccountsJson?.error?.message ?? `Could not load bank accounts (HTTP ${bankAccountsRes.status}).`);
+      if (!Array.isArray(payoutsJson?.data) || !overviewJson?.data || !Array.isArray(bankAccountsJson?.data)) {
         throw new Error("The payout service returned incomplete information. Please retry.");
       }
       setPayouts(payoutsJson.data);
       setOverview(overviewJson.data);
+      setBankAccounts(bankAccountsJson.data.filter(account => account.is_verified));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load payout information. Check your connection and try again.");
     } finally {
@@ -101,6 +121,10 @@ export default function LandlordPayoutsPage() {
       toast.error("Enter a valid amount");
       return;
     }
+    if (!form.bankAccountRef) {
+      toast.error("Choose a verified payout bank account", { description: "Add and verify an account in Payout bank accounts first." });
+      return;
+    }
     if (!overview || kobo > overview.available_kobo) {
       toast.error("Amount exceeds available balance", {
         description: overview ? `Available: ${koboToNaira(overview.available_kobo)}` : "Refresh your balance and try again.",
@@ -117,7 +141,7 @@ export default function LandlordPayoutsPage() {
         cache: "no-store",
         body: JSON.stringify({
           amount_kobo: kobo,
-          bank_account_ref: form.bankAccountRef.trim() || undefined,
+          bank_account_ref: form.bankAccountRef,
           notes: form.notes.trim() || undefined,
         }),
       });
@@ -218,8 +242,17 @@ export default function LandlordPayoutsPage() {
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="bank-ref">Bank account reference (optional)</Label>
-              <Input id="bank-ref" value={form.bankAccountRef} onChange={e => setForm(f => ({ ...f, bankAccountRef: e.target.value }))} placeholder="e.g. GTB - 0123456789" disabled={creating} />
+              <Label htmlFor="bank-ref">Verified payout bank account</Label>
+              <select id="bank-ref" value={form.bankAccountRef} onChange={e => setForm(f => ({ ...f, bankAccountRef: e.target.value }))} disabled={creating || bankAccounts.length === 0}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="">Choose a verified account</option>
+                {bankAccounts.map(account => (
+                  <option key={account.id} value={account.id}>{account.bank_name} · {account.account_name} · {account.account_number_masked}</option>
+                ))}
+              </select>
+              {bankAccounts.length === 0 && (
+                <p className="text-xs text-muted-foreground">No verified account saved. <a className="underline underline-offset-4" href="/landlord/bank-details">Add a payout bank account</a>.</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="notes">Notes (optional)</Label>
@@ -228,7 +261,7 @@ export default function LandlordPayoutsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={creating}>Cancel</Button>
-            <Button onClick={requestPayout} disabled={creating}>
+            <Button onClick={requestPayout} disabled={creating || !form.bankAccountRef}>
               {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Banknote className="mr-2 h-4 w-4" aria-hidden />}
               Submit request
             </Button>
