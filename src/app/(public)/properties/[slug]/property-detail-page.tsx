@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
 import {
-  MapPin, Building2, DoorOpen, Layers, Home, ChevronRight,
+  MapPin, Building2, DoorOpen, Layers, Home, ChevronRight, Loader2,
   CheckCircle2, Info, Heart, MessageSquare,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
