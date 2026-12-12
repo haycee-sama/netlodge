@@ -191,7 +191,20 @@ async function main() {
     }
 
     // =========================================================================
-    console.log("\n=== D. Landlord balance + payout request ===");
+    const bankAccountNumber = String(Date.now()).slice(-10).padStart(10, "0");
+  const { data: payoutBank, error: payoutBankError } = await admin.from("bank_accounts").insert({
+    user_id: seedLandlord.id,
+    account_name: "Seed Landlord Test",
+    account_number: bankAccountNumber,
+    bank_code: "058",
+    bank_name: "Guaranty Trust Bank",
+    is_verified: true,
+    verification_reference: `RCP_TEST_${Date.now()}`,
+    is_default: true,
+  }).select("id").single();
+  check("verified payout bank fixture created", !!payoutBank && !payoutBankError, payoutBankError?.message ?? "");
+
+  console.log("\n=== D. Landlord balance + payout request ===");
     // The seed landlord should have some balance from the allocation.
     const rBalance = await req("GET", "/api/v1/landlord/finance/overview", cLandlord);
     check("landlord GET finance/overview → 200", rBalance.status === 200);
@@ -199,12 +212,12 @@ async function main() {
     check("landlord has gross_allocated > 0", (balance?.gross_allocated_kobo ?? 0) > 0, `got ${balance?.gross_allocated_kobo}`);
 
     // Request a payout
-    const rPayout = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 1000 });
+    const rPayout = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 1000, bank_account_ref: payoutBank?.id });
     check("landlord POST payout request → 200", rPayout.status === 200, `got ${rPayout.status}`);
     const payoutId = (rPayout.json as { data?: { payout_id: string } }).data?.payout_id;
 
     // Request exceeding balance → 409
-    const rExcess = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 99999999999 });
+    const rExcess = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 99999999999, bank_account_ref: payoutBank?.id });
     check("payout exceeding balance → 409", rExcess.status === 409, `got ${rExcess.status}`);
 
     // =========================================================================
@@ -225,12 +238,70 @@ async function main() {
       // Double-approve → conflict
       const rDoubleApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cChecker, {});
       check("double-approve → conflict", rDoubleApprove.status === 409, `got ${rDoubleApprove.status}`);
+
+      // Exercise the same service-only DB path used by the gated execution API.
+      const { data: preparedRows, error: prepareError } = await admin.rpc("prepare_payout_transfer", {
+        p_payout_id: payoutId,
+        p_actor_user_id: payoutChecker.profileId,
+      });
+      const prepared = Array.isArray(preparedRows) ? preparedRows[0] : preparedRows;
+      check("approved payout prepares one transfer attempt", !prepareError && !!prepared?.attempt_id,
+        prepareError?.message ?? JSON.stringify(prepared));
+      if (prepared?.attempt_id) {
+        const { data: executedOutcome, error: executionError } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: prepared.attempt_id,
+          p_provider_status: "success",
+          p_provider_data: {
+            reference: prepared.transfer_reference,
+            amount: Number(prepared.amount_kobo),
+            currency: prepared.currency,
+            status: "success",
+            transfer_code: "TRF_TEST_PAYOUT_1",
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        check("verified transfer success executes the payout", !executionError && executedOutcome === "executed",
+          executionError?.message ?? String(executedOutcome));
+        const { data: executedPayout } = await admin.from("payout_requests")
+          .select("status,transfer_status,executed_at,executed_by,ledger_transaction_id")
+          .eq("id", payoutId).single();
+        check("executed payout has reviewer, executor and ledger transaction",
+          executedPayout?.status === "executed" && executedPayout.transfer_status === "success" &&
+          !!executedPayout.executed_at && !!executedPayout.executed_by && !!executedPayout.ledger_transaction_id,
+          JSON.stringify(executedPayout));
+        const { data: payoutLedger } = await admin.from("financial_ledger_entries")
+          .select("account_code,debit_kobo,credit_kobo,transaction_id")
+          .eq("source_type", "payout_execution").eq("source_id", payoutId);
+        const debit = (payoutLedger ?? []).reduce((sum, entry) => sum + Number(entry.debit_kobo), 0);
+        const credit = (payoutLedger ?? []).reduce((sum, entry) => sum + Number(entry.credit_kobo), 0);
+        check("payout execution writes two balanced ledger lines",
+          payoutLedger?.length === 2 && debit === credit && debit === 1000,
+          JSON.stringify({ entries: payoutLedger, debit, credit }));
+        const { data: duplicateOutcome } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: prepared.attempt_id,
+          p_provider_status: "success",
+          p_provider_data: {
+            reference: prepared.transfer_reference,
+            amount: Number(prepared.amount_kobo),
+            currency: prepared.currency,
+            status: "success",
+            transfer_code: "TRF_TEST_PAYOUT_1",
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const { count: duplicateLedgerCount } = await admin.from("financial_ledger_entries")
+          .select("id", { count: "exact", head: true })
+          .eq("source_type", "payout_execution").eq("source_id", payoutId);
+        check("duplicate success webhook does not duplicate ledger lines",
+          duplicateOutcome === "already_executed" && duplicateLedgerCount === 2,
+          `outcome=${duplicateOutcome}, ledgerLines=${duplicateLedgerCount}`);
+      }
     }
 
     // =========================================================================
     console.log("\n=== F. Rejection releases reservation ===");
     // Create another payout + reject it
-    const rPayout2 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 500 });
+    const rPayout2 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 500, bank_account_ref: payoutBank?.id });
     const payout2Id = (rPayout2.json as { data?: { payout_id: string } }).data?.payout_id;
     if (payout2Id) {
       const rReject = await req("POST", `/api/v1/admin/finance/payouts/${payout2Id}/reject`, cChecker, { reason: "Insufficient documentation" });
