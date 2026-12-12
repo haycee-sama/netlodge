@@ -28,7 +28,7 @@ export function WorkspaceLoadingScreen({
         className,
       )}
     >
-      <NetLodgeLoader size={96} label={message} />
+      <NetLodgeLoader size={96} label={message} className="scale-[0.72] sm:scale-90 md:scale-100" />
       <p className="text-sm text-muted-foreground" aria-live="polite">{message}</p>
     </div>
   );
