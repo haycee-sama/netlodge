@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Calendar, ChevronRight } from "lucide-react";
+import { Loader2, AlertCircle, Calendar, ChevronRight, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -113,21 +113,25 @@ export default function LandlordBookingsPage() {
         title="Property bookings"
         description="Bookings for your properties."
         actions={
-          <Select value={statusFilter} onValueChange={onFilterChange}>
-            <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {STATUS_OPTIONS.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <div className="flex flex-wrap gap-2">
+            <Select value={statusFilter} onValueChange={onFilterChange}>
+              <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {STATUS_OPTIONS.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>
+          </div>
         }
       />
 
-      {error ? (
+      {error && bookings.length === 0 ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><button type="button" onClick={() => setReloadKey(value => value + 1)} className="rounded-md border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Try again</button></CardContent></Card>
       ) : bookings.length === 0 ? (
         <EmptyState icon={<Calendar className="h-5 w-5" aria-hidden />} title="No bookings" description={statusFilter === "all" ? "Bookings will appear here when students book your properties." : `No ${statusFilter.replace(/_/g, " ")} bookings found.`} />
       ) : (
         <div className="space-y-3">
+          {(loading || error) && <div role={error ? "alert" : "status"} className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground">{loading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <AlertCircle className="h-3.5 w-3.5" aria-hidden />}{error ? `Showing the last successful booking list. ${error}` : "Refreshing bookings…"}{error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={() => setReloadKey(value => value + 1)}>Try again</Button> : null}</div>}
           {bookings.map(b => {
             const total = b.booking_cost_breakdowns?.[0]?.total_kobo ?? 0;
             const propName = b.properties?.name ?? "Unknown property";
