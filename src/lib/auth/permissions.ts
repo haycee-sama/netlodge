@@ -151,6 +151,7 @@ const STUDENT_ACTIONS: Action[] = ["booking:view_own", "support:view_own", "veri
 
 const VERIFICATION_OFFICER_ACTIONS: Action[] = [
   "verification:review",
+  "verification:assign",
   "verification:reject",
   "verification:view_history",
   "verification:request_documents",
@@ -242,6 +243,7 @@ const SUPER_ADMIN_ACTIONS: Action[] = [
   // Inherit verification oversight; final approval is reserved for
   // super_admin/root_admin, never the verification_officer role.
   "verification:review",
+  "verification:assign",
   "verification:approve",
   "verification:view_history",
   "verification:escalate",
