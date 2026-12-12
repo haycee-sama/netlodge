@@ -98,7 +98,7 @@ USING (
   )
 );
 
-REVOKE ALL ON public.verification_case_assignments FROM anon, PUBLIC;
+REVOKE ALL ON public.verification_case_assignments FROM anon, PUBLIC, authenticated;
 REVOKE ALL ON public.verification_case_assignment_history FROM anon, PUBLIC;
 GRANT SELECT ON public.verification_case_assignments TO authenticated, service_role;
 GRANT SELECT ON public.verification_case_assignment_history TO authenticated, service_role;
