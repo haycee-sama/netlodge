@@ -157,6 +157,10 @@ BEGIN
     RAISE EXCEPTION 'Assignment note is too long' USING ERRCODE = '22023';
   END IF;
 
+  IF (SELECT count(*) FROM public.verification_cases WHERE id = ANY(p_case_ids)) <> cardinality(p_case_ids) THEN
+    RAISE EXCEPTION 'One or more selected cases are unavailable' USING ERRCODE = 'P0002';
+  END IF;
+
   SELECT count(DISTINCT entity_type) INTO v_distinct_types
   FROM public.verification_cases
   WHERE id = ANY(p_case_ids);
@@ -240,14 +244,7 @@ BEGIN
     v_count := v_count + 1;
   END LOOP;
 
-  IF v_count <> cardinality(p_case_ids) AND p_reviewer_id IS NOT NULL THEN
-    -- Existing same-reviewer assignments are intentionally idempotent.
-    RETURN v_count;
-  END IF;
-  IF (SELECT count(*) FROM public.verification_cases WHERE id = ANY(p_case_ids)) <> cardinality(p_case_ids) THEN
-    RAISE EXCEPTION 'One or more selected cases are unavailable' USING ERRCODE = 'P0002';
-  END IF;
-
+  -- Existing same-reviewer assignments are intentionally idempotent.
   RETURN v_count;
 END;
 $function$;
