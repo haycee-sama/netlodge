@@ -1,4 +1,3 @@
-import * as React from "react";
 import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Building2 } from "lucide-react";
