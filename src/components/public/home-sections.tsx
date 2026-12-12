@@ -195,21 +195,21 @@ export function HomeFinalCtaSection() {
         <CardContent className="flex flex-col items-start gap-5 p-6 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-              {t("hero.title")}
+              {t("home.howItWorksCta.title")}
             </h2>
             <p className="max-w-xl text-primary-foreground/80 text-pretty">
-              {t("hero.subtitle")}
+              {t("home.howItWorksCta.description")}
             </p>
           </div>
           <div className="flex gap-3">
             <Button asChild size="lg" variant="secondary">
-              <Link href="/register">{t("nav.getStarted")}</Link>
-            </Button>
-            <Button asChild size="lg" variant="outline" className="border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
               <Link href="/search">
                 <Search className="mr-2 h-4 w-4" aria-hidden />
-                {t("hero.browse")}
+                {t("home.howItWorksCta.browse")}
               </Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
+              <Link href="/how-it-works">{t("home.howItWorksCta.howItWorks")}</Link>
             </Button>
           </div>
         </CardContent>
