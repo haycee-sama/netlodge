@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   AlertCircle, ArrowLeft, BadgeCheck,
@@ -56,7 +56,10 @@ function fmtDate(d: string | null): string {
 
 export default function VerificationCaseDetailPage() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const caseId = params.id;
+  const requestedReturnTo = searchParams.get("returnTo");
+  const queueReturnTo = requestedReturnTo?.startsWith("/admin/verification/queue") ? requestedReturnTo : "/admin/verification/queue";
   const { session } = useAuth();
   const [caseData, setCaseData] = React.useState<CaseDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -187,7 +190,7 @@ export default function VerificationCaseDetailPage() {
   if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="xs" label="Loading verification case" className="text-muted-foreground" /></div>;
   if (error) return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link href="/admin/verification/queue" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
+      <Link href={queueReturnTo} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to queue</Link>
       <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
     </div>
   );
