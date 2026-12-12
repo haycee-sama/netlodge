@@ -270,28 +270,131 @@ async function finishSkipped(svc: any, id: string, reason: string): Promise<"ski
   return "skipped";
 }
 
-async function validateRecipientScope(svc: any, recipientId: string, eventType: string, resourceType: string, resourceId: string): Promise<{ allowed: boolean; reason: string }> {
-  if (/^assignment\./.test(eventType) || /delegation/.test(eventType)) return { allowed: true, reason: "assignment_event" };
-  const { data: roleRows, error } = await svc.from("user_roles").select("roles!inner(name)").eq("user_id", recipientId).eq("status", "active").is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
-  if (error) throw error;
+async function validateRecipientScope(
+  svc: any,
+  recipientId: string,
+  eventType: string,
+  resourceType: string,
+  resourceId: string,
+): Promise<{ allowed: boolean; reason: string }> {
+  const now = new Date().toISOString();
+  const isAssignmentEvent = /^assignment\\./.test(eventType) || /delegation/.test(eventType);
+  const { data: roleRows, error: roleError } = await svc.from("user_roles")
+    .select("roles!inner(name)")
+    .eq("user_id", recipientId)
+    .eq("status", "active")
+    .is("revoked_at", null)
+    .or(`expires_at.is.null,expires_at.gt.${now}`);
+  if (roleError) throw roleError;
   const roles = (roleRows ?? []).map((row: any) => row.roles?.name).filter(Boolean);
   const isFinanceAdmin = roles.some((role: string) => ["finance_admin", "super_admin", "root_admin"].includes(role));
-  if (resourceType === "admin" && !isFinanceAdmin) return { allowed: false, reason: "administrator_role_inactive" };
+
+  if (resourceType === "admin" && !isFinanceAdmin) {
+    return { allowed: false, reason: "administrator_role_inactive" };
+  }
+
+  if (resourceType === "payment_attempt") {
+    const { data: payment, error } = await svc.from("payment_attempts")
+      .select("student_id").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    return payment?.student_id === recipientId
+      ? { allowed: true, reason: "payment_owner" }
+      : { allowed: false, reason: "payment_recipient_mismatch" };
+  }
+
+  if (resourceType === "booking") {
+    const { data: booking, error } = await svc.from("bookings")
+      .select("student_id,property_id").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    if (!booking) return { allowed: false, reason: "booking_scope_missing" };
+    if (booking.student_id === recipientId) return { allowed: true, reason: "booking_student" };
+
+    const { data: owner, error: ownerError } = await svc.from("property_ownerships")
+      .select("property_id").eq("property_id", booking.property_id)
+      .eq("landlord_user_id", recipientId).eq("is_primary_owner", true).maybeSingle();
+    if (ownerError) throw ownerError;
+    if (owner) return { allowed: true, reason: "booking_property_owner" };
+
+    if (!roles.includes("agent")) return { allowed: false, reason: "booking_recipient_mismatch" };
+    const { data: assignment, error: assignmentError } = await svc.from("property_agent_assignments")
+      .select("id,scope").eq("agent_user_id", recipientId).eq("property_id", booking.property_id)
+      .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
+      .or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
+    if (assignmentError) throw assignmentError;
+    if (!assignment) return { allowed: false, reason: "agent_delegation_inactive" };
+    if (!["property_manager", "full_authorized_manager"].includes(assignment.scope)) {
+      return { allowed: false, reason: "agent_scope_insufficient" };
+    }
+    return { allowed: true, reason: "active_booking_delegation" };
+  }
+
+  if (resourceType === "property") {
+    const { data: owner, error: ownerError } = await svc.from("property_ownerships")
+      .select("property_id").eq("property_id", resourceId)
+      .eq("landlord_user_id", recipientId).eq("is_primary_owner", true).maybeSingle();
+    if (ownerError) throw ownerError;
+    if (owner) return { allowed: true, reason: "property_owner" };
+    if (!roles.includes("agent")) return { allowed: false, reason: "property_recipient_mismatch" };
+
+    let assignmentQuery = svc.from("property_agent_assignments")
+      .select("id,scope,status,revoked_at,starts_at,expires_at")
+      .eq("agent_user_id", recipientId).eq("property_id", resourceId);
+    if (!isAssignmentEvent) {
+      assignmentQuery = assignmentQuery.eq("status", "approved").is("revoked_at", null)
+        .lte("starts_at", now).or(`expires_at.is.null,expires_at.gt.${now}`);
+    }
+    const { data: assignment, error: assignmentError } = await assignmentQuery.maybeSingle();
+    if (assignmentError) throw assignmentError;
+    return assignment
+      ? { allowed: true, reason: isAssignmentEvent ? "assignment_party" : "active_property_delegation" }
+      : { allowed: false, reason: "agent_delegation_inactive" };
+  }
+
+  if (resourceType === "conversation") {
+    const { data: conversation, error } = await svc.from("conversations")
+      .select("student_id,landlord_id,agent_id,property_id").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    if (!conversation) return { allowed: false, reason: "conversation_scope_missing" };
+    if (conversation.student_id === recipientId || conversation.landlord_id === recipientId) {
+      return { allowed: true, reason: "conversation_participant" };
+    }
+    if (conversation.agent_id !== recipientId || !roles.includes("agent")) {
+      return { allowed: false, reason: "conversation_recipient_mismatch" };
+    }
+    const { data: assignment, error: assignmentError } = await svc.from("property_agent_assignments")
+      .select("id").eq("agent_user_id", recipientId).eq("property_id", conversation.property_id)
+      .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
+      .or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
+    if (assignmentError) throw assignmentError;
+    return assignment
+      ? { allowed: true, reason: "active_conversation_delegation" }
+      : { allowed: false, reason: "agent_delegation_inactive" };
+  }
+
   if (resourceType === "refund") {
-    const { data: refund, error: refundError } = await svc.from("refunds").select("requested_by").eq("id", resourceId).maybeSingle();
-    if (refundError) throw refundError;
+    const { data: refund, error } = await svc.from("refunds")
+      .select("requested_by").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
     if (!refund) return { allowed: false, reason: "refund_scope_missing" };
-    if (refund.requested_by !== recipientId && !isFinanceAdmin) return { allowed: false, reason: "finance_role_inactive" };
+    if (refund.requested_by !== recipientId && !isFinanceAdmin) {
+      return { allowed: false, reason: "finance_role_inactive" };
+    }
   }
+
   if (resourceType === "payout_request") {
-    const { data: payout, error: payoutError } = await svc.from("payout_requests").select("request_user_id").eq("id", resourceId).maybeSingle();
-    if (payoutError) throw payoutError;
+    const { data: payout, error } = await svc.from("payout_requests")
+      .select("request_user_id").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
     if (!payout) return { allowed: false, reason: "payout_scope_missing" };
-    if (payout.request_user_id !== recipientId && !isFinanceAdmin) return { allowed: false, reason: "finance_role_inactive" };
+    if (payout.request_user_id !== recipientId && !isFinanceAdmin) {
+      return { allowed: false, reason: "finance_role_inactive" };
+    }
   }
+
   if (resourceType === "support_ticket") {
-    const { data: ticket, error: ticketError } = await svc.from("support_tickets").select("requester_id,assigned_to").eq("id", resourceId).maybeSingle();
-    if (ticketError) throw ticketError;
+    const { data: ticket, error } = await svc.from("support_tickets")
+      .select("requester_id,assigned_to").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
     if (!ticket) return { allowed: false, reason: "support_ticket_scope_missing" };
     if (ticket.requester_id !== recipientId) {
       const [readPermission, manageAllPermission] = await Promise.all([
@@ -310,39 +413,37 @@ async function validateRecipientScope(svc: any, recipientId: string, eventType: 
       }
     }
   }
-  if (roles.includes("agent") && ["booking", "property", "conversation"].includes(resourceType)) {
-    let propertyId = resourceId;
-    if (resourceType === "booking") {
-      const { data: booking, error: bookingError } = await svc.from("bookings").select("property_id").eq("id", resourceId).maybeSingle();
-      if (bookingError) throw bookingError;
-      if (!booking) return { allowed: false, reason: "booking_scope_missing" };
-      propertyId = booking.property_id;
-    } else if (resourceType === "conversation") {
-      const { data: conversation, error: conversationError } = await svc.from("conversations").select("property_id").eq("id", resourceId).maybeSingle();
-      if (conversationError) throw conversationError;
-      if (!conversation) return { allowed: false, reason: "conversation_scope_missing" };
-      propertyId = conversation.property_id;
+
+  if (resourceType === "verification_case") {
+    const { data: verificationCase, error } = await svc.from("verification_cases")
+      .select("entity_user_id,entity_property_id,entity_type")
+      .eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    if (!verificationCase) return { allowed: false, reason: "verification_case_missing" };
+    if (verificationCase.entity_user_id === recipientId) return { allowed: true, reason: "verification_applicant" };
+    if (verificationCase.entity_type === "property" && verificationCase.entity_property_id) {
+      const { data: owner, error: ownerError } = await svc.from("property_ownerships")
+        .select("property_id").eq("property_id", verificationCase.entity_property_id)
+        .eq("landlord_user_id", recipientId).eq("is_primary_owner", true).maybeSingle();
+      if (ownerError) throw ownerError;
+      if (owner) return { allowed: true, reason: "verification_property_owner" };
     }
-    const now = new Date().toISOString();
-    const { data: assignment, error: assignmentError } = await svc.from("property_agent_assignments")
-      .select("id,scope").eq("agent_user_id", recipientId).eq("property_id", propertyId)
-      .eq("status", "approved").is("revoked_at", null).lte("starts_at", now)
-      .or(`expires_at.is.null,expires_at.gt.${now}`).maybeSingle();
-    if (assignmentError) throw assignmentError;
-    if (!assignment) return { allowed: false, reason: "agent_delegation_inactive" };
-    if (resourceType === "booking" && !["property_manager", "full_authorized_manager"].includes(assignment.scope)) {
-      return { allowed: false, reason: "agent_scope_insufficient" };
+    if (!roles.includes("verification_officer")) return { allowed: false, reason: "reviewer_role_inactive" };
+    if (eventType === "verification.case.reassigned") {
+      return { allowed: true, reason: "active_reviewer_reassignment_notice" };
     }
-  }
-  if (eventType === "verification.case.reassigned" && !roles.includes("verification_officer")) return { allowed: false, reason: "reviewer_role_inactive" };
-  if (roles.includes("verification_officer") && resourceType === "verification_case" && eventType !== "verification.case.reassigned") {
     const { data: assignment, error: assignmentError } = await svc.from("verification_case_assignments")
-      .select("verification_case_id").eq("verification_case_id", resourceId).eq("reviewer_id", recipientId).maybeSingle();
+      .select("verification_case_id").eq("verification_case_id", resourceId)
+      .eq("reviewer_id", recipientId).maybeSingle();
     if (assignmentError) throw assignmentError;
-    if (!assignment) return { allowed: false, reason: "verification_case_not_assigned" };
+    return assignment
+      ? { allowed: true, reason: "current_verification_reviewer" }
+      : { allowed: false, reason: "verification_case_not_assigned" };
   }
+
   return { allowed: true, reason: "scope_valid" };
 }
+
 function effectiveCategory(eventType: string, supplied: unknown): string {
   if (typeof supplied === "string" && supplied.length) return supplied;
   if (eventType === "payout_update") return "action_required";
