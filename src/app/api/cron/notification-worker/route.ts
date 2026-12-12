@@ -146,17 +146,8 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
       return "failed";
     }
 
-    if (prefs && prefs.push_enabled === false) {
-      const { error: suppressCompleteErr } = await svc.rpc("complete_outbox_event", {
-        p_event_id: event.id,
-      });
-      if (suppressCompleteErr) {
-        await failEvent(svc, event.id, `Suppression completion error: ${sanitizeError(suppressCompleteErr)}`);
-        return "failed";
-      }
-      return "suppressed";
-    }
-
+    // In-app inbox delivery is mandatory baseline delivery. push_enabled
+    // only governs optional browser/device push, not the inbox.
     const payload = (event.payload ?? {}) as Record<string, unknown>;
     const title = typeof payload.title === "string" ? payload.title : "Notification";
     const body = typeof payload.message === "string"

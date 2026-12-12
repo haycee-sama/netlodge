@@ -39,12 +39,20 @@ export async function PATCH(request: Request) {
     if (!parsed.success) return fail("validation_failed", "Invalid notification preferences.", { details: parsed.error.issues });
 
     const db = await createTypedClient();
-    const { data, error } = await db.from("notification_preferences").upsert({
+    const { data: existing, error: readError } = await db.from("notification_preferences")
+      .select("email_enabled, sms_enabled, push_enabled")
+      .eq("user_id", profileId).maybeSingle();
+    if (readError) return fail("internal_error", "Could not load current notification preferences.");
+
+    // Merge partial updates so changing one channel never resets another.
+    const merged = {
       user_id: profileId,
-      ...defaults,
-      ...parsed.data,
+      email_enabled: parsed.data.email_enabled ?? existing?.email_enabled ?? defaults.email_enabled,
+      sms_enabled: parsed.data.sms_enabled ?? existing?.sms_enabled ?? defaults.sms_enabled,
+      push_enabled: parsed.data.push_enabled ?? existing?.push_enabled ?? defaults.push_enabled,
       updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id" })
+    };
+    const { data, error } = await db.from("notification_preferences").upsert(merged, { onConflict: "user_id" })
       .select("email_enabled, sms_enabled, push_enabled, prefs").single();
     if (error) return fail("internal_error", "Could not save notification preferences.");
     return ok(data);
