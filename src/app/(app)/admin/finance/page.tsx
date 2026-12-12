@@ -84,9 +84,11 @@ export default function FinanceDashboardPage() {
       <PageHeader eyebrow="Finance" title="Finance dashboard" description="Platform financial overview — revenue, liabilities, and balances." actions={<Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden />{loading ? "Refreshing" : "Refresh"}</Button>} />
       <p className="text-xs text-muted-foreground">{loading ? "Refreshing financial snapshot…" : "Automatically refreshed every 60 seconds"}{lastUpdated ? ` · Last successful update ${new Date(lastUpdated).toLocaleTimeString("en-NG")}` : ""}</p>
 
-      {error ? (
+      {error && !data ? (
         <Card><CardContent className="flex flex-col items-start justify-between gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>Try again</Button></CardContent></Card>
       ) : data ? (
+        <>
+          {error ? <Card><CardContent className="p-3 text-sm text-amber-700 dark:text-amber-300">Could not refresh the latest figures. Showing the last successful financial snapshot: {error}</CardContent></Card> : null}
         <>
           {/* Key metrics */}
           <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
