@@ -9,7 +9,7 @@ if [[ "${NETLODGE_SKIP_TEST_SEED:-false}" != "true" ]]; then
 fi
 npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
 NEXT_PID=$!
-trap "kill $NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
+trap 'kill "$NEXT_PID" 2>/dev/null || true; wait "$NEXT_PID" 2>/dev/null || true' EXIT
 echo "waiting for server..."
 for i in $(seq 1 30); do
   code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/api/v1/me 2>/dev/null || echo 000)
