@@ -123,7 +123,7 @@ export default function StudentDashboardPage() {
                 <p className="text-sm font-semibold">Profile</p>
                 <p className="font-display text-2xl font-semibold tracking-tight">{data.profile.name?.trim() || "Welcome"}</p>
                 <p className="text-sm text-muted-foreground">{data.profile.email || "Email unavailable"}</p>
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <Badge variant={data.profile.account_status === "active" ? "default" : "secondary"}>{data.profile.account_status ? data.profile.account_status.replace(/_/g, " ") : "Status unavailable"}</Badge>
                   {data.profile.account_status !== "active" && (
                     <p className="text-xs text-muted-foreground">Some features may be limited until your account is activated.</p>
