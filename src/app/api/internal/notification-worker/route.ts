@@ -19,9 +19,8 @@
  *   3. For each claimed event:
  *        a. Resolve recipient profile. Missing recipient → fail_outbox_event
  *           with a clear error message.
- *        b. Load notification_preferences for optional external channels.
- *           In-app inbox delivery is unconditional and independent of the
- *           web-push preference. Email/SMS use their own channel preferences.
+ *        b. Persist the in-app inbox notification. External channels are
+ *           deliberately deferred until their per-channel retry ledger is active.
  *        c. Insert a notifications row using the correct schema columns
  *           (user_id, type, title, body, data). The payload.message becomes
  *           the notification body; the full payload is preserved in data.
@@ -42,9 +41,9 @@
  *     duplicate notifications are visible but not harmful. When email/SMS
  *     are added, the per-channel deduplication key (outbox event id) will
  *     be used to prevent duplicate sends.
- *   • Provider timeout: in-app delivery has no external provider; Postgres
- *     itself is the "provider." A query timeout surfaces as an exception
- *     and is handled by fail_outbox_event with backoff. No blind retry.
+ *   • External channels are not sent from this worker yet. Sending them
+ *     after completing the outbox would lose provider failures; they must
+ *     first be moved to the durable per-channel ledger and retry processor.
  *
  * Logging: errors are returned in the response body but never include
  * recipient PII, secret values, or full payloads. The outbox error_message
@@ -174,10 +173,10 @@ type ProcessResult = "delivered" | "failed" | "suppressed";
 
 async function processEvent(svc: ReturnType<typeof serviceClient>, event: ClaimedEvent): Promise<ProcessResult> {
   try {
-    // Resolve recipient profile — fetch email for potential email delivery.
+    // Resolve recipient profile before creating the in-app notification.
     const { data: recipient, error: recipientErr } = await svc
       .from("profiles")
-      .select("id, email")
+      .select("id")
       .eq("id", event.recipient_id)
       .maybeSingle();
 
@@ -187,18 +186,6 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
     }
     if (!recipient) {
       await failEvent(svc, event.id, "Recipient not found");
-      return "failed";
-    }
-
-    // Load notification preferences.
-    const { data: prefs, error: prefsErr } = await svc
-      .from("notification_preferences")
-      .select("email_enabled, sms_enabled, push_enabled, prefs")
-      .eq("user_id", event.recipient_id)
-      .maybeSingle();
-
-    if (prefsErr) {
-      await failEvent(svc, event.id, `Notification preference lookup error: ${sanitizeError(prefsErr)}`);
       return "failed";
     }
 
@@ -251,25 +238,6 @@ async function processEvent(svc: ReturnType<typeof serviceClient>, event: Claime
       return "failed";
     }
 
-    // Email delivery (Tier 3): send via Resend if email_enabled and
-    // RESEND_API_KEY is configured. Email failure does NOT fail the
-    // outbox event — in-app was already delivered successfully.
-    if (prefs?.email_enabled !== false && recipient?.email && process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) {
-      try {
-        const { Resend } = await import("resend");
-        const resend = new Resend(process.env.RESEND_API_KEY);
-        const emailResult = await resend.emails.send({
-          from: process.env.RESEND_FROM_EMAIL,
-          to: recipient.email,
-          subject: title.slice(0, 200).replace(/[\\r\\n]/g, " "),
-          html: `<p>${escapeHtml(body.slice(0, 10000))}</p><hr><p style="color:#999;font-size:12px">This is an automated notification from NetLodge.</p>`,
-        });
-        if (emailResult.error) throw new Error(emailResult.error.message);
-      } catch (emailErr) {
-        // Log but don't fail — in-app delivery already succeeded.
-        console.error(`[worker] Email delivery failed for event ${event.id}: ${sanitizeError(emailErr)}`);
-      }
-    }
 
     return "delivered";
   } catch (err) {
