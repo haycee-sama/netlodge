@@ -351,6 +351,7 @@ function FacilitiesTab({ propertyId }: { propertyId: string }) {
 
   async function load() {
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`/api/v1/landlord/properties/${propertyId}/facilities`, { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: string[] } | null;
@@ -392,7 +393,7 @@ function FacilitiesTab({ propertyId }: { propertyId: string }) {
     } catch { toast.error("Network error"); }
   }
 
-  if (loading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading && units.length === 0) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
     <Card>
@@ -659,17 +660,19 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-lg">Rooms ({units.length})</CardTitle>
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>
             <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}><Layers3 className="mr-2 h-4 w-4" aria-hidden /> Bulk add by floor</Button>
             <Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add room</Button>
           </div>
         </div>
       </CardHeader>
       <CardContent>
-        {error ? (
-          <p className="text-sm text-destructive">{error}</p>
+        {(loading || error) && units.length > 0 ? <div role={error ? "alert" : "status"} className="mb-3 flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground">{error ? `Showing the last successful room inventory. ${error}` : "Refreshing room inventory…"}{error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={load}>Try again</Button> : <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />}</div> : null}
+        {error && units.length === 0 ? (
+          <div className="flex items-center justify-between gap-3 text-sm text-destructive"><span>{error}</span><Button size="sm" variant="outline" onClick={load}>Try again</Button></div>
         ) : units.length === 0 ? (
           <div className="py-12 text-center">
             <DoorOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
