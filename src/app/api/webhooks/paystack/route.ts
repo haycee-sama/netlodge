@@ -32,7 +32,7 @@
  *   - The process_verified_payment RPC is granted to service_role ONLY — no
  *     student/landlord/agent can call it.
  */
-import { isPaystackTestKey, verifyTransaction, verifyWebhookSignature } from "@/lib/paystack/server";
+import { isPaystackTestKey, verifyTransaction, verifyTransfer, verifyWebhookSignature } from "@/lib/paystack/server";
 import { serviceClient } from "@/lib/api/service-client";
 import { NextResponse } from "next/server";
 
@@ -106,6 +106,7 @@ export async function POST(request: Request) {
 
   const eventType: string = payload?.event || "";
   const isRefundEvent = typeof eventType === "string" && eventType.startsWith("refund.");
+  const isTransferEvent = typeof eventType === "string" && eventType.startsWith("transfer.");
   const txRef: string = isRefundEvent
     ? String(payload?.data?.transaction_reference || "")
     : String(payload?.data?.reference || "");
@@ -122,6 +123,9 @@ export async function POST(request: Request) {
     "refund.needs-attention",
     "refund.failed",
     "refund.processed",
+    "transfer.success",
+    "transfer.failed",
+    "transfer.reversed",
   ]);
   // Do not persist arbitrary signed event payloads into the financial ledger.
   if (!supportedEvents.has(eventType)) {
@@ -170,6 +174,93 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "processing_retry" }, { status: 503 });
   }
   const webhookId: string = claim.event_id;
+
+  // Transfer webhooks are verified independently by reference before any
+  // payout or ledger state is changed. The signed webhook is a notification,
+  // not the source of truth for amount, currency or final transfer status.
+  if (isTransferEvent) {
+    const { data: transferAttempt, error: transferLookupError } = await svc
+      .from("payout_transfer_attempts")
+      .select("id,reference,payout_id,amount_kobo,currency,status")
+      .eq("reference", txRef)
+      .maybeSingle();
+
+    if (transferLookupError) {
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "error",
+        processed_at: null,
+        last_processing_error: "Payout transfer attempt lookup failed",
+      });
+      return NextResponse.json({ status: "retry" }, { status: 503 });
+    }
+    if (!transferAttempt) {
+      const marked = await updateWebhookEvent(svc, webhookId, {
+        processing_result: "ignored_unknown_transfer",
+        processed_at: new Date().toISOString(),
+        last_processing_error: "No NetLodge payout transfer attempt matches this reference",
+      });
+      return NextResponse.json({ status: marked ? "ignored_unknown_transfer" : "retry" }, { status: marked ? 200 : 500 });
+    }
+
+    const transferVerification = await verifyTransfer(txRef);
+    const expectedStatus = eventType.slice("transfer.".length);
+    if (
+      !transferVerification.success ||
+      !transferVerification.data ||
+      transferVerification.data.reference !== txRef ||
+      transferVerification.data.amount !== Number(transferAttempt.amount_kobo) ||
+      transferVerification.data.currency !== String(transferAttempt.currency).toUpperCase() ||
+      transferVerification.data.status !== expectedStatus
+    ) {
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "verification_failed",
+        processed_at: null,
+        last_processing_error: "Paystack transfer verification did not match the signed event and payout snapshot",
+      });
+      return NextResponse.json({ status: "retry" }, { status: 503 });
+    }
+
+    const { data: transferResult, error: transferProcessError } = await (svc as any).rpc(
+      "record_payout_transfer_result",
+      {
+        p_attempt_id: transferAttempt.id,
+        p_provider_status: transferVerification.data.status,
+        p_provider_data: {
+          reference: transferVerification.data.reference,
+          amount: transferVerification.data.amount,
+          currency: transferVerification.data.currency,
+          status: transferVerification.data.status,
+          transfer_code: transferVerification.data.transfer_code ?? null,
+          id: transferVerification.data.id ?? null,
+          event: eventType,
+        },
+        p_actor_user_id: null,
+      },
+    );
+    if (transferProcessError) {
+      await updateWebhookEvent(svc, webhookId, {
+        processing_result: "error",
+        processed_at: null,
+        last_processing_error: "Payout transfer state transition failed",
+      });
+      console.error("[paystack-webhook] payout transfer transition failed", {
+        code: transferProcessError.code,
+        attemptId: transferAttempt.id,
+      });
+      return NextResponse.json({ status: "retry" }, { status: 500 });
+    }
+
+    const transferOutcome = String(transferResult ?? "unknown");
+    const transferMarked = await updateWebhookEvent(svc, webhookId, {
+      processing_result: `payout_transfer_${transferOutcome}`,
+      processed_at: new Date().toISOString(),
+      last_processing_error: null,
+    });
+    return NextResponse.json(
+      { status: transferMarked ? `payout_transfer_${transferOutcome}` : "retry" },
+      { status: transferMarked ? 200 : 500 },
+    );
+  }
 
   // Refund webhooks identify the original charge by transaction_reference,
   // not data.reference. Resolve the exact payment attempt and its single
