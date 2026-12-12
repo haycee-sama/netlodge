@@ -660,6 +660,50 @@ export async function verifyTransfer(reference: string): Promise<{
   }
 }
 
+/** Finalize a Paystack transfer that is awaiting merchant OTP approval. */
+export async function finalizeTransfer(
+  transferCode: string,
+  otp: string,
+): Promise<{ data: { status: string; reference?: string; transferCode?: string } | null; error: string | null; outcomeUnknown?: boolean }> {
+  if (!/^TRF_[A-Za-z0-9]+$/.test(transferCode) || !/^\\d{4,8}$/.test(otp)) {
+    return { data: null, error: "A valid transfer code and OTP are required.", outcomeUnknown: false };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) {
+    return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled.", outcomeUnknown: false };
+  }
+  try {
+    const response = await fetch(`${PAYSTACK_BASE_URL}/transfer/finalize_transfer`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ transfer_code: transferCode, otp }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const json = await response.json();
+    if (!response.ok || !json.status) {
+      return { data: null, error: json.message || "Paystack could not finalize the transfer.", outcomeUnknown: false };
+    }
+    return {
+      data: {
+        status: String(json.data?.status ?? ""),
+        reference: typeof json.data?.reference === "string" ? json.data.reference : undefined,
+        transferCode: typeof json.data?.transfer_code === "string" ? json.data.transfer_code : transferCode,
+      },
+      error: null,
+      outcomeUnknown: false,
+    };
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : "Network error finalizing transfer",
+      outcomeUnknown: true,
+    };
+  }
+}
+
 // ===========================================================================
 // Phase 2A: Bank account verification (resolve_account)
 // ===========================================================================
