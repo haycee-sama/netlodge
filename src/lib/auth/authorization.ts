@@ -265,11 +265,19 @@ export async function requireRole(
 export async function requireMfa(): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
-  const { data: hasMfa } = await supabase.rpc("has_verified_mfa", {
+  const { data: hasMfa, error: mfaError } = await supabase.rpc("has_verified_mfa", {
     p_user: profileId,
   });
-  if (!hasMfa) {
+  if (mfaError || !hasMfa) {
     throw new AuthError(403, "MFA verification required for this action");
+  }
+
+  // Enrollment alone is not enough for a break-glass operation. Require
+  // this request's session to have actually completed the MFA challenge.
+  const { data: assurance, error: assuranceError } =
+    await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assuranceError || assurance?.currentLevel !== "aal2") {
+    throw new AuthError(403, "Complete an MFA challenge before this action");
   }
   return { user, profileId };
 }
