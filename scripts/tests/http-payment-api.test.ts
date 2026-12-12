@@ -234,11 +234,11 @@ async function main() {
   const validPayload = JSON.stringify(validPayloadObj);
   const validSig = signPayload(validPayload, PAYSTACK_SECRET);
   const rValidWh = await webhookReq(validPayload, validSig);
-  check("valid signature webhook → 200", rValidWh.status === 200, `got ${rValidWh.status}`);
+  check("valid signature with placeholder provider credentials remains retryable → 500", rValidWh.status === 500, `got ${rValidWh.status}`);
 
   // Invalid signature
   const rInvalidSig = await webhookReq(validPayload, "deadbeef".repeat(16));
-  check("invalid signature webhook → 200 (ignored)", rInvalidSig.status === 200, `got ${rInvalidSig.status}`);
+  check("invalid signature webhook is rejected → 401", rInvalidSig.status === 401, `got ${rInvalidSig.status}`);
 
   // Missing signature — use fetch directly (no x-paystack-signature header)
   const rNoSig = await fetch(`${BASE}/api/webhooks/paystack`, {
@@ -246,7 +246,7 @@ async function main() {
     headers: { "content-type": "application/json" },
     body: validPayload,
   });
-  check("missing signature webhook → 200 (ignored)", rNoSig.status === 200, `got ${rNoSig.status}`);
+  check("missing signature webhook is rejected → 401", rNoSig.status === 401, `got ${rNoSig.status}`);
 
   // Tampered payload (signature doesn't match the tampered body)
   const tamperedPayload = JSON.stringify({
@@ -254,15 +254,15 @@ async function main() {
     data: { reference: attempt?.reference, amount: 1, currency: "NGN", status: "success" },
   });
   const rTampered = await webhookReq(tamperedPayload, validSig);
-  check("tampered payload → 200 (ignored — signature mismatch)", rTampered.status === 200, `got ${rTampered.status}`);
+  check("tampered payload is rejected → 401", rTampered.status === 401, `got ${rTampered.status}`);
 
   // =========================================================================
   console.log("\n=== D. Webhook idempotency ===");
   // Send the same valid webhook twice.
   const rDup1 = await webhookReq(validPayload, validSig);
   const rDup2 = await webhookReq(validPayload, validSig);
-  check("duplicate webhook delivery 1 → 200", rDup1.status === 200);
-  check("duplicate webhook delivery 2 → 200 (idempotent)", rDup2.status === 200);
+  check("retry while provider verification is unresolved → 503", rDup1.status === 503, `got ${rDup1.status}`);
+  check("second retry remains safely unprocessed → 503", rDup2.status === 503, `got ${rDup2.status}`);
   // Verify only ONE webhook_events row exists for this (event_type, reference).
   const { data: whRows } = await admin.from("webhook_events")
     .select("id, processing_result, reference").eq("event_type", "charge.success").eq("reference", attempt?.reference);
@@ -288,10 +288,14 @@ async function main() {
     check("POST payment on already-paid booking → 409", rInitAfterSuccess.status === 409, `got ${rInitAfterSuccess.status}`);
   }
 
+  // Refresh the test session after provider/webhook calls so later lifecycle
+  // requests do not depend on a cookie jar that cannot absorb server refreshes.
+  const cStuLifecycle = await signIn(student.email, student.password);
+
   // =========================================================================
   console.log("\n=== G. Expired hold rejection ===");
   // Create a new booking, then expire its hold, then try to init payment.
-  const rBooking2 = await req("POST", "/api/v1/student/bookings", cStu, {
+  const rBooking2 = await req("POST", "/api/v1/student/bookings", cStuLifecycle, {
     unit_id: unit.id, property_id: property.id,
     check_in: "2027-07-01", check_out: "2028-06-30", rental_period: "annual",
   });
@@ -299,13 +303,13 @@ async function main() {
   if (booking2Id) {
     // Expire the hold by setting hold_expires_at to the past.
     await admin.from("bookings").update({ hold_expires_at: "2020-01-01T00:00:00Z" }).eq("id", booking2Id);
-    const rExpiredInit = await req("POST", `/api/v1/student/bookings/${booking2Id}/payment`, cStu);
+    const rExpiredInit = await req("POST", `/api/v1/student/bookings/${booking2Id}/payment`, cStuLifecycle);
     check("POST payment on expired-hold booking → 409", rExpiredInit.status === 409, `got ${rExpiredInit.status}`);
   }
 
   // =========================================================================
   console.log("\n=== H. Concurrent payment retry idempotency ===");
-  const rRetryBooking = await req("POST", "/api/v1/student/bookings", cStu, {
+  const rRetryBooking = await req("POST", "/api/v1/student/bookings", cStuLifecycle, {
     unit_id: unit.id, property_id: property.id,
     check_in: "2032-01-01", check_out: "2032-12-31", rental_period: "annual",
   });
@@ -321,7 +325,7 @@ async function main() {
     }).select("id").single();
     check("failed retry fixture inserted", !!failedAttempt && !failedAttemptError, failedAttemptError?.message ?? "");
     if (failedAttempt) {
-      const retryPreflight = await req("POST", `/api/v1/student/payments/${failedAttempt.id}/retry`, cStu, {});
+      const retryPreflight = await req("POST", `/api/v1/student/payments/${failedAttempt.id}/retry`, cStuLifecycle, {});
       check("failed payment retry preflight is permitted", retryPreflight.status === 200, `got ${retryPreflight.status}`);
 
       const rpcClient = createClient(URL, ANON, { auth: { persistSession: false } });
@@ -349,7 +353,7 @@ async function main() {
 
   // =========================================================================
   console.log("\n=== H. Cancellation/payment settlement race ===");
-  const rRaceBooking = await req("POST", "/api/v1/student/bookings", cStu, {
+  const rRaceBooking = await req("POST", "/api/v1/student/bookings", cStuLifecycle, {
     unit_id: unit.id, property_id: property.id,
     check_in: "2029-01-01", check_out: "2029-12-31", rental_period: "annual",
   });
@@ -403,7 +407,7 @@ async function main() {
         return { error: settlement.error, claimed: true, settlement: settlement.data };
       };
       const [raceCancel, raceWebhook] = await Promise.all([
-        req("POST", `/api/v1/student/bookings/${raceBookingId}/cancel`, cStu, { reason: "Concurrent webhook/cancellation regression" }),
+        req("POST", `/api/v1/student/bookings/${raceBookingId}/cancel`, cStuLifecycle, { reason: "Concurrent webhook/cancellation regression" }),
         webhookSettlement(),
       ]);
       const [{ data: raceBookingAfter }, { data: raceAttemptAfter }] = await Promise.all([
@@ -427,7 +431,7 @@ async function main() {
 
   // Deterministic late-success case: cancellation commits first, then the
   // provider-verified settlement RPC records money for reconciliation only.
-  const rLateBooking = await req("POST", "/api/v1/student/bookings", cStu, {
+  const rLateBooking = await req("POST", "/api/v1/student/bookings", cStuLifecycle, {
     unit_id: unit.id, property_id: property.id,
     check_in: "2031-01-01", check_out: "2031-12-31", rental_period: "annual",
   });
@@ -441,7 +445,7 @@ async function main() {
       amount_kobo: Number(lateCost?.total_kobo ?? 0), currency: "NGN",
       status: "initialized", reconciliation_status: "ok",
     }).select("id").single();
-    const lateCancel = await req("POST", `/api/v1/student/bookings/${lateBookingId}/cancel`, cStu, { reason: "Cancelled before late payment" });
+    const lateCancel = await req("POST", `/api/v1/student/bookings/${lateBookingId}/cancel`, cStuLifecycle, { reason: "Cancelled before late payment" });
     const lateSettlement = lateAttempt && lateCost ? await admin.rpc("process_verified_payment", {
       p_attempt_id: lateAttempt.id,
       p_provider_data: {
