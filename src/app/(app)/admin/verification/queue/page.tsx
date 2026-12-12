@@ -2,13 +2,14 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, BadgeCheck, XCircle, Clock, ChevronRight, ChevronLeft, RefreshCw } from "lucide-react";
+import { AlertCircle, BadgeCheck, XCircle, Clock, ChevronRight, ChevronLeft, RefreshCw, Search } from "lucide-react";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/shared/page-components";
+import { Input } from "@/components/ui/input";
 
 interface CaseItem {
   id: string;
@@ -45,6 +46,9 @@ export default function VerificationQueuePage() {
   const [statusFilter, setStatusFilter] = React.useState("pending");
   const [typeFilter, setTypeFilter] = React.useState("all");
   const [page, setPage] = React.useState(1);
+  const [search, setSearch] = React.useState("");
+  const [dateFrom, setDateFrom] = React.useState("");
+  const [dateTo, setDateTo] = React.useState("");
   const [total, setTotal] = React.useState(0);
   const requestSequence = React.useRef(0);
   const hasLoaded = React.useRef(false);
@@ -60,6 +64,10 @@ export default function VerificationQueuePage() {
       const params = new URLSearchParams({ page: String(pageNumber), per_page: String(PER_PAGE) });
       if (status !== "all") params.set("status", status);
       if (type !== "all") params.set("entity_type", type);
+      if (search.trim().length >= 2) params.set("q", search.trim());
+      if (dateFrom) params.set("date_from", dateFrom);
+      if (dateTo) params.set("date_to", dateTo);
+      window.history.replaceState(null, "", `/admin/verification/queue?${params.toString()}`);
       const res = await fetch(`/api/v1/admin/verification/cases?${params}`, {
         credentials: "include",
         headers: { Accept: "application/json" },
@@ -130,6 +138,10 @@ export default function VerificationQueuePage() {
       <PageHeader eyebrow="Verification" title="Review queue" description="Review submitted cases by status and applicant type." />
 
       <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[220px] flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden /><Input value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void load(statusFilter, typeFilter, 1); }} placeholder="Search applicant, email or property" aria-label="Search applicant name, email or property" className="pl-9" /></div>
+        <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} aria-label="Submitted from date" className="w-auto" />
+        <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} aria-label="Submitted to date" className="w-auto" />
+        <Button size="sm" variant="outline" onClick={() => void load(statusFilter, typeFilter, 1)}>Apply</Button>
         <Select value={statusFilter} onValueChange={onStatusChange}>
           <SelectTrigger className="w-[160px]" aria-label="Filter by case status"><SelectValue /></SelectTrigger>
           <SelectContent>
