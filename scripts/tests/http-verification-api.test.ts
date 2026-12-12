@@ -128,6 +128,9 @@ async function main() {
   check("student A GET own case → 200", (await req("GET", `/api/v1/verification/cases/${caseId}`, cA)).status === 200);
   // IDOR: student B tries student A's case
   check("student B CANNOT see student A's case → 404", (await req("GET", `/api/v1/verification/cases/${caseId}`, cB)).status === 404);
+  const rSubmitB = await req("POST", "/api/v1/verification/cases", cB, { entity_type: "student" });
+  const caseIdB = (rSubmitB.json as { data?: { id?: string } })?.data?.id;
+  check("student B can create a separate case for bulk-assignment coverage", rSubmitB.status === 201 && !!caseIdB, `got ${rSubmitB.status}`);
   const { data: profileB } = await admin.from("profiles").select("id").eq("auth_user_id", vB.id).single();
   const directClientB = createClient(URL, ANON, { auth: { persistSession: false } });
   await directClientB.auth.signInWithPassword({ email: vB.email, password: vB.pw });
@@ -208,7 +211,7 @@ async function main() {
       const metrics = await req("GET", "/api/v1/admin/verification/metrics", cO);
       const metricCounts = (metrics.json as { data?: { verification_cases?: Record<string, number> } })?.data?.verification_cases;
       check("verification metrics returns complete status counts", metrics.status === 200 && ["pending", "under_review", "approved", "rejected", "resubmission_required"].every(key => typeof metricCounts?.[key] === "number"), `got ${metrics.status}`);
-      const assignment = await req("POST", "/api/v1/admin/verification/cases/bulk-assign", cO, { case_ids: [caseId], reviewer_id: officerProfile?.id, note: "Initial reviewer assignment test" });
+      const assignment = await req("POST", "/api/v1/admin/verification/cases/bulk-assign", cO, { case_ids: [caseId, caseIdB!], reviewer_id: officerProfile?.id, note: "Bulk reviewer assignment test" });
       check("authorized reviewer can claim queue ownership", assignment.status === 200, `got ${assignment.status}`);
       const { data: applicantProfile } = await admin.from("profiles").select("first_name, last_name, email").eq("auth_user_id", vA.id).single();
       const fullApplicantName = [applicantProfile?.first_name, applicantProfile?.last_name].filter(Boolean).join(" ");
@@ -225,7 +228,7 @@ async function main() {
       const assignedDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
       const assignedCase = (assignedDetail.json as { data?: { assignment?: { reviewer?: { email?: string } } | null; assignment_history?: unknown[] } })?.data;
       check("case detail shows current reviewer and ownership history", assignedCase?.assignment?.reviewer?.email === officer.email && (assignedCase.assignment_history?.length ?? 0) >= 1);
-      const unassign = await req("POST", "/api/v1/admin/verification/cases/bulk-assign", cO, { case_ids: [caseId], reviewer_id: null, note: "Release case after ownership test" });
+      const unassign = await req("POST", "/api/v1/admin/verification/cases/bulk-assign", cO, { case_ids: [caseId, caseIdB!], reviewer_id: null, note: "Release cases after ownership test" });
       check("reviewer can release ownership", unassign.status === 200, `got ${unassign.status}`);
       const unassignedDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
       const unassignedCase = (unassignedDetail.json as { data?: { assignment?: unknown; assignment_history?: unknown[] } })?.data;
