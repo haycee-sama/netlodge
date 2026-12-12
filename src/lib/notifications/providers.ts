@@ -32,9 +32,9 @@ export async function sendResendEmail(input: {
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.id !== "string") {
       const errorCode = `resend_http_${response.status}`;
-      return response.status === 429 || response.status >= 500
-        ? { status: "retry", errorCode }
-        : { status: "failed", errorCode };
+      if (response.status === 429) return { status: "retry", errorCode };
+      if (response.status >= 500) return { status: "unknown", errorCode: "termii_server_outcome_unknown" };
+      return { status: "failed", errorCode };
     }
     return { status: "sent", messageId: data.id };
   } catch {
