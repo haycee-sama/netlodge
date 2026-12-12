@@ -271,7 +271,7 @@ async function finishSkipped(svc: any, id: string, reason: string): Promise<"ski
 }
 
 async function validateRecipientScope(svc: any, recipientId: string, eventType: string, resourceType: string, resourceId: string): Promise<{ allowed: boolean; reason: string }> {
-  if (/^assignment\\./.test(eventType) || /delegation/.test(eventType) || eventType === "verification.case.reassigned") return { allowed: true, reason: "assignment_event" };
+  if (/^assignment\./.test(eventType) || /delegation/.test(eventType)) return { allowed: true, reason: "assignment_event" };
   const { data: roleRows, error } = await svc.from("user_roles").select("roles!inner(name)").eq("user_id", recipientId).eq("status", "active").is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
   if (error) throw error;
   const roles = (roleRows ?? []).map((row: any) => row.roles?.name).filter(Boolean);
@@ -323,7 +323,8 @@ async function validateRecipientScope(svc: any, recipientId: string, eventType: 
       return { allowed: false, reason: "agent_scope_insufficient" };
     }
   }
-  if (roles.includes("verification_officer") && resourceType === "verification_case") {
+  if (eventType === "verification.case.reassigned" && !roles.includes("verification_officer")) return { allowed: false, reason: "reviewer_role_inactive" };
+  if (roles.includes("verification_officer") && resourceType === "verification_case" && eventType !== "verification.case.reassigned") {
     const { data: assignment, error: assignmentError } = await svc.from("verification_case_assignments")
       .select("verification_case_id").eq("verification_case_id", resourceId).eq("reviewer_id", recipientId).maybeSingle();
     if (assignmentError) throw assignmentError;
