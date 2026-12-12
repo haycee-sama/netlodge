@@ -12,6 +12,9 @@ const querySchema = z.object({
   per_page: z.coerce.number().int().min(1).max(50).default(20),
   status: z.enum(["pending", "under_review", "approved", "rejected", "resubmission_required", "expired"]).optional(),
   entity_type: z.enum(["student", "landlord", "agent", "property"]).optional(),
+  q: z.string().trim().min(2).max(120).optional(),
+  date_from: z.string().date().optional(),
+  date_to: z.string().date().optional(),
 }).strict();
 
 /** GET /api/v1/admin/verification/cases — review queue. */
@@ -26,7 +29,26 @@ export function GET(request: Request) {
     const rl = await enforceRateLimit(`${profileId}:admin:verif:cases:get`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!parsed.success) return fail("validation_failed", "Invalid verification queue filters", { details: parsed.error.issues });
+    if (parsed.data.date_from && parsed.data.date_to && parsed.data.date_from > parsed.data.date_to) {
+      return fail("validation_failed", "Start date must be on or before end date");
+    }
     const supabase = await createTypedClient();
+    const svc = serviceClient();
+    let matchingUserIds: string[] | null = null;
+    let matchingPropertyIds: string[] | null = null;
+    if (parsed.data.q) {
+      const term = parsed.data.q.replace(/[,%()]/g, " ").trim();
+      const [profileResult, propertyResult] = await Promise.all([
+        svc.from("profiles").select("id").or("email.ilike.%"+term+"%,first_name.ilike.%"+term+"%,last_name.ilike.%"+term+"%").limit(500),
+        svc.from("properties").select("id").ilike("name", "%"+term+"%").limit(500),
+      ]);
+      if (profileResult.error || propertyResult.error) return fail("internal_error", "Could not search verification applicants");
+      matchingUserIds = (profileResult.data ?? []).map((item) => item.id);
+      matchingPropertyIds = (propertyResult.data ?? []).map((item) => item.id);
+      if (matchingUserIds.length === 0 && matchingPropertyIds.length === 0) {
+        return ok([], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: 0 } });
+      }
+    }
     const from = (parsed.data.page - 1) * parsed.data.per_page;
     let query = supabase
       .from("verification_cases")
@@ -36,12 +58,24 @@ export function GET(request: Request) {
       .range(from, from + parsed.data.per_page - 1);
     if (parsed.data.status) query = query.eq("status", parsed.data.status);
     if (parsed.data.entity_type) query = query.eq("entity_type", parsed.data.entity_type);
+    if (parsed.data.date_from) query = query.gte("submitted_at", parsed.data.date_from + "T00:00:00.000Z");
+    if (parsed.data.date_to) {
+      const end = new Date(parsed.data.date_to + "T00:00:00.000Z");
+      end.setUTCDate(end.getUTCDate() + 1);
+      query = query.lt("submitted_at", end.toISOString());
+    }
+    if (matchingUserIds && matchingPropertyIds) {
+      const clauses = [
+        matchingUserIds.length ? "entity_user_id.in.(" + matchingUserIds.join(",") + ")" : null,
+        matchingPropertyIds.length ? "entity_property_id.in.(" + matchingPropertyIds.join(",") + ")" : null,
+      ].filter(Boolean);
+      query = query.or(clauses.join(","));
+    }
     const { data, count, error } = await query;
     if (error) return fail("internal_error", "Could not load verification queue");
     // Fetch applicant profiles separately (avoids the ambiguous FK embed)
     const userIds = [...new Set((data ?? []).map((c) => c.entity_user_id).filter(Boolean) as string[])];
     const propertyIds = [...new Set((data ?? []).map((c) => c.entity_property_id).filter(Boolean) as string[])];
-    const svc = serviceClient();
     const profileMap: Record<string, { email: string; name: string }> = {};
     if (userIds.length > 0) {
       // The case list is already restricted by caller RLS. Use the
