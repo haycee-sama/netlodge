@@ -129,9 +129,13 @@ export function RoleShell({ role, children }: RoleShellProps) {
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    setAvatarUrl(session?.avatarUrl ?? null);
+  }, [session?.userId, session?.avatarUrl]);
+
+  React.useEffect(() => {
     const handleAvatarUpdate = (event: Event) => {
       const detail = (event as CustomEvent<{ avatarUrl?: string | null }>).detail;
-      if (detail && typeof detail.avatarUrl === "string") setAvatarUrl(detail.avatarUrl);
+      if (detail && "avatarUrl" in (detail ?? {})) setAvatarUrl(detail.avatarUrl ?? null);
     };
     window.addEventListener("netlodge:avatar-updated", handleAvatarUpdate);
     return () => window.removeEventListener("netlodge:avatar-updated", handleAvatarUpdate);
@@ -412,6 +416,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="gap-2 pl-1.5">
                   <Avatar className="h-7 w-7">
+                    {avatarUrl ? <AvatarImage key={avatarUrl} src={avatarUrl} alt={session.firstName + " " + session.lastName} /> : null}
                     <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
                       {initials(session.firstName, session.lastName)}
                     </AvatarFallback>
