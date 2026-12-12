@@ -140,6 +140,23 @@ async function main() {
     "agent.team.assign_tasks_assigned",
     "agent.operations.reports.read_assigned",
   ];
+  const { data: landlordCanAuthorize, error: landlordPermissionError } = await landlordClient.rpc("has_permission", {
+    p_user: llProf.id, p_permission: "landlord.agents.authorize",
+  });
+  const { data: assignmentDiagnostic } = await admin.from("property_agent_assignments")
+    .select("id,property_id,landlord_user_id,agent_user_id,status,starts_at,expires_at")
+    .eq("id", asgA?.id ?? "")
+    .maybeSingle();
+  const { data: agentHasRole } = await admin.rpc("has_role", {
+    p_user: profiles[agA.email], p_role: "agent",
+  });
+  const { data: agentIsActive } = await admin.rpc("is_account_active", {
+    p_user: profiles[agA.email],
+  });
+  console.log("DELEGATION_DIAGNOSTIC", JSON.stringify({
+    landlordCanAuthorize, landlordPermissionError: landlordPermissionError?.message ?? null,
+    assignmentDiagnostic, agentHasRole, agentIsActive,
+  }));
   for (const assignmentId of [asgA?.id, asgB?.id]) {
     if (!assignmentId) throw new Error("Approved Agent assignment fixture was not created");
     const grant = await req(
