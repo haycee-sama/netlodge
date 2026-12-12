@@ -13,7 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: netlodge-ci-${{ github.ref }}
+  # Push and pull_request events for the same branch share one CI slot.
+  group: netlodge-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
