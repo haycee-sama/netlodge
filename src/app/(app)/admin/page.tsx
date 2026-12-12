@@ -184,8 +184,8 @@ export default function AdminDashboardPage() {
       <WorkspaceHero
         eyebrow="Super administrator command"
         title="Run the marketplace with clarity."
-        description="Oversee marketplace performance, privileged teams and the operational work that keeps NetLodge trusted."
-        note="Sensitive administration remains permission-checked, with approval and audit controls enforced by the server."
+        description="Oversee marketplace performance, privileged access, financial controls and the operational work that keeps NetLodge trusted."
+        note="Super admins manage delegated platform operations. Root-admin break-glass governance is separate and requires stronger authorization; this workspace cannot grant root-admin access."
         onRefresh={() => void loadOverview()}
         refreshing={loading}
         action={<Link href="/admin/testing" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Open test centre <Activity className="h-4 w-4" /></Link>}
@@ -198,8 +198,9 @@ export default function AdminDashboardPage() {
             <h2 className="mt-1 font-display text-xl font-semibold tracking-tight">Oversight and control</h2>
             <p className="mt-1 text-sm text-muted-foreground">Direct access to privileged administration, audit evidence and platform configuration.</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {[
+              { label: "Privileged accounts", detail: "Review administrator accounts, active roles and access history.", href: "/admin/users", icon: Users },
               { label: "Roles & permissions", detail: "Review role access and permission assignments.", href: "/admin/roles", icon: ShieldCheck },
               { label: "Security audit", detail: "Inspect sensitive actions and administrative activity.", href: "/admin/audit-logs", icon: ScrollText },
               { label: "System health", detail: "Monitor service health and operational signals.", href: "/admin/system-health", icon: Activity },
