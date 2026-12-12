@@ -224,6 +224,22 @@ export default function VerificationQueuePage() {
         <span className="ml-auto text-xs text-muted-foreground" aria-live="polite">{total} {total === 1 ? "case" : "cases"}</span>
       </div>
 
+      {selectedCaseIds.length > 0 && (
+        <Card>
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{selectedCaseIds.length} case(s) selected</p>
+              <p className="text-xs text-muted-foreground">Bulk assignment only. Decisions must still be reviewed individually.</p>
+            </div>
+            <Select value={selectedReviewerId} onValueChange={setSelectedReviewerId}>
+              <SelectTrigger className="w-full sm:w-[260px]" aria-label="Choose reviewer"><SelectValue placeholder={reviewers.length ? "Assign to reviewer" : "No eligible reviewers"} /></SelectTrigger>
+              <SelectContent>{reviewers.map(reviewer => <SelectItem key={reviewer.id} value={reviewer.id}>{(reviewer.first_name + " " + reviewer.last_name).trim() || reviewer.email}</SelectItem>)}</SelectContent>
+            </Select>
+            <Button onClick={assignSelectedCases} disabled={!selectedReviewerId || assigning || !reviewers.length}>{assigning ? <LoadingIndicator size="xs" className="mr-2" /> : null}Assign selected</Button>
+            <Button variant="ghost" onClick={() => setSelectedCaseIds([])} disabled={assigning}>Clear</Button>
+          </CardContent>
+        </Card>
+      )}
       {error && (
         <Card role="alert">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
@@ -250,7 +266,9 @@ export default function VerificationQueuePage() {
       ) : cases.length > 0 ? (
         <div className="space-y-3" aria-label="Verification cases">
           {cases.map(item => (
-            <Link key={item.id} href={`/admin/verification/cases/${item.id}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`} className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+            <div key={item.id} className="flex items-center gap-3">
+              <input type="checkbox" checked={selectedCaseIds.includes(item.id)} onChange={event => toggleCaseSelection(item, event.target.checked)} aria-label="Select verification case" className="h-4 w-4 shrink-0 accent-primary" />
+              <Link href={`/admin/verification/cases/${item.id}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`} className="block min-w-0 flex-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
               <Card className="transition-colors hover:bg-muted/30">
                 <CardContent className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0 flex-1 space-y-1">
@@ -272,11 +290,13 @@ export default function VerificationQueuePage() {
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground">Submitted {item.submitted_at ? new Date(item.submitted_at).toLocaleString("en-NG") : "—"}</p>
+                    <p className="text-xs text-muted-foreground">{item.assignment?.reviewer ? "Assigned to " + (item.assignment.reviewer.name || item.assignment.reviewer.email) : "Unassigned"}</p>
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 </CardContent>
               </Card>
-            </Link>
+              </Link>
+            </div>
           ))}
         </div>
       ) : null}
