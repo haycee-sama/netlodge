@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, KeyRound, AlertCircle, CheckCircle2 } from "lucide-react";
+import { KeyRound, AlertCircle, CheckCircle2 } from "lucide-react";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,7 +74,7 @@ export default function ResetPasswordPage() {
             <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required disabled={submitting} autoComplete="new-password" />
           </div>
           <Button type="submit" className="w-full" disabled={submitting || !password || !confirmPassword}>
-            {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <KeyRound className="mr-2 h-4 w-4" aria-hidden />}
+            {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <KeyRound className="mr-2 h-4 w-4" aria-hidden />}
             Update password
           </Button>
         </form>
