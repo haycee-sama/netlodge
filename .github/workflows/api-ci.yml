@@ -142,14 +142,10 @@ jobs:
           from pathlib import Path
           path = Path("supabase/config.toml")
           source = path.read_text()
-          before, marker, after = source.partition("[api]")
-          if not marker:
-              raise SystemExit("Missing [api] section in supabase/config.toml")
-          section, next_marker, remainder = after.partition("\\n[")
-          if "enabled = false" not in section:
-              raise SystemExit("[api].enabled was not false as expected")
-          section = section.replace("enabled = false", "enabled = true", 1)
-          path.write_text(before + marker + section + (next_marker + remainder if next_marker else ""))
+          old = "[api]\\nenabled = false"
+          if old not in source:
+              raise SystemExit("Expected [api].enabled = false in supabase/config.toml")
+          path.write_text(source.replace(old, "[api]\\nenabled = true", 1))
           PY
           # Restart after changing the local config; this preserves the replayed DB volume.
           supabase stop --no-backup || true
