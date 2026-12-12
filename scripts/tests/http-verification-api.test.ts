@@ -39,6 +39,14 @@ async function reqMultipart(path: string, cookie: string, evidenceType: "identit
   return { status: response.status, json };
 }
 
+async function reqAvatar(cookie: string) {
+  const form = new FormData();
+  const minPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  form.append("file", new Blob([minPng], { type: "image/png" }), "avatar.png");
+  const response = await fetch(`${BASE}/api/v1/student/avatar`, { method: "POST", headers: { cookie }, body: form });
+  let json: unknown = null; try { json = JSON.parse(await response.text()); } catch {}
+  return { status: response.status, json };
+}
 async function main() {
   console.log("=== Phase 5.4 Verification API HTTP Tests ===\n");
   const ts = Date.now();
@@ -83,6 +91,13 @@ async function main() {
   const cSA = await signIn(superAdmin.email, superAdmin.pw);
   const cL = await signIn(landlord.email, landlord.pw);
   const cAgent = await signIn(agent.email, agent.pw);
+
+  console.log("\\n=== Student profile photo persistence ===");
+  const avatarUpload = await reqAvatar(cA);
+  const uploadedAvatarUrl = (avatarUpload.json as { data?: { avatar_url?: string } })?.data?.avatar_url;
+  const { data: persistedAvatar } = await admin.from("profiles").select("avatar_url").eq("auth_user_id", vA.id).single();
+  check("student avatar upload returns a public image URL → 200", avatarUpload.status === 200 && typeof uploadedAvatarUrl === "string" && uploadedAvatarUrl.startsWith("http"), `got ${avatarUpload.status}`);
+  check("student avatar upload persists the profile URL", !!uploadedAvatarUrl && persistedAvatar?.avatar_url === uploadedAvatarUrl);
 
   console.log("=== Authentication ===");
   check("unauthenticated GET verification → 401", (await req("GET", "/api/v1/verification", null)).status === 401);
