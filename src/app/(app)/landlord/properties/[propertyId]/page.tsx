@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   Loader2, AlertCircle, Save, Plus, Trash2, Star, Upload, ArrowLeft,
-  Building2, Home, DoorOpen, Send, Layers3, BadgeCheck,
+  Building2, Home, DoorOpen, Send, Layers3, BadgeCheck, RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -130,6 +130,7 @@ export default function PropertyEditPage() {
 
   async function loadProperty() {
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`/api/v1/landlord/properties/${propertyId}`, { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: PropertyDetail; error?: { message?: string } } | null;
@@ -179,9 +180,9 @@ export default function PropertyEditPage() {
     finally { setPublishing(false); }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading && !property) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
-  if (error) return (
+  if (error && !property) return (
     <div className="mx-auto max-w-4xl space-y-6">
       <BackLink propertyId={propertyId} />
       <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
@@ -200,6 +201,7 @@ export default function PropertyEditPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
+      {(loading || error) && <Card className="border-border/70"><CardContent className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground" role={error ? "alert" : "status"}>{error ? `Showing the last successfully loaded property. ${error}` : "Refreshing property details…"}{error ? <Button size="sm" variant="outline" onClick={loadProperty} disabled={loading}>Retry</Button> : <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />}</CardContent></Card>}
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
@@ -211,6 +213,7 @@ export default function PropertyEditPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={loadProperty} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>
           {canSubmit && (
             <Button onClick={submitForVerification} disabled={submitting}>
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Send className="mr-2 h-4 w-4" aria-hidden />}
