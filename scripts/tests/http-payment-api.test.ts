@@ -506,4 +506,10 @@ async function main() {
   return F === 0;
 }
 
-main().then((ok) => process.exit(ok ? 0 : 1)).catch((e) => { console.error(e); process.exit(1); });
+main().then((ok) => {
+  console.log(`[payment] final exit status: ${ok ? "success" : "failure"}`);
+  process.exitCode = ok ? 0 : 1;
+}).catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
