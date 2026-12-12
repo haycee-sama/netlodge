@@ -43,40 +43,35 @@ begin
     and p.code = any(v_root_only_permissions);
 
   -- Explicit user-level grants outrank role grants in has_permission().
-  -- Preserve separation for existing super_admin holders as well: create an
-  -- active explicit DENY for root-only permissions unless the user also holds
-  -- root_admin. A root admin who also has super_admin must retain root access.
-  insert into public.user_permissions (
-    user_id, permission_id, granted, granted_by, granted_at, reason,
-    revoked_at, revoked_by, revocation_reason
-  )
-  select
-    ur.user_id, p.id, false, null, now(),
-    'System-enforced boundary: root-only governance permission reserved for root_admin.',
-    null, null, null
-  from public.user_roles ur
-  join public.roles sr on sr.id = ur.role_id and sr.name = 'super_admin'
-  cross join public.permissions p
-  where ur.status = 'active'
-    and p.code = any(v_root_only_permissions)
+  -- Revoke any existing direct GRANT of root-only capabilities from users
+  -- who hold super_admin but do not also hold root_admin. Mark these grants
+  -- as revoked (not active DENYs), so a future properly authorized root_admin
+  -- elevation is not accidentally blocked by stale per-user overrides.
+  update public.user_permissions up
+  set granted = false,
+      revoked_at = now(),
+      revoked_by = null,
+      revocation_reason = 'Revoked by governance boundary migration: root-only permission reserved for root_admin.'
+  where up.granted = true
+    and up.revoked_at is null
+    and up.permission_id in (
+      select p.id from public.permissions p
+      where p.code = any(v_root_only_permissions)
+    )
+    and exists (
+      select 1
+      from public.user_roles ur
+      join public.roles sr on sr.id = ur.role_id and sr.name = 'super_admin'
+      where ur.user_id = up.user_id and ur.status = 'active'
+    )
     and not exists (
       select 1
       from public.user_roles rr
-      join public.roles r on r.id = rr.role_id
-      where rr.user_id = ur.user_id
-        and rr.status = 'active'
-        and r.name = 'root_admin'
-    )
-  on conflict (user_id, permission_id) do update
-    set granted = false,
-        granted_by = null,
-        granted_at = now(),
-        reason = excluded.reason,
-        revoked_at = null,
-        revoked_by = null,
-        revocation_reason = null;
+      join public.roles r on r.id = rr.role_id and r.name = 'root_admin'
+      where rr.user_id = up.user_id and rr.status = 'active'
+    );
 
-  -- Assert no non-root super_admin holder has an explicit root-only GRANT.
+  -- Assert no non-root super_admin holder has an active explicit root-only GRANT.
   if exists (
     select 1
     from public.user_roles ur
@@ -90,13 +85,12 @@ begin
       and not exists (
         select 1
         from public.user_roles rr
-        join public.roles r on r.id = rr.role_id
+        join public.roles r on r.id = rr.role_id and r.name = 'root_admin'
         where rr.user_id = ur.user_id
           and rr.status = 'active'
-          and r.name = 'root_admin'
       )
   ) then
-    raise exception 'A super_admin holder still has an explicit root-only GRANT';
+    raise exception 'A super_admin holder still has an active explicit root-only GRANT';
   end if;
 
   -- Assert root_admin still retains every root-only capability.
