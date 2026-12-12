@@ -14,6 +14,7 @@ GRANT SELECT (
   amount_kobo,
   currency,
   status,
+  requested_at,
   bank_account_ref,
   notes,
   created_at,
