@@ -30,17 +30,17 @@ export async function sendResendEmail(input: {
       signal: AbortSignal.timeout(input.timeoutMs ?? 12_000),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok || typeof data.id !== "string") {
+    if (!response.ok) {
       const errorCode = `resend_http_${response.status}`;
-      if (response.status === 429) return { status: "retry", errorCode };
-      if (response.status >= 500) return { status: "unknown", errorCode: "termii_server_outcome_unknown" };
-      return { status: "failed", errorCode };
+      return response.status === 429 || response.status >= 500
+        ? { status: "retry", errorCode }
+        : { status: "failed", errorCode };
     }
+    // The provider idempotency key makes a retry safe if the response body
+    // is incomplete after the provider accepted the request.
+    if (typeof data.id !== "string") return { status: "retry", errorCode: "resend_response_missing_id" };
     return { status: "sent", messageId: data.id };
   } catch {
-    // Resend accepts an idempotency key, so retrying an uncertain response
-    // cannot create a second email for the same outbox event within the
-    // provider's idempotency retention window.
     return { status: "retry", errorCode: "resend_transport_error" };
   }
 }
@@ -70,12 +70,14 @@ export async function sendTermiiSms(input: {
       signal: AbortSignal.timeout(input.timeoutMs ?? 12_000),
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok || data.code !== "ok" || typeof data.message_id !== "string") {
+    if (!response.ok) {
       const errorCode = `termii_http_${response.status}`;
-      return response.status === 429 || response.status >= 500
-        ? { status: "retry", errorCode }
-        : { status: "failed", errorCode };
+      if (response.status === 429) return { status: "retry", errorCode };
+      if (response.status >= 500) return { status: "unknown", errorCode: "termii_server_outcome_unknown" };
+      return { status: "failed", errorCode };
     }
+    if (data.code !== "ok") return { status: "failed", errorCode: "termii_provider_rejected" };
+    if (typeof data.message_id !== "string") return { status: "unknown", errorCode: "termii_response_missing_message_id" };
     return { status: "sent", messageId: data.message_id };
   } catch {
     // Termii does not provide a documented idempotency key for SMS sends.

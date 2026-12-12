@@ -9,8 +9,7 @@ describe("notification provider adapters", () => {
   it("does not call Resend when credentials are missing", async () => {
     const fetcher = vi.fn<typeof fetch>();
     await expect(sendResendEmail({
-      to: "user@example.com", subject: "Test", html: "Test", idempotencyKey: "evt-email",
-      fetcher,
+      to: "user@example.com", subject: "Test", html: "Test", idempotencyKey: "evt-email", fetcher,
     })).resolves.toEqual({ status: "skipped", reason: "resend_not_configured" });
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -34,10 +33,18 @@ describe("notification provider adapters", () => {
     })).resolves.toEqual({ status: "retry", errorCode: "resend_http_503" });
   });
 
-  it("does not call Termii without explicit provider credentials", async () => {
+  it("does not call Termii without provider credentials", async () => {
     const fetcher = vi.fn<typeof fetch>();
     await expect(sendTermiiSms({ to: "2348031234567", message: "Test", fetcher }))
       .resolves.toEqual({ status: "skipped", reason: "termii_not_configured" });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid Termii sender IDs before making a request", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    await expect(sendTermiiSms({
+      apiKey: "test-key", senderId: "NetLodge Sender", to: "2348031234567", message: "Test", fetcher,
+    })).resolves.toEqual({ status: "skipped", reason: "termii_sender_id_invalid" });
     expect(fetcher).not.toHaveBeenCalled();
   });
 
@@ -48,11 +55,18 @@ describe("notification provider adapters", () => {
     })).resolves.toEqual({ status: "unknown", errorCode: "termii_outcome_unknown" });
   });
 
-  it("retries an explicit transient Termii provider outage", async () => {
-    const fetcher = vi.fn().mockResolvedValue(response(503, { message: "unavailable" }));
+  it("does not blindly retry an ambiguous Termii server failure", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(503, { message: "unavailable" }));
     await expect(sendTermiiSms({
       apiKey: "test-key", senderId: "NetLodge", to: "2348031234567", message: "Test", fetcher,
-    })).resolves.toEqual({ status: "retry", errorCode: "termii_http_503" });
+    })).resolves.toEqual({ status: "unknown", errorCode: "termii_server_outcome_unknown" });
+  });
+
+  it("retries Termii rate limiting responses", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(429, { message: "rate limited" }));
+    await expect(sendTermiiSms({
+      apiKey: "test-key", senderId: "NetLodge", to: "2348031234567", message: "Test", fetcher,
+    })).resolves.toEqual({ status: "retry", errorCode: "termii_http_429" });
   });
 
   it("normalizes only valid Nigerian mobile numbers", () => {
