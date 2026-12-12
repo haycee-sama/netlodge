@@ -139,7 +139,7 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
       .update({ status: "skipped", lease_expires_at: null, next_retry_at: null,
         failure_code: authorization.reason, failure_message: authorization.reason,
         updated_at: new Date().toISOString() })
-      .eq("outbox_event_id", event.id).in("status", ["pending", "failed", "processing"]);
+      .eq("outbox_event_id", event.id).in("status", ["pending", "failed"]);
     if (cancelError) throw cancelError;
     return;
   }
