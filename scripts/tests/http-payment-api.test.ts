@@ -370,9 +370,20 @@ async function main() {
     }).select("id").single();
     check("race payment attempt inserted", !!raceAttempt && !raceAttemptError, raceAttemptError?.message ?? "");
     if (raceAttempt && raceCost) {
-      const [raceCancel, raceSettlement] = await Promise.all([
-        req("POST", `/api/v1/student/bookings/${raceBookingId}/cancel`, cStu, { reason: "Concurrent cancellation regression" }),
-        admin.rpc("process_verified_payment", {
+      const webhookSettlement = async () => {
+        const claim = await admin.rpc("claim_paystack_webhook", {
+          p_event_type: "charge.success",
+          p_reference: raceReference,
+          p_raw_payload: {
+            event: "charge.success",
+            data: { reference: raceReference, amount: Number(raceCost.total_kobo), currency: "NGN", status: "success" },
+          },
+        });
+        const claimRow = Array.isArray(claim.data) ? claim.data[0] : claim.data;
+        if (claim.error || !claimRow?.claimed) {
+          return { error: claim.error ?? new Error("webhook claim was not acquired"), claimed: false, settlement: null };
+        }
+        const settlement = await admin.rpc("process_verified_payment", {
           p_attempt_id: raceAttempt.id,
           p_provider_data: {
             reference: raceReference,
@@ -381,7 +392,19 @@ async function main() {
             currency: "NGN",
             status: "success",
           },
-        }),
+        });
+        if (!settlement.error) {
+          await admin.from("webhook_events").update({
+            processing_result: "processed",
+            processed_at: new Date().toISOString(),
+            last_processing_error: null,
+          }).eq("id", claimRow.event_id);
+        }
+        return { error: settlement.error, claimed: true, settlement: settlement.data };
+      };
+      const [raceCancel, raceWebhook] = await Promise.all([
+        req("POST", `/api/v1/student/bookings/${raceBookingId}/cancel`, cStu, { reason: "Concurrent webhook/cancellation regression" }),
+        webhookSettlement(),
       ]);
       const [{ data: raceBookingAfter }, { data: raceAttemptAfter }] = await Promise.all([
         admin.from("bookings").select("status").eq("id", raceBookingId).single(),
