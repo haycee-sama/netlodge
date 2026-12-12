@@ -338,6 +338,44 @@ describe("Paystack TEST-mode enforcement", () => {
     expect(result.outcomeUnknown).toBe(true);
   });
 
+  it("identifies a definitive missing transaction reference during recovery", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: false, message: "Transaction reference not found" }),
+      { status: 404, headers: { "content-type": "application/json" } },
+    )));
+    const result = await verifyTransaction("NETLODGE-NOT-FOUND-REF");
+    expect(result.success).toBe(false);
+    expect(result.notFound).toBe(true);
+  });
+
+  it("returns the provider status and requested amount for same-reference recovery", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({
+        status: true,
+        data: {
+          reference: "NETLODGE-RECOVERED-REF",
+          status: "success",
+          requested_amount: 100_000,
+          amount: 102_000,
+          currency: "NGN",
+          gateway_response: "Successful",
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const result = await verifyTransaction("NETLODGE-RECOVERED-REF");
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({
+      reference: "NETLODGE-RECOVERED-REF",
+      status: "success",
+      requested_amount: 100_000,
+      amount: 102_000,
+      currency: "NGN",
+    });
+  });
+
   it("treats a definitive provider rejection as a safe failure", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
