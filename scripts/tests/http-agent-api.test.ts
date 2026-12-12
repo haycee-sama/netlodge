@@ -292,11 +292,11 @@ async function main() {
     check("landlord invites active agent → 200", invite.status === 200, `got ${invite.status}`);
     check("duplicate pending invitation rejected → 409", (await fetch(`${BASE}/api/v1/landlord/agents`, {
       method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
-      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email], scope: "listing_agent" }),
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email] }),
     })).status === 409);
     check("landlord cannot invite non-agent → 400", (await fetch(`${BASE}/api/v1/landlord/agents`, {
       method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
-      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[nonAg.email], scope: "listing_agent" }),
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[nonAg.email] }),
     })).status === 400);
     if (inviteBody?.data?.assignment_id) {
       const { data: row } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
