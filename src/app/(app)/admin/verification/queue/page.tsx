@@ -75,7 +75,7 @@ export default function VerificationQueuePage() {
       });
       const json = (await res.json().catch(() => null)) as {
         data?: CaseItem[];
-        pagination?: { total?: number; page?: number };
+        meta?: { pagination?: { total?: number; page?: number } };
         error?: { message?: string };
       } | null;
 
@@ -84,13 +84,13 @@ export default function VerificationQueuePage() {
         setError(json?.error?.message ?? `Could not load cases (HTTP ${res.status}).`);
         return;
       }
-      if (!Array.isArray(json?.data)) {
+      if (!Array.isArray(json?.data) || !json.meta?.pagination || typeof json.meta.pagination.total !== "number") {
         setError("The verification queue returned an unexpected response. Please try again.");
         return;
       }
 
       setCases(json.data);
-      setTotal(json.pagination?.total ?? 0);
+      setTotal(json.meta?.pagination?.total ?? 0);
       setPage(pageNumber);
       hasLoaded.current = true;
     } catch {
