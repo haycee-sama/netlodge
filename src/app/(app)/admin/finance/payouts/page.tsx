@@ -15,6 +15,8 @@ interface Payout {
   request_user_id: string; rejection_reason: string | null;
   bank_account?: { account_name: string; account_number_masked: string; bank_name: string } | null;
   transfer_status?: string;
+  transfer_error?: string | null;
+  transfer_code?: string | null;
   can_review?: boolean;
 }
 
@@ -122,6 +124,42 @@ export default function AdminPayoutsPage() {
     }
   }
 
+  async function finalize(id: string) {
+    if (actionLoading) return;
+    const otp = window.prompt("Enter the Paystack transfer OTP sent to the merchant account.");
+    if (otp === null) return;
+    if (!/^\\d{4,8}$/.test(otp.trim())) {
+      toast.error("Enter the OTP exactly as sent by Paystack.");
+      return;
+    }
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/payouts/${id}/finalize`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ otp: otp.trim() }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        data?: { payout_id?: string; payout_status?: string; transfer_status?: string };
+        error?: { message?: string };
+      } | null;
+      if (!res.ok || json?.data?.payout_id !== id) {
+        toast.error("Transfer finalization failed", { description: json?.error?.message ?? "Refresh the payout before trying again." });
+        setReloadKey(value => value + 1);
+        return;
+      }
+      toast.success(json.data.payout_status === "executed" ? "Payout executed and reconciled" : "OTP accepted; transfer is processing");
+      await load(statusFilter);
+    } catch {
+      toast.error("Finalization outcome is unknown", { description: "Refresh the payout. Do not initiate another transfer." });
+      setReloadKey(value => value + 1);
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
   async function reject(id: string) {
     if (actionLoading) return;
     const reason = window.prompt("Why is this payout being rejected? This reason will be recorded.");
@@ -187,6 +225,7 @@ export default function AdminPayoutsPage() {
                  </div>
                  {p.bank_account && <p className="text-xs text-muted-foreground truncate">Bank: {p.bank_account.bank_name} · {p.bank_account.account_name} · {p.bank_account.account_number_masked}</p>}
                  {p.transfer_status && p.transfer_status !== "not_started" && <p className="text-xs text-muted-foreground">Transfer: {p.transfer_status}</p>}
+                 {p.transfer_error && <p className="text-xs text-amber-700 dark:text-amber-400">{p.transfer_error}</p>}
                  {p.notes && <p className="text-xs text-muted-foreground italic">{p.notes}</p>}
                  <p className="text-xs text-muted-foreground">{fmtDate(p.created_at)}</p>
                </div>
@@ -200,7 +239,12 @@ export default function AdminPayoutsPage() {
                      {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <XCircle className="h-4 w-4" aria-hidden />}
                      Reject
                    </Button>}
-                   {p.status === "approved" && <Button size="sm" onClick={() => execute(p.id)} disabled={actionLoading === p.id}>
+                   {p.status === "approved" && p.transfer_error?.includes("OTP required") ? (
+                     <Button size="sm" onClick={() => finalize(p.id)} disabled={actionLoading === p.id}>
+                       {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
+                       Finalize OTP
+                     </Button>
+                   ) : p.status === "approved" && <Button size="sm" onClick={() => execute(p.id)} disabled={actionLoading === p.id}>
                      {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Banknote className="h-4 w-4" aria-hidden />}
                      Execute transfer
                    </Button>}
