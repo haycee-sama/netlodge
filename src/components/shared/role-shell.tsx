@@ -335,6 +335,8 @@ export function RoleShell({ role, children }: RoleShellProps) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMobileOpen(false)}
                     className={cn(
                       "group flex min-h-11 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[13px] font-semibold transition-all duration-200",
                       active
@@ -414,7 +416,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
             <NotificationBell notificationsHref={notificationsHref} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-2 pl-1.5">
+                <Button variant="ghost" size="sm" className="gap-2 pl-1.5" aria-label={"Account menu for " + session.firstName + " " + session.lastName}>
                   <Avatar className="h-7 w-7">
                     {avatarUrl ? <AvatarImage key={avatarUrl} src={avatarUrl} alt={session.firstName + " " + session.lastName} /> : null}
                     <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
