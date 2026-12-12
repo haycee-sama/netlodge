@@ -221,6 +221,10 @@ async function main() {
       const emailSearch = await req("GET", `/api/v1/admin/verification/cases?status=pending&q=${encodeURIComponent(vA.email)}&per_page=20`, cO);
       const emailSearchBody = emailSearch.json as { data?: Array<{ id: string }> };
       check("queue search finds an applicant by email", emailSearch.status === 200 && emailSearchBody.data?.some(item => item.id === caseId));
+      const today = new Date().toISOString().slice(0, 10);
+      const dateFilteredQueue = await req("GET", `/api/v1/admin/verification/cases?status=pending&date_from=${today}&date_to=${today}&per_page=20`, cO);
+      const dateFilteredBody = dateFilteredQueue.json as { data?: Array<{ id: string }> };
+      check("queue date range includes cases submitted today", dateFilteredQueue.status === 200 && dateFilteredBody.data?.some(item => item.id === caseId));
       const assignedQueue = await req("GET", "/api/v1/admin/verification/cases?status=pending&per_page=20", cO);
       const assignedQueueBody = assignedQueue.json as { data?: Array<{ id: string; assignment?: { reviewer?: { email?: string } } | null }>; meta?: { pagination?: { total?: number } } };
       check("queue response includes reviewer ownership and pagination metadata", assignedQueue.status === 200 && assignedQueueBody.data?.find(item => item.id === caseId)?.assignment?.reviewer?.email === officer.email && typeof assignedQueueBody.meta?.pagination?.total === "number");
