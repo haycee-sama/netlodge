@@ -145,3 +145,30 @@ export async function notifySupportStaff(ticketId: string, title: string, body: 
     console.error("[notifySupportStaff] Recipient lookup failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown_error");
   }
 }
+
+/** Notify every current owner after a delegated listing/inventory change. */
+export async function notifyPropertyOwners(
+  propertyId: string,
+  title: string,
+  body: string,
+  href = "/landlord/properties",
+): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.from("property_ownerships")
+      .select("landlord_user_id").eq("property_id", propertyId);
+    if (error) throw error;
+    await notify({
+      recipientIds: [...new Set((data ?? []).map((row) => row.landlord_user_id))],
+      type: "property_update",
+      title,
+      body,
+      href,
+      category: "action_required",
+      entityType: "property",
+      entityId: propertyId,
+    });
+  } catch (error) {
+    console.error("[notifyPropertyOwners] Owner lookup failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown_error");
+  }
+}

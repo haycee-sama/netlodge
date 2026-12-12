@@ -9,6 +9,7 @@ import { requireActiveAssignment, requireAgentAssignmentPermission } from "@/lib
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
+import { notifyPropertyOwners } from "@/lib/notifications/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { error } = await supabase.from("properties").update(parsed.data).eq("id", propertyId);
     if (error) return fail("internal_error", "Update failed");
     await supabase.rpc("log_audit_event", { p_action: "property.updated", p_resource_type: "property", p_resource_id: propertyId, p_severity: "info" });
+    await notifyPropertyOwners(propertyId, "Property listing updated", "An assigned agent has updated your property listing.", `/landlord/properties/${propertyId}`);
     return ok({ updated: true });
   });
 }
