@@ -6,7 +6,11 @@ source scripts/tests/require-test-env.sh
 set -a; source .env.local; set +a
 npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
 NEXT_PID=$!
-cleanup() {\n  kill "$NEXT_PID" 2>/dev/null || true\n  wait "$NEXT_PID" 2>/dev/null || true\n}\ntrap cleanup EXIT
+cleanup() {
+  kill "$NEXT_PID" 2>/dev/null || true
+  wait "$NEXT_PID" 2>/dev/null || true
+}
+trap cleanup EXIT
 echo "waiting for server..."
 for i in $(seq 1 30); do
   code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/api/v1/me 2>/dev/null || echo 000)
