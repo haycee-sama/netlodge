@@ -107,8 +107,8 @@ jobs:
         with:
           version: 3.5.0
 
-      - name: Start local Supabase database
-        run: supabase db start
+      - name: Start local Supabase stack for migration and API regressions
+        run: supabase start
 
       - name: Replay every repository migration from an empty local database
         run: supabase db reset --local
