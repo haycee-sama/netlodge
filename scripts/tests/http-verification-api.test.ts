@@ -77,8 +77,12 @@ async function main() {
         : u === landlord ? landlordRoleId
         : u === agent ? agentRoleId
         : studentRoleId;
-      const { error: roleError } = await admin.from("user_roles").insert({ user_id: p.id, role_id: roleId, status: "active" });
-      if (roleError) throw new Error(`Could not assign test role for ${u.email}: ${roleError.message}`);
+      const { data: existingRole, error: existingRoleError } = await admin.from("user_roles").select("id").eq("user_id", p.id).eq("role_id", roleId).eq("status", "active").maybeSingle();
+      if (existingRoleError) throw new Error(`Could not inspect test role for ${u.email}: ${existingRoleError.message}`);
+      if (!existingRole) {
+        const { error: roleError } = await admin.from("user_roles").insert({ user_id: p.id, role_id: roleId, status: "active" });
+        if (roleError) throw new Error(`Could not assign test role for ${u.email}: ${roleError.message}`);
+      }
       if (u === vA || u === vB) await admin.from("student_profiles").upsert({ user_id: p.id });
     }
   }
