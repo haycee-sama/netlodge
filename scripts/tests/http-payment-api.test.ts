@@ -102,11 +102,10 @@ async function provisionUser(suffix: string, roleName: string) {
     await admin.from("landlord_profiles").upsert({ user_id: profileId, verification_status: "approved", verified_at: "2026-01-01T00:00:00Z" });
   }
   if (roleName === "student") {
-    const { error: studentProfileError } = await admin.from("student_profiles").upsert({
-      user_id: profileId,
+    const { error: studentProfileError } = await admin.from("student_profiles").update({
       verification_status: "approved",
       verified_at: "2026-01-01T00:00:00Z",
-    }, { onConflict: "user_id" });
+    }).eq("user_id", profileId);
     if (studentProfileError) throw new Error(`student KYC fixture failed: ${studentProfileError.message}`);
     const { data: isStudentVerified, error: verificationCheckError } = await (admin as any).rpc("is_verified", {
       p_user: profileId,
