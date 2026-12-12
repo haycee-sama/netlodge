@@ -353,12 +353,13 @@ async function main() {
 
   // =========================================================================
   console.log("\n=== H. Cancellation/payment settlement race ===");
-  const rRaceBooking = await req("POST", "/api/v1/student/bookings", cStuLifecycle, {
+  const cStuRace = await signIn(student.email, student.password);
+  const rRaceBooking = await req("POST", "/api/v1/student/bookings", cStuRace, {
     unit_id: unit.id, property_id: property.id,
     check_in: "2029-01-01", check_out: "2029-12-31", rental_period: "annual",
   });
   const raceBookingId = (rRaceBooking.json as { data?: { booking_id?: string } }).data?.booking_id;
-  check("race fixture booking created", rRaceBooking.status === 200 && !!raceBookingId, `status=${rRaceBooking.status}`);
+  check("race fixture booking created", rRaceBooking.status === 200 && !!raceBookingId, `status=${rRaceBooking.status}, body=${JSON.stringify(rRaceBooking.json)}`);
   if (raceBookingId) {
     const { data: raceCost } = await admin.from("booking_cost_breakdowns")
       .select("total_kobo").eq("booking_id", raceBookingId).single();
@@ -431,7 +432,8 @@ async function main() {
 
   // Deterministic late-success case: cancellation commits first, then the
   // provider-verified settlement RPC records money for reconciliation only.
-  const rLateBooking = await req("POST", "/api/v1/student/bookings", cStuLifecycle, {
+  const cStuLate = await signIn(student.email, student.password);
+  const rLateBooking = await req("POST", "/api/v1/student/bookings", cStuLate, {
     unit_id: unit.id, property_id: property.id,
     check_in: "2031-01-01", check_out: "2031-12-31", rental_period: "annual",
   });
@@ -464,7 +466,7 @@ async function main() {
       lateAttemptAfter?.reconciliation_status === "late_payment",
       `cancel=${lateCancel.status}, settlementError=${lateSettlement.error?.message}, booking=${lateBookingAfter?.status}, attempt=${JSON.stringify(lateAttemptAfter)}`);
   } else {
-    check("late payment fixture booking created", false, `status=${rLateBooking.status}`);
+    check("late payment fixture booking created", false, `status=${rLateBooking.status}, body=${JSON.stringify(rLateBooking.json)}`);
   }
 
   // Concurrent webhook claims must produce exactly one owner for a new
