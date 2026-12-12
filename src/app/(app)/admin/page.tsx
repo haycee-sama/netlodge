@@ -183,11 +183,45 @@ export default function AdminDashboardPage() {
     <div className="mx-auto max-w-7xl space-y-8">
       <WorkspaceHero
         eyebrow="Super administrator command"
-        title="Good to have you back."
-        description="A clear view of the marketplace, the teams supporting it and the work that needs attention."
-        note="Administrative access is permission-scoped. Your workspace and available actions follow your signed-in role."
+        title="Run the marketplace with clarity."
+        description="Oversee marketplace performance, privileged teams and the operational work that keeps NetLodge trusted."
+        note="Sensitive administration remains permission-checked, with approval and audit controls enforced by the server."
+        onRefresh={() => void loadOverview()}
+        refreshing={loading}
         action={<Link href="/admin/testing" className="inline-flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5">Open test centre <Activity className="h-4 w-4" /></Link>}
       />
+
+      {session?.role === "super_admin" ? (
+        <section className="space-y-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">Platform governance</p>
+            <h2 className="mt-1 font-display text-xl font-semibold tracking-tight">Oversight and control</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Direct access to privileged administration, audit evidence and platform configuration.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              { label: "Roles & permissions", detail: "Review role access and permission assignments.", href: "/admin/roles", icon: ShieldCheck },
+              { label: "Security audit", detail: "Inspect sensitive actions and administrative activity.", href: "/admin/audit-logs", icon: ScrollText },
+              { label: "System health", detail: "Monitor service health and operational signals.", href: "/admin/system-health", icon: Activity },
+              { label: "Platform configuration", detail: "Review controlled settings and approval workflows.", href: "/admin/config", icon: Settings },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link key={item.href} href={item.href} className="group">
+                  <Card className="h-full rounded-2xl border-border/70 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md">
+                    <CardContent className="p-4">
+                      <span className="inline-flex rounded-xl bg-muted p-2.5 text-foreground"><Icon className="h-4 w-4" /></span>
+                      <h3 className="mt-3 text-sm font-semibold">{item.label}</h3>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.detail}</p>
+                      <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">Open control <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></span>
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {error ? (
         <Card className="border-destructive/25">
