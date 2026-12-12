@@ -10,6 +10,8 @@ export const dynamic = "force-dynamic";
 export function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("referrer.finance.read_own");
+    const limited = await enforceRateLimit(`${profileId}:referrer:bank-accounts:list`, "read");
+    if (limited) return limited;
     if (new URL(request.url).searchParams.get("directory") === "true") {
       const banks = await listBanks();
       if (banks.error || !banks.data) return fail("internal_error", "Bank directory is temporarily unavailable.");
@@ -18,8 +20,6 @@ export function GET(request: Request) {
         code: bank.code,
       })));
     }
-    const limited = await enforceRateLimit(`${profileId}:referrer:bank-accounts:list`, "read");
-    if (limited) return limited;
     const result = await listOwnBankAccounts(profileId);
     if (result.error) return fail("internal_error", result.error);
     return ok(result.data ?? []);
