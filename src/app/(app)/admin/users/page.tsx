@@ -95,6 +95,7 @@ export default function AdminUsersPage() {
       const json = await res.json().catch(() => null) as { error?: { message?: string } } | null;
       if (!res.ok) throw new Error(json?.error?.message ?? `Role change failed (HTTP ${res.status}).`);
       setAccessReason("");
+      setSelectedRole("");
       const refreshed = await fetch(`/api/v1/admin/users/${selectedUser.id}/roles`, { credentials: "include", headers: { Accept: "application/json" } });
       const refreshedJson = await refreshed.json().catch(() => null) as { data?: { assignments?: RoleAssignment[] }; error?: { message?: string } } | null;
       if (!refreshed.ok) throw new Error(refreshedJson?.error?.message ?? "Role change succeeded, but the refreshed role history could not be loaded.");
@@ -175,7 +176,7 @@ export default function AdminUsersPage() {
                           <div className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
                             <select aria-label="Administrative role" value={selectedRole} onChange={e => setSelectedRole(e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm">
                               <option value="">Select assignable admin role</option>
-                              {roleOptions.filter(r => r.is_administrative && r.is_assignable_via_api).map(r => <option key={r.id} value={r.id}>{r.display_name}</option>)}
+                              {roleOptions.filter(r => r.is_administrative && r.is_assignable_via_api && !assignments.some(a => a.role_id === r.id && a.status === "active")).map(r => <option key={r.id} value={r.id}>{r.display_name}</option>)}
                             </select>
                             <Input value={accessReason} onChange={e => setAccessReason(e.target.value)} placeholder="Reason for assigning or revoking access" maxLength={1000} />
                             <Button size="sm" disabled={accessBusy || !selectedRole || !accessReason.trim()} onClick={() => void submitRoleChange("POST", selectedRole)}>{accessBusy ? "Saving…" : "Assign role"}</Button>
