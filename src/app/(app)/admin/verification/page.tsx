@@ -27,26 +27,20 @@ export default function VerificationDashboardPage() {
     void (async () => {
       try {
         // Verification metrics use the entity-scoped queue API, not the broad admin overview.
+        const res = await fetch("/api/v1/admin/verification/metrics", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const json = await res.json().catch(() => null) as { data?: Data; error?: { message?: string } } | null;
+        if (!res.ok) throw new Error(json?.error?.message ?? `Could not load verification metrics (HTTP ${res.status}).`);
+        const metrics = json?.data?.verification_cases;
         const statuses = ["pending", "under_review", "approved", "rejected", "resubmission_required"] as const;
-        const responses = await Promise.all(statuses.map(async (status) => {
-          const res = await fetch(`/api/v1/admin/verification/cases?status=${status}&per_page=1`, {
-            credentials: "include",
-            headers: { Accept: "application/json" },
-            cache: "no-store",
-            signal: controller.signal,
-          });
-          const json = await res.json().catch(() => null) as { pagination?: { total?: number }; error?: { message?: string } } | null;
-          if (!res.ok) throw new Error(json?.error?.message ?? `Could not load ${status} verification metrics (HTTP ${res.status}).`);
-          const total = json?.pagination?.total;
-          if (typeof total !== "number" || !Number.isFinite(total) || total < 0) {
-            throw new Error("The verification metrics response was incomplete. Please try again.");
-          }
-          return total;
-        }));
-        if (active) setData({ verification_cases: {
-          pending: responses[0], under_review: responses[1], approved: responses[2],
-          rejected: responses[3], resubmission_required: responses[4],
-        } });
+        if (!metrics || statuses.some(status => typeof metrics[status] !== "number" || !Number.isFinite(metrics[status]) || metrics[status] < 0)) {
+          throw new Error("The verification metrics response was incomplete. Please try again.");
+        }
+        if (active) setData({ verification_cases: metrics });
       } catch (cause) {
         if (active) setError(cause instanceof Error && cause.name === "AbortError"
           ? "Verification metrics took too long to load."
