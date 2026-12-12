@@ -128,7 +128,7 @@ export default function AdminPayoutsPage() {
     if (actionLoading) return;
     const otp = window.prompt("Enter the Paystack transfer OTP sent to the merchant account.");
     if (otp === null) return;
-    if (!/^\\d{4,8}$/.test(otp.trim())) {
+    if (!/^\d{4,8}$/.test(otp.trim())) {
       toast.error("Enter the OTP exactly as sent by Paystack.");
       return;
     }
