@@ -70,9 +70,9 @@ async function main() {
   for (const u of users) {
     const { data: p, error: profileError } = await admin.from("profiles").select("id").eq("auth_user_id", u.id).single();
     if (profileError || !p) throw new Error(`Could not provision profile for ${u.email}: ${profileError?.message ?? "not found"}`);
-    await admin.from("profiles").update({ account_status: "active" }).eq("id", p.id);
+    await admin.from("profiles").update({ account_status: "active", first_name: u.email.split("_")[0], last_name: "Applicant" }).eq("id", p.id);
     if (u !== nonV) {
-      const roleId = u === officer ? officerRoleId
+      const roleId = (u === officer || u === officer2) ? officerRoleId
         : u === superAdmin ? superAdminRoleId
         : u === landlord ? landlordRoleId
         : u === agent ? agentRoleId
