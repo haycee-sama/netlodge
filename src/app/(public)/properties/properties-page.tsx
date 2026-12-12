@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Building2, Loader2, Search as SearchIcon } from "lucide-react";
+import { Building2, Search as SearchIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { fetchProperties, fetchUniversities, type PropertyWithRelations } from "@/lib/supabase/property-service";
 import { PropertyCardAdapter } from "@/components/public/property-card-adapter";
 import {
@@ -24,11 +25,17 @@ export function PropertiesPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [q, setQ] = React.useState("");
+  const [debouncedQ, setDebouncedQ] = React.useState("");
   const [universityId, setUniversityId] = React.useState<string>("");
   const [universities, setUniversities] = React.useState<{ id: string; name: string; short_name: string }[]>([]);
   const [page, setPage] = React.useState(1);
   const [reloadKey, setReloadKey] = React.useState(0);
   const pageSize = 12;
+
+  React.useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedQ(q.trim()), 250);
+    return () => window.clearTimeout(timeout);
+  }, [q]);
 
   React.useEffect(() => {
     fetchUniversities().then((res) => {
@@ -42,12 +49,10 @@ export function PropertiesPage() {
     setError(null);
     void (async () => {
       try {
-        const res = await fetchProperties({ q: q || undefined, universityId: universityId || undefined, page, pageSize });
+        const res = await fetchProperties({ q: debouncedQ || undefined, universityId: universityId || undefined, page, pageSize });
         if (!active) return;
         if (res.error) {
           setError(res.error);
-          setProperties([]);
-          setTotal(0);
         } else if (res.data) {
           setProperties(res.data.items);
           setTotal(res.data.total);
@@ -58,15 +63,13 @@ export function PropertiesPage() {
       } catch (cause) {
         if (active) {
           setError(cause instanceof Error ? cause.message : "Properties could not be loaded. Please try again.");
-          setProperties([]);
-          setTotal(0);
         }
       } finally {
         if (active) setLoading(false);
       }
     })();
     return () => { active = false; };
-  }, [q, universityId, page, pageSize, reloadKey]);
+  }, [debouncedQ, universityId, page, pageSize, reloadKey]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -101,11 +104,11 @@ export function PropertiesPage() {
       </div>
 
       <div className="mt-4">
-        {loading ? (
+        {loading && properties.length === 0 ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+            <LoadingIndicator size="sm" label={t("properties.loading")} />
           </div>
-        ) : error ? (
+        ) : error && properties.length === 0 ? (
           <EmptyState
             icon={<Building2 className="h-5 w-5" aria-hidden />}
             title={t("properties.error.title")}
@@ -120,6 +123,13 @@ export function PropertiesPage() {
           />
         ) : (
           <>
+            {(loading || error) && (
+              <div className="mb-3 flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground" role={error ? "alert" : "status"}>
+                {loading ? <LoadingIndicator size="xs" label={t("properties.loading")} /> : null}
+                <span>{error ? `Showing the last successful results. ${error}` : t("properties.loading")}</span>
+                {error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={() => setReloadKey((key) => key + 1)}>{t("properties.retry")}</Button> : null}
+              </div>
+            )}
             <p className="mb-4 text-sm text-muted-foreground">
               {t("properties.showing", { x: properties.length, y: total })}
             </p>
