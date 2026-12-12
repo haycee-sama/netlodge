@@ -42,11 +42,14 @@ export function GET(request: Request) {
           .in("id", bankIds)
       : { data: [], error: null };
     if (bankError) return fail("internal_error", "Could not load verified payout account details");
-    const bankMap = new Map((bankRows ?? []).map(bank => [bank.id, {
-      account_name: bank.account_name,
-      account_number_masked: bank.account_number.length === 10 ? `••••••${bank.account_number.slice(-4)}` : "••••",
-      bank_name: bank.bank_name,
-    }]));
+    const bankMap = new Map<string, { account_name: string; account_number_masked: string; bank_name: string }>();
+    for (const bank of bankRows ?? []) {
+      bankMap.set(bank.id, {
+        account_name: bank.account_name,
+        account_number_masked: bank.account_number.length === 10 ? `••••••${bank.account_number.slice(-4)}` : "••••",
+        bank_name: bank.bank_name,
+      });
+    }
     return ok(rows.map(row => ({
       ...row,
       bank_account: row.bank_account_ref ? bankMap.get(row.bank_account_ref) ?? null : null,
