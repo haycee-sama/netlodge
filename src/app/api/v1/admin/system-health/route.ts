@@ -41,7 +41,7 @@ export function GET() {
       supabase.from("properties").select("*", { count: "exact", head: true }),
       supabase.from("bookings").select("*", { count: "exact", head: true }),
       supabase.from("payment_attempts").select("*", { count: "exact", head: true }),
-      supabase.from("payout_requests").select("*", { count: "exact", head: true }),
+      supabase.from("payout_requests").select("id", { count: "exact", head: true }),
       svc.from("refunds").select("*", { count: "exact", head: true }),
       supabase.from("verification_cases").select("*", { count: "exact", head: true }),
       supabase.from("support_tickets").select("*", { count: "exact", head: true }),
@@ -57,7 +57,7 @@ export function GET() {
       pendingPayouts, pendingVerification, openTickets,
       unallocatedBookings, failedNotifications,
     ] = await Promise.all([
-      supabase.from("payout_requests").select("*", { count: "exact", head: true }).eq("status", "pending"),
+      supabase.from("payout_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
       supabase.from("verification_cases").select("*", { count: "exact", head: true }).eq("status", "pending"),
       supabase.from("support_tickets").select("*", { count: "exact", head: true }).in("status", ["open", "assigned", "in_progress"]),
       supabase.from("bookings").select("*", { count: "exact", head: true }).in("status", ["confirmed", "checked_in", "occupied", "checked_out", "completed"]),
