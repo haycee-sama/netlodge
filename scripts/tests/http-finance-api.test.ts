@@ -384,6 +384,61 @@ async function main() {
           });
           check("retry after reversal executes payout again", !finalError && finalOutcome === "executed",
             finalError?.message ?? String(finalOutcome));
+          const { data: retriedPayout } = await admin.from("payout_requests")
+            .select("status,transfer_status,ledger_transaction_id").eq("id", payoutId).single();
+          const { data: retriedJournal } = await admin.from("financial_ledger_entries")
+            .select("id,transaction_id,debit_kobo,credit_kobo")
+            .eq("source_type", "payout_execution").eq("source_id", payoutId)
+            .eq("transaction_id", retriedPayout?.ledger_transaction_id);
+          check("successful retry points payout to the new execution journal",
+            retriedPayout?.status === "executed" && retriedPayout.transfer_status === "success" &&
+            retriedJournal?.length === 2 &&
+            retriedJournal.reduce((sum, entry) => sum + Number(entry.debit_kobo), 0) === 100000 &&
+            retriedJournal.reduce((sum, entry) => sum + Number(entry.credit_kobo), 0) === 100000,
+            JSON.stringify({ payout: retriedPayout, journal: retriedJournal }));
+
+          const retryReversal = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: reversedRetry.attempt_id,
+            p_provider_status: "reversed",
+            p_provider_data: {
+              reference: reversedRetry.transfer_reference,
+              amount: Number(reversedRetry.amount_kobo),
+              currency: reversedRetry.currency,
+              status: "reversed",
+              transfer_code: "TRF_TEST_PAYOUT_RETRY_AFTER_REVERSAL",
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          const { data: secondReversalLedger } = await admin.from("financial_ledger_entries")
+            .select("debit_kobo,credit_kobo,reversal_of_id")
+            .eq("source_type", "payout_execution_reversal").eq("source_id", payoutId);
+          check("a retried successful transfer can itself be reversed",
+            !retryReversal.error && retryReversal.data === "reversed" &&
+            secondReversalLedger?.length === 4 &&
+            secondReversalLedger.reduce((sum, entry) => sum + Number(entry.debit_kobo), 0) === 200000 &&
+            secondReversalLedger.reduce((sum, entry) => sum + Number(entry.credit_kobo), 0) === 200000 &&
+            secondReversalLedger.every(entry => !!entry.reversal_of_id),
+            JSON.stringify({ outcome: retryReversal.data, error: retryReversal.error?.message, entries: secondReversalLedger }));
+
+          const staleOldReversal = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: prepared.attempt_id,
+            p_provider_status: "reversed",
+            p_provider_data: {
+              reference: prepared.transfer_reference,
+              amount: Number(prepared.amount_kobo),
+              currency: prepared.currency,
+              status: "reversed",
+              transfer_code: "TRF_TEST_PAYOUT_1",
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          const { count: afterStaleReversalCount } = await admin.from("financial_ledger_entries")
+            .select("id", { count: "exact", head: true })
+            .eq("source_type", "payout_execution_reversal").eq("source_id", payoutId);
+          check("late duplicate reversal from an older attempt is harmless",
+            !staleOldReversal.error && staleOldReversal.data === "already_reversed" &&
+            afterStaleReversalCount === 4,
+            `outcome=${staleOldReversal.data}, reversalLines=${afterStaleReversalCount}`);
         }
 
         const transferClaimRef = `NL-TRANSFER-WEBHOOK-${Date.now()}`;
