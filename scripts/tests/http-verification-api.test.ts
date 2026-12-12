@@ -90,6 +90,8 @@ async function main() {
   check("student A GET requirements → 200", (await req("GET", "/api/v1/verification/requirements", cA)).status === 200);
   check("verification officer GET review queue → 200", (await req("GET", "/api/v1/admin/verification/cases", cO)).status === 200);
   check("student cannot access officer review queue → 403", (await req("GET", "/api/v1/admin/verification/cases", cA)).status === 403);
+  const reviewerDirectory = await req("GET", "/api/v1/admin/verification/reviewers?entity_type=student", cO);
+  check("verification officer can load eligible student reviewers → 200", reviewerDirectory.status === 200, `got ${reviewerDirectory.status}`);
 
   console.log("\n=== Case submission ===");
   const rSubmit = await req("POST", "/api/v1/verification/cases", cA, { entity_type: "student" });
@@ -186,6 +188,20 @@ async function main() {
       const officerCase = (officerDetail.json as { data?: { applicant?: { email?: string }; documents?: unknown[] } })?.data;
       check("officer case detail resolves applicant identity", officerCase?.applicant?.email === vA.email);
       check("officer case detail lists all required evidence", (officerCase?.documents?.length ?? 0) >= 3);
+      const { data: officerProfile } = await admin.from("profiles").select("id").eq("auth_user_id", officer.id).single();
+      const metrics = await req("GET", "/api/v1/admin/verification/metrics", cO);
+      const metricCounts = (metrics.json as { data?: { verification_cases?: Record<string, number> } })?.data?.verification_cases;
+      check("verification metrics returns complete status counts", metrics.status === 200 && ["pending", "under_review", "approved", "rejected", "resubmission_required"].every(key => typeof metricCounts?.[key] === "number"), `got ${metrics.status}`);
+      const assignment = await req("POST", "/api/v1/admin/verification/cases/bulk-assign", cO, { case_ids: [caseId], reviewer_id: officerProfile?.id, note: "Initial reviewer assignment test" });
+      check("authorized reviewer can claim queue ownership", assignment.status === 200, `got ${assignment.status}`);
+      const assignedDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
+      const assignedCase = (assignedDetail.json as { data?: { assignment?: { reviewer?: { email?: string } } | null; assignment_history?: unknown[] } })?.data;
+      check("case detail shows current reviewer and ownership history", assignedCase?.assignment?.reviewer?.email === officer.email && (assignedCase.assignment_history?.length ?? 0) >= 1);
+      const unassign = await req("POST", "/api/v1/admin/verification/cases/bulk-assign", cO, { case_ids: [caseId], reviewer_id: null, note: "Release case after ownership test" });
+      check("reviewer can release ownership", unassign.status === 200, `got ${unassign.status}`);
+      const unassignedDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
+      const unassignedCase = (unassignedDetail.json as { data?: { assignment?: unknown; assignment_history?: unknown[] } })?.data;
+      check("unassignment is retained in ownership history", unassignedCase?.assignment == null && (unassignedCase?.assignment_history?.length ?? 0) >= 2);
       const officerDownload = await req("GET", `/api/v1/admin/verification/cases/${caseId}/documents/${identityDocumentId}`, cO);
       check("verification officer can download authorized evidence → 200", officerDownload.status === 200, `got ${officerDownload.status}`);
       // Keep evidence attached for the document-by-document review lifecycle below.
