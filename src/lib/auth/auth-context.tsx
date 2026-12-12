@@ -137,15 +137,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Supabase holds an internal auth lock while invoking this callback;
           // calling getUser() here can wait on that same lock and leave the
           // workspace loading state unresolved after a reload.
-          if (event === "SIGNED_IN" && authSession?.user) {
+          if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && authSession?.user) {
             void Promise.resolve().then(async () => {
               try {
                 const { getCurrentSession } = await import("@/lib/supabase/auth-service");
                 const refreshed = await getCurrentSession();
                 if (refreshed) {
                   setSession({ ...refreshed, authenticated: true });
-                  setAuthError(null);
+                } else {
+                  // A refreshed token with no active profile/role must not
+                  // leave stale privileged UI state mounted in the browser.
+                  setSession(null);
                 }
+                setAuthError(null);
               } catch {
                 // Keep the last known session on transient refresh errors.
               }
