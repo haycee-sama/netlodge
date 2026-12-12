@@ -135,6 +135,12 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
     const { error } = await svc.from("notification_delivery_logs")
       .upsert(skipped, { onConflict: "outbox_event_id,channel", ignoreDuplicates: true });
     if (error) throw error;
+    const { error: cancelError } = await svc.from("notification_delivery_logs")
+      .update({ status: "skipped", lease_expires_at: null, next_retry_at: null,
+        failure_code: authorization.reason, failure_message: authorization.reason,
+        updated_at: new Date().toISOString() })
+      .eq("outbox_event_id", event.id).in("status", ["pending", "failed", "processing"]);
+    if (cancelError) throw cancelError;
     return;
   }
 
