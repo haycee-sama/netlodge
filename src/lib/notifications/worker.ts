@@ -272,9 +272,32 @@ async function finishSkipped(svc: any, id: string, reason: string): Promise<"ski
 
 async function validateRecipientScope(svc: any, recipientId: string, eventType: string, resourceType: string, resourceId: string): Promise<{ allowed: boolean; reason: string }> {
   if (/assignment|delegation/.test(eventType)) return { allowed: true, reason: "assignment_event" };
-  const { data: roleRows, error } = await svc.from("user_roles").select("roles!inner(name)").eq("user_id", recipientId).eq("status", "active");
+  const { data: roleRows, error } = await svc.from("user_roles").select("roles!inner(name)").eq("user_id", recipientId).eq("status", "active").is("revoked_at", null).or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
   if (error) throw error;
   const roles = (roleRows ?? []).map((row: any) => row.roles?.name).filter(Boolean);
+  const isFinanceAdmin = roles.some((role: string) => ["finance_admin", "super_admin", "root_admin"].includes(role));
+  const isSupportAdmin = roles.some((role: string) => ["support_admin", "super_admin", "root_admin"].includes(role));
+  if (resourceType === "admin" && !isFinanceAdmin) return { allowed: false, reason: "administrator_role_inactive" };
+  if (resourceType === "refund") {
+    const { data: refund, error: refundError } = await svc.from("refunds").select("requested_by").eq("id", resourceId).maybeSingle();
+    if (refundError) throw refundError;
+    if (!refund) return { allowed: false, reason: "refund_scope_missing" };
+    if (refund.requested_by !== recipientId && !isFinanceAdmin) return { allowed: false, reason: "finance_role_inactive" };
+  }
+  if (resourceType === "payout_request") {
+    const { data: payout, error: payoutError } = await svc.from("payout_requests").select("request_user_id").eq("id", resourceId).maybeSingle();
+    if (payoutError) throw payoutError;
+    if (!payout) return { allowed: false, reason: "payout_scope_missing" };
+    if (payout.request_user_id !== recipientId && !isFinanceAdmin) return { allowed: false, reason: "finance_role_inactive" };
+  }
+  if (resourceType === "support_ticket") {
+    const { data: ticket, error: ticketError } = await svc.from("support_tickets").select("requester_id,assigned_to").eq("id", resourceId).maybeSingle();
+    if (ticketError) throw ticketError;
+    if (!ticket) return { allowed: false, reason: "support_ticket_scope_missing" };
+    if (ticket.requester_id !== recipientId && ticket.assigned_to !== recipientId && !isSupportAdmin) {
+      return { allowed: false, reason: "support_assignment_inactive" };
+    }
+  }
   if (roles.includes("agent") && ["booking", "property", "conversation"].includes(resourceType)) {
     let propertyId = resourceId;
     if (resourceType === "booking") {
