@@ -46,7 +46,7 @@ CREATE INDEX IF NOT EXISTS verification_case_assignments_reviewer_idx
   ON public.verification_case_assignments (reviewer_id, assigned_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.verification_case_assignment_history (
-  id uuid PRIMARY KEY DEFAULT extensions.uuid_generate_v4(),
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   verification_case_id uuid NOT NULL REFERENCES public.verification_cases(id) ON DELETE CASCADE,
   previous_reviewer_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   new_reviewer_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
