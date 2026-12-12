@@ -106,7 +106,7 @@ export function PropertiesPage() {
       <div className="mt-4">
         {loading && properties.length === 0 ? (
           <div className="flex items-center justify-center py-16">
-            <LoadingIndicator size="sm" label={t("properties.loading")} />
+            <LoadingIndicator size="sm" label={"Loading properties"} />
           </div>
         ) : error && properties.length === 0 ? (
           <EmptyState
@@ -125,7 +125,7 @@ export function PropertiesPage() {
           <>
             {(loading || error) && (
               <div className="mb-3 flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground" role={error ? "alert" : "status"}>
-                {loading ? <LoadingIndicator size="xs" label={t("properties.loading")} /> : null}
+                {loading ? <LoadingIndicator size="xs" label={"Updating results…"} /> : null}
                 <span>{error ? `Showing the last successful results. ${error}` : t("properties.loading")}</span>
                 {error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={() => setReloadKey((key) => key + 1)}>{t("properties.retry")}</Button> : null}
               </div>
