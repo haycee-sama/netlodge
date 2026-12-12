@@ -6,6 +6,13 @@ alter table public.notification_delivery_logs
   add column if not exists lease_expires_at timestamptz,
   add column if not exists last_error_at timestamptz;
 
+-- SMS requires explicit user opt-in; historical default-true rows are not
+-- treated as consent until the user confirms the preference again.
+alter table public.notification_preferences
+  add column if not exists sms_consent_at timestamptz;
+alter table public.notification_preferences
+  alter column sms_enabled set default false;
+
 -- Consolidate duplicate inbox rows created by the previous at-least-once worker.
 -- Keep the oldest row and preserve its read state if any duplicate was read.
 with ranked as (

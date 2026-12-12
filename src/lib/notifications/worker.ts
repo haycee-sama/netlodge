@@ -105,7 +105,7 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
   if (!profile) throw new Error("Notification recipient does not exist");
 
   const { data: prefs, error: prefsError } = await svc.from("notification_preferences")
-    .select("email_enabled, sms_enabled, push_enabled")
+    .select("email_enabled, sms_enabled, sms_consent_at, push_enabled")
     .eq("user_id", event.recipient_id)
     .maybeSingle();
   if (prefsError) throw prefsError;
@@ -121,9 +121,9 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
     },
     {
       channel: "sms",
-      status: prefs?.sms_enabled !== true || category !== "critical" || !SMS_EVENTS.has(event.event_type) ? "skipped" : "pending",
+      status: prefs?.sms_enabled !== true || !prefs?.sms_consent_at || category !== "critical" || !SMS_EVENTS.has(event.event_type) ? "skipped" : "pending",
       provider: "termii",
-      reason: prefs?.sms_enabled !== true ? "user_preference_disabled" : category !== "critical" || !SMS_EVENTS.has(event.event_type) ? "event_not_eligible" : undefined,
+      reason: prefs?.sms_enabled !== true || !prefs?.sms_consent_at ? "explicit_sms_opt_in_required" : category !== "critical" || !SMS_EVENTS.has(event.event_type) ? "event_not_eligible" : undefined,
     },
   ];
 
@@ -162,8 +162,8 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
 async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sent" | "skipped" | "retry"> {
   try {
     const [{ data: profile, error: profileError }, { data: prefs, error: prefsError }, { data: outbox, error: outboxError }] = await Promise.all([
-      svc.from("profiles").select("id,email,phone,account_status").eq("id", delivery.recipient_id).maybeSingle(),
-      svc.from("notification_preferences").select("email_enabled,sms_enabled").eq("user_id", delivery.recipient_id).maybeSingle(),
+      svc.from("profiles").select("id,email,phone,phone_verified_at,account_status").eq("id", delivery.recipient_id).maybeSingle(),
+      svc.from("notification_preferences").select("email_enabled,sms_enabled,sms_consent_at").eq("user_id", delivery.recipient_id).maybeSingle(),
       svc.from("notification_outbox").select("event_type,payload,resource_type,resource_id").eq("id", delivery.outbox_event_id).maybeSingle(),
     ]);
     if (profileError || prefsError || outboxError) throw profileError ?? prefsError ?? outboxError;
@@ -204,7 +204,7 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
     }
 
     if (delivery.channel === "sms") {
-      if (prefs?.sms_enabled !== true) return await finishSkipped(svc, delivery.id, "user_preference_disabled");
+      if (prefs?.sms_enabled !== true || !prefs?.sms_consent_at) return await finishSkipped(svc, delivery.id, "explicit_sms_opt_in_required");
       if (!SMS_EVENTS.has(outbox.event_type) || effectiveCategory(outbox.event_type, payload.category) !== "critical") {
         return await finishSkipped(svc, delivery.id, "event_not_eligible");
       }
@@ -212,7 +212,8 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
       const sender = process.env.TERMII_SENDER_ID;
       if (!key || !sender) return await finishSkipped(svc, delivery.id, "termii_not_configured");
       const phone = normalizeNigerianPhone(profile.phone);
-      if (!phone) return await finishSkipped(svc, delivery.id, "valid_nigerian_phone_missing");
+      if (!phone || !profile.phone_verified_at) return await finishSkipped(svc, delivery.id, "verified_nigerian_phone_required");
+      if (!/^[A-Za-z0-9]{1,11}$/.test(sender)) return await finishSkipped(svc, delivery.id, "termii_sender_id_invalid");
       const message = `NetLodge: ${title}. ${body}`.slice(0, 918);
       const response = await fetch("https://api.ng.termii.com/api/sms/send", {
         method: "POST",
