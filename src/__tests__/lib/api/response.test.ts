@@ -126,10 +126,11 @@ describe("fail(NOT_FOUND) — existence concealment", () => {
     expect(error.message).toBe("Resource not available");
   });
 
-  it("does not conceal messages for non-404 errors", async () => {
+  it("does not expose internal permission codes in authorization errors", async () => {
     const res = fail(API_ERROR_CODES.MISSING_PERMISSION, "Missing permission: admin.users.manage");
     const { error } = await assertError(res, "missing_permission", 403);
-    expect(error.message).toContain("Missing permission: admin.users.manage");
+    expect(error.message).toBe("You do not have access to this information.");
+    expect(JSON.stringify(error)).not.toContain("admin.users.manage");
   });
 });
 
@@ -152,7 +153,8 @@ describe("withErrorHandling() — error mapping", () => {
       throw new AuthError(403, "Missing permission: x");
     });
     const { error } = await assertError(wrapped, "unauthorized", 403);
-    expect(error.message).toContain("Missing permission: x");
+    expect(error.message).toBe("You do not have access to this information.");
+    expect(JSON.stringify(error)).not.toContain("Missing permission: x");
   });
 
   it("maps AuthError(404) → not_found 404 WITH concealment", async () => {

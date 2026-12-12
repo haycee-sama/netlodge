@@ -27,6 +27,9 @@ import {
   ClipboardCheck,
   Briefcase,
   MessageSquare,
+  MessageSquareWarning,
+  ListTodo,
+  Flag,
   Share2,
   LogOut,
   Menu,
@@ -76,9 +79,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/shared/logo";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
 import { NotificationBell } from "@/components/shared/notification-bell";
 // LanguageSwitcher removed from dashboard navbar — users change locale from /settings instead.
@@ -86,7 +90,6 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/context";
 import {
   roleNavGroups,
-  roleNavItems,
   homeRouteForRole,
 } from "@/lib/auth/permissions";
 import type { NavFilterContext } from "@/lib/auth/permissions";
@@ -101,7 +104,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard, Search, Heart, CalendarCheck, CreditCard, Bell, LifeBuoy,
   User, ShieldCheck, Settings, Building2, Rocket, CalendarDays, Tag, Receipt,
   Banknote, Users, BadgeCheck, BarChart3, DoorOpen, ClipboardCheck, Briefcase,
-  MessageSquare, Share2,
+  MessageSquare, MessageSquareWarning, ListTodo, Flag, Share2,
   // Admin icons
   ListChecks, GraduationCap, ArrowUpCircle, History, Ticket, MessagesSquare,
   BookOpen, RotateCcw, Percent, Scale, AlertTriangle, ScrollText, KeyRound,
@@ -120,9 +123,11 @@ export function RoleShell({ role, children }: RoleShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { t } = useI18n();
-  const { session, isLoading, signOut } = useAuth();
+  const { session, isLoading, authError, retrySession, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+
+  const avatarUrl = session?.avatarUrl ?? null;
 
   // Nav-filter context — currently only `landlordVerified` is populated.
   // Fetched once per landlord session via a lightweight count-only query
@@ -135,7 +140,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
   // can preview each other's sections (e.g., super_admin visiting
   // /admin/finance) since they share the /admin prefix.
   React.useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || authError) return;
     if (!session) {
       router.replace(`/login?redirect=${pathname}`);
       return;
@@ -156,7 +161,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
       const userHome = homeRouteForRole(session.role);
       router.replace(userHome);
     }
-  }, [isLoading, session, role, router, pathname]);
+  }, [isLoading, authError, session, role, router, pathname]);
 
   // Landlord-only: fetch whether the landlord's own verification_status is
   // 'approved', so the role-shell can hide the "Get started" onboarding nav
@@ -193,11 +198,18 @@ export function RoleShell({ role, children }: RoleShellProps) {
     return () => { cancelled = true; };
   }, [isLoading, session]);
 
-  if (isLoading) {
+  if (isLoading) return <WorkspaceLoadingScreen message="Preparing your workspace" />;
+
+  if (authError) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-label="Loading" />
-      </div>
+      <main className="flex min-h-screen items-center justify-center bg-background px-5 py-12">
+        <section className="w-full max-w-md space-y-4 rounded-2xl border bg-card p-6 text-center shadow-sm" role="alert">
+          <AlertTriangle className="mx-auto h-8 w-8 text-destructive" aria-hidden />
+          <h1 className="text-lg font-semibold">We couldn’t verify your session</h1>
+          <p className="text-sm text-muted-foreground">{authError}</p>
+          <Button onClick={retrySession} className="w-full">Try again</Button>
+        </section>
+      </main>
     );
   }
 
@@ -205,56 +217,37 @@ export function RoleShell({ role, children }: RoleShellProps) {
     return null; // redirect in effect
   }
 
+  // Route namespace controls access; the authenticated role controls navigation.
+  // This prevents every /admin/* route from rendering the super-admin menu.
+  const activeRole = session.role;
+
   // Show a loading state while redirecting mismatched users.
   const isAdminShell = ADMIN_ROLES.includes(role as UserRole);
   const isUserAdmin = ADMIN_ROLES.includes(session.role as UserRole);
   const roleMismatch = (isAdminShell && isUserAdmin) ? false : session.role !== role;
   if (roleMismatch) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-label="Redirecting" />
-      </div>
-    );
+    return <WorkspaceLoadingScreen message="Taking you to your workspace" />;
   }
 
-  const groups = roleNavGroups(role);
-  const nav = roleNavItems(role);
-  const roleLabel = formatRoleLabel(role);
+  const groups = roleNavGroups(activeRole);
+  const roleLabel = formatRoleLabel(activeRole);
 
-  // Determine the notifications route for the bell icon — admin roles all
-  // have a per-role notifications page under their admin namespace.
-  const notificationsHref =
-    role === "verification_officer"
-      ? "/admin/verification/notifications"
-      : role === "support_staff"
-        ? "/admin/support/notifications"
-        : role === "finance_admin"
-          ? "/admin/finance/notifications"
-          : role === "super_admin"
-            ? "/admin/notifications"
-            : `/${role}/notifications`;
+  // All administrative subroles use the same personal account surfaces.
+  // Those pages are session-scoped: profile/preferences read the signed-in
+  // identity, and notifications are filtered by auth.uid() under RLS. Keeping
+  // these destinations shared avoids links to role-specific pages that do
+  // not exist and does not grant platform configuration privileges.
+  const notificationsHref = ADMIN_ROLES.includes(activeRole)
+    ? "/admin/notifications"
+    : `/${activeRole}/notifications`;
 
-  const profileHref =
-    role === "verification_officer"
-      ? "/admin/verification/profile"
-      : role === "support_staff"
-        ? "/admin/support/profile"
-        : role === "finance_admin"
-          ? "/admin/finance/profile"
-          : role === "super_admin"
-            ? "/admin/profile"
-            : `/${role}/profile`;
+  const profileHref = ADMIN_ROLES.includes(activeRole)
+    ? "/admin/profile"
+    : `/${activeRole}/profile`;
 
-  const settingsHref =
-    role === "verification_officer"
-      ? "/admin/verification/settings"
-      : role === "support_staff"
-        ? "/admin/support/settings"
-        : role === "finance_admin"
-          ? "/admin/finance/settings"
-          : role === "super_admin"
-            ? "/admin/settings"
-            : `/${role}/settings`;
+  const settingsHref = ADMIN_ROLES.includes(activeRole)
+    ? "/admin/settings"
+    : `/${activeRole}/settings`;
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -290,7 +283,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
   // Only mark a parent active if pathname === href (exact match).
   // This prevents "double focus" when e.g. Security Center > Login Events
   // both appear highlighted at the same time.
-  const homeHref = homeRouteForRole(role);
+  const homeHref = homeRouteForRole(activeRole);
   function isActive(href: string): boolean {
     if (pathname === href) return true;
     if (href === homeHref) return false; // home only highlights on exact match
@@ -307,16 +300,17 @@ export function RoleShell({ role, children }: RoleShellProps) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center border-b border-sidebar-border px-5">
-        <Link href="/" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <div className="flex h-20 items-center border-b border-sidebar-border/70 bg-gradient-to-r from-sidebar to-sidebar/80 px-6">
+        <Link href="/" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Logo />
+          <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] text-sidebar-foreground/45">Property operations</span>
         </Link>
       </div>
-      <nav className="flex-1 space-y-4 overflow-y-auto p-3" aria-label={t("shell.mainNav")}>
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5" aria-label={t("shell.mainNav")}>
         {groups.map((group, gi) => (
           <div key={gi} className="space-y-0.5">
             {group.label && (
-              <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+              <p className="px-3 pb-2 pt-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sidebar-foreground/40">
                 {group.tKey ? t(group.tKey) : group.label}
               </p>
             )}
@@ -329,11 +323,13 @@ export function RoleShell({ role, children }: RoleShellProps) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMobileOpen(false)}
                     className={cn(
-                      "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      "group flex min-h-11 items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-[13px] font-semibold transition-all duration-200",
                       active
-                        ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                        ? "border-sidebar-primary/15 bg-sidebar-primary text-sidebar-primary-foreground shadow-[0_8px_20px_-14px_rgba(0,0,0,.55)]"
+                        : "text-sidebar-foreground/75 hover:bg-sidebar-accent/80 hover:text-sidebar-accent-foreground",
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
@@ -345,7 +341,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
           </div>
         ))}
       </nav>
-      <div className="border-t border-sidebar-border p-3">
+      <div className="border-t border-sidebar-border/80 p-4">
         <Link
           href="/"
           className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -360,7 +356,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
   return (
     <div className="flex min-h-screen bg-background">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-border bg-sidebar lg:block">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-sidebar-border/80 bg-sidebar shadow-[8px_0_30px_-28px_rgba(0,0,0,0.3)] lg:block">
         {sidebar}
       </aside>
 
@@ -374,7 +370,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 overflow-x-hidden border-b border-border bg-background/85 px-4 backdrop-blur-lg sm:px-6">
+        <header className="sticky top-0 z-30 flex h-[4.5rem] items-center gap-3 overflow-x-hidden border-b border-border/70 bg-background/95 px-4 shadow-[0_8px_28px_-26px_rgba(8,38,31,.5)] backdrop-blur-xl sm:px-6">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden shrink-0" aria-label={t("shell.openMenu")}>
@@ -387,12 +383,12 @@ export function RoleShell({ role, children }: RoleShellProps) {
               variant="outline"
               className={cn(
                 "gap-1.5 shrink-0",
-                ADMIN_ROLES.includes(role) && "border-primary/40 bg-primary/5 text-primary",
+                ADMIN_ROLES.includes(activeRole) && "border-primary/40 bg-primary/5 text-primary",
               )}
             >
-              {ADMIN_ROLES.includes(role) && <ShieldCheck className="h-3 w-3" aria-hidden />}
+              {ADMIN_ROLES.includes(activeRole) && <ShieldCheck className="h-3 w-3" aria-hidden />}
               <span className="hidden sm:inline">{roleLabel} workspace</span>
-              <span className="sm:hidden">Admin</span>
+              <span className="sm:hidden">{roleLabel}</span>
             </Badge>
           </div>
           <div className="ml-auto flex items-center gap-1.5">
@@ -408,8 +404,9 @@ export function RoleShell({ role, children }: RoleShellProps) {
             <NotificationBell notificationsHref={notificationsHref} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-2 pl-1.5">
+                <Button variant="ghost" size="sm" className="gap-2 pl-1.5" aria-label={"Account menu for " + session.firstName + " " + session.lastName}>
                   <Avatar className="h-7 w-7">
+                    {avatarUrl ? <AvatarImage key={avatarUrl} src={avatarUrl} alt={session.firstName + " " + session.lastName} /> : null}
                     <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
                       {initials(session.firstName, session.lastName)}
                     </AvatarFallback>
@@ -450,7 +447,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
             </DropdownMenu>
           </div>
         </header>
-        <main id="main" className="min-w-0 flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
+        <main id="main" className="min-w-0 flex-1 overflow-x-hidden bg-[radial-gradient(ellipse_at_top_right,var(--muted),transparent_42%)] px-4 py-7 sm:px-6 sm:py-8 lg:px-9">
           {children}
         </main>
       </div>

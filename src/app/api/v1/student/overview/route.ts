@@ -30,21 +30,44 @@ export function GET() {
       .select("*", { count: "exact", head: true })
       .eq("user_id", profileId);
 
-    // Bookings summary
+    // Recent booking activity is intentionally capped. Lifetime/status
+    // metrics are counted independently so the dashboard never mistakes the
+    // latest ten rows for the student's complete booking history.
     const { data: bookings, error: bookingsError } = await supabase
       .from("bookings")
       .select("id, reference, status, property_id, check_in_date, check_out_date, created_at")
       .eq("student_id", profileId)
       .order("created_at", { ascending: false })
       .limit(10);
-    const bookingStatuses = (bookings ?? []).map((b: { status: string }) => b.status);
+
+    const bookingCountQueries = await Promise.all([
+      supabase.from("bookings").select("id", { count: "exact", head: true }).eq("student_id", profileId),
+      supabase.from("bookings").select("id", { count: "exact", head: true }).eq("student_id", profileId).in("status", ["confirmed", "checked_in", "occupied"]),
+      supabase.from("bookings").select("id", { count: "exact", head: true }).eq("student_id", profileId).in("status", ["completed", "checked_out"]),
+      supabase.from("bookings").select("id", { count: "exact", head: true }).eq("student_id", profileId).in("status", ["pending_payment", "payment_processing"]),
+      supabase.from("bookings").select("id", { count: "exact", head: true }).eq("student_id", profileId).eq("status", "cancelled"),
+    ]);
     const bookingCounts = {
-      total: bookings?.length ?? 0,
-      active: bookingStatuses.filter(s => ["confirmed", "checked_in", "occupied"].includes(s)).length,
-      completed: bookingStatuses.filter(s => ["completed", "checked_out"].includes(s)).length,
-      pending: bookingStatuses.filter(s => ["pending_payment", "payment_processing"].includes(s)).length,
-      cancelled: bookingStatuses.filter(s => s === "cancelled").length,
+      total: bookingCountQueries[0].count ?? 0,
+      active: bookingCountQueries[1].count ?? 0,
+      completed: bookingCountQueries[2].count ?? 0,
+      pending: bookingCountQueries[3].count ?? 0,
+      cancelled: bookingCountQueries[4].count ?? 0,
     };
+    const bookingCountErrors = bookingCountQueries.map(result => result.error);
+
+    // Upcoming stays are queried independently from recent activity. An older
+    // booking can still have a future check-in date and must not disappear just
+    // because more recent booking records exist.
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: upcomingBookings, error: upcomingBookingsError } = await supabase
+      .from("bookings")
+      .select("id, reference, status, property_id, check_in_date, check_out_date, created_at")
+      .eq("student_id", profileId)
+      .in("status", ["confirmed", "checked_in", "occupied"])
+      .gte("check_in_date", today)
+      .order("check_in_date", { ascending: true })
+      .limit(5);
 
     // Payments summary
     const { count: paymentCount, error: paymentError } = await supabase
@@ -78,7 +101,7 @@ export function GET() {
       .is("read_at", null);
 
     const queryErrors = [
-      profileError, studentError, favError, bookingsError, paymentError,
+      profileError, studentError, favError, bookingsError, ...bookingCountErrors, upcomingBookingsError, paymentError,
       convError, reviewError, ticketError, notificationError,
     ];
     if (queryErrors.some(Boolean)) {
@@ -88,12 +111,6 @@ export function GET() {
     // Profile completeness
     const fields = [profile?.first_name, profile?.last_name, profile?.email, student?.matric_number, student?.department, student?.university_id];
     const completeness = Math.round((fields.filter(Boolean).length / fields.length) * 100);
-
-    // Upcoming bookings (check-in date in future, confirmed+)
-    const upcoming = (bookings ?? []).filter((b: { status: string; check_in_date: string }) =>
-      ["confirmed", "checked_in", "occupied"].includes(b.status) &&
-      new Date(b.check_in_date) >= new Date()
-    );
 
     return ok({
       profile: {
@@ -114,7 +131,7 @@ export function GET() {
         unread_notifications: unreadNotifs ?? 0,
       },
       recent_bookings: bookings ?? [],
-      upcoming_bookings: upcoming,
+      upcoming_bookings: upcomingBookings ?? [],
     });
   });
 }

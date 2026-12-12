@@ -7,11 +7,9 @@
  * rentable_units, floors, additional_charges, bookings) to the rebuilt
  * schema (properties, units, property_images, unit_images).
  *
- * Uses the browser Supabase client (anon key). RLS allows anon to read:
- *   - properties with status='published'
- *   - units belonging to published properties
- *   - property_images / unit_images of published properties
- *   - property_facilities / unit_facilities of published properties
+ * Uses the browser Supabase client (anon key). Public discovery is restricted
+ * to properties that are both published and verification_status='approved',
+ * including their units, images and facilities. RLS independently enforces it.
  *   - universities, states, cities, neighbourhoods (all rows)
  *
  * Output is shaped to the existing PropertyWithRelations / RentableUnitWithRelations
@@ -107,6 +105,8 @@ export interface FloorWithCounts {
 export interface ServiceResult<T> {
   data: T | null;
   error: string | null;
+  /** Stable API error code for actionable client-side handling. */
+  errorCode?: string;
 }
 
 /**
@@ -125,10 +125,10 @@ export interface ServiceResult<T> {
  *   properties, computes price_from_kobo, sorts, then paginates client-side.
  * - Neighbourhood filter: fetchNeighbourhoods now respects universityId (joins through
  *   city_id).
- * - Verification badge: no longer faked from status='published'. Set to 'unknown'
- *   since the properties table has no verification_status column. The VerificationBadge
- *   component renders nothing for 'unknown'.
- * - Explicit status='published' filter added (defense-in-depth alongside RLS).
+ * - Public discovery returns only published properties with verification_status='approved'.
+ *   Verification is read from the property verification record; publication alone
+ *   never grants a public listing badge.
+ * - Explicit publication and approval filters complement the database RLS policies.
  */
 export async function fetchProperties(params: {
   q?: string;
@@ -149,18 +149,19 @@ export async function fetchProperties(params: {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
-    // --- Phase 3: server-side filtering by unit-derived attributes ---
-    // When unitTypes or priceRange is provided, first query the units table for
-    // property_ids that match, then filter properties by those IDs. This avoids
-    // the previous approach of filtering client-side after fetching (which only
-    // filtered the current page and missed matches on other pages).
-    let propIdFilter: string[] | null = null;
+    // Public search only includes properties with at least one active, bookable room.
+    const { data: availableUnitRows, error: availableUnitsError } = await supabase
+      .from("units").select("property_id")
+      .eq("status", "available").is("deleted_at", null);
+    if (availableUnitsError) return { data: null, error: sanitizeMessage(availableUnitsError.message) };
+    let propIdFilter: string[] = Array.from(new Set((availableUnitRows ?? []).map((u: { property_id: string }) => u.property_id)));
+    if (propIdFilter.length === 0) return { data: { items: [], total: 0 }, error: null };
 
     const hasUnitTypeFilter = params.unitTypes && params.unitTypes.length > 0;
     const hasPriceFilter = params.minPriceKobo !== undefined || params.maxPriceKobo !== undefined;
 
     if (hasUnitTypeFilter || hasPriceFilter) {
-      let unitQuery = supabase.from("units").select("property_id");
+      let unitQuery = supabase.from("units").select("property_id").eq("status", "available").is("deleted_at", null);
       if (hasUnitTypeFilter && params.unitTypes) {
         unitQuery = unitQuery.in("unit_type", params.unitTypes);
       }
@@ -172,7 +173,8 @@ export async function fetchProperties(params: {
       }
       const { data: unitRows, error: unitErr } = await unitQuery;
       if (unitErr) return { data: null, error: sanitizeMessage(unitErr.message) };
-      propIdFilter = Array.from(new Set((unitRows ?? []).map((u: { property_id: string }) => u.property_id)));
+      const matchingPropertyIds = new Set((unitRows ?? []).map((u: { property_id: string }) => u.property_id));
+      propIdFilter = propIdFilter.filter((id) => matchingPropertyIds.has(id));
       if (propIdFilter.length === 0) {
         // No properties have units matching the filter → empty result
         return { data: { items: [], total: 0 }, error: null };
@@ -192,7 +194,7 @@ export async function fetchProperties(params: {
     let query = supabase
       .from("properties")
       .select(
-        `id, slug, name, description, property_type, status, lat, lng, address,
+        `id, slug, name, description, property_type, status, verification_status, lat, lng, address,
          university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
          universities ( id, name, short_name, slug ),
          states ( id, name ),
@@ -202,7 +204,8 @@ export async function fetchProperties(params: {
          property_facilities ( facility )`,
         { count: "exact" },
       )
-      .eq("status", "published");
+      .eq("status", "published")
+      .eq("verification_status", "approved");
 
     if (params.q) {
       query = query.or(`name.ilike.%${params.q}%,description.ilike.%${params.q}%,address.ilike.%${params.q}%`);
@@ -226,11 +229,12 @@ export async function fetchProperties(params: {
     // Fetch units per property to derive counts + price range
     const propIds = (data ?? []).map((p: { id: string }) => p.id);
     let unitsByProp: Record<string, { rent_kobo: number; status: string }[]> = {};
+    let floorCounts: Record<string, number> = {};
     if (propIds.length > 0) {
-      const { data: unitsRows } = await supabase
-        .from("units")
-        .select("property_id, rent_kobo, status")
-        .in("property_id", propIds);
+      const [{ data: unitsRows }, { data: floorRows }] = await Promise.all([
+        supabase.from("units").select("property_id, rent_kobo, status").in("property_id", propIds).is("deleted_at", null),
+        supabase.from("floors").select("property_id").in("property_id", propIds),
+      ]);
       unitsByProp = (unitsRows ?? []).reduce(
         (acc: Record<string, { rent_kobo: number; status: string }[]>, u: { property_id: string; rent_kobo: number; status: string }) => {
           (acc[u.property_id] ??= []).push({ rent_kobo: u.rent_kobo, status: u.status });
@@ -238,15 +242,18 @@ export async function fetchProperties(params: {
         },
         {} as Record<string, { rent_kobo: number; status: string }[]>,
       );
+      floorCounts = (floorRows ?? []).reduce((acc: Record<string, number>, floor: { property_id: string }) => {
+        acc[floor.property_id] = (acc[floor.property_id] ?? 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
     }
 
-    let items = (data ?? []).map((p: any) => adaptProperty(p, unitsByProp[p.id] ?? []));
+    let items = (data ?? []).map((p: any) => adaptProperty({ ...p, total_floors: floorCounts[p.id] ?? 0 }, unitsByProp[p.id] ?? []));
 
     // Facilities filter (client-side — requires checking property_facilities array)
     if (params.facilities && params.facilities.length > 0) {
       items = items.filter((p) => {
-        const propFacs = (p.property_facilities ?? []).map((f) => f.facility);
-        return params.facilities!.every((f) => propFacs.includes(f));
+        const propFacs = (p.property_facilities ?? []).map((f) => f.facility);        return params.facilities!.every((f) => propFacs.includes(f));
       });
     }
 
@@ -281,7 +288,7 @@ export async function fetchPropertyBySlug(slug: string): Promise<ServiceResult<P
     const { data, error } = await supabase
       .from("properties")
       .select(
-        `id, slug, name, description, property_type, status, lat, lng, address,
+        `id, slug, name, description, property_type, status, verification_status, lat, lng, address,
          university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
          universities ( id, name, short_name, slug ),
          states ( id, name ),
@@ -291,15 +298,17 @@ export async function fetchPropertyBySlug(slug: string): Promise<ServiceResult<P
          property_facilities ( facility )`,
       )
       .eq("slug", slug)
+      .eq("status", "published")
+      .eq("verification_status", "approved")
       .maybeSingle();
     if (error) return { data: null, error: sanitizeMessage(error.message) };
     if (!data) return { data: null, error: "Property not found" };
 
-    const { data: unitsRows } = await supabase
-      .from("units")
-      .select("rent_kobo, status")
-      .eq("property_id", data.id);
-    return { data: adaptProperty(data, unitsRows ?? []), error: null };
+    const [{ data: unitsRows }, { data: floorRows }] = await Promise.all([
+      supabase.from("units").select("rent_kobo, status").eq("property_id", data.id).is("deleted_at", null),
+      supabase.from("floors").select("id").eq("property_id", data.id),
+    ]);
+    return { data: adaptProperty({ ...data, total_floors: floorRows?.length ?? 0 }, unitsRows ?? []), error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to fetch property" };
   }
@@ -309,8 +318,32 @@ export async function fetchPropertyBySlug(slug: string): Promise<ServiceResult<P
  * Fetch floors for a property.
  * Phase 5.7: no floors table in the new schema. Returns empty list.
  */
-export async function fetchFloors(_propertyId: string): Promise<ServiceResult<FloorWithCounts[]>> {
-  return { data: [], error: null };
+export async function fetchFloors(propertyId: string): Promise<ServiceResult<FloorWithCounts[]>> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("floors")
+      .select("id, property_id, label, level, description, position, created_at, updated_at, units!units_floor_property_fkey(id, status, deleted_at)")
+      .eq("property_id", propertyId)
+      .order("position", { ascending: true })
+      .order("level", { ascending: true });
+    if (error) return { data: null, error: sanitizeMessage(error.message) };
+    return {
+      data: (data ?? []).map((floor: any) => {
+        const activeRooms = (floor.units ?? []).filter((unit: any) => !unit.deleted_at);
+        return {
+          id: floor.id, property_id: floor.property_id, label: floor.label, level: floor.level,
+          description: floor.description ?? null, default_price_kobo: null, position: floor.position,
+          created_at: floor.created_at, updated_at: floor.updated_at,
+          room_count: activeRooms.length,
+          available_count: activeRooms.filter((unit: any) => unit.status === "available").length,
+        };
+      }),
+      error: null,
+    };
+  } catch (err) {
+    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch floors" };
+  }
 }
 
 /**
@@ -328,13 +361,16 @@ export async function fetchRentableUnits(params: {
     let query = supabase
       .from("units")
       .select(
-        `id, property_id, name, unit_type, status, capacity, rent_kobo,
+        `id, property_id, floor_id, name, unit_type, status, capacity, rent_kobo,
          caution_fee_kobo, legal_fee_kobo, available_from, created_at, updated_at,
+         floors!units_floor_property_fkey ( id, label, level ),
          unit_facilities ( facility ),
          unit_images ( id, cloudinary_public_id, storage_path, display_order, is_cover, format )`,
       )
       .eq("property_id", params.propertyId)
+      .is("deleted_at", null)
       .order("name", { ascending: true });
+    if (params.floorId) query = query.eq("floor_id", params.floorId);
     if (params.status) query = query.eq("status", params.status);
 
     const { data, error } = await query;
@@ -355,12 +391,15 @@ export async function fetchRentableUnitById(id: string): Promise<ServiceResult<R
     const { data, error } = await supabase
       .from("units")
       .select(
-        `id, property_id, name, unit_type, status, capacity, rent_kobo,
+        `id, property_id, floor_id, name, unit_type, status, capacity, rent_kobo,
          caution_fee_kobo, legal_fee_kobo, available_from, created_at, updated_at,
+         floors!units_floor_property_fkey ( id, label, level ),
          unit_facilities ( facility ),
          unit_images ( id, cloudinary_public_id, storage_path, display_order, is_cover, format )`,
       )
       .eq("id", id)
+      .is("deleted_at", null)
+      .eq("status", "available")
       .maybeSingle();
     if (error) return { data: null, error: sanitizeMessage(error.message) };
     if (!data) return { data: null, error: "Unit not found" };
@@ -483,20 +522,19 @@ export async function getBookingPricing(params: {
 }
 
 export async function createBooking(params: {
-  studentId: string;
   unitId: string;
   propertyId: string;
   checkIn: string;
   checkOut: string;
   rentalPeriod: string;
+  idempotencyKey?: string;
 }): Promise<ServiceResult<{ bookingId: string }>> {
   try {
     const res = await fetch("/api/v1/student/bookings", {
       method: "POST",
       credentials: "include",
       headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": `${params.unitId}-${params.checkIn}-${Date.now()}`,
+        "Content-Type": "application/json",        "Idempotency-Key": params.idempotencyKey ?? `${params.unitId}-${params.checkIn}-${params.checkOut}`,
       },
       body: JSON.stringify({
         unit_id: params.unitId,
@@ -517,6 +555,9 @@ export async function createBooking(params: {
       if (code === "conflict" && msg.includes("not available")) {
         return { data: null, error: "This unit is not available for the selected dates." };
       }
+      if (code === "student_verification_required") {
+        return { data: null, error: msg, errorCode: code };
+      }
       if (code === "account_suspended") {
         return { data: null, error: "Your account is not active. Please verify your email." };
       }
@@ -525,8 +566,14 @@ export async function createBooking(params: {
       }
       return { data: null, error: msg };
     }
-    // The API returns { id, reference, status, ... } on success
-    return { data: { bookingId: json.data.id ?? json.data.booking_id }, error: null };
+    // The API's canonical response field is booking_id. Refuse to report
+    // success if the response is malformed; the UI must never navigate away
+    // as though a booking exists when no booking identifier was returned.
+    const bookingId = json.data.booking_id ?? json.data.id;
+    if (typeof bookingId !== "string" || bookingId.length === 0) {
+      return { data: null, error: "The booking service returned an incomplete confirmation. Refresh your bookings before trying again." };
+    }
+    return { data: { bookingId }, error: null };
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : "Failed to create booking" };
   }
@@ -537,8 +584,9 @@ export async function createBooking(params: {
 // ---------------------------------------------------------------------------
 
 function adaptProperty(p: any, units: { rent_kobo: number; status: string }[]): PropertyWithRelations {
-  const rents = units.map((u) => u.rent_kobo).sort((a, b) => a - b);
-  const available = units.filter((u) => u.status === "available").length;
+  const availableUnits = units.filter((u) => u.status === "available");
+  const rents = availableUnits.map((u) => u.rent_kobo).sort((a, b) => a - b);
+  const available = availableUnits.length;
   const occupied = units.filter((u) => u.status === "occupied").length;
   const held = units.filter((u) => u.status === "held").length;
 
@@ -562,7 +610,7 @@ function adaptProperty(p: any, units: { rent_kobo: number; status: string }[]): 
     description: p.description ?? "",
     type: p.property_type,
     status: p.status,
-    verification_status: "unverified", // Phase 3: properties table has no verification_status column; do not fake "approved".
+    verification_status: p.verification_status ?? "not_submitted",
     city: p.cities?.name ?? "",
     state: p.states?.name ?? "",
     neighbourhood_id: p.neighbourhood_id ?? null,
@@ -571,7 +619,7 @@ function adaptProperty(p: any, units: { rent_kobo: number; status: string }[]): 
     private_address_line: "",
     latitude: p.lat ? Number(p.lat) : null,
     longitude: p.lng ? Number(p.lng) : null,
-    total_floors: 0, // not in new schema
+    total_floors: Number(p.total_floors ?? 0),
     total_units: units.length,
     available_units: available,
     occupied_units: occupied,
@@ -609,7 +657,7 @@ function adaptUnit(u: any): RentableUnitWithRelations {
     identifier: u.name, // map unit.name → legacy identifier
     slug: null,
     property_id: u.property_id,
-    floor_id: null,
+    floor_id: u.floor_id ?? null,
     unit_type: u.unit_type,
     status: u.status,
     capacity: u.capacity,

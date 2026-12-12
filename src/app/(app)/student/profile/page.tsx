@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Loader2, AlertCircle, Save, Camera, X } from "lucide-react";
+import { Loader2, AlertCircle, Save, Camera, X, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +45,7 @@ export default function StudentProfilePage() {
   const [universities, setUniversities] = React.useState<University[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
 
@@ -61,6 +63,9 @@ export default function StudentProfilePage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
     (async () => {
       try {
         const [profRes, unisRes] = await Promise.all([
@@ -68,6 +73,7 @@ export default function StudentProfilePage() {
           fetch("/api/public/universities", { credentials: "include", headers: { Accept: "application/json" } }),
         ]);
         const profJson = (await profRes.json().catch(() => null)) as { data?: ProfileResponse; error?: { message?: string } } | null;
+        if (!active) return;
         if (!profRes.ok) {
           setError(profJson?.error?.message ?? `HTTP ${profRes.status}`);
         } else if (profJson?.data) {
@@ -79,6 +85,9 @@ export default function StudentProfilePage() {
             setLastName(p.last_name ?? "");
             setPhone(p.phone ?? "");
             setAvatarUrl(p.avatar_url ?? null);
+            if (p.avatar_url) {
+              window.dispatchEvent(new CustomEvent("netlodge:avatar-updated", { detail: { avatarUrl: p.avatar_url } }));
+            }
           }
           if (s) {
             setStudent(s);
@@ -93,10 +102,11 @@ export default function StudentProfilePage() {
           const unisJson = (await unisRes.json().catch(() => null)) as { data?: University[] } | null;
           if (unisJson?.data) setUniversities(unisJson.data);
         }
-      } catch { setError("Network error"); }
-      setLoading(false);
+      } catch { if (active) setError("Network error"); }
+      finally { if (active) setLoading(false); }
     })();
-  }, []);
+    return () => { active = false; };
+  }, [reloadKey]);
 
   async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -108,8 +118,8 @@ export default function StudentProfilePage() {
       e.target.value = "";
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("File too large", { description: "Maximum size is 5 MB." });
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("File too large", { description: "Maximum size is 2 MB for profile photos." });
       e.target.value = "";
       return;
     }
@@ -129,6 +139,7 @@ export default function StudentProfilePage() {
       if (json?.data?.avatar_url) {
         setAvatarUrl(json.data.avatar_url);
         setProfile((p) => p ? { ...p, avatar_url: json.data!.avatar_url } : p);
+        window.dispatchEvent(new CustomEvent("netlodge:avatar-updated", { detail: { avatarUrl: json.data.avatar_url } }));
         toast.success("Profile photo updated");
       }
     } catch (e) {
@@ -139,20 +150,42 @@ export default function StudentProfilePage() {
     }
   }
 
+  const hasChanges = !!profile && (
+    firstName !== profile.first_name || lastName !== profile.last_name ||
+    phone !== (profile.phone ?? "") || avatarUrl !== profile.avatar_url ||
+    universityId !== (student?.university_id ?? "__none__") ||
+    matricNumber !== (student?.matric_number ?? "") ||
+    faculty !== (student?.faculty ?? "") || department !== (student?.department ?? "") ||
+    level !== (student?.level ?? "__none__")
+  );
+
+  function discardChanges() {
+    if (!profile) return;
+    setFirstName(profile.first_name ?? "");
+    setLastName(profile.last_name ?? "");
+    setPhone(profile.phone ?? "");
+    setAvatarUrl(profile.avatar_url ?? null);
+    setUniversityId(student?.university_id ?? "__none__");
+    setMatricNumber(student?.matric_number ?? "");
+    setFaculty(student?.faculty ?? "");
+    setDepartment(student?.department ?? "");
+    setLevel(student?.level ?? "__none__");
+  }
+
   async function save() {
     setSaving(true);
     try {
       // Build the PATCH body — only fields the user can edit.
       const body: Record<string, unknown> = {
-        first_name: firstName,
-        last_name: lastName,
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
       };
-      if (phone.trim()) body.phone = phone.trim();
+      body.phone = phone.trim() || null;
       // Student-profile fields
-      if (matricNumber.trim()) body.matric_number = matricNumber.trim();
-      if (faculty.trim()) body.faculty = faculty.trim();
-      if (department.trim()) body.department = department.trim();
-      if (level !== "__none__") body.level = level;
+      body.matric_number = matricNumber.trim() || null;
+      body.faculty = faculty.trim() || null;
+      body.department = department.trim() || null;
+      body.level = level === "__none__" ? null : level;
       body.university_id = universityId === "__none__" ? null : universityId;
 
       const res = await fetch("/api/v1/student/profile", {
@@ -162,13 +195,19 @@ export default function StudentProfilePage() {
       });
       if (res.ok) {
         toast.success("Profile updated");
-        // Refresh student_profile local state
+        setProfile((current) => current ? {
+          ...current,
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          phone: phone.trim() || null,
+        } : current);
+        // Keep the profile form and workspace header in sync without a page reload.
         setStudent((s) => s ? {
           ...s,
           university_id: universityId === "__none__" ? null : universityId,
-          matric_number: matricNumber || null,
-          faculty: faculty || null,
-          department: department || null,
+          matric_number: matricNumber.trim() || null,
+          faculty: faculty.trim() || null,
+          department: department.trim() || null,
           level: level === "__none__" ? null : level,
         } : s);
       } else {
@@ -179,17 +218,18 @@ export default function StudentProfilePage() {
     setSaving(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading && !profile) return <WorkspaceLoadingScreen fullPage={false} message="Loading your profile" />;
 
   const initials = `${(firstName || "?")[0] ?? "?"}${(lastName || "?")[0] ?? "?"}`.toUpperCase();
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Profile" title="Your profile" description="Manage your account information and academic details." />
-      {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+      <PageHeader eyebrow="Profile" title="Your profile" description="Manage your account information and academic details." actions={<Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>} />
+      {error && !profile ? (
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : profile ? (
         <>
+          {error ? <Card className="border-destructive/20"><CardContent className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground" role="alert"><span>{`Showing your last successful profile data. ${error}`}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>Retry</Button></CardContent></Card> : null}
           {/* Account summary + avatar */}
           <Card>
             <CardContent className="p-6">
@@ -224,7 +264,7 @@ export default function StudentProfilePage() {
                     <Badge variant={profile.account_status === "active" ? "default" : "secondary"}>{profile.account_status.replace(/_/g, " ")}</Badge>
                     {student?.verification_status && student.verification_status !== "not_submitted" ? (
                       <Badge variant={student.verification_status === "approved" ? "default" : "secondary"}>KYC: {student.verification_status.replace(/_/g, " ")}</Badge>
-                    ) : <Badge variant="outline">KYC: not started</Badge>}
+                    ) : <Badge variant="outline">Verification: not started</Badge>}
                   </div>
                 </div>
               </div>
@@ -261,7 +301,7 @@ export default function StudentProfilePage() {
           <Card>
             <CardContent className="space-y-4 p-6">
               <p className="text-sm font-semibold">Academic information</p>
-              <p className="text-xs text-muted-foreground">These details help us match you with accommodation near your institution and are required for KYC verification.</p>
+              <p className="text-xs text-muted-foreground">Add the academic details that apply to you. Verification may request separate supporting documents.</p>
               <div className="space-y-1.5">
                 <Label htmlFor="university">University / Institution</Label>
                 <Select value={universityId} onValueChange={setUniversityId} disabled={saving || universities.length === 0}>
@@ -307,14 +347,20 @@ export default function StudentProfilePage() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-end">
-            <Button onClick={save} disabled={saving}>
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" onClick={discardChanges} disabled={saving || !hasChanges}>Discard</Button>
+            <Button onClick={save} disabled={saving || !hasChanges || !firstName.trim() || !lastName.trim()}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Save className="mr-2 h-4 w-4" aria-hidden />}
               Save changes
             </Button>
           </div>
         </>
-      ) : null}
+      ) : (
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6">
+          <p className="text-sm text-muted-foreground">Your profile details are not available yet. Try loading them again.</p>
+          <Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button>
+        </CardContent></Card>
+      )}
     </div>
   );
 }

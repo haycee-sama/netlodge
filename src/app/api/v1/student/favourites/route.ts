@@ -2,7 +2,6 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, created, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -25,11 +24,10 @@ export function GET(request: Request) {
     const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
     const perPage = Math.min(50, Math.max(1, Number(url.searchParams.get("per_page") ?? 20)));
     const from = (page - 1) * perPage;
-    // Phase 3: use serviceClient for the favourites query. The select includes
-    // the `slug` column which exists in the live DB but is missing from the
-    // stale database.types.ts — we cast to any to bypass the type error.
-    const svc = serviceClient();
-    const result = await svc
+    // Keep the read under the authenticated user's RLS context. The explicit
+    // any cast is limited to the select because generated types lag the
+    // deployed property slug column; it must not elevate the query to service role.
+    const result = await (supabase as any)
       .from("favourites")
       .select(
         "id, property_id, unit_id, created_at, properties(id, name, slug, property_type, status, address, university_id, city_id, state_id, neighbourhood_id, created_at, updated_at, universities(id, name, short_name, slug), states(id, name), cities(id, name), neighbourhoods(id, name), property_images(id, cloudinary_public_id, storage_path, display_order, is_cover, format), property_facilities(facility))",
@@ -38,6 +36,10 @@ export function GET(request: Request) {
       .eq("user_id", profileId)
       .order("created_at", { ascending: false })
       .range(from, from + perPage - 1);
+    if (result.error) {
+      console.error("[student/favourites] favourites query failed", { code: result.error.code, message: result.error.message });
+      return fail("internal_error", "Could not load saved properties. Please try again.");
+    }
     const data = result.data as any[] | null;
     const count = result.count;
 
@@ -45,10 +47,14 @@ export function GET(request: Request) {
     const propIds = (data ?? []).map((f: { properties?: { id?: string } | null }) => f.properties?.id).filter(Boolean) as string[];
     let unitsByProp: Record<string, { rent_kobo: number; status: string }[]> = {};
     if (propIds.length > 0) {
-      const { data: unitsRows } = await supabase
+      const { data: unitsRows, error: unitsError } = await supabase
         .from("units")
         .select("property_id, rent_kobo, status")
         .in("property_id", propIds);
+      if (unitsError) {
+        console.error("[student/favourites] property availability lookup failed", { code: unitsError.code, message: unitsError.message });
+        return fail("internal_error", "Could not load saved property availability. Please try again.");
+      }
       unitsByProp = (unitsRows ?? []).reduce(
         (acc: Record<string, { rent_kobo: number; status: string }[]>, u: { property_id: string; rent_kobo: number; status: string }) => {
           (acc[u.property_id] ??= []).push({ rent_kobo: u.rent_kobo, status: u.status });
@@ -108,53 +114,36 @@ export function POST(request: Request) {
     }
     const supabase = await createTypedClient();
     // Validate the property exists + is published (RLS: published visible to authenticated).
-    const { data: prop } = await supabase
+    const { data: prop, error: propertyError } = await supabase
       .from("properties")
       .select("id, status")
       .eq("id", parsed.data.property_id)
       .maybeSingle();
+    if (propertyError) return fail("internal_error", "Could not validate the selected property");
     if (!prop) return fail("not_found", "Property not available");
     if (parsed.data.unit_id) {
-      const { data: unit } = await supabase
+      const { data: unit, error: unitError } = await supabase
         .from("units")
         .select("id")
         .eq("id", parsed.data.unit_id)
         .eq("property_id", parsed.data.property_id)
         .maybeSingle();
+      if (unitError) return fail("internal_error", "Could not validate the selected unit");
       if (!unit) return fail("validation_failed", "Unit does not belong to the specified property");
     }
-    // Pre-check for existing favourite (NULL unit_id is distinct in PG UNIQUE,
-    // so the constraint alone doesn't dedupe property-level favourites).
-    const { data: existing } = await supabase
+    // Check the exact favourite key. A broad property-only maybeSingle()
+    // can fail when the student has multiple unit-specific favourites.
+    let duplicateQuery = supabase
       .from("favourites")
       .select("id")
       .eq("user_id", profileId)
-      .eq("property_id", parsed.data.property_id)
-      .maybeSingle() as { data: { id: string } | null };
-    // For unit-specific favourites, check unit_id match too
-    if (existing && (!parsed.data.unit_id || true)) {
-      // Re-check: if unit_id was provided, ensure the existing favourite has the same unit_id
-      if (parsed.data.unit_id) {
-        const { data: existingUnit } = await supabase
-          .from("favourites")
-          .select("id")
-          .eq("user_id", profileId)
-          .eq("property_id", parsed.data.property_id)
-          .eq("unit_id", parsed.data.unit_id)
-          .maybeSingle();
-        if (existingUnit) return fail("duplicate", "Already favourited", { status: 409 });
-      } else {
-        // property-level favourite (unit_id null) — check for an existing null-unit favourite
-        const { data: existingNull } = await supabase
-          .from("favourites")
-          .select("id")
-          .eq("user_id", profileId)
-          .eq("property_id", parsed.data.property_id)
-          .is("unit_id", null)
-          .maybeSingle();
-        if (existingNull) return fail("duplicate", "Already favourited", { status: 409 });
-      }
-    }
+      .eq("property_id", parsed.data.property_id);
+    duplicateQuery = parsed.data.unit_id
+      ? duplicateQuery.eq("unit_id", parsed.data.unit_id)
+      : duplicateQuery.is("unit_id", null);
+    const { data: existing, error: existingError } = await duplicateQuery.maybeSingle();
+    if (existingError) return fail("internal_error", "Could not check saved property status");
+    if (existing) return fail("duplicate", "Already favourited", { status: 409 });
     // Insert (RLS: self only).
     const { data, error } = await supabase
       .from("favourites")

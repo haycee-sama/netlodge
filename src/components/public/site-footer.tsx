@@ -57,8 +57,8 @@ export function SiteFooter() {
   ];
 
   return (
-    <footer className="mt-auto border-t border-border bg-card/30">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <footer className="mt-auto border-t border-border/70 bg-[radial-gradient(ellipse_at_12%_0%,rgba(212,170,92,.08),transparent_30%),linear-gradient(180deg,var(--card),var(--background))]">
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-2">
             <Logo />
@@ -120,7 +120,7 @@ export function SiteFooter() {
           ))}
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-border pt-6 text-sm text-muted-foreground sm:flex-row sm:items-center">
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-border/70 pt-6 text-sm text-muted-foreground sm:flex-row sm:items-center">
           <p>
             © {new Date().getFullYear()} NetLodge. {t("footer.copyright")}
           </p>

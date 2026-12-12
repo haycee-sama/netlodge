@@ -179,7 +179,7 @@ values
   ('referrer.finance.payout.request',  'Request a payout of available referrer earnings', 'identity'),
   ('finance.ledger.read',              'Read the full financial ledger', 'finance'),
   ('finance.reconciliation.read',      'Read financial reconciliation reports', 'finance'),
-  ('finance.payout.review',            'Review and approve/reject payout requests', 'finance')
+  ('finance.payout.review',            'Deprecated; use finance.payouts.read and finance.payouts.approve', 'finance')
 on conflict do nothing;
 
 insert into public.role_permissions (role_id, permission_id)
@@ -188,7 +188,7 @@ from public.roles r
 cross join public.permissions p
 where
   (r.name = 'landlord' and p.code in ('landlord.finance.read_own', 'landlord.finance.payout.request'))
-  or (r.name = 'finance_admin' and p.code in ('finance.ledger.read', 'finance.reconciliation.read', 'finance.payout.review', 'admin.finance.read_all', 'finance.transactions.read'))
+  or (r.name = 'finance_admin' and p.code in ('finance.ledger.read', 'finance.reconciliation.read', 'admin.finance.read_all', 'finance.transactions.read'))
   or (r.name = 'super_admin' and p.code in ('finance.ledger.read', 'finance.reconciliation.read', 'admin.finance.read_all'))
 on conflict do nothing;
 
@@ -659,7 +659,9 @@ where r.name = 'finance_admin'
     'finance.dashboard.read',
     'finance.transactions.reconcile',
     'finance.refunds.read', 'finance.refunds.review', 'finance.refunds.initiate',
-    'finance.payouts.read', 'finance.payouts.prepare',
+    'finance.payouts.read',
+
+    'finance.payouts.prepare',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     'finance.settings.manage_authorized'
@@ -707,6 +709,7 @@ where r.name = 'super_admin'
     'finance.dashboard.read',
     'finance.refunds.read', 'finance.refunds.review',
     'finance.payouts.read',
+    'finance.payouts.approve',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     -- super_admin also gets risk investigation permissions
@@ -742,6 +745,7 @@ where r.name = 'root_admin'
     'finance.dashboard.read',
     'finance.refunds.read', 'finance.refunds.review',
     'finance.payouts.read',
+    'finance.payouts.approve',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     'risk.users.read_flagged',

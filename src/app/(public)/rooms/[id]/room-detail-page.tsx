@@ -28,6 +28,9 @@ import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import { sanitizeError } from "@/lib/utils/error-sanitize";
+import { authHref } from "@/lib/auth/return-to";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export function RoomDetailPage() {
   const params = useParams<{ id: string }>();
@@ -42,6 +45,8 @@ export function RoomDetailPage() {
   const [accept, setAccept] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  // Reuse a booking key after ambiguous network failures to prevent duplicates.
+  const bookingIdempotencyKey = React.useRef<string | null>(null);
   // Authoritative pricing fetched from the server (get_booking_pricing RPC).
   // The same function is called inside create_booking() to compute the stored
   // amounts, so the displayed summary and the stored total can never diverge.
@@ -66,6 +71,8 @@ export function RoomDetailPage() {
   const [pricingError, setPricingError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    // A route change to a different room starts a new booking intent.
+    bookingIdempotencyKey.current = null;
     if (!params.id) return;
     fetchRentableUnitById(params.id).then(async (res) => {
       if (res.error || !res.data) {
@@ -74,11 +81,20 @@ export function RoomDetailPage() {
         return;
       }
       setRoom(res.data);
+      if (searchParams?.get("intent") === "book") {
+        const requestedDate = searchParams.get("checkIn") ?? "";
+        if (requestedDate) setCheckIn(requestedDate);
+        setAccept(true);
+        setConfirmOpen(true);
+      }
+
+
       // Fetch the authoritative pricing breakdown from the server. Pass the
       // student ID so the pricing engine can exclude one-time fees (caution +
       // legal) already paid for this property (same-property renewal rule).
       const priceRes = await getBookingPricing({
         unitId: res.data.id,
+        rentalPeriod: res.data.rental_period ?? "annual",
         studentId: session?.userId,
       });
       if (priceRes.data) {
@@ -87,9 +103,10 @@ export function RoomDetailPage() {
       } else {
         setPricingError(priceRes.error ?? t("roomDetail.pricingUnavailable"));
       }
+      if (searchParams?.get("intent") === "book") setConfirmOpen(true);
       setLoading(false);
     });
-  }, [params.id]);
+  }, [params.id, searchParams]);
 
   // Display values derived from the authoritative server-side pricing.
   // If pricing is unavailable, display values are NOT shown — the UI shows a
@@ -114,7 +131,14 @@ export function RoomDetailPage() {
   const isSupabaseAuth = session?.authenticated === true;
 
   async function handleBooking() {
-    if (!room || !session) return;
+    if (submitting) return;
+    if (!room) return;
+    if (!session) {
+      const returnTo = `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`;
+      setConfirmOpen(false);
+      router.push(authHref("/login", returnTo));
+      return;
+    }
     if (!isStudent) {
       toast.error(t("roomDetail.signUpToBook"));
       setConfirmOpen(false);
@@ -122,24 +146,21 @@ export function RoomDetailPage() {
     }
     if (!checkIn) {
       toast.error(t("roomDetail.selectCheckIn"));
-      setConfirmOpen(false);
       return;
     }
     if (!accept) {
       toast.error(t("roomDetail.acceptTerms"));
-      setConfirmOpen(false);
       return;
     }
     if (!isSupabaseAuth) {
       setConfirmOpen(false);
-      router.push(`/register?redirect=/rooms/${room.id}`);
+      router.push(authHref("/register", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`));
       return;
     }
     if (!pricingReady) {
       toast.error(t("roomDetail.pricingUnavailable"), {
         description: t("roomDetail.pricingUnavailable"),
       });
-      setConfirmOpen(false);
       return;
     }
 
@@ -153,21 +174,32 @@ export function RoomDetailPage() {
         rp === "quarterly" ? 91 :
         rp === "semester" ? 152 :
         rp === "biannual" ? 183 : 30;
-      const checkOut = new Date(checkIn);
-      checkOut.setDate(checkOut.getDate() + periodDays);
+      const checkOut = new Date(`${checkIn}T00:00:00.000Z`);
+      checkOut.setUTCDate(checkOut.getUTCDate() + periodDays);
 
+      // Generate once per booking intent and reuse on retries.
+      bookingIdempotencyKey.current ??= (
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : room.id + "-" + checkIn + "-" + Date.now()
+      );
       const result = await createBooking({
-        studentId: session.userId,
         unitId: room.id,
         propertyId: room.property_id,
         checkIn,
         checkOut: checkOut.toISOString().slice(0, 10),
         rentalPeriod: rp,
+        idempotencyKey: bookingIdempotencyKey.current,
       });
 
       if (result.error) {
         const errLower = result.error.toLowerCase();
-        if (errLower.includes("profile") || errLower.includes("onboarding") || errLower.includes("complete")) {
+        if (result.errorCode === "student_verification_required") {
+          toast.error("Student verification required", {
+            description: "Complete your KYC verification and wait for approval before booking accommodation.",
+            action: { label: "Complete KYC", onClick: () => router.push("/student/kyc") },
+          });
+        } else if (errLower.includes("profile") || errLower.includes("onboarding") || errLower.includes("complete")) {
           toast.error("Complete your profile first", {
             description: "You need to complete your student profile before booking. It takes less than 2 minutes.",
             action: { label: "Go to onboarding", onClick: () => router.push("/student/onboarding") },
@@ -179,8 +211,9 @@ export function RoomDetailPage() {
         } else {
           toast.error(t("roomDetail.bookingFailed"), { description: result.error });
         }
-        setConfirmOpen(false);
+        // Keep the confirmation open so the student can see the error and retry safely.
       } else if (result.data) {
+        bookingIdempotencyKey.current = null;
         toast.success(t("roomDetail.holdPlaced.title"), {
           description: t("roomDetail.holdPlaced.description"),
         });
@@ -191,7 +224,7 @@ export function RoomDetailPage() {
       toast.error(t("roomDetail.couldNotCreateBooking"), {
         description: e instanceof Error ? e.message : t("common.retry"),
       });
-      setConfirmOpen(false);
+      // Keep the dialog open after unexpected/network failures; retries reuse the same key.
     } finally {
       setSubmitting(false);
     }
@@ -201,7 +234,7 @@ export function RoomDetailPage() {
     return (
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+          <LoadingIndicator size="lg" label="Loading room details" className="text-muted-foreground" />
         </div>
       </div>
     );
@@ -226,7 +259,7 @@ export function RoomDetailPage() {
   const renewFrom = searchParams?.get("renew_from");
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 pb-28 sm:px-6 lg:px-8 lg:pb-8">
       <Button asChild variant="ghost" size="sm" className="mb-4">
         <Link href="/properties"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> {t("roomDetail.backToProperty")}</Link>
       </Button>
@@ -311,7 +344,7 @@ export function RoomDetailPage() {
         </div>
 
         {/* Sidebar — Booking */}
-        <aside className="space-y-4">
+        <aside id="booking-panel" className="scroll-mt-24 space-y-4 lg:sticky lg:top-24 lg:self-start">
           <Card>
             <CardHeader><CardTitle className="text-base">{t("booking.placeHold")}</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
@@ -325,7 +358,7 @@ export function RoomDetailPage() {
               {isAvailable && !isAuthenticated && (
                 <div className="flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>Sign in as a student to book this unit. <Link href="/login" className="text-primary hover:underline">{t("common.signIn")}</Link></span>
+                  <span>Sign in as a student to book this unit. <Link href={authHref("/login", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signIn")}</Link></span>
                 </div>
               )}
 
@@ -343,7 +376,10 @@ export function RoomDetailPage() {
                   type="date"
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                   value={checkIn}
-                  onChange={(e) => setCheckIn(e.target.value)}
+                  onChange={(e) => {
+                    setCheckIn(e.target.value);
+                    bookingIdempotencyKey.current = null;
+                  }}
                   min={new Date().toISOString().slice(0, 10)}
                   disabled={!isAvailable}
                 />
@@ -358,7 +394,7 @@ export function RoomDetailPage() {
 
               <AlertDialog open={confirmOpen} onOpenChange={(open) => { if (!submitting) setConfirmOpen(open); }}>
                 <AlertDialogTrigger asChild>
-                  <Button className="w-full" disabled={!isAvailable || !isStudent || !accept || submitting || !pricingReady} onClick={() => setConfirmOpen(true)}>
+                  <Button className="w-full" disabled={!isAvailable || (!!session && !isStudent) || !checkIn || !accept || submitting || !pricingReady} onClick={() => setConfirmOpen(true)}>
                     <Lock className="mr-2 h-4 w-4" aria-hidden />
                     {t("roomDetail.placeHold")}
                   </Button>
@@ -373,7 +409,13 @@ export function RoomDetailPage() {
                   <AlertDialogFooter>
                     <AlertDialogCancel disabled={submitting}>{t("common.cancel")}</AlertDialogCancel>
                     <Button
-                      onClick={handleBooking}
+                      type="button"
+                      data-testid="confirm-booking"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void handleBooking();
+                      }}
                       disabled={submitting}
                     >
                       {submitting ? "…" : t("roomDetail.confirmHold")}
@@ -384,8 +426,8 @@ export function RoomDetailPage() {
 
               {!isAuthenticated && (
                 <p className="text-xs text-muted-foreground">
-                  <Link href="/login" className="text-primary hover:underline">{t("common.signIn")}</Link>{" "}
-                  <Link href="/register" className="text-primary hover:underline">{t("common.signUp")}</Link>
+                  <Link href={authHref("/login", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signIn")}</Link>{" "}
+                  <Link href={authHref("/register", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signUp")}</Link>
                 </p>
               )}
 
@@ -443,6 +485,21 @@ export function RoomDetailPage() {
             </CardContent>
           </Card>
         </aside>
+      </div>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground">Annual rent</p>
+            <Price kobo={room.annual_rent_kobo} period="/yr" className="text-lg font-semibold" />
+          </div>
+          <Button
+            className="shrink-0"
+            disabled={!isAvailable}
+            onClick={() => document.getElementById("booking-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          >
+            {isAvailable ? "Continue to booking" : "Unavailable"}
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -541,6 +598,7 @@ function MediaBadge({ type }: { type?: string }) {
 function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identifier: string }) {
   const { t } = useI18n();
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const [imageOpen, setImageOpen] = React.useState(false);
   const sorted = [...images].sort((a, b) => a.position - b.position);
 
   if (sorted.length === 0) {
@@ -600,26 +658,31 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
           </div>
         )}
 
+        {mediaType === "image" && current.public_url && (
+          <button type="button" onClick={() => setImageOpen(true)} aria-label={`Expand photo ${activeIndex + 1} of ${sorted.length}`}
+            className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" />
+        )}
+
         {/* Prev/Next buttons (only if more than 1 item) */}
         {sorted.length > 1 && mediaType !== "video" && (
           <>
             <button
               onClick={goPrev}
               aria-label={t("roomDetail.previous")}
-              className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 shadow-sm backdrop-blur-sm transition-all hover:scale-110 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute left-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 shadow-sm backdrop-blur-sm transition-all hover:scale-110 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden />
             </button>
             <button
               onClick={goNext}
               aria-label={t("roomDetail.next")}
-              className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 shadow-sm backdrop-blur-sm transition-all hover:scale-110 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 shadow-sm backdrop-blur-sm transition-all hover:scale-110 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronRight className="h-5 w-5" aria-hidden />
             </button>
 
             {/* Counter */}
-            <div className="absolute bottom-3 right-3 rounded-md bg-background/90 px-2.5 py-1 text-xs font-medium text-foreground backdrop-blur-sm">
+            <div className="absolute bottom-3 right-3 z-20 rounded-md bg-background/90 px-2.5 py-1 text-xs font-medium text-foreground backdrop-blur-sm">
               {activeIndex + 1} / {sorted.length}
             </div>
           </>
@@ -627,11 +690,21 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
 
         {/* Media type indicator (top-left) */}
         {mediaType !== "image" && (
-          <div className="absolute left-3 top-3 rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground backdrop-blur-sm">
+          <div className="absolute left-3 top-3 z-20 rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground backdrop-blur-sm">
             {mediaType === "video" ? t("roomDetail.video") : t("roomDetail.tour360")}
           </div>
         )}
       </div>
+
+      <Dialog open={imageOpen} onOpenChange={setImageOpen}>
+        <DialogContent showCloseButton className="h-[96dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-0 bg-black p-2 sm:h-[94dvh] sm:w-[94vw] sm:max-w-[94vw]">
+          <DialogTitle className="sr-only">{current.alt_text || `Unit ${identifier} photo ${activeIndex + 1}`}</DialogTitle>
+          <DialogDescription className="sr-only">Full-screen property photo preview</DialogDescription>
+          <div className="flex h-full min-h-0 items-center justify-center">
+            {current.public_url && <img src={current.public_url} alt={current.alt_text || `Unit ${identifier} photo ${activeIndex + 1}`} className="max-h-full max-w-full object-contain" />}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Thumbnail strip (only if more than 1 item) */}
       {sorted.length > 1 && (

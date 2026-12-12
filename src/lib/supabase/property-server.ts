@@ -38,7 +38,7 @@ import { buildCloudinaryUrl } from "@/lib/cloudinary/url";
 // ---------------------------------------------------------------------------
 
 export interface HomepageStats {
-  verifiedProperties: number;
+  publishedProperties: number;
   universities: number;
   neighbourhoods: number;
   availableRooms: number;
@@ -101,8 +101,8 @@ export async function fetchHomepageStatsServer(): Promise<{
   }
 
   try {
-    // Reuse the listing query for verified/published property count + available rooms count.
-    const { items: properties, total: verifiedProperties } = await listPublicProperties({
+    // Count published properties and available rooms for the homepage.
+    const { items: properties, total: publishedProperties } = await listPublicProperties({
       page: 1, pageSize: 50,
     });
     // Count available rooms across the fetched page; if there are more than 50
@@ -117,7 +117,7 @@ export async function fetchHomepageStatsServer(): Promise<{
     const locations = await listPublicLocations({ type: "neighbourhood" });
 
     const stats: HomepageStats = {
-      verifiedProperties,
+      publishedProperties,
       universities,
       neighbourhoods: locations.length,
       availableRooms,
@@ -175,16 +175,28 @@ export async function fetchUniversitiesServer(): Promise<{
 // ---------------------------------------------------------------------------
 
 export async function fetchNeighbourhoodsServer(
-  _universityId?: string,
+  universityId?: string,
 ): Promise<{ data: NeighbourhoodSummary[] | null; error: string | null }> {
   try {
-    // The new schema has no direct university_id on neighbourhoods — they're
-    // children of cities, and universities are also children of cities. To
-    // preserve the prior UX (neighbourhoods near a university), the caller
-    // should pass the university's city_id. The _universityId parameter is
-    // accepted but ignored; Phase 5.7 returns ALL neighbourhoods.
+    if (universityId) {
+      // Neighbourhoods belong to cities, not directly to universities.
+      // Resolve the university's city and return only that city's areas.
+      const { items } = await listPublicUniversities({ id: universityId, page: 1, pageSize: 1 });
+      const university = items[0];
+      if (!university?.city_id) return { data: [], error: null };
+      const nodes = await listPublicLocations({ type: "neighbourhood", cityId: university.city_id });
+      return {
+        data: nodes.map((node: PublicLocationNode) => ({
+          id: node.id,
+          name: node.name,
+          city: university.city ?? "",
+          state: university.state ?? "",
+        })),
+        error: null,
+      };
+    }
+
     const nodes = await listPublicLocations({ type: "neighbourhood" });
-    // Fetch city names for parent_id resolution
     const cities = await listPublicLocations({ type: "city" });
     const states = await listPublicLocations({ type: "state" });
     const cityById = new Map(cities.map((c) => [c.id, c]));
@@ -216,12 +228,14 @@ export async function fetchPropertiesServer(params: {
   universityId?: string;
   page?: number;
   pageSize?: number;
+  premiumOnly?: boolean;
 }): Promise<{ data: PropertyWithRelations[] | null; error: string | null }> {
   try {
     const { items } = await listPublicProperties({
       universityId: params.universityId,
       page: params.page ?? 1,
       pageSize: params.pageSize ?? 20,
+      premiumOnly: params.premiumOnly,
     });
     // Adapt PublicPropertySummary → legacy PropertyWithRelations shape so
     // existing UI components (HomeFeaturedSection, HomeFreshCarouselSection,
@@ -234,7 +248,7 @@ export async function fetchPropertiesServer(params: {
       description: p.description ?? "",
       type: p.type,
       status: p.status,
-      verification_status: p.status === "published" ? "approved" : p.status,
+      verification_status: p.verification_status ?? "not_submitted",
       city: p.city ?? "",
       state: p.state ?? "",
       neighbourhood_id: null, // legacy field — new schema uses city_id/state_id

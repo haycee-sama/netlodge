@@ -20,11 +20,20 @@ import { NextResponse, type NextRequest } from "next/server";
 function buildCsp(nonce: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com https://vercel.live`,
+    // script-src-elem deliberately has an explicit host allowlist: browsers
+    // ignore host allowlists in script-src when strict-dynamic is present.
+    // This keeps the nonce requirement for inline scripts while allowing the
+    // approved external scripts and Vercel's preview feedback overlay.
+    `script-src-elem 'self' 'nonce-${nonce}' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com https://vercel.live`,
     "style-src 'self' 'unsafe-inline'",
+    // Vercel Preview feedback toolbar and approved payment/media widgets
+    // embed their own frames. frame-src controls what this page may embed;
+    // frame-ancestors remains 'none' to prevent other sites embedding NetLodge.
+    "frame-src 'self' https://vercel.live https://checkout.paystack.com https://widget.cloudinary.com",
     "img-src 'self' data: https: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://api.paystack.co https://liberal-thrush-242079.upstash.io",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://api.paystack.co https://liberal-thrush-242079.upstash.io https://vercel.live",
     "frame-ancestors 'none'",
     "base-uri 'none'",
     "object-src 'none'",
@@ -80,7 +89,7 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
 
-  const protectedPaths = ["/student", "/landlord", "/manager", "/agent", "/admin"];
+  const protectedPaths = ["/student", "/landlord", "/agent", "/admin"];
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p));
 
   const authPaths = ["/login", "/register", "/forgot-password", "/reset-password"];

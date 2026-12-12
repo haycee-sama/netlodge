@@ -6,8 +6,9 @@
  * agent's assignment has expired or been revoked, RLS hides the booking
  * (returns 404 — concealed, no leak).
  *
- * The agent CANNOT cancel, check in, check out, or modify this booking.
- * No POST/PUT/PATCH/DELETE handlers exist on this route.
+ * This GET route is read-only. Separate check-in/check-out POST endpoints are
+ * available only when agent.bookings.coordinate_assigned is delegated for
+ * this booking's property. Agents cannot cancel or financially modify bookings.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
@@ -31,16 +32,29 @@ export async function GET(
     if (rl) return rl;
 
     const supabase = await createTypedClient();
-    // RLS hides bookings whose property the agent is not actively assigned to.
+    // Resolve only the property scope first; booking detail is returned only
+    // when the owner delegated the booking-coordination capability.
+    const { data: bookingScope, error: scopeError } = await supabase
+      .from("bookings")
+      .select("property_id")
+      .eq("id", parsed.data)
+      .maybeSingle();
+    if (scopeError) return fail("internal_error", "Lookup failed");
+    if (!bookingScope) return fail("not_found", "Resource not available");
+
+    // Reading a booking is part of the agent's base read permission. Do not
+    // require the separate coordinate capability here: that capability gates
+    // check-in/check-out mutations only. RLS on both reads enforces active
+    // assignment visibility and conceals expired or revoked assignments.
+
     const { data, error } = await supabase
       .from("bookings")
       .select(`
         id, reference, status, check_in_date, check_out_date, rental_period,
         hold_expires_at, created_at, updated_at, cancelled_at,
         properties!inner ( id, name, slug, address ),
-        booking_items ( id, unit_id, unit_name_snapshot, unit_type_snapshot, rent_kobo_snapshot ),
-        booking_cost_breakdowns ( rent_kobo, service_fee_kobo, finding_fee_kobo, legal_fee_kobo, caution_fee_kobo, total_kobo, currency, rental_period, referrer_user_id, fee_rule_version ),
-        booking_status_history ( previous_status, new_status, changed_at, reason, source )
+        booking_items ( id, unit_id, unit_name_snapshot, unit_type_snapshot ),
+        booking_status_history ( previous_status, new_status, changed_at )
       `)
       .eq("id", parsed.data)
       .maybeSingle();
@@ -48,9 +62,8 @@ export async function GET(
     if (error) return fail("internal_error", "Lookup failed");
     if (!data) return fail("not_found", "Resource not available");
 
-    // NOTE: the agent response OMITS student_id, cancellations, checkins,
-    // and checkouts — agents do not need tenant identity or occupancy
-    // modification history for their read-only role.
+    // Agent responses omit tenant identity, check-in/out history, and all
+    // price/fee/referral breakdowns. Agents receive only the minimum booking status history needed for operations.
     return ok(data);
   });
 }

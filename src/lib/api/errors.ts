@@ -16,6 +16,7 @@ export const API_ERROR_CODES = {
   ACCOUNT_DEACTIVATED: "account_deactivated",
   ACCOUNT_BANNED: "account_banned",
   EMAIL_NOT_VERIFIED: "email_not_verified",
+  STUDENT_VERIFICATION_REQUIRED: "student_verification_required",
   MISSING_PERMISSION: "missing_permission",
   NO_ACTIVE_ASSIGNMENT: "no_active_assignment",
   NOT_FOUND: "not_found",
@@ -40,7 +41,7 @@ export interface ApiErrorBody {
 export interface ApiSuccessBody<T> {
   data: T;
   meta?: {
-    pagination?: { page: number; perPage: number; total: number };
+    pagination?: { page: number; perPage: number; total: number; hasMore?: boolean };
     [k: string]: unknown;
   };
 }
@@ -59,6 +60,7 @@ export function statusFor(code: ApiErrorCode): number {
     case "account_deactivated":
     case "account_banned":
     case "email_not_verified":
+    case "student_verification_required":
     case "missing_permission":
     case "no_active_assignment":
       return 403;

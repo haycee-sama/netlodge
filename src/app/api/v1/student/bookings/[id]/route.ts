@@ -65,9 +65,45 @@ export async function GET(
         `)
         .eq("id", parsed.data)
         .maybeSingle();
-      if (fbErr) return fail("internal_error", `Lookup failed: ${fbErr.message}`);
+      if (fbErr) {
+        console.error("[student/bookings/detail] fallback query failed", { code: fbErr.code, message: fbErr.message });
+        return fail("internal_error", "Could not load booking details. Please try again.");
+      }
       if (!fb) return fail("not_found", "Resource not available");
-      return ok(fb);
+
+      // Preserve the normal detail response shape even when the property join
+      // must fall back to a LEFT join.
+      const fallback = fb as any;
+      return ok({
+        id: fallback.id,
+        reference: fallback.reference,
+        status: fallback.status,
+        check_in_date: fallback.check_in_date,
+        check_out_date: fallback.check_out_date,
+        rental_period: fallback.rental_period,
+        hold_expires_at: fallback.hold_expires_at,
+        created_at: fallback.created_at,
+        updated_at: fallback.updated_at,
+        cancelled_at: fallback.cancelled_at,
+        cancelled_by: fallback.cancelled_by,
+        cancellation_reason: fallback.cancellation_reason,
+        notes: fallback.notes,
+        student_id: profileId,
+        property: fallback.properties ? {
+          id: fallback.properties.id,
+          name: fallback.properties.name,
+          slug: fallback.properties.slug,
+          address: fallback.properties.address,
+          city: null,
+          state: null,
+        } : null,
+        unit: fallback.booking_items?.[0] ?? null,
+        cost: fallback.booking_cost_breakdowns?.[0] ?? null,
+        status_history: fallback.booking_status_history ?? [],
+        cancellation: fallback.booking_cancellations?.[0] ?? null,
+        checkin: fallback.booking_checkins?.[0] ?? null,
+        checkout: fallback.booking_checkouts?.[0] ?? null,
+      });
     }
     if (!data) return fail("not_found", "Resource not available");
 

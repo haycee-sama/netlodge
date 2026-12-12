@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Plus, Flag } from "lucide-react";
+import { Loader2, AlertCircle, Flag } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,27 +17,50 @@ export default function RiskFlagsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [statusFilter, setStatusFilter] = React.useState("");
+  const requestSequence = React.useRef(0);
+  const controllerRef = React.useRef<AbortController | null>(null);
 
   const load = React.useCallback(async () => {
-    setLoading(true); setError(null);
+    const requestId = ++requestSequence.current;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    setLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.set("status", statusFilter);
-      const res = await fetch(`/api/v1/admin/risk/flags?${params}`, { credentials: "include", headers: { Accept: "application/json" } });
-      const json = (await res.json().catch(() => null)) as { data?: RiskFlag[]; error?: { message?: string } } | null;
-      if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-      else setFlags(json?.data ?? []);
-    } catch { setError("Network error"); }
-    setLoading(false);
+      const res = await fetch(`/api/v1/admin/risk/flags?${params}`, {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      const json = await res.json().catch(() => null) as { data?: RiskFlag[]; error?: { message?: string } } | null;
+      if (requestId !== requestSequence.current) return;
+      if (!res.ok || !Array.isArray(json?.data)) {
+        throw new Error(json?.error?.message ?? `Risk flags are unavailable (HTTP ${res.status}).`);
+      }
+      setFlags(json.data);
+    } catch (cause) {
+      if (requestId !== requestSequence.current || controller.signal.aborted && cause instanceof Error && cause.name === "AbortError") {
+        if (requestId === requestSequence.current && cause instanceof Error && cause.name === "AbortError") setError("Risk flags took too long to load.");
+        else return;
+      } else setError(cause instanceof Error ? cause.message : "Could not connect to NetLodge.");
+    } finally {
+      window.clearTimeout(timeout);
+      if (requestId === requestSequence.current) setLoading(false);
+    }
   }, [statusFilter]);
 
-  React.useEffect(() => { load(); }, [load]);
+  React.useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader eyebrow="Risk" title="Risk flags" description="Observed risk indicators. Flags are observational only — they do not automatically freeze accounts or reverse payments." />
       <div className="flex items-center gap-2">
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="rounded border border-input bg-background px-2 py-1 text-sm">
+        <select aria-label="Filter risk flags by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="rounded border border-input bg-background px-2 py-1 text-sm">
           <option value="">All statuses</option>
           <option value="open">Open</option>
           <option value="investigating">Investigating</option>

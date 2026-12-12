@@ -16,7 +16,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const parsedId = uuidSchema.safeParse(propertyId);
     if (!parsedId.success) return fail("invalid_uuid", "Invalid property id");
 
-    const { profileId } = await requireActiveAssignment(parsedId.data, "listing_agent");
+    const { profileId } = await requireActiveAssignment(parsedId.data);
     const rl = await enforceRateLimit(`${profileId}:agent:property:submit`, "mutation");
     if (rl) return rl;
 

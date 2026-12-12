@@ -57,7 +57,9 @@ export function fail(
       message:
         code === API_ERROR_CODES.NOT_FOUND
           ? "Resource not available"
-          : message,
+          : code === API_ERROR_CODES.MISSING_PERMISSION || code === API_ERROR_CODES.UNAUTHORIZED
+            ? "You do not have access to this information."
+            : message,
       correlationId: cid,
       ...(opts?.details ? { details: opts.details } : {}),
     },
@@ -83,7 +85,18 @@ export async function withErrorHandling(fn: () => Promise<NextResponse>): Promis
               : status === 400
                 ? API_ERROR_CODES.INVALID_REQUEST
                 : API_ERROR_CODES.INTERNAL;
-      return fail(code, err instanceof Error ? err.message : "Request failed");
+      // Keep authorization implementation details (including permission codes)
+      // in server logs only; never return them to the caller.
+      if (status === 403 && err instanceof Error) {
+        console.warn("[api] authorization denied", { reason: err.message });
+      }
+      const publicMessage =
+        status === 401 ? "Your session could not be verified. Please sign in again."
+        : status === 403 ? "You do not have access to this information."
+        : status === 404 ? "Resource not available"
+        : status === 400 ? "The request could not be completed."
+        : "Something went wrong. Please try again.";
+      return fail(code, publicMessage);
     }
     // ZodError-like validation failure
     if (err && typeof err === "object" && "issues" in err) {
@@ -91,6 +104,20 @@ export async function withErrorHandling(fn: () => Promise<NextResponse>): Promis
         details: (err as { issues: unknown }).issues,
       });
     }
-    return fail(API_ERROR_CODES.INTERNAL, "Internal server error");
+    const id = correlationId();
+    // Preserve the public error contract while recording enough server-side
+    // context to diagnose unexpected Preview/Production 500s. Never return
+    // exception messages or stack traces to the client.
+    if (err instanceof Error) {
+      console.error("[api] unhandled route error", {
+        correlationId: id,
+        name: err.name,
+        message: err.message,
+        stack: process.env.NODE_ENV === "development" ? err.stack : undefined,
+      });
+    } else {
+      console.error("[api] unhandled route error", { correlationId: id, type: typeof err });
+    }
+    return fail(API_ERROR_CODES.INTERNAL, "Internal server error", { correlationId: id });
   }
 }

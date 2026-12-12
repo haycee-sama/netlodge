@@ -62,6 +62,8 @@ export function SearchPageContent() {
     { value: "newest", label: t("search.sortNewest") },
   ] as const;
   const [loading, setLoading] = React.useState(true);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
+  const [refreshToken, setRefreshToken] = React.useState(0);
   const [results, setResults] = React.useState<PropertyWithRelations[]>([]);
   const [total, setTotal] = React.useState(0);
   const [facets, setFacets] = React.useState<{
@@ -97,7 +99,7 @@ export function SearchPageContent() {
   const [neighbourhoods, setNeighbourhoods] = React.useState<any[]>([]);
 
   React.useEffect(() => {
-    fetchUniversities().then((res) => { if (res.data) setUniversities(res.data); });
+    fetchUniversities().then((res) => { if (res.data) setUniversities(res.data); }).catch(() => undefined);
   }, []);
 
   const availableNeighbourhoods = React.useMemo(
@@ -111,7 +113,7 @@ export function SearchPageContent() {
   React.useEffect(() => {
     fetchNeighbourhoods(universityId || undefined).then((res) => {
       if (res.data) setNeighbourhoods(res.data);
-    });
+    }).catch(() => undefined);
   }, [universityId]);
 
   // Re-run search when filters change (debounced via effect).
@@ -141,9 +143,11 @@ export function SearchPageContent() {
     const qs = params.toString();
     router.replace(`/search${qs ? `?${qs}` : ""}`, { scroll: false });
 
+    let active = true;
     setLoading(true);
+    setSearchError(null);
     const t = setTimeout(() => {
-      fetchProperties({
+      void fetchProperties({
         q: q || undefined,
         universityId: universityId || undefined,
         neighbourhoodId: neighbourhoodId || undefined,
@@ -155,19 +159,18 @@ export function SearchPageContent() {
         page: 1,
         pageSize: 50,
       }).then((res) => {
-        if (res.error) {
-          setResults([]);
-          setTotal(0);
-        } else if (res.data) {
-          setResults(res.data.items);
-          setTotal(res.data.total ?? 0);
-        }
-        setFacets(null); // facets not available from live API yet
-        setLoading(false);
-      });
+        if (!active) return;
+        if (res.error) throw new Error(res.error);
+        setResults(res.data?.items ?? []);
+        setTotal(res.data?.total ?? 0);
+        setFacets(null); // facets are not currently exposed by the live search API.
+      }).catch((cause: unknown) => {
+        if (!active) return;
+        setSearchError(cause instanceof Error ? cause.message : "Search is temporarily unavailable. Please try again.");
+      }).finally(() => { if (active) setLoading(false); });
     }, 180);
-    return () => clearTimeout(t);
-  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy]);
+    return () => { active = false; clearTimeout(t); };
+  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy, refreshToken]);
 
   function toggleArray<T>(arr: T[], v: T): T[] {
     return arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
@@ -379,7 +382,7 @@ export function SearchPageContent() {
               )}
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-full max-w-xs overflow-y-auto">
+          <SheetContent side="bottom" className="max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <SheetHeader>
               <SheetTitle>{t("search.filters")}</SheetTitle>
             </SheetHeader>
@@ -444,7 +447,7 @@ export function SearchPageContent() {
             </div>
           </div>
 
-          {loading ? (
+          {loading && results.length === 0 ? (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="space-y-2">
@@ -454,6 +457,13 @@ export function SearchPageContent() {
                 </div>
               ))}
             </div>
+          ) : searchError && results.length === 0 ? (
+            <EmptyState
+              icon={<Building2 className="h-5 w-5" aria-hidden />}
+              title="Search is temporarily unavailable"
+              description={searchError}
+              action={<Button variant="outline" onClick={() => setRefreshToken((value) => value + 1)}>Try again</Button>}
+            />
           ) : results.length === 0 ? (
             <EmptyState
               icon={<Building2 className="h-5 w-5" aria-hidden />}
@@ -466,15 +476,21 @@ export function SearchPageContent() {
               }
             />
           ) : viewMode === "map" ? (
-            <React.Suspense fallback={<div className="h-[400px] animate-pulse rounded-xl bg-muted/40" />}>
+            <>
+              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">Showing previous results because the latest search failed: {searchError} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>Try again</Button></div> : null}
+              <React.Suspense fallback={<div className="h-[400px] animate-pulse rounded-xl bg-muted/40" />}>
               <DynamicPropertyMap properties={results} />
-            </React.Suspense>
+              </React.Suspense>
+            </>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <>
+              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">Showing previous results because the latest search failed: {searchError} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>Try again</Button></div> : null}
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {results.map((p) => (
                 <PropertyCardAdapter key={p.id} property={p} />
               ))}
-            </div>
+              </div>
+            </>
           )}
         </section>
       </div>

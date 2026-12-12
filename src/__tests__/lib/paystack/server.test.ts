@@ -14,10 +14,19 @@
  * refundTransaction, listBanks, etc.) are tested via integration tests
  * (BLOCKED in this sandbox — see API_PHASE_1A_KNOWN_GAPS.md).
  */
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { createHmac } from "node:crypto";
 import {
   verifyWebhookSignature,
+  isPaystackTestKey,
+  initializeTransaction,
+  verifyTransaction,
+  refundTransaction,
+  getRefundByReference,
+  retryRefundWithCustomerDetails,
+  initiateTransfer,
+  finalizeTransfer,
+  verifyTransfer,
   namesMatch,
   classifyPaymentMethod,
   calculatePaystackFee,
@@ -54,6 +63,11 @@ describe("verifyWebhookSignature — HMAC verification", () => {
 
   it("rejects a malformed (non-hex) signature without throwing", () => {
     expect(verifyWebhookSignature("body", "not-hex-at-all", SECRET)).toBe(false);
+  });
+
+  it("rejects a valid HMAC followed by non-hex garbage", () => {
+    const body = '{"event":"charge.success"}';
+    expect(verifyWebhookSignature(body, sign(body) + "zz", SECRET)).toBe(false);
   });
 
   it("is case-insensitive on the signature hex (lowercases before compare)", () => {
@@ -264,5 +278,357 @@ describe("fee calculation — kobo integer invariant", () => {
       const r = calculatePaystackFee(amt, "card-local");
       expect(Number.isInteger(r.feeKobo), `fee for ${amt} kobo must be integer, got ${r.feeKobo}`).toBe(true);
     }
+  });
+});
+
+
+describe("Paystack TEST-mode enforcement", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("recognizes test keys and rejects live or missing keys", () => {
+    expect(isPaystackTestKey("sk_test_example")).toBe(true);
+    expect(isPaystackTestKey("sk_live_example")).toBe(false);
+    expect(isPaystackTestKey(undefined)).toBe(false);
+    expect(isPaystackTestKey("")).toBe(false);
+  });
+
+  it("blocks checkout initialization when a live key is configured", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_live_not_a_real_key");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await initializeTransaction({
+      email: "test@example.invalid",
+      amountKobo: 100_000,
+      reference: "NETLODGE-TEST-REF",
+      callbackUrl: "https://example.invalid/callback",
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("TEST secret key");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+
+  it("keeps an attempt recoverable when the provider request times out", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network timeout")));
+    const result = await initializeTransaction({
+      email: "test@example.com",
+      amountKobo: 100_000,
+      reference: "NETLODGE-AMBIGUOUS-REF",
+      callbackUrl: "https://example.invalid/callback",
+    });
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(true);
+  });
+
+  it("keeps duplicate-reference initialization errors ambiguous", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: false, message: "Reference already exists" }),
+      { status: 400, headers: { "content-type": "application/json" } },
+    )));
+    const result = await initializeTransaction({
+      email: "test@example.com",
+      amountKobo: 100_000,
+      reference: "NETLODGE-EXISTING-REF",
+      callbackUrl: "https://example.invalid/callback",
+    });
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(true);
+  });
+
+  it("identifies a definitive missing transaction reference during recovery", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: false, message: "Transaction reference not found" }),
+      { status: 404, headers: { "content-type": "application/json" } },
+    )));
+    const result = await verifyTransaction("NETLODGE-NOT-FOUND-REF");
+    expect(result.success).toBe(false);
+    expect(result.notFound).toBe(true);
+  });
+
+  it("returns the provider status and requested amount for same-reference recovery", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({
+        status: true,
+        data: {
+          reference: "NETLODGE-RECOVERED-REF",
+          status: "success",
+          requested_amount: 100_000,
+          amount: 102_000,
+          currency: "NGN",
+          gateway_response: "Successful",
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const result = await verifyTransaction("NETLODGE-RECOVERED-REF");
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({
+      reference: "NETLODGE-RECOVERED-REF",
+      status: "success",
+      requested_amount: 100_000,
+      amount: 102_000,
+      currency: "NGN",
+    });
+  });
+
+  it("treats a definitive provider rejection as a safe failure", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: false, message: "Invalid email" }),
+      { status: 400, headers: { "content-type": "application/json" } },
+    )));
+    const result = await initializeTransaction({
+      email: "test@example.com",
+      amountKobo: 100_000,
+      reference: "NETLODGE-DEFINITE-FAIL",
+      callbackUrl: "https://example.invalid/callback",
+    });
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(false);
+  });
+
+  it("marks a timed-out refund submission as ambiguous, not retryable", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network timeout")));
+    const result = await refundTransaction("NETLODGE-REFUND-AMBIGUOUS", 100_000);
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(true);
+  });
+
+  it("returns a provider refund id and pending status after accepted submission", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: true, data: { id: 12345, status: "pending", reference: "RF-123" } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const refundReference = "NLREF-0123456789abcdef0123456789abcdef";
+    const result = await refundTransaction("NETLODGE-REFUND-OK", 100_000, refundReference);
+    expect(result).toMatchObject({
+      success: true,
+      refundId: "12345",
+      refundStatus: "pending",
+      refundReference,
+    });
+  });
+
+  it("recovers a timed-out refund by its merchant-note correlation marker", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const refundReference = "NLREF-0123456789abcdef0123456789abcdef";
+    const fetchSpy = vi.fn()
+      .mockRejectedValueOnce(new Error("network timeout"))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({
+          status: true,
+          data: {
+            id: 98765,
+            reference: "NETLODGE-PAY-REF",
+            amount: 100_000,
+            requested_amount: 100_000,
+            currency: "NGN",
+            status: "success",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({
+          status: true,
+          data: [{
+            id: 12345,
+            status: "pending",
+            amount: 100_000,
+            currency: "NGN",
+            merchant_note: `NetLodge refund ${refundReference}`,
+            transaction: 98765,
+          }],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ));
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await refundTransaction("NETLODGE-PAY-REF", 100_000, refundReference);
+    expect(result).toMatchObject({
+      success: true,
+      refundId: "12345",
+      refundStatus: "pending",
+      refundReference,
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(String(fetchSpy.mock.calls[0][1]?.body)).toContain(`NetLodge refund ${refundReference}`);
+    expect(String(fetchSpy.mock.calls[1][0])).toContain("/transaction/verify/NETLODGE-PAY-REF");
+    expect(String(fetchSpy.mock.calls[2][0])).toContain("/refund?transaction=98765");
+  });
+
+  it("rejects invalid merchant-note correlation markers", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await getRefundByReference("NETLODGE-PAY-REF", "invalid reference!");
+    expect(result.success).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("retries a needs-attention refund using verified bank details", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: true, data: { id: 12345, status: "processing" } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await retryRefundWithCustomerDetails({
+      refundId: "12345",
+      accountNumber: "0123456789",
+      bankId: "9",
+    });
+    expect(result).toMatchObject({ success: true, refundId: "12345", refundStatus: "processing" });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/refund/retry_with_customer_details/12345"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          refund_account_details: { currency: "NGN", account_number: "0123456789", bank_id: "9" },
+        }),
+      }),
+    );
+  });
+
+  it("rejects malformed bank details before a refund retry request", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await retryRefundWithCustomerDetails({
+      refundId: "not-a-number",
+      accountNumber: "123",
+      bankId: "9",
+    });
+    expect(result.success).toBe(false);
+    expect(result.outcomeUnknown).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects zero/negative refund amounts instead of silently issuing a full refund", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", fetchSpy);
+    const zero = await refundTransaction("NETLODGE-REF", 0);
+    const negative = await refundTransaction("NETLODGE-REF", -1);
+    expect(zero.success).toBe(false);
+    expect(negative.success).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid transfer amounts before contacting Paystack", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await initiateTransfer({
+      amountKobo: 0,
+      recipientCode: "RCP_TEST",
+      reference: "NETLODGE-PAYOUT-TEST",
+    });
+    expect(result.data).toBeNull();
+    expect(result.error).toContain("Invalid");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("marks a timed-out transfer initialization as ambiguous", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("socket timeout")));
+    const result = await initiateTransfer({
+      amountKobo: 100_000,
+      recipientCode: "RCP_TEST",
+      reference: "nlp_0123456789abcdef0123456789abcdef_1",
+    });
+    expect(result.data).toBeNull();
+    expect(result.outcomeUnknown).toBe(true);
+  });
+
+  it("verifies a transfer by its exact reference and returns amount/currency/status", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({
+        status: true,
+        data: {
+          reference: "nlp_0123456789abcdef0123456789abcdef_1",
+          amount: 100_000,
+          currency: "NGN",
+          status: "success",
+          transfer_code: "TRF_test_code",
+          id: 123,
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )));
+    const result = await verifyTransfer("nlp_0123456789abcdef0123456789abcdef_1");
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({
+      reference: "nlp_0123456789abcdef0123456789abcdef_1",
+      amount: 100_000,
+      currency: "NGN",
+      status: "success",
+      transfer_code: "TRF_test_code",
+    });
+  });
+
+  it("finalizes an OTP-required transfer in TEST mode", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: true, data: { status: "pending", reference: "nlp_0123456789abcdef0123456789abcdef_1", transfer_code: "TRF_test_code" } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await finalizeTransfer("TRF_test_code", "123456");
+    expect(result.error).toBeNull();
+    expect(result.data?.status).toBe("pending");
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/transfer/finalize_transfer"),
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("does not call Paystack when a transfer OTP is malformed", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await finalizeTransfer("TRF_test_code", "12AB");
+    expect(result.error).toBeTruthy();
+    expect(result.outcomeUnknown).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes a transfer reference that Paystack definitively cannot find", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ status: false, message: "Transfer reference not found" }),
+      { status: 404, headers: { "content-type": "application/json" } },
+    )));
+    const result = await verifyTransfer("nlp_0123456789abcdef0123456789abcdef_1");
+    expect(result.success).toBe(false);
+    expect(result.notFound).toBe(true);
+  });
+
+  it("blocks verification, refunds and transfers when a live key is configured", async () => {
+    vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_live_not_a_real_key");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const verification = await verifyTransaction("NETLODGE-TEST-REF");
+    const refund = await refundTransaction("NETLODGE-TEST-REF");
+    const transfer = await initiateTransfer({
+      amountKobo: 100_000,
+      recipientCode: "RCP_TEST",
+      reference: "NETLODGE-PAYOUT-TEST",
+    });
+
+    expect(verification.success).toBe(false);
+    expect(refund.success).toBe(false);
+    expect(transfer.data).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

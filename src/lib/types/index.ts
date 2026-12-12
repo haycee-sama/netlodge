@@ -15,7 +15,6 @@
 export type UserRole =
   | "student"
   | "landlord"
-  | "manager"
   | "agent"
   | "verification_officer"
   | "support_staff"
@@ -29,7 +28,6 @@ export type UserRole =
 export const USER_ROLES: UserRole[] = [
   "student",
   "landlord",
-  "manager",
   "agent",
   "verification_officer",
   "support_staff",
@@ -45,7 +43,6 @@ export const USER_ROLES: UserRole[] = [
 export const MARKETPLACE_ROLES: UserRole[] = [
   "student",
   "landlord",
-  "manager",
   "agent",
 ];
 
@@ -126,14 +123,6 @@ export interface LandlordProfile {
   canPublish: boolean;
 }
 
-export interface ManagerProfile {
-  userId: string;
-  employerUserId?: string | null;
-  displayName: string;
-  permissions: ManagerPermission[];
-  active: boolean;
-}
-
 export interface AgentProfile {
   userId: string;
   agencyName?: string | null;
@@ -142,21 +131,43 @@ export interface AgentProfile {
   active: boolean;
 }
 
-export type ManagerPermission =
-  | "manage_inventory"
-  | "manage_bookings"
-  | "manage_availability"
-  | "record_inspections"
-  | "view_assigned_finances";
+/**
+ * Extra capabilities delegated to an Agent for one specific property
+ * assignment. Never treat these as global role permissions.
+ */
+export type AgentDelegatedPermission =
+  | "agent.properties.update_assigned"
+  | "agent.properties.media.manage_assigned"
+  | "agent.units.manage_assigned"
+  | "agent.maintenance.read_assigned"
+  | "agent.maintenance.create_assigned"
+  | "agent.maintenance.assign_assigned"
+  | "agent.maintenance.update_assigned"
+  | "agent.inspections.read_assigned"
+  | "agent.inspections.schedule_assigned"
+  | "agent.inspections.perform_assigned"
+  | "agent.inspections.verify_assigned"
+  | "agent.tenants.read_assigned"
+  | "agent.tenants.coordinate_assigned"
+  | "agent.tenants.complaints.manage_assigned"
+  | "agent.bookings.coordinate_assigned"
+  | "agent.team.read_assigned"
+  | "agent.team.assign_tasks_assigned"
+  | "agent.team.update_assigned"
+  | "agent.operations.reports.read_assigned";
 
 /* ------------------------------------------------------ Verification */
 
 export type VerificationStatus =
   | "unverified"
+  | "not_submitted"
   | "pending"
+  | "under_review"
   | "in_review"
   | "approved"
-  | "rejected";
+  | "rejected"
+  | "resubmission_required"
+  | "expired";
 
 export type VerificationEvidenceType =
   | "identity"
@@ -297,13 +308,15 @@ export type PropertyStatus =
   | "pending_verification"
   | "verified"
   | "rejected"
-  | "archived";
+  | "published"
+  | "unpublished"
+  | "archived"
+  | "suspended";
 
 export interface Property {
   id: string;
   slug: string;
   landlordId: string;
-  managerIds: string[];
   agentIds: string[];
   name: string;
   description: string;
@@ -1036,7 +1049,6 @@ export interface IntegrationHealth {
 export type PermissionGroup =
   | "marketplace:student"
   | "marketplace:landlord"
-  | "marketplace:manager"
   | "marketplace:agent"
   | "verification:review"
   | "verification:assign"

@@ -60,6 +60,14 @@ export function POST(request: Request) {
     const { profileId } = await requirePermission(permissionByEntity[parsed.data.entity_type]);
     const rl = await enforceRateLimit(`${profileId}:verification:cases:post`, "mutation"); if (rl) return rl;
     const supabase = await createTypedClient();
+    if (parsed.data.entity_type === "landlord") {
+      const { data: landlordProfile, error: landlordProfileError } = await supabase
+        .from("landlord_profiles").select("verification_status").eq("user_id", profileId).maybeSingle();
+      if (landlordProfileError) return fail("internal_error", "Could not check landlord identity status");
+      if (landlordProfile?.verification_status === "approved") {
+        return fail("conflict", "Your identity is already verified. Submit documents separately for each property you own.");
+      }
+    }
     // Check for existing active case (not approved/rejected/expired) of the same type
     const { data: existing, error: existingError } = await supabase
       .from("verification_cases")

@@ -65,6 +65,38 @@ describe("enforceRateLimit — backend unavailable (no Upstash env)", () => {
   });
 });
 
+describe("enforceRateLimit — disposable local integration environment", () => {
+  it("bypasses the external Redis dependency only for an explicitly enabled local Supabase test", async () => {
+    vi.stubEnv("NETLODGE_ALLOW_LOCAL_TEST_DB", "true");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+    vi.stubEnv("NODE_ENV", "development");
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("local-test:POST:/api/v1/student/bookings", "mutation");
+    expect(res).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
+  it("does not bypass the mutation limiter in production, even with the local-test flag", async () => {
+    vi.stubEnv("NETLODGE_ALLOW_LOCAL_TEST_DB", "true");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+    vi.stubEnv("NODE_ENV", "production");
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("production:POST:/api/v1/student/bookings", "mutation");
+    expect(res?.status).toBe(503);
+    vi.unstubAllEnvs();
+  });
+
+  it("does not bypass for a remote Supabase URL", async () => {
+    vi.stubEnv("NETLODGE_ALLOW_LOCAL_TEST_DB", "true");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NODE_ENV", "development");
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("remote:POST:/api/v1/student/bookings", "mutation");
+    expect(res?.status).toBe(503);
+    vi.unstubAllEnvs();
+  });
+});
+
 describe("enforceRateLimit — 503 response shape (mutation fail-closed)", () => {
   it("returns JSON content-type", async () => {
     const enforceRateLimit = await importFresh();

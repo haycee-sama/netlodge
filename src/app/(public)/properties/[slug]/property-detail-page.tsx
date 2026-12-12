@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
 import {
-  MapPin, Building2, DoorOpen, Layers, Home, Loader2, ChevronRight,
+  MapPin, Building2, DoorOpen, Layers, Home, ChevronRight, Loader2,
   CheckCircle2, Info, Heart, MessageSquare,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, EmptyState, StatCard } from "@/components/shared/page-components";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { ReviewSection } from "@/components/shared/review-section";
 import { VerificationBadge, PropertyStatusBadge, RoomStatusBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
@@ -22,9 +23,11 @@ import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS, FACILITY_LABELS } from "@/lib/t
 import { cn } from "@/lib/utils";
 import { formatNgn } from "@/lib/utils/format";
 import { useAuth } from "@/lib/auth/auth-context";
+import { authHref } from "@/lib/auth/return-to";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export function PropertyDetailPage() {
   const params = useParams<{ slug: string }>();
@@ -36,33 +39,56 @@ export function PropertyDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [activeImageIdx, setActiveImageIdx] = React.useState(0);
+  const [imageOpen, setImageOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (!params.slug) return;
+    let active = true;
     setLoading(true);
-    fetchPropertyBySlug(params.slug).then(async (res) => {
-      if (res.error || !res.data) {
-        setError(res.error ?? "Property not found");
-        setLoading(false);
-        return;
+    setError(null);
+    setActiveImageIdx(0);
+
+    void (async () => {
+      try {
+        const res = await fetchPropertyBySlug(params.slug);
+        if (!active) return;
+        if (res.error || !res.data) {
+          setError(res.error ?? "Property not found");
+          setProperty(null);
+          setFloors([]);
+          setRooms([]);
+          return;
+        }
+
+        setProperty(res.data);
+        // Fetch floors and currently available rooms in parallel. A failed
+        // secondary query must not discard the verified property details.
+        const [floorsRes, roomsRes] = await Promise.all([
+          fetchFloors(res.data.id),
+          fetchRentableUnits({ propertyId: res.data.id, status: "available" }),
+        ]);
+        if (!active) return;
+        setFloors(floorsRes.data ?? []);
+        setRooms(roomsRes.data ?? []);
+      } catch (cause) {
+        if (!active) return;
+        setProperty(null);
+        setFloors([]);
+        setRooms([]);
+        setError(cause instanceof Error ? cause.message : "Property details could not be loaded. Please try again.");
+      } finally {
+        if (active) setLoading(false);
       }
-      setProperty(res.data);
-      // Fetch floors and rooms in parallel
-      const [floorsRes, roomsRes] = await Promise.all([
-        fetchFloors(res.data.id),
-        fetchRentableUnits({ propertyId: res.data.id }),
-      ]);
-      if (floorsRes.data) setFloors(floorsRes.data);
-      if (roomsRes.data) setRooms(roomsRes.data);
-      setLoading(false);
-    });
+    })();
+
+    return () => { active = false; };
   }, [params.slug]);
 
   if (loading) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex items-center justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+          <LoadingIndicator size="sm" label="Loading property details" />
         </div>
       </div>
     );
@@ -98,7 +124,7 @@ export function PropertyDetailPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Hero media banner with text overlay (supports image + video) */}
       {heroImage && (
-        <div className="relative mb-6 aspect-[21/9] w-full overflow-hidden rounded-2xl border border-border">
+        <div className="relative mb-6 aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border sm:aspect-[21/9]">
           {heroMediaType === "video" && heroVideoUrl ? (
             <video
               src={heroVideoUrl}
@@ -116,6 +142,11 @@ export function PropertyDetailPage() {
               alt={heroMedia?.alt_text ?? property.name}
               className="absolute inset-0 h-full w-full object-cover"
             />
+          )}
+          {heroMediaType !== "video" && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => setImageOpen(true)} className="absolute right-4 top-4 z-20 bg-background/90 shadow-sm backdrop-blur">
+              View photo
+            </Button>
           )}
           {/* Gradient overlay for text readability */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
@@ -138,6 +169,16 @@ export function PropertyDetailPage() {
           </div>
         </div>
       )}
+
+      <Dialog open={imageOpen} onOpenChange={setImageOpen}>
+        <DialogContent showCloseButton className="h-[96dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-0 bg-black p-2 sm:h-[94dvh] sm:w-[94vw] sm:max-w-[94vw]">
+          <DialogTitle className="sr-only">{heroMedia?.alt_text ?? property.name}</DialogTitle>
+          <DialogDescription className="sr-only">Full-screen property photo preview</DialogDescription>
+          <div className="flex h-full min-h-0 items-center justify-center">
+            {heroImage && <img src={heroImage} alt={heroMedia?.alt_text ?? property.name} className="max-h-full max-w-full object-contain" />}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* If no hero image, show the header without overlay */}
       {!heroImage && (
@@ -237,8 +278,30 @@ export function PropertyDetailPage() {
           <p className="text-sm text-muted-foreground">
             {t("propertyDetail.eachUnitBookable")}
           </p>
-          {floors.map((floor) => {
-            const floorRooms = rooms.filter((r) => r.floor_id === floor.id);
+          {availableRooms.length === 0 && (
+            <div className="rounded-xl border border-dashed p-8 text-center">
+              <DoorOpen className="mx-auto h-7 w-7 text-muted-foreground" aria-hidden />
+              <p className="mt-2 font-medium">No rooms available right now</p>
+              <p className="mt-1 text-sm text-muted-foreground">Check back later for new availability at this property.</p>
+            </div>
+          )}
+          {[
+            ...floors,
+            ...(availableRooms.some((room) => !room.floor_id) ? [{
+              id: "unassigned",
+              property_id: property.id,
+              label: "Other rooms",
+              level: -999,
+              description: null,
+              default_price_kobo: null,
+              position: 999,
+              created_at: "",
+              updated_at: "",
+              room_count: availableRooms.filter((room) => !room.floor_id).length,
+              available_count: availableRooms.filter((room) => !room.floor_id).length,
+            }] : []),
+          ].map((floor) => {
+            const floorRooms = rooms.filter((r) => floor.id === "unassigned" ? !r.floor_id : r.floor_id === floor.id);
             if (floorRooms.length === 0) return null;
             return (
               <div key={floor.id} className="space-y-3">
@@ -315,74 +378,6 @@ export function PropertyDetailPage() {
             );
           })}
 
-          {/* Rooms not assigned to any floor */}
-          {(() => {
-            const unassignedRooms = availableRooms.filter((r) => !r.floor_id || !floors.some((f) => f.id === r.floor_id));
-            if (unassignedRooms.length === 0) return null;
-            return (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-border pb-2">
-                  <p className="text-sm font-semibold">Rooms</p>
-                  <p className="text-xs text-muted-foreground">
-                    {unassignedRooms.length} available
-                  </p>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {unassignedRooms.map((room) => {
-                    const thumb = room.unit_images?.[0];
-                    const imageCount = room.unit_images?.length ?? 0;
-                    return (
-                      <Link
-                        key={room.id}
-                        href={`/rooms/${room.id}`}
-                        className="group overflow-hidden rounded-xl border border-border bg-card transition-all hover:shadow-lg hover:-translate-y-0.5"
-                      >
-                        <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-                          {thumb?.public_url ? (
-                            <SafeImage
-                              src={thumb.public_url}
-                              alt={thumb.alt_text || `Unit ${room.identifier}`}
-                              fill
-                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                              className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-muted-foreground">
-                              <DoorOpen className="h-8 w-8" aria-hidden />
-                            </div>
-                          )}
-                          <div className="absolute left-2 top-2">
-                            <RoomStatusBadge status={room.status as any} />
-                          </div>
-                          {imageCount > 1 && (
-                            <div className="absolute bottom-2 right-2 rounded-md bg-background/90 px-2 py-0.5 text-xs font-medium text-foreground backdrop-blur-sm">
-                              {imageCount} photos
-                            </div>
-                          )}
-                        </div>
-                        <div className="space-y-1 p-3">
-                          <p className="font-medium">{room.identifier}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type} · sleeps {room.capacity}
-                            {room.bedrooms ? ` · ${room.bedrooms}br` : ""}
-                            {room.bathrooms ? ` · ${room.bathrooms}ba` : ""}
-                          </p>
-                          <p className="text-sm font-semibold text-primary">
-                            {formatNgn(room.annual_rent_kobo)}<span className="text-xs font-normal text-muted-foreground"> /yr</span>
-                          </p>
-                          <div className="pt-1">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                              View & book
-                            </span>
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
         </TabsContent>
 
         {/* Facilities */}
@@ -447,7 +442,7 @@ function ContactLandlordButton({ propertyId, propertySlug }: { landlordId: strin
 
   async function handleContact() {
     if (!session) {
-      router.push(`/login?redirect=/properties/${propertySlug}`);
+      router.push(authHref("/login", `/properties/${propertySlug}`));
       return;
     }
     if (session.role !== "student") {
@@ -522,7 +517,7 @@ function SaveButton({ propertyId }: { propertyId: string }) {
 
   async function toggle() {
     if (!isSupabaseAuth) {
-      router.push(`/register?redirect=${window.location.pathname}`);
+      router.push(authHref("/register", window.location.pathname));
       return;
     }
     if (!isStudent) {

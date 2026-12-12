@@ -6,7 +6,7 @@
  * grants privileges.
  *
  * Role taxonomy:
- *  - Marketplace roles: student, landlord, manager, agent
+ *  - Marketplace roles: student, landlord, agent
  *  - Administrative roles: verification_officer, support_staff, finance_admin,
  *    super_admin
  *
@@ -16,7 +16,7 @@
  * audit logging — those guards live in the production adapter, not here.
  */
 
-import type { UserRole, ManagerPermission } from "@/lib/types";
+import type { AgentDelegatedPermission, UserRole } from "@/lib/types";
 import type { TranslationKey } from "@/lib/i18n/dictionaries";
 
 export type Action =
@@ -137,30 +137,21 @@ const LANDLORD_ACTIONS: Action[] = [
   "staff:manage",
 ];
 
-const MANAGER_ACTIONS: Action[] = [
-  "property:edit_assigned",
-  "room:create",
-  "room:bulk_edit",
-  "room:price_override",
-  "floor:manage",
-  "booking:view_assigned",
-  "availability:manage",
-  "inspection:record",
-];
-
 const AGENT_ACTIONS: Action[] = [
+  "verification:submit",
   "booking:view_assigned",
   "enquiry:manage",
   "referral:view",
   "support:view_own",
 ];
 
-const STUDENT_ACTIONS: Action[] = ["booking:view_own", "support:view_own"];
+const STUDENT_ACTIONS: Action[] = ["booking:view_own", "support:view_own", "verification:submit"];
 
 /* ------------------------------------------------------------------ Verification Officer */
 
 const VERIFICATION_OFFICER_ACTIONS: Action[] = [
   "verification:review",
+  "verification:assign",
   "verification:reject",
   "verification:view_history",
   "verification:request_documents",
@@ -249,8 +240,11 @@ const SUPER_ADMIN_ACTIONS: Action[] = [
   "finance:view_audit",
   "booking:view_all",
   "property:view_all",
-  // Inherit verification oversight
+  // Inherit verification oversight; final approval is reserved for
+  // super_admin/root_admin, never the verification_officer role.
   "verification:review",
+  "verification:assign",
+  "verification:approve",
   "verification:view_history",
   "verification:escalate",
   // Inherit support oversight
@@ -277,7 +271,6 @@ const SUPER_ADMIN_ACTIONS: Action[] = [
 const ROLE_ACTIONS: Record<UserRole, Action[]> = {
   student: STUDENT_ACTIONS,
   landlord: LANDLORD_ACTIONS,
-  manager: MANAGER_ACTIONS,
   agent: AGENT_ACTIONS,
   verification_officer: VERIFICATION_OFFICER_ACTIONS,
   support_staff: SUPPORT_STAFF_ACTIONS,
@@ -301,13 +294,6 @@ export function can(role: UserRole | undefined, action: Action): boolean {
   return allowed ? allowed.includes(action) : false;
 }
 
-export function managerHasPermission(
-  permissions: ManagerPermission[],
-  permission: ManagerPermission,
-): boolean {
-  return permissions.includes(permission);
-}
-
 /* ------------------------------------------------------------------ Routes */
 
 /** Home route for a given role, used after sign-in.
@@ -319,8 +305,6 @@ export function homeRouteForRole(role: UserRole): string {
   switch (role) {
     case "landlord":
       return "/landlord";
-    case "manager":
-      return "/manager";
     case "agent":
       return "/agent";
     case "verification_officer":
@@ -395,102 +379,129 @@ export function roleNavItems(role: UserRole): NavItem[] {
 export function roleNavGroups(role: UserRole): NavGroup[] {
   switch (role) {
     case "student":
-      return [{ items: [
-        { href: "/student", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.student.dashboard" },
-        // Find accommodation uses the public search page (no student-specific
-        // search view exists; the public one already adapts to logged-in users).
-        { href: "/search", label: "Find accommodation", icon: "Search", tKey: "nav.student.findAccommodation" },
-        { href: "/student/favourites", label: "Saved", icon: "Heart", tKey: "nav.student.saved" },
-        { href: "/student/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.student.bookings" },
-        { href: "/student/maintenance", label: "Maintenance", icon: "Wrench", tKey: "nav.student.maintenance" },
-        { href: "/student/payments", label: "Payments", icon: "CreditCard", tKey: "nav.student.payments" },
-        { href: "/student/bank-details", label: "Bank details", icon: "Banknote", tKey: "nav.student.bankDetails" },
-        { href: "/student/refunds", label: "Refunds", icon: "RotateCcw", tKey: "nav.student.refunds" },
-        { href: "/student/kyc", label: "Verification", icon: "BadgeCheck", tKey: "nav.student.kyc" },
-        { href: "/student/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
-        { href: "/student/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
-        { href: "/student/reviews", label: "Reviews", icon: "Star", tKey: "nav.student.profile" },
-        { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.agent.referrals" },
-        { href: "/student/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
-        { href: "/student/profile", label: "Profile", icon: "User", tKey: "nav.student.profile" },
-        { href: "/student/security", label: "Security", icon: "ShieldCheck", tKey: "nav.student.security" },
-        { href: "/student/settings", label: "Settings", icon: "Settings", tKey: "nav.student.settings" },
-      ]}];
+      return [
+        { label: "Workspace", items: [
+          { href: "/student", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.student.dashboard" },
+        ]},
+        { label: "Accommodation", items: [
+          // Find accommodation uses the public search page, which adapts to signed-in students.
+          { href: "/search", label: "Find accommodation", icon: "Search", tKey: "nav.student.findAccommodation" },
+          { href: "/student/favourites", label: "Saved", icon: "Heart", tKey: "nav.student.saved" },
+          { href: "/student/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.student.bookings" },
+          { href: "/student/maintenance", label: "Maintenance", icon: "Wrench", tKey: "nav.student.maintenance" },
+          { href: "/student/complaints", label: "Complaints", icon: "MessageSquareWarning" },
+        ]},
+        { label: "Finance", items: [
+          { href: "/student/payments", label: "Payments", icon: "CreditCard", tKey: "nav.student.payments" },
+          { href: "/student/refunds", label: "Refunds", icon: "RotateCcw", tKey: "nav.student.refunds" },
+          { href: "/student/bank-details", label: "Refund destination", icon: "Banknote" },
+        ]},
+        { label: "Communication", items: [
+          { href: "/student/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.student.messages" },
+          { href: "/student/notifications", label: "Notifications", icon: "Bell", tKey: "nav.student.notifications" },
+          { href: "/student/support", label: "Support", icon: "LifeBuoy", tKey: "nav.student.support" },
+        ]},
+        { label: "Account", items: [
+          { href: "/student/kyc", label: "Verification", icon: "BadgeCheck", tKey: "nav.student.kyc" },
+          { href: "/student/reviews", label: "Reviews", icon: "Star" },
+          { href: "/student/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.student.referrals" },
+          { href: "/student/security", label: "Security", icon: "ShieldCheck", tKey: "nav.student.security" },
+          { href: "/student/settings", label: "Settings", icon: "Settings", tKey: "nav.student.settings" },
+        ]},
+      ];
     case "landlord":
-      return [{ items: [
-        { href: "/landlord", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.landlord.dashboard" },
-        // "Get started" onboarding checklist. Hidden once the landlord has
-        // at least one approved (verified) property — at that point they've
-        // successfully completed verification at least once and the checklist
-        // is no longer useful. The per-property verification step inside the
-        // new-property wizard (Step 5) is unaffected by this nav-level
-        // visibility toggle.
-        {
-          href: "/landlord/onboarding",
-          label: "Get started",
-          icon: "Rocket",
-          tKey: "nav.landlord.getStarted",
-          hideWhen: (ctx) => ctx.landlordVerified === true,
-        },
-        { href: "/landlord/properties", label: "Properties", icon: "Building2", tKey: "nav.landlord.properties" },
-        { href: "/landlord/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.landlord.bookings" },
-        { href: "/landlord/availability", label: "Availability", icon: "CalendarDays", tKey: "nav.landlord.availability" },
-        { href: "/landlord/transactions", label: "Transactions", icon: "Receipt", tKey: "nav.landlord.transactions" },
-        { href: "/landlord/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.landlord.payouts" },
-        { href: "/landlord/bank-details", label: "Bank details", icon: "Wallet", tKey: "nav.landlord.bankDetails" },
-        { href: "/landlord/staff", label: "Agents", icon: "Users", tKey: "nav.landlord.staff" },
-        { href: "/landlord/verification", label: "Verification", icon: "BadgeCheck", tKey: "nav.landlord.verification" },
-        { href: "/landlord/reports", label: "Reports", icon: "BarChart3", tKey: "nav.landlord.reports" },
-        { href: "/landlord/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.landlord.messages" },
-        { href: "/landlord/reviews", label: "Reviews", icon: "Star", tKey: "nav.landlord.reviews" },
-        { href: "/landlord/support", label: "Support", icon: "LifeBuoy", tKey: "nav.landlord.support" },
-        { href: "/landlord/notifications", label: "Notifications", icon: "Bell", tKey: "nav.landlord.notifications" },
-        { href: "/landlord/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.landlord.referrals" },
-        { href: "/landlord/profile", label: "Profile", icon: "User", tKey: "nav.landlord.profile" },
-        { href: "/landlord/settings", label: "Settings", icon: "Settings", tKey: "nav.landlord.settings" },
-      ]}];
-    case "manager":
-      return [{ items: [
-        { href: "/manager", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.manager.dashboard" },
-        { href: "/manager/properties", label: "Properties", icon: "Building2", tKey: "nav.manager.properties" },
-        { href: "/manager/rooms", label: "Rooms", icon: "DoorOpen", tKey: "nav.manager.rooms" },
-        { href: "/manager/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.manager.bookings" },
-        { href: "/manager/availability", label: "Availability", icon: "CalendarDays", tKey: "nav.manager.availability" },
-        { href: "/manager/inspections", label: "Inspections", icon: "ClipboardCheck", tKey: "nav.manager.inspections" },
-        { href: "/manager/notifications", label: "Notifications", icon: "Bell", tKey: "nav.manager.notifications" },
-        { href: "/manager/profile", label: "Profile", icon: "User", tKey: "nav.manager.profile" },
-        { href: "/manager/settings", label: "Settings", icon: "Settings", tKey: "nav.manager.settings" },
-      ]}];
+      return [
+        { label: "Workspace", items: [
+          { href: "/landlord", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.landlord.dashboard" },
+          {
+            href: "/landlord/onboarding",
+            label: "Get started",
+            icon: "Rocket",
+            tKey: "nav.landlord.getStarted",
+            hideWhen: (ctx) => ctx.landlordVerified === true,
+          },
+        ]},
+        { label: "Portfolio", items: [
+          { href: "/landlord/properties", label: "Properties", icon: "Building2", tKey: "nav.landlord.properties" },
+          { href: "/landlord/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.landlord.bookings" },
+          { href: "/landlord/availability", label: "Availability", icon: "CalendarDays", tKey: "nav.landlord.availability" },
+          { href: "/landlord/staff", label: "Agents", icon: "Users", tKey: "nav.landlord.staff" },
+        ]},
+        { label: "Property operations", items: [
+          { href: "/landlord/maintenance", label: "Maintenance", icon: "Wrench" },
+          { href: "/landlord/inspections", label: "Inspections", icon: "ClipboardCheck" },
+          { href: "/landlord/complaints", label: "Complaints", icon: "MessageSquareWarning" },
+          { href: "/landlord/team-tasks", label: "Team tasks", icon: "ListTodo" },
+        ]},
+        { label: "Finance", items: [
+          { href: "/landlord/transactions", label: "Transactions", icon: "Receipt", tKey: "nav.landlord.transactions" },
+          { href: "/landlord/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.landlord.payouts" },
+          { href: "/landlord/bank-details", label: "Payout references", icon: "Wallet", tKey: "nav.landlord.bankDetails" },
+        ]},
+        { label: "Communication & account", items: [
+          { href: "/landlord/verification", label: "Verification", icon: "BadgeCheck", tKey: "nav.landlord.verification" },
+          { href: "/landlord/reports", label: "Reports", icon: "BarChart3", tKey: "nav.landlord.reports" },
+          { href: "/landlord/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.landlord.messages" },
+          { href: "/landlord/reviews", label: "Reviews", icon: "Star", tKey: "nav.landlord.reviews" },
+          { href: "/landlord/support", label: "Support", icon: "LifeBuoy", tKey: "nav.landlord.support" },
+          { href: "/landlord/notifications", label: "Notifications", icon: "Bell", tKey: "nav.landlord.notifications" },
+          { href: "/landlord/referrals", label: "Refer friends", icon: "Share2", tKey: "nav.landlord.referrals" },
+          { href: "/landlord/settings", label: "Settings", icon: "Settings", tKey: "nav.landlord.settings" },
+        ]},
+      ];
     case "agent":
-      return [{ items: [
-        { href: "/agent", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.agent.dashboard" },
-        { href: "/agent/assignments", label: "Assignments", icon: "Briefcase", tKey: "nav.agent.assignments" },
-        { href: "/agent/properties", label: "Properties", icon: "Building2", tKey: "nav.agent.properties" },
-        { href: "/agent/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.agent.bookings" },
-        { href: "/agent/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.agent.messages" },
-        { href: "/agent/referrals", label: "Referrals", icon: "Share2", tKey: "nav.agent.referrals" },
-        { href: "/agent/commissions", label: "Commissions", icon: "Percent", tKey: "nav.agent.commissions" },
-        { href: "/agent/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.agent.payouts" },
-        { href: "/agent/bank-details", label: "Bank details", icon: "Wallet", tKey: "nav.agent.bankDetails" },
-        { href: "/agent/verification", label: "Verification", icon: "BadgeCheck", tKey: "nav.agent.verification" },
-        { href: "/agent/support", label: "Support", icon: "LifeBuoy", tKey: "nav.agent.support" },
-        { href: "/agent/notifications", label: "Notifications", icon: "Bell", tKey: "nav.agent.notifications" },
-        { href: "/agent/profile", label: "Profile", icon: "User", tKey: "nav.agent.profile" },
-        { href: "/agent/settings", label: "Settings", icon: "Settings", tKey: "nav.agent.settings" },
-      ]}];
+      return [
+        { label: "Workspace", items: [
+          { href: "/agent", label: "Dashboard", icon: "LayoutDashboard", tKey: "nav.agent.dashboard" },
+          { href: "/agent/assignments", label: "Assignments", icon: "Briefcase", tKey: "nav.agent.assignments" },
+          { href: "/agent/properties", label: "Properties", icon: "Building2", tKey: "nav.agent.properties" },
+        ]},
+        { label: "Property operations", items: [
+          { href: "/agent/maintenance", label: "Maintenance", icon: "Wrench" },
+          { href: "/agent/inspections", label: "Inspections", icon: "ClipboardCheck" },
+          { href: "/agent/complaints", label: "Complaints", icon: "MessageSquareWarning" },
+          { href: "/agent/team-tasks", label: "Team tasks", icon: "ListTodo" },
+          { href: "/agent/bookings", label: "Bookings", icon: "CalendarCheck", tKey: "nav.agent.bookings" },
+        ]},
+        { label: "Communication & earnings", items: [
+          { href: "/agent/messages", label: "Messages", icon: "MessageSquare", tKey: "nav.agent.messages" },
+          { href: "/agent/support", label: "Support", icon: "LifeBuoy", tKey: "nav.agent.support" },
+          { href: "/agent/notifications", label: "Notifications", icon: "Bell", tKey: "nav.agent.notifications" },
+          { href: "/agent/commissions", label: "Commissions", icon: "Percent", tKey: "nav.agent.commissions" },
+          { href: "/agent/payouts", label: "Payouts", icon: "Banknote", tKey: "nav.agent.payouts" },
+          { href: "/agent/bank-details", label: "Bank details", icon: "Wallet", tKey: "nav.agent.bankDetails" },
+          { href: "/agent/verification", label: "Verification", icon: "BadgeCheck", tKey: "nav.agent.verification" },
+          { href: "/agent/referrals", label: "Referrals", icon: "Share2", tKey: "nav.agent.referrals" },
+        ]},
+        { label: "Account", items: [
+          { href: "/agent/settings", label: "Settings", icon: "Settings", tKey: "nav.agent.settings" },
+        ]},
+      ];
     case "verification_officer":
       return [{ items: [
         { href: "/admin/verification", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
         { href: "/admin/verification/queue", label: "Review queue", icon: "ListChecks", tKey: "nav.verificationOfficer.reviewQueue" },
       ]}];
     case "support_staff":
-    case "support_supervisor":
       return [{ items: [
         { href: "/admin/support", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
         { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket", tKey: "nav.supportStaff.tickets" },
         { href: "/admin/support/escalations", label: "Escalations", icon: "ArrowUpCircle", tKey: "nav.supportStaff.escalations" },
         { href: "/admin/support/reports", label: "Reports", icon: "BarChart3", tKey: "nav.supportStaff.reports" },
       ]}];
+    case "support_supervisor":
+      return [
+        { label: "Support oversight", items: [
+          { href: "/admin/support", label: "Dashboard", icon: "LayoutDashboard", tKey: "shell.dashboard" },
+          { href: "/admin/support/tickets", label: "Tickets", icon: "Ticket", tKey: "nav.supportStaff.tickets" },
+          { href: "/admin/support/escalations", label: "Escalations", icon: "ArrowUpCircle", tKey: "nav.supportStaff.escalations" },
+          { href: "/admin/support/reports", label: "Reports", icon: "BarChart3", tKey: "nav.supportStaff.reports" },
+        ]},
+        { label: "Security oversight", items: [
+          { href: "/admin/risk/flags", label: "Risk signals", icon: "Flag" },
+          { href: "/admin/audit-logs", label: "Security audit", icon: "ScrollText" },
+        ]},
+      ];
     case "operations_admin":
       return [{ items: [
         { href: "/admin/operations", label: "Dashboard", icon: "LayoutDashboard" },
@@ -506,6 +517,7 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
     case "super_admin":
       return [{ items: [
         { href: "/admin", label: "Dashboard", icon: "LayoutDashboard" },
+        { href: "/admin/testing", label: "Test centre", icon: "Activity" },
         { href: "/admin/users", label: "Users", icon: "Users" },
         { href: "/admin/roles", label: "Roles", icon: "KeyRound" },
         { href: "/admin/audit-logs", label: "Audit logs", icon: "ScrollText" },
@@ -542,4 +554,15 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
     default:
       return [];
   }
+}
+
+/**
+ * Assignment-scoped operational capabilities for an Agent. These values are
+ * supplied by the server for the selected property; they are not role grants.
+ */
+export function agentHasDelegatedPermission(
+  permissions: readonly AgentDelegatedPermission[],
+  permission: AgentDelegatedPermission,
+): boolean {
+  return permissions.includes(permission);
 }

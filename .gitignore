@@ -116,3 +116,6 @@ supabase/.temp/
 .phase13-execution-state.md
 .phase13-logs/
 __pycache__/
+
+# Local-only TEST account credentials and provisioning output
+/.local/

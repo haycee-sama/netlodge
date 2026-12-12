@@ -26,7 +26,6 @@ const EXCLUDED_PREFIXES = [
   "/admin",
   "/student",
   "/landlord",
-  "/manager",
   "/agent",
   "/login",
   "/register",

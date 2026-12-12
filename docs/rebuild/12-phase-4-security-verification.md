@@ -157,7 +157,7 @@ Inspected all exported functions:
 | `requirePermission(code)` | getUser | yes | has_permission RPC | 403 if missing |
 | `checkPermission(code)` | getUser | yes | has_permission RPC | boolean |
 | `requirePropertyOwnership(id)` | getUser | yes | owns_property RPC | 404 (concealment) |
-| `requirePropertyManagement(id)` | getUser | yes | can_manage_property RPC | 404 |
+| `requirePropertyOwnership(id)` | getUser | yes | can_manage_property RPC | 404 |
 | `requireActiveAssignment(id)` | getUser | yes | has_active_assignment RPC | 403 |
 | `requireRole(name)` | getUser | yes | has_role RPC | 403 |
 | `authErrorResponse(err)` | — | — | — | 401/403/404/400/500 |

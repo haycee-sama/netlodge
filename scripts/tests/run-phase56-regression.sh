@@ -5,7 +5,7 @@
 set +e
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
-set -a; source .env.local; set +a
+source scripts/tests/require-test-env.sh
 
 echo "############################################################"
 echo "# Phase 5.6 — Full Regression Suite"
@@ -43,7 +43,6 @@ run_http_suite() {
   local script="$2"
   echo ""
   echo "===== [HTTP] $name ====="
-  # Start dev server once per HTTP suite (each suite kills it via trap).
   npx tsx "$script" > "/tmp/reg-${name}.log" 2>&1
   local rc=$?
   local pass=$(grep -oE '[0-9]+ passed' "/tmp/reg-${name}.log" | grep -oE '^[0-9]+' | tail -1)
@@ -69,7 +68,6 @@ run_db_suite "post_remediation_audit" "scripts/db/post_remediation_audit.py"
 run_db_suite "api_authorization_test" "scripts/db/api_authorization_test.py"
 
 # --- HTTP-level suites ---
-# Start a shared dev server for HTTP suites to save startup time.
 npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
 NEXT_PID=$!
 trap "kill $NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
@@ -81,23 +79,22 @@ for i in $(seq 1 30); do
   sleep 1
 done
 
-run_http_suite "http-student-api"        "scripts/tests/http-student-api.test.ts"
-run_http_suite "http-landlord-api"       "scripts/tests/http-landlord-api.test.ts"
-run_http_suite "http-landlord-images"    "scripts/tests/http-landlord-images.test.ts"
-run_http_suite "http-unit-images"        "scripts/tests/http-unit-images.test.ts"
-run_http_suite "http-agent-api"          "scripts/tests/http-agent-api.test.ts"
-run_http_suite "http-verification-api"   "scripts/tests/http-verification-api.test.ts"
-run_http_suite "http-admin-api"          "scripts/tests/http-admin-api.test.ts"
-run_http_suite "favourites-concurrency"  "scripts/tests/favourites-concurrency.test.ts"
-run_http_suite "rate-limit"              "scripts/tests/rate-limit.test.ts"
-run_http_suite "http-role-mgmt"          "scripts/tests/http-role-mgmt.test.ts"
-run_http_suite "http-public-discovery"   "scripts/tests/http-public-discovery.test.ts"
-run_http_suite "http-booking-api"        "scripts/tests/http-booking-api.test.ts"
-run_http_suite "http-payment-api"        "scripts/tests/http-payment-api.test.ts"
-run_http_suite "http-finance-api"        "scripts/tests/http-finance-api.test.ts"
+run_http_suite "http-student-api"         "scripts/tests/http-student-api.test.ts"
+run_http_suite "http-landlord-api"        "scripts/tests/http-landlord-api.test.ts"
+run_http_suite "http-landlord-images"     "scripts/tests/http-landlord-images.test.ts"
+run_http_suite "http-unit-images"         "scripts/tests/http-unit-images.test.ts"
+run_http_suite "http-agent-api"           "scripts/tests/http-agent-api.test.ts"
+run_http_suite "http-verification-api"    "scripts/tests/http-verification-api.test.ts"
+run_http_suite "http-admin-api"           "scripts/tests/http-admin-api.test.ts"
+run_http_suite "favourites-concurrency"   "scripts/tests/favourites-concurrency.test.ts"
+run_http_suite "rate-limit"               "scripts/tests/rate-limit.test.ts"
+run_http_suite "http-role-mgmt"           "scripts/tests/http-role-mgmt.test.ts"
+run_http_suite "http-public-discovery"    "scripts/tests/http-public-discovery.test.ts"
+run_http_suite "http-booking-api"         "scripts/tests/http-booking-api.test.ts"
+run_http_suite "http-payment-api"         "scripts/tests/http-payment-api.test.ts"
+run_http_suite "http-finance-api"         "scripts/tests/http-finance-api.test.ts"
 run_http_suite "http-financial-integrity" "scripts/tests/http-financial-integrity.test.ts"
 
-# --- Reconciliation ---
 echo ""
 echo "############################################################"
 echo "# Phase 5.6 Regression Reconciliation"

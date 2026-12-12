@@ -14,6 +14,9 @@ interface PropertyRow {
   slug: string;
   status: string;
   verification_status: string;
+  is_premium: boolean;
+  premium_placement_starts_at: string | null;
+  premium_placement_ends_at: string | null;
   property_type: string;
   created_at: string;
   property_ownerships?: { landlord_user_id: string; is_primary_owner: boolean } | { landlord_user_id: string; is_primary_owner: boolean }[] | null;
@@ -36,6 +39,7 @@ export default function AdminPropertiesPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("");
+  const [premiumSavingId, setPremiumSavingId] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -56,6 +60,34 @@ export default function AdminPropertiesPage() {
   }, [search, statusFilter]);
 
   React.useEffect(() => { load(); }, [load]);
+
+  const togglePremium = async (property: PropertyRow) => {
+    setPremiumSavingId(property.id);
+    setError(null);
+    try {
+      const enabled = !property.is_premium;
+      const now = new Date();
+      const endsAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const response = await fetch(`/api/v1/admin/properties/${property.id}/premium`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(enabled
+          ? { enabled: true, startsAt: now.toISOString(), endsAt: endsAt.toISOString() }
+          : { enabled: false }),
+      });
+      const json = await response.json().catch(() => null) as { error?: { message?: string } } | null;
+      if (!response.ok) {
+        setError(json?.error?.message ?? `Could not update premium placement (HTTP ${response.status})`);
+      } else {
+        await load();
+      }
+    } catch {
+      setError("Network error while updating premium placement");
+    } finally {
+      setPremiumSavingId(null);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -105,15 +137,26 @@ export default function AdminPropertiesPage() {
                       {p.verification_status && p.verification_status !== "not_submitted" && (
                         <Badge variant="outline">{p.verification_status}</Badge>
                       )}
+                      {p.is_premium && <Badge variant="secondary">Premium</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {p.property_type.replace(/_/g, " ")} · {p.slug} · {new Date(p.created_at).toLocaleDateString()}
                       {owners.length > 0 && ` · ${owners.length} owner(s)`}
                     </p>
                   </div>
-                  <Button asChild size="sm" variant="ghost">
-                    <Link href={`/properties/${p.slug}`}>View</Link>
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant={p.is_premium ? "secondary" : "outline"}
+                      disabled={premiumSavingId === p.id || (!p.is_premium && (p.status !== "published" || p.verification_status !== "approved"))}
+                      onClick={() => togglePremium(p)}
+                    >
+                      {premiumSavingId === p.id ? "Saving…" : p.is_premium ? "Remove premium" : "Promote for 30 days"}
+                    </Button>
+                    <Button asChild size="sm" variant="ghost">
+                      <Link href={`/properties/${p.slug}`}>View</Link>
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             );

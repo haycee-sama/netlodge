@@ -9,6 +9,16 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const PAYSTACK_BASE_URL = "https://api.paystack.co";
 
+/** This rollout is TEST-mode only: live secret keys are rejected. */
+export function isPaystackTestKey(secretKey: string | undefined): secretKey is string {
+  return typeof secretKey === "string" && secretKey.startsWith("sk_test_");
+}
+
+function getPaystackTestSecretKey(): string | null {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  return isPaystackTestKey(secretKey) ? secretKey : null;
+}
+
 interface InitializeTxnParams {
   email: string;
   amountKobo: number;
@@ -54,10 +64,15 @@ interface VerifyTxnResponse {
  */
 export async function initializeTransaction(
   params: InitializeTxnParams,
-): Promise<{ success: boolean; authorizationUrl?: string; reference?: string; error?: string }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+): Promise<{ success: boolean; authorizationUrl?: string; reference?: string; error?: string; outcomeUnknown?: boolean }> {
+  if (!Number.isSafeInteger(params.amountKobo) || params.amountKobo <= 0 ||
+      !/^\S+@\S+\.\S+$/.test(params.email) ||
+      !params.reference || params.reference.length > 100) {
+    return { success: false, error: "Invalid Paystack checkout input" };
+  }
+  const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "PAYSTACK_SECRET_KEY is not configured" };
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
   }
 
   try {
@@ -67,6 +82,7 @@ export async function initializeTransaction(
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         email: params.email,
         amount: params.amountKobo, // Paystack expects amount in kobo
@@ -80,7 +96,14 @@ export async function initializeTransaction(
     const data: InitializeTxnResponse = await response.json();
 
     if (!response.ok || !data.status) {
-      return { success: false, error: data.message || "Paystack initialization failed" };
+      const message = data.message || "Paystack initialization failed";
+      const duplicateReference = /reference.{0,40}(already|exist|duplicate)|(?:already|duplicate).{0,40}reference/i.test(message);
+      return { success: false, error: message, outcomeUnknown: duplicateReference };
+    }
+    if (!data.data?.authorization_url || !data.data?.access_code || data.data.reference !== params.reference) {
+      // Paystack accepted the request but returned an unusable response. The
+      // transaction may exist; retain the same attempt/reference for recovery.
+      return { success: false, error: "Paystack returned an invalid checkout reference or authorization URL", outcomeUnknown: true };
     }
 
     return {
@@ -91,6 +114,9 @@ export async function initializeTransaction(
   } catch (err) {
     return {
       success: false,
+      // A transport failure can happen after Paystack accepted the request.
+      // Keep this attempt alive and retry with the same reference.
+      outcomeUnknown: true,
       error: err instanceof Error ? err.message : "Network error during Paystack initialization",
     };
   }
@@ -102,10 +128,13 @@ export async function initializeTransaction(
  */
 export async function verifyTransaction(
   reference: string,
-): Promise<{ success: boolean; data?: VerifyTxnResponse["data"]; error?: string }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+): Promise<{ success: boolean; data?: VerifyTxnResponse["data"]; error?: string; notFound?: boolean }> {
+  if (!reference || reference.length > 200) {
+    return { success: false, error: "Invalid Paystack transaction reference" };
+  }
+  const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "PAYSTACK_SECRET_KEY is not configured" };
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
   }
 
   try {
@@ -115,12 +144,18 @@ export async function verifyTransaction(
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
     });
 
     const data: VerifyTxnResponse = await response.json();
 
     if (!response.ok || !data.status) {
-      return { success: false, error: data.message || "Paystack verification failed" };
+      const message = data.message || "Paystack verification failed";
+      const notFound = response.status === 404 || /reference.{0,40}not found|no transaction.{0,40}reference/i.test(message);
+      return { success: false, error: message, notFound };
+    }
+    if (!data.data || data.data.reference !== reference) {
+      return { success: false, error: "Paystack verification reference did not match the requested reference" };
     }
 
     return { success: true, data: data.data };
@@ -133,13 +168,89 @@ export async function verifyTransaction(
 }
 
 /**
+ * Recover a refund after an ambiguous create request using Paystack's unique
+ * refund reference. This is the only safe way to decide whether a timed-out
+ * refund request was accepted.
+ */
+export async function getRefundByReference(
+  paymentReference: string,
+  refundReference: string,
+): Promise<{
+  success: boolean;
+  refundId?: string;
+  refundStatus?: string;
+  refundReference?: string;
+  transactionReference?: string;
+  amountKobo?: number;
+  currency?: string;
+  notFound?: boolean;
+  error?: string;
+}> {
+  if (!paymentReference || paymentReference.length > 200 ||
+      !/^[A-Za-z0-9_-]{8,64}$/.test(refundReference)) {
+    return { success: false, error: "Invalid Paystack refund reconciliation reference" };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) {
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  }
+
+  // Paystack's Refunds API does not expose a dedicated idempotency-reference
+  // query. We store a unique marker in merchant_note, then list refunds for the
+  // verified original transaction and match that marker exactly.
+  const verified = await verifyTransaction(paymentReference);
+  if (!verified.success || !verified.data?.id) {
+    return { success: false, error: verified.error || "Could not verify original transaction for refund lookup" };
+  }
+
+  try {
+    const response = await fetch(
+      `${PAYSTACK_BASE_URL}/refund?transaction=${encodeURIComponent(String(verified.data.id))}&perPage=50&page=1`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    const data = await response.json();
+    if (!response.ok || !data.status) {
+      return { success: false, notFound: response.status === 404, error: data.message || "Could not retrieve Paystack refunds" };
+    }
+
+    const rows = Array.isArray(data.data) ? data.data : [];
+    const marker = `NetLodge refund ${refundReference}`;
+    const refund = rows.find((row: any) => row?.merchant_note === marker);
+    if (!refund) {
+      return { success: false, notFound: true, error: "Paystack has no refund with this merchant reference yet" };
+    }
+    const id = refund.id;
+    const status = String(refund.status ?? "");
+    if (id === undefined || id === null ||
+        !["pending", "processing", "needs-attention", "failed", "processed"].includes(status)) {
+      return { success: false, error: "Paystack returned an incomplete refund record" };
+    }
+    return {
+      success: true,
+      refundId: String(id),
+      refundStatus: status,
+      refundReference,
+      transactionReference: paymentReference,
+      amountKobo: Number(refund.amount),
+      currency: String(refund.currency ?? ""),
+    };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Network error retrieving Paystack refund" };
+  }
+}
+
+/**
  * Refund a Paystack transaction.
  *
  * Paystack supports full and partial refunds. The amount is in kobo.
  * If amount is omitted, Paystack refunds the full transaction amount.
  *
- * Returns the Paystack refund reference (`data.id` as a string, plus
- * `data.status` which is usually `pending` immediately after creation).
+ * Returns the provider refund id and status. A NetLodge correlation marker is
+ * written to Paystack's supported `merchant_note` field for safe recovery.
  *
  * IMPORTANT: A successful return here means Paystack accepted the refund
  * request — the actual money movement may take time to settle. The
@@ -152,31 +263,29 @@ export async function verifyTransaction(
 export async function refundTransaction(
   reference: string,
   amountKobo?: number,
+  refundReference?: string,
 ): Promise<{
   success: boolean;
   refundId?: string;
   refundStatus?: string;
   refundReference?: string;
   error?: string;
+  outcomeUnknown?: boolean;
 }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) {
-    return { success: false, error: "PAYSTACK_SECRET_KEY is not configured" };
+  if (!reference || reference.length > 200 ||
+      (amountKobo !== undefined && (!Number.isSafeInteger(amountKobo) || amountKobo <= 0)) ||
+      (refundReference !== undefined && !/^[A-Za-z0-9_-]{8,64}$/.test(refundReference))) {
+    return { success: false, error: "Invalid Paystack refund reference or amount" };
   }
-
-  // Safety: refuse to call the live API if the key is not a test key.
-  if (!secretKey.startsWith("sk_test_")) {
-    return {
-      success: false,
-      error: "Refunds are only permitted in Paystack test mode (sk_test_*) in this phase. Live refunds require explicit production authorization.",
-    };
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) {
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
   }
 
   try {
     const body: Record<string, unknown> = { transaction: reference };
-    if (amountKobo !== undefined && amountKobo > 0) {
-      body.amount = amountKobo;
-    }
+    if (amountKobo !== undefined) body.amount = amountKobo;
+    if (refundReference) body.merchant_note = `NetLodge refund ${refundReference}`;
 
     const response = await fetch(`${PAYSTACK_BASE_URL}/refund`, {
       method: "POST",
@@ -185,27 +294,142 @@ export async function refundTransaction(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
     });
 
     const data = await response.json();
 
     if (!response.ok || !data.status) {
+      const message = data.message || "Paystack refund failed";
+      const mayAlreadyExist = /already|duplicate|exists|pending/i.test(message);
+      if (mayAlreadyExist && refundReference) {
+        const recovered = await getRefundByReference(reference, refundReference);
+        if (recovered.success) {
+          return {
+            success: true,
+            refundId: recovered.refundId,
+            refundStatus: recovered.refundStatus,
+            refundReference: recovered.refundReference ?? refundReference,
+          };
+        }
+      }
       return {
         success: false,
-        error: data.message || "Paystack refund failed",
+        error: message,
+        outcomeUnknown: mayAlreadyExist,
       };
     }
 
+    const refundId = data.data?.id;
+    const refundStatus = String(data.data?.status ?? "");
+    if (refundId === undefined || refundId === null ||
+        !["pending", "processing", "needs-attention", "failed", "processed"].includes(refundStatus)) {
+      // Paystack may have accepted the refund even though its response is
+      // incomplete. Do not permit an automatic second refund request.
+      return {
+        success: false,
+        outcomeUnknown: true,
+        error: "Paystack returned an incomplete refund response",
+      };
+    }
     return {
       success: true,
-      refundId: String(data.data?.id ?? ""),
-      refundStatus: String(data.data?.status ?? "pending"),
-      refundReference: String(data.data?.reference ?? ""),
+      refundId: String(refundId),
+      refundStatus,
+      refundReference: refundReference ?? "",
     };
+  } catch (err) {
+    if (refundReference) {
+      const recovered = await getRefundByReference(reference, refundReference);
+      if (recovered.success) {
+        return {
+          success: true,
+          refundId: recovered.refundId,
+          refundStatus: recovered.refundStatus,
+          refundReference: recovered.refundReference ?? refundReference,
+        };
+      }
+    }
+    return {
+      success: false,
+      // A timeout/connection reset can occur after Paystack accepted the
+      // refund. Do not retry unless the merchant-note correlation marker is reconciled.
+      outcomeUnknown: true,
+      error: err instanceof Error ? err.message : "Network error during Paystack refund",
+    };
+  }
+}
+
+/**
+ * Retry a Paystack refund that entered needs-attention, using the customer's
+ * verified Nigerian bank details. Paystack only accepts this endpoint for
+ * refunds in the needs-attention state.
+ */
+export async function retryRefundWithCustomerDetails(params: {
+  refundId: string;
+  accountNumber: string;
+  bankId: string;
+}): Promise<{
+  success: boolean;
+  refundId?: string;
+  refundStatus?: string;
+  error?: string;
+  outcomeUnknown?: boolean;
+}> {
+  if (!/^\d+$/.test(params.refundId) ||
+      !/^\d{10}$/.test(params.accountNumber) ||
+      !/^\d+$/.test(params.bankId)) {
+    return { success: false, outcomeUnknown: false, error: "Invalid Paystack refund retry details" };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) {
+    return { success: false, outcomeUnknown: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  }
+
+  try {
+    const response = await fetch(
+      `${PAYSTACK_BASE_URL}/refund/retry_with_customer_details/${encodeURIComponent(params.refundId)}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          refund_account_details: {
+            currency: "NGN",
+            account_number: params.accountNumber,
+            bank_id: params.bankId,
+          },
+        }),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    const data = await response.json();
+    if (!response.ok || !data.status) {
+      return {
+        success: false,
+        outcomeUnknown: false,
+        error: data.message || "Paystack could not retry the refund",
+      };
+    }
+
+    const returnedId = data.data?.id;
+    const returnedStatus = String(data.data?.status ?? "");
+    if (returnedId === undefined || returnedId === null ||
+        !["pending", "processing", "needs-attention", "failed", "processed"].includes(returnedStatus)) {
+      return {
+        success: false,
+        outcomeUnknown: true,
+        error: "Paystack returned an incomplete refund retry response",
+      };
+    }
+    return { success: true, refundId: String(returnedId), refundStatus: returnedStatus };
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Network error during Paystack refund",
+      outcomeUnknown: true,
+      error: err instanceof Error ? err.message : "Network error during Paystack refund retry",
     };
   }
 }
@@ -214,8 +438,9 @@ export async function refundTransaction(
  * Verify a Paystack webhook signature.
  * Uses HMAC-SHA512 with the secret key against the raw body.
  *
- * Paystack sends the signature in the `x-paystack-signature` header.
- * The signature is computed as: HMAC-SHA512(secret, rawRequestBody)
+ * Paystack's modern `Paystack-Signature` header uses the dashboard signing
+ * secret. The deprecated `X-Paystack-Signature` uses the API secret key.
+ * Both signatures are HMAC-SHA512 over the exact raw request body.
  */
 export function verifyWebhookSignature(
   rawBody: string,
@@ -223,6 +448,7 @@ export function verifyWebhookSignature(
   secret: string,
 ): boolean {
   try {
+    if (!/^[a-f0-9]{128}$/i.test(signature)) return false;
     const expectedSignature = createHmac("sha512", secret)
       .update(rawBody)
       .digest("hex")
@@ -245,6 +471,7 @@ export function verifyWebhookSignature(
 // ---------------------------------------------------------------------------
 
 export interface BankListItem {
+  id?: number;
   name: string;
   slug: string;
   code: string;
@@ -258,12 +485,13 @@ export interface BankListItem {
  * Used to populate the bank dropdown on the landlord's bank details form.
  */
 export async function listBanks(): Promise<{ data: BankListItem[] | null; error: string | null }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
 
   try {
     const res = await fetch(`${PAYSTACK_BASE_URL}/bank?country=nigeria&use_cursor=false`, {
       headers: { Authorization: `Bearer ${secretKey}` },
+      signal: AbortSignal.timeout(15_000),
     });
     const json = await res.json();
     if (!json.status) return { data: null, error: json.message || "Failed to list banks" };
@@ -288,8 +516,12 @@ export async function createTransferRecipient(params: {
   accountNumber: string;
   bankCode: string;
 }): Promise<{ data: CreateRecipientResult | null; error: string | null }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+  if (!params.accountName?.trim() || params.accountName.trim().length > 100 ||
+      !/^\d{10}$/.test(params.accountNumber) || !/^\d{2,6}$/.test(params.bankCode)) {
+    return { data: null, error: "Invalid transfer recipient details" };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
 
   try {
     const res = await fetch(`${PAYSTACK_BASE_URL}/transferrecipient`, {
@@ -298,6 +530,7 @@ export async function createTransferRecipient(params: {
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         type: "nuban",
         name: params.accountName,
@@ -330,9 +563,15 @@ export async function initiateTransfer(params: {
   recipientCode: string;
   reference: string;
   reason?: string;
-}): Promise<{ data: { transferCode: string; status: string } | null; error: string | null }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+}): Promise<{ data: { transferCode: string; status: string } | null; error: string | null; outcomeUnknown?: boolean }> {
+  if (!Number.isSafeInteger(params.amountKobo) || params.amountKobo <= 0 ||
+      !params.recipientCode || params.recipientCode.length > 100 ||
+      !params.reference || params.reference.length > 100 ||
+      (params.reason !== undefined && params.reason.length > 500)) {
+    return { data: null, error: "Invalid Paystack transfer input" };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
 
   try {
     const res = await fetch(`${PAYSTACK_BASE_URL}/transfer`, {
@@ -341,6 +580,7 @@ export async function initiateTransfer(params: {
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         source: "balance",
         amount: params.amountKobo,
@@ -350,16 +590,117 @@ export async function initiateTransfer(params: {
       }),
     });
     const json = await res.json();
-    if (!json.status) return { data: null, error: json.message || "Failed to initiate transfer" };
+    if (!res.ok || !json.status) {
+      const message = json.message || "Failed to initiate transfer";
+      const mayAlreadyExist = /already|duplicate|exists|pending/i.test(message);
+      return { data: null, error: message, outcomeUnknown: mayAlreadyExist };
+    }
+    const transferCode = json.data?.transfer_code;
+    const transferStatus = json.data?.status;
+    if (typeof transferCode !== "string" || !transferCode || typeof transferStatus !== "string" || !transferStatus) {
+      return { data: null, error: "Paystack accepted the transfer but returned an incomplete response", outcomeUnknown: true };
+    }
     return {
-      data: {
-        transferCode: json.data.transfer_code as string,
-        status: json.data.status as string,
-      },
+      data: { transferCode, status: transferStatus },
       error: null,
+      outcomeUnknown: false,
     };
   } catch (e: any) {
-    return { data: null, error: e.message };
+    // A timeout or connection reset may occur after Paystack accepted the
+    // transfer. The caller must verify this exact reference before retrying.
+    return { data: null, error: e.message || "Network error initiating transfer", outcomeUnknown: true };
+  }
+}
+
+/** Verify an existing Paystack transfer by the merchant reference. */
+export async function verifyTransfer(reference: string): Promise<{
+  success: boolean;
+  data?: { reference: string; amount: number; currency: string; status: string; transfer_code?: string; id?: number };
+  error?: string;
+  notFound?: boolean;
+}> {
+  if (!/^[a-z0-9_-]{16,50}$/.test(reference)) {
+    return { success: false, error: "Invalid Paystack transfer reference" };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) {
+    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  }
+  try {
+    const response = await fetch(
+      `${PAYSTACK_BASE_URL}/transfer/verify/${encodeURIComponent(reference)}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${secretKey}` },
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    const json = await response.json();
+    if (!response.ok || !json.status || !json.data) {
+      const message = json.message || "Paystack transfer verification failed";
+      return {
+        success: false,
+        error: message,
+        notFound: response.status === 404 || /transfer.{0,40}not found|reference.{0,40}not found/i.test(message),
+      };
+    }
+    return {
+      success: true,
+      data: {
+        reference: String(json.data.reference ?? ""),
+        amount: Number(json.data.amount),
+        currency: String(json.data.currency ?? "").toUpperCase(),
+        status: String(json.data.status ?? ""),
+        transfer_code: typeof json.data.transfer_code === "string" ? json.data.transfer_code : undefined,
+        id: typeof json.data.id === "number" ? json.data.id : undefined,
+      },
+    };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "Network error verifying transfer" };
+  }
+}
+
+/** Finalize a Paystack transfer that is awaiting merchant OTP approval. */
+export async function finalizeTransfer(
+  transferCode: string,
+  otp: string,
+): Promise<{ data: { status: string; reference?: string; transferCode?: string } | null; error: string | null; outcomeUnknown?: boolean }> {
+  if (!/^TRF_[A-Za-z0-9_-]+$/.test(transferCode) || !/^\d{4,8}$/.test(otp)) {
+    return { data: null, error: "A valid transfer code and OTP are required.", outcomeUnknown: false };
+  }
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) {
+    return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled.", outcomeUnknown: false };
+  }
+  try {
+    const response = await fetch(`${PAYSTACK_BASE_URL}/transfer/finalize_transfer`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ transfer_code: transferCode, otp }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const json = await response.json();
+    if (!response.ok || !json.status) {
+      return { data: null, error: json.message || "Paystack could not finalize the transfer.", outcomeUnknown: false };
+    }
+    return {
+      data: {
+        status: String(json.data?.status ?? ""),
+        reference: typeof json.data?.reference === "string" ? json.data.reference : undefined,
+        transferCode: typeof json.data?.transfer_code === "string" ? json.data.transfer_code : transferCode,
+      },
+      error: null,
+      outcomeUnknown: false,
+    };
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : "Network error finalizing transfer",
+      outcomeUnknown: true,
+    };
   }
 }
 
@@ -377,8 +718,8 @@ export async function resolveBankAccount(params: {
   accountNumber: string;
   bankCode: string;
 }): Promise<{ data: ResolveAccountResult | null; error: string | null }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-  if (!secretKey) return { data: null, error: "PAYSTACK_SECRET_KEY not configured" };
+  const secretKey = getPaystackTestSecretKey();
+  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
   if (!/^\d{10}$/.test(params.accountNumber)) {
     return { data: null, error: "Account number must be exactly 10 digits" };
   }
@@ -390,6 +731,7 @@ export async function resolveBankAccount(params: {
     const res = await fetch(url, {
       method: "GET",
       headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15_000),
     });
     const json = await res.json();
     if (!json.status || !json.data) {

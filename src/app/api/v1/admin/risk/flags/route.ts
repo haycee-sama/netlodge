@@ -37,7 +37,7 @@ export function GET(request: Request) {
       query = query.eq("category", category as "payment_failure" | "duplicate_payment" | "amount_mismatch" | "booking_anomaly" | "payout_anomaly" | "verification_failure" | "reconciliation_anomaly" | "support_complaint" | "unusual_activity" | "other");
     }
     const { data, count, error } = await query;
-    if (error) return ok([], { pagination: { page, perPage, total: 0 } });
+    if (error) return fail("internal_error", "Could not load risk flags");
     return ok(data ?? [], { pagination: { page, perPage, total: count ?? 0 } });
   });
 }

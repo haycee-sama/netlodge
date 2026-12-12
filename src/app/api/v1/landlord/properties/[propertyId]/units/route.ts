@@ -1,7 +1,8 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, created, fail } from "@/lib/api/response";
-import { requirePropertyManagement } from "@/lib/auth/authorization";
+import { requirePropertyOwnership } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { notify } from "@/lib/notifications/notify";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +21,12 @@ const createUnitSchema = z.object({
 export async function GET(_request: Request, { params }: { params: Promise<{ propertyId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId } = await params;
-    const { profileId } = await requirePropertyManagement(propertyId);
+    const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:units:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     const { data } = await supabase
       .from("units")
-      .select("id, name, unit_type, status, capacity, rent_kobo, caution_fee_kobo, legal_fee_kobo, available_from, created_at")
+      .select("id, name, unit_type, status, capacity, rent_kobo, caution_fee_kobo, legal_fee_kobo, available_from, created_at, floor_id, floors!units_floor_property_fkey(id, label, level)")
       .eq("property_id", propertyId)
       .order("created_at", { ascending: false });
     return ok(data ?? []);
@@ -36,7 +37,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
 export async function POST(request: Request, { params }: { params: Promise<{ propertyId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId } = await params;
-    const { profileId } = await requirePropertyManagement(propertyId);
+    const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:units:post`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
@@ -49,6 +50,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
       .select("id, name, unit_type, status, capacity, rent_kobo, created_at")
       .single();
     if (error) return fail("internal_error", "Unit creation failed");
+    await notify({ recipientIds: [profileId], type: "property_update", title: "Room added to inventory", body: "A new room or unit was added to your property inventory.", href: `/landlord/properties/${propertyId}/inventory`, category: "informational", entityType: "property", entityId: propertyId });
     return created(data);
   });
 }

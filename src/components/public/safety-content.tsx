@@ -5,11 +5,9 @@ import Link from "next/link";
 import {
   ShieldCheck,
   BadgeCheck,
-  FileSearch,
   Lock,
   AlertTriangle,
   HandCoins,
-  Eye,
   Scale,
   ArrowRight,
 } from "lucide-react";
@@ -24,9 +22,7 @@ export function SafetyContent() {
 
   const verificationTypes = [
     { icon: BadgeCheck, title: t("safety.verification.identity.title"), text: t("safety.verification.identity.desc") },
-    { icon: FileSearch, title: t("safety.verification.address.title"), text: t("safety.verification.address.desc") },
     { icon: Scale, title: t("safety.verification.ownership.title"), text: t("safety.verification.ownership.desc") },
-    { icon: Eye, title: t("safety.verification.inspection.title"), text: t("safety.verification.inspection.desc") },
   ];
 
   const bookingPoints = [
@@ -61,7 +57,7 @@ export function SafetyContent() {
           title={t("safety.landlordVerification.title")}
           description={t("safety.landlordVerification.description")}
         />
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           {verificationTypes.map((v) => (
             <Card key={v.title} className="h-full">
               <CardContent className="space-y-3 p-5">

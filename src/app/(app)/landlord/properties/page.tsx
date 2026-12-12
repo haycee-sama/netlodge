@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Building2, Plus } from "lucide-react";
+import { Loader2, AlertCircle, Building2, Plus, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 
 interface PropertyRow {
@@ -48,6 +49,7 @@ export default function LandlordPropertiesPage() {
   const [rows, setRows] = React.useState<PropertyRow[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   // Create-property dialog state
   const [createOpen, setCreateOpen] = React.useState(false);
@@ -71,7 +73,7 @@ export default function LandlordPropertiesPage() {
     setLoading(false);
   }
 
-  React.useEffect(() => { loadProperties(); }, []);
+  React.useEffect(() => { loadProperties(); }, [reloadKey]);
 
   async function createProperty() {
     if (!form.name.trim()) { toast.error("Name is required"); return; }
@@ -103,19 +105,19 @@ export default function LandlordPropertiesPage() {
     setCreating(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading && rows.length === 0) return <WorkspaceLoadingScreen fullPage={false} message="Loading properties" />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         eyebrow="Properties"
         title="Your properties"
-        description="Manage your accommodation listings."
-        actions={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add property</Button>}
+        description="Manage your listings."
+        actions={<div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button><Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add property</Button></div>}
       />
 
-      {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+      {error && rows.length === 0 ? (
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<Building2 className="h-5 w-5" aria-hidden />}
@@ -125,6 +127,7 @@ export default function LandlordPropertiesPage() {
         />
       ) : (
         <div className="space-y-3">
+          {(loading || error) && <div role={error ? "alert" : "status"} className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground">{loading ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <AlertCircle className="h-3.5 w-3.5" aria-hidden />}{error ? `Showing the last successful property list. ${error}` : "Refreshing properties…"}{error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={() => setReloadKey(value => value + 1)}>Try again</Button> : null}</div>}
           {rows.map((row) => {
             const p = row.property;
             if (!p) return null;

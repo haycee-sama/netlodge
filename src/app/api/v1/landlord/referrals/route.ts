@@ -50,6 +50,13 @@ export function GET() {
       .limit(50);
 
     const all = referrals ?? [];
+    const referralIds = all.map(r => r.id);
+    const firstBookingByReferral = new Map<string, string>();
+    if (referralIds.length > 0) {
+      const { data: events } = await supabase.from("referral_first_booking_events")
+        .select("referral_id, first_successful_at").in("referral_id", referralIds);
+      for (const event of events ?? []) firstBookingByReferral.set(event.referral_id, event.first_successful_at);
+    }
     const stats = {
       total: all.length,
       qualified: all.filter(r => r.status === "qualified" || r.status === "locked").length,
@@ -69,6 +76,7 @@ export function GET() {
         name: [r.referred_user?.first_name, r.referred_user?.last_name].filter(Boolean).join(" ") || "Unknown",
         email: r.referred_user?.email ?? null,
         joined_at: r.referred_user?.created_at ?? null,
+        first_booking_at: firstBookingByReferral.get(r.id) ?? null,
       })),
     });
   });

@@ -98,7 +98,7 @@ function exec_and_d1(h) {
       ["owns_property(user, property_id)", "Check ownership", "Pure ownership check (no agent leakage)"],
       ["has_active_assignment(user, property_id)", "Check agent delegation", "status='approved' AND starts_at <= today AND (expires_at IS NULL OR expires_at >= today)"],
       ["is_authorized_admin(user, permission)", "Two-factor admin check", "User must hold an admin role AND the specific permission"],
-      ["approve_payout_request(payout_id)", "Payout approval", "finance.payout.review permission, request_user_id <> actor"],
+      ["approve_payout_request(payout_id)", "Payout approval", "finance.payouts.approve permission, request_user_id <> actor"],
       ["approve_refund_request(refund_id, reason)", "Refund approval", "finance.refunds.approve permission, requested_by <> actor"],
       ["approve_config_version(version_id)", "Config approval (maker-checker)", "admin.platform.settings.manage permission, creator <> approver when requires_approval"],
     ],
@@ -196,7 +196,8 @@ function d3_role_permission_matrix(h) {
       ["admin.finance.read_all", "✓", "✓", "✓", "—", "—", "—", "—", "—"],
       ["admin.finance.operations.authorize", "✓", "✓", "✓", "—", "—", "—", "—", "—"],
       ["admin.finance.configuration.manage", "✓", "✓", "✓", "—", "—", "—", "—", "—"],
-      ["finance.payout.review", "✓", "✓", "✓", "—", "—", "—", "—", "—"],
+      ["finance.payouts.read", "✓", "✓", "✓", "—", "—", "—", "—", "—"],
+      ["finance.payouts.approve", "✓", "✓", "—", "—", "—", "—", "—", "—"],
       ["finance.refunds.approve", "✓", "✓", "✓", "—", "—", "—", "—", "—"],
       ["admin.platform.settings.manage", "✓", "✓", "✓", "✓", "—", "—", "—", "—"],
       ["admin.audit.read", "✓", "✓", "✓", "✓", "✓", "✓", "✓", "✓"],
@@ -205,7 +206,7 @@ function d3_role_permission_matrix(h) {
   ));
 
   out.push(body(
-    `Several principles are visible in this matrix: (1) only root_admin can assign or revoke root_admin — this prevents a super_admin from promoting themselves; (2) finance.payout.review and finance.refunds.approve are restricted to roles that should be making financial decisions — the function bodies additionally enforce request_user_id <> actor; (3) admin.audit.read is granted to every administrative role because audit visibility is foundational to administrative accountability; (4) the support_supervisor role inherits support_admin's permissions plus escalation handling — this is the only role in the catalogue whose primary purpose is supervisory.`
+    `Several principles are visible in this matrix: (1) only root_admin can assign or revoke root_admin — this prevents a super_admin from promoting themselves; (2) finance.payouts.approve and finance.refunds.approve are restricted to roles that should be making financial decisions — the function bodies additionally enforce request_user_id <> actor; (3) admin.audit.read is granted to every administrative role because audit visibility is foundational to administrative accountability; (4) the support_supervisor role inherits support_admin's permissions plus escalation handling — this is the only role in the catalogue whose primary purpose is supervisory.`
   ));
 
   out.push(h2("3.1 Per-user permission overrides"));

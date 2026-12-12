@@ -23,6 +23,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { User } from "@supabase/supabase-js";
+import type { AgentDelegatedPermission } from "@/lib/types";
 
 export type AuthErrorCode = 401 | 403 | 404 | 400 | 500;
 
@@ -182,61 +183,49 @@ export async function requirePropertyOwnership(
 }
 
 /**
- * Require that the current user can manage the property (owns it OR has an
- * active agent assignment). Delegates to can_manage_property().
+ * Require an active, approved, in-date assignment to this exact property.
+ * Assignment scope labels are retained for historical compatibility only;
+ * mutation authority is checked with requireAgentAssignmentPermission().
  */
-export async function requirePropertyManagement(
+export async function requireActiveAssignment(
   propertyId: string,
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
-  const { data: canManage } = await supabase.rpc("can_manage_property", {
+  const { data: hasAssignment, error } = await supabase.rpc("has_active_assignment", {
     p_user: profileId,
     p_property_id: propertyId,
   });
-  if (!canManage) {
-    throw new AuthError(404, "Resource not available");
+  if (error) {
+    throw new AuthError(500, "Could not verify property assignment");
+  }
+  if (!hasAssignment) {
+    throw new AuthError(403, "No active assignment for this property");
   }
   return { user, profileId };
 }
 
 /**
- * Require that the current user has an active agent assignment to the property.
- * Checks approved + within validity period (not expired/revoked) via the SQL
- * has_active_assignment() helper. Optionally checks that the assignment scope
- * meets a minimum level:
- *   - "listing_agent" can only do listing work (photos, details)
- *   - "property_manager" can also manage units and availability
- *   - "full_authorized_manager" can do everything
- * The scope hierarchy is: listing_agent < property_manager < full_authorized_manager
+ * Require an explicitly delegated operational capability for the current
+ * Agent on one exact property. The database helper rechecks account status,
+ * Agent role, assignment status/date window and the assignment permission.
  */
-export async function requireActiveAssignment(
+export async function requireAgentAssignmentPermission(
   propertyId: string,
-  minScope?: "listing_agent" | "property_manager" | "full_authorized_manager",
+  permissionCode: AgentDelegatedPermission,
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
-  // Use the database scope-aware predicate when a minimum scope is required.
-  // This evaluates status + validity window + scope in one authoritative query;
-  // do not fetch the latest approved row separately, because it may be expired
-  // while a different, narrower assignment is the one currently active.
-  const { data: hasAssignment, error } = minScope
-    ? await supabase.rpc("has_assignment_with_scope", {
-        p_user: profileId,
-        p_property_id: propertyId,
-        p_required_scope: minScope,
-      })
-    : await supabase.rpc("has_active_assignment", {
-        p_user: profileId,
-        p_property_id: propertyId,
-      });
+  const { data: allowed, error } = await supabase.rpc("has_agent_assignment_permission", {
+    p_user: profileId,
+    p_property_id: propertyId,
+    p_permission_code: permissionCode,
+  });
   if (error) {
-    throw new AuthError(500, "Could not verify property assignment");
+    throw new AuthError(500, "Could not verify delegated property permission");
   }
-  if (!hasAssignment) {
-    throw new AuthError(403, minScope
-      ? `Active assignment with ${minScope} scope is required`
-      : "No active assignment for this property");
+  if (!allowed) {
+    throw new AuthError(403, "Required property permission has not been delegated");
   }
   return { user, profileId };
 }
@@ -308,10 +297,12 @@ export async function requireMfaForRootAdminTarget(
  */
 export function authErrorResponse(err: unknown): Response {
   if (err instanceof AuthError) {
-    const body = { error: err.message };
-    // For 404, keep the message generic to avoid leaking existence.
+    // Never expose internal permission identifiers or authorization rules.
     const message =
-      err.status === 404 ? "Resource not available" : err.message;
+      err.status === 404 ? "Resource not available"
+      : err.status === 403 ? "You do not have access to this information."
+      : err.status === 401 ? "Authentication required"
+      : "The request could not be completed.";
     return new Response(JSON.stringify({ error: message }), {
       status: err.status,
       headers: { "content-type": "application/json" },
@@ -342,18 +333,20 @@ export async function requireStorageUploadAuthorization(
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
-  // Verify the user can manage THIS specific property.
-  const { data: canManage } = await supabase.rpc("can_manage_property", {
+
+  // Legacy Supabase Storage property buckets are owner-only. Agents use the
+  // Cloudinary signing/registration APIs, which enforce their exact delegated
+  // media capability and bind the upload to the assigned property.
+  if (bucket === "verification-evidence") {
+    throw new AuthError(403, "Use the dedicated verification evidence upload flow");
+  }
+
+  const { data: owns, error: ownershipError } = await supabase.rpc("owns_property", {
     p_user: profileId,
     p_property_id: propertyId,
   });
-  if (!canManage) {
-    throw new AuthError(404, "Resource not available");
-  }
-  // Bucket-specific: property-documents and verification-evidence require
-  // additional checks enforced by their storage policies (owner=auth.uid() +
-  // officer/applicant). The server-side upload-URL generation is the point
-  // where the specific property-id binding is enforced.
+  if (ownershipError) throw new AuthError(500, "Could not verify property ownership");
+  if (!owns) throw new AuthError(404, "Resource not available");
+
   return { user, profileId };
 }
-

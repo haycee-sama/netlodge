@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("finance.commissions.approve");
+    const { profileId } = await requirePermission("finance.commissions.read");
     const rl = await enforceRateLimit(`${profileId}:finance:commissions:list`, "read"); if (rl) return rl;
     const svc: any = serviceClient();
     const { data, count, error } = await svc

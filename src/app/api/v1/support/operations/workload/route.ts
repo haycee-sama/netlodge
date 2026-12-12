@@ -1,6 +1,6 @@
 /** GET /api/v1/support/operations/workload — staff workload distribution. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { serviceClient } from "@/lib/api/service-client";
 
@@ -19,7 +19,7 @@ export function GET() {
       .select(`assigned_to, status, priority`)
       .not("status", "in", '("resolved","closed")');
 
-    if (error) return ok([]);
+    if (error) return fail("internal_error", "Could not load support workload");
 
     // Aggregate client-side
     const workload = new Map<string, { assigned_to: string; active_tickets: number; by_priority: Record<string, number> }>();

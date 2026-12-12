@@ -35,7 +35,7 @@ const querySchema = z.object({
   unit_id: uuidSchema,
   check_in: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   check_out: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  rental_period: z.enum(["annual", "quarterly", "semester", "monthly"]).default("annual"),
+  rental_period: z.enum(["annual", "biannual", "quarterly", "semester", "monthly"]).default("annual"),
 }).strict();
 
 export function GET(request: Request) {
@@ -57,11 +57,18 @@ export function GET(request: Request) {
       return fail("validation_failed", "Invalid parameters", { details: parsed.error.issues });
     }
 
-    // Default dates: today + 365 days (annual period)
-    const today = new Date().toISOString().slice(0, 10);
-    const todayPlus365 = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const checkIn = parsed.data.check_in ?? today;
-    const checkOut = parsed.data.check_out ?? todayPlus365;
+    // Match default pricing dates to the selected rental period.
+    const periodDays: Record<typeof parsed.data.rental_period, number> = {
+      monthly: 30,
+      quarterly: 91,
+      semester: 152,
+      biannual: 183,
+      annual: 365,
+    };
+    const checkIn = parsed.data.check_in ?? new Date().toISOString().slice(0, 10);
+    const defaultCheckOut = new Date(`${checkIn}T00:00:00.000Z`);
+    defaultCheckOut.setUTCDate(defaultCheckOut.getUTCDate() + periodDays[parsed.data.rental_period]);
+    const checkOut = parsed.data.check_out ?? defaultCheckOut.toISOString().slice(0, 10);
 
     // Pricing is exposed through this server route only. The caller identity
     // is derived above from getCurrentUser(); the service-role RPC is never
@@ -116,7 +123,7 @@ export function GET(request: Request) {
       legalFeeRatePct: 0, // legal fee is landlord-defined (flat amount, not a rate)
       legalFeeKobo: row.legal_fee_kobo,
       totalKobo: row.total_kobo,
-      periodDays: 365,
+      periodDays: Number(row.period_days) || periodDays[parsed.data.rental_period],
       rentalPeriod: row.rental_period ?? parsed.data.rental_period,
       isRenewal: row.finding_fee_kobo === 0,
     });

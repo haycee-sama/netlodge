@@ -2,14 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, Check, Loader2 } from "lucide-react";
+import { Bell, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -24,6 +22,7 @@ interface NotificationItem {
   title: string;
   body: string;
   href: string | null;
+  data?: { href?: string | null } | null;
   /** Phase 1 fix: notifications table uses `read_at timestamptz` (nullable),
    *  not `read boolean`. Null = unread; non-null = read timestamp. */
   read_at: string | null;
@@ -33,7 +32,39 @@ interface NotificationItem {
 const TYPE_ICON: Record<string, string> = {
   booking_update: "Bookings",
   payment_update: "Payments",
-  verification_update: "",
+  verification_update: "Verification",
+  "verification.case.assigned": "Verification",
+  "verification.case.reassigned": "Verification",
+  booking_confirmation: "Bookings",
+  booking_cancellation: "Bookings",
+  payment_success: "Payments",
+  payment_failure: "Payments",
+  payment_late_success: "Payments",
+  refund: "Refunds",
+  "refund.requested": "Refunds",
+  "refund.approved": "Refunds",
+  "refund.rejected": "Refunds",
+  "refund.processed": "Refunds",
+  "refund.failed": "Refunds",
+  payout_update: "Payouts",
+  payout_settlement: "Payouts",
+  assignment: "Assignments",
+  "assignment.created": "Assignments",
+  "assignment.approved": "Assignments",
+  "assignment.revoked": "Assignments",
+  property_update: "Property",
+  maintenance_update: "Maintenance",
+  complaint_update: "Complaints",
+  inspection_update: "Inspections",
+  team_task_update: "Team tasks",
+  "support.ticket.created": "Support",
+  "support.ticket.assigned": "Support",
+  "support.ticket.reassigned": "Support",
+  "support.ticket.responded": "Support",
+  "support.ticket.escalated": "Support",
+  "support.ticket.resolved": "Support",
+  "support.ticket.closed": "Support",
+  "support.ticket.reopened": "Support",
   message: "Messages",
   system: "System",
   promotion: "Promotions",
@@ -50,16 +81,14 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const { data } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(8);
-      const notifs = (data ?? []) as NotificationItem[];
+      const [listResult, unreadResult] = await Promise.all([
+        supabase.from("notifications").select("id,type,title,body,data,read_at,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(8),
+        supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null),
+      ]);
+      if (listResult.error || unreadResult.error) throw listResult.error ?? unreadResult.error;
+      const notifs = (listResult.data ?? []).map((row) => ({ ...row, href: typeof (row.data as any)?.href === "string" ? (row.data as any).href : null })) as NotificationItem[];
       setItems(notifs);
-      // Phase 1 fix: read_at is null for unread notifications.
-      setUnreadCount(notifs.filter((n) => n.read_at === null).length);
+      setUnreadCount(unreadResult.count ?? 0);
     } catch {
       // silent fail — dropdown will show empty state
     } finally {
@@ -86,18 +115,17 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
           .channel(`notifications:${user.id}`)
           .on("postgres_changes",
             { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
-            (payload: any) => {
-              const newNotif = payload.new as NotificationItem;
-              setItems((prev) => [newNotif, ...prev].slice(0, 8));
-              setUnreadCount((c) => c + 1);
+            () => {
+              // Re-fetch the first page and exact unread count. This also
+              // deduplicates reconnect/replay events from Supabase Realtime.
+              void fetchNotifications();
             })
           .on("postgres_changes",
             { event: "UPDATE", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
             (payload: any) => {
               const updated = payload.new as NotificationItem;
-              setItems((prev) => prev.map((n) => n.id === updated.id ? updated : n));
-              // Phase 1 fix: recompute unread count from read_at === null.
-              setUnreadCount(items.filter((n) => n.read_at === null).length);
+              setItems((prev) => prev.map((n) => n.id === updated.id ? { ...n, ...updated, href: typeof (updated.data as any)?.href === "string" ? (updated.data as any).href : n.href } : n));
+              void fetchNotifications();
             })
           .subscribe();
 
@@ -120,17 +148,11 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
 
   async function markAsRead(id: string) {
     try {
-      const supabase = createClient();
-      // Phase 1 fix: notifications.read_at is a timestamptz column
-      // (nullable). The old `update({ read: true })` was a PostgREST
-      // no-op because the column doesn't exist. Set read_at to now().
-      const { error } = await supabase
-        .from("notifications")
-        .update({ read_at: new Date().toISOString() })
-        .eq("id", id);
-      if (error) return;
-      setItems((arr) => arr.map((n) => n.id === id ? { ...n, read_at: new Date().toISOString() } : n));
-      setUnreadCount((c) => Math.max(0, c - 1));
+      const response = await fetch(`/api/v1/notifications/${id}/read`, { method: "POST" });
+      if (!response.ok) throw new Error("Could not mark notification as read");
+      const now = new Date().toISOString();
+      setItems((arr) => arr.map((n) => n.id === id ? { ...n, read_at: now } : n));
+      setUnreadCount((count) => Math.max(0, count - 1));
     } catch {
       // silent
     }
@@ -138,14 +160,10 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
 
   async function markAllAsRead() {
     try {
-      const supabase = createClient();
-      const unreadIds = items.filter((n) => n.read_at === null).map((n) => n.id);
-      if (unreadIds.length === 0) return;
+      if (unreadCount === 0) return;
+      const response = await fetch("/api/v1/notifications/read-all", { method: "POST" });
+      if (!response.ok) throw new Error("Could not mark all as read");
       const nowIso = new Date().toISOString();
-      // Phase 1 fix: update read_at (not `read`).
-      for (const id of unreadIds) {
-        await supabase.from("notifications").update({ read_at: nowIso }).eq("id", id);
-      }
       setItems((arr) => arr.map((n) => ({ ...n, read_at: n.read_at ?? nowIso })));
       setUnreadCount(0);
       toast.success("All notifications marked as read");
@@ -155,7 +173,7 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
   }
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu open={open} onOpenChange={(next) => { setOpen(next); if (next) void fetchNotifications(); }}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"

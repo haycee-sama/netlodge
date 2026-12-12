@@ -87,14 +87,14 @@ export default function LandlordSettingsPage() {
               />
               <PrefRow
                 label="SMS notifications"
-                description="Urgent alerts via SMS (may incur charges)"
+                description="Critical alerts only. Requires explicit opt-in and a verified Nigerian phone number."
                 checked={prefs.sms_enabled}
                 onChange={v => updatePref("sms_enabled", v)}
                 disabled={saving}
               />
               <PrefRow
-                label="Push notifications"
-                description="In-app and browser push notifications"
+                label="Browser push notifications"
+                description="Device/browser alerts when supported. Your in-app inbox remains available."
                 checked={prefs.push_enabled}
                 onChange={v => updatePref("push_enabled", v)}
                 disabled={saving}
@@ -151,8 +151,8 @@ export default function LandlordSettingsPage() {
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <p className="text-sm font-medium">Bank details</p>
-              <p className="text-xs text-muted-foreground">View your bank account reference history</p>
+              <p className="text-sm font-medium">Payout references</p>
+              <p className="text-xs text-muted-foreground">Review references used in past payout requests</p>
             </div>
             <Button asChild size="sm" variant="ghost"><Link href="/landlord/bank-details">Go <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link></Button>
           </div>

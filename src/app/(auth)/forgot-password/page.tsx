@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Mail, AlertCircle, CheckCircle2 } from "lucide-react";
+import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,7 +23,7 @@ export default function ForgotPasswordPage() {
     setError(null);
     try {
       const { resetPasswordForEmail } = await import("@/lib/supabase/auth-service");
-      const result = await resetPasswordForEmail(email.trim());
+      const result = await resetPasswordForEmail(email.trim().toLowerCase());
       if (!result.success) {
         setError(result.error ?? "Could not send reset email");
         setSubmitting(false);
@@ -58,7 +59,7 @@ export default function ForgotPasswordPage() {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error ? (
-            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            <div role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden /><span>{error}</span>
             </div>
           ) : null}
@@ -67,7 +68,7 @@ export default function ForgotPasswordPage() {
             <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required disabled={submitting} autoComplete="email" />
           </div>
           <Button type="submit" className="w-full" disabled={submitting || !email.trim()}>
-            {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Mail className="mr-2 h-4 w-4" aria-hidden />}
+            {submitting ? <LoadingIndicator size="sm" className="mr-2" /> : <Mail className="mr-2 h-4 w-4" aria-hidden />}
             Send reset link
           </Button>
           <p className="text-center text-sm text-muted-foreground">

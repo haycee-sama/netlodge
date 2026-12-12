@@ -22,12 +22,12 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
+import { isSupportedAvatarSignature } from "@/lib/security/image-signature";
 
 export const dynamic = "force-dynamic";
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
-const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
+const MAX_SIZE = 2 * 1024 * 1024; // 2 MiB — matches the avatars storage bucket limit
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -45,32 +45,34 @@ export function POST(request: Request) {
     const file = formData.get("file");
     if (!(file instanceof File)) return fail("invalid_request", "No file provided");
     if (file.size === 0) return fail("validation_failed", "File is empty");
-    if (file.size > MAX_SIZE) return fail("validation_failed", "File exceeds 5 MB limit");
+    if (file.size > MAX_SIZE) return fail("validation_failed", "File exceeds 2 MB limit");
     const mime = file.type;
     if (!ALLOWED_MIME.includes(mime as typeof ALLOWED_MIME[number])) {
       return fail("validation_failed", "Unsupported file type. Accepted: JPEG, PNG, WebP.");
+    }
+    const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    if (!isSupportedAvatarSignature(header, mime)) {
+      return fail("validation_failed", "File content does not match its declared image type.");
     }
     const ext = EXT_BY_MIME[mime];
 
     // Read the existing avatar_url (if any) for cleanup after the new upload.
     const typed = await createTypedClient();
-    const { data: profile } = await typed
+    const { data: profile, error: profileError } = await typed
       .from("profiles")
       .select("avatar_url")
       .eq("id", profileId)
       .maybeSingle();
+    if (profileError) return fail("internal_error", "Could not load the current profile image.");
     const previousAvatarUrl = profile?.avatar_url ?? null;
 
     // Generate a server-controlled storage path.
     const fileId = crypto.randomUUID();
     const storagePath = `${profileId}/${fileId}.${ext}`;
 
-    // Upload via service-role (the bucket is public-read but owner-only-write;
-    // RLS would allow the user-scoped client to upload too, but using the
-    // service-role avoids any cookie/JWT friction during multipart upload and
-    // lets us set cache-control headers explicitly).
-    const svc = serviceClient();
-    const { error: upErr } = await svc.storage
+    // The avatar bucket already has owner-folder INSERT/DELETE/UPDATE policies.
+    // Use the caller's session so this upload does not need service_role.
+    const { error: upErr } = await typed.storage
       .from("avatars")
       .upload(storagePath, file, {
         contentType: mime,
@@ -78,11 +80,11 @@ export function POST(request: Request) {
         upsert: false,
       });
     if (upErr) {
-      return fail("internal_error", `Upload failed: ${upErr.message}`);
+      return fail("internal_error", "Upload failed.");
     }
 
     // Build the public URL.
-    const { data: pub } = svc.storage.from("avatars").getPublicUrl(storagePath);
+    const { data: pub } = typed.storage.from("avatars").getPublicUrl(storagePath);
     const publicUrl = pub.publicUrl;
 
     // Update the profile.
@@ -91,7 +93,7 @@ export function POST(request: Request) {
       .update({ avatar_url: publicUrl, updated_at: new Date().toISOString() })
       .eq("id", profileId);
     if (updErr) {
-      try { await svc.storage.from("avatars").remove([storagePath]); } catch {}
+      try { await typed.storage.from("avatars").remove([storagePath]); } catch {}
       return fail("internal_error", "Failed to update profile");
     }
 
@@ -103,7 +105,7 @@ export function POST(request: Request) {
         if (match) {
           const oldPath = match[1];
           if (oldPath.startsWith(`${profileId}/`)) {
-            await svc.storage.from("avatars").remove([oldPath]);
+            await typed.storage.from("avatars").remove([oldPath]);
           }
         }
       } catch {
@@ -111,7 +113,7 @@ export function POST(request: Request) {
       }
     }
 
-    await svc.rpc("log_audit_event", {
+    await typed.rpc("log_audit_event", {
       p_action: "user.avatar_update",
       p_resource_type: "profile",
       p_resource_id: profileId,

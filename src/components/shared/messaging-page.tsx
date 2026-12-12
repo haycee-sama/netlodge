@@ -34,6 +34,10 @@ import {
   Loader2,
   Inbox,
   AlertCircle,
+  Paperclip,
+  Flag,
+  FileText,
+  ArrowLeft,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -74,6 +78,7 @@ interface Message {
   body: string;
   status: string;
   created_at: string;
+  message_attachments?: Array<{ id: string; file_name: string; content_type: string; file_size: number }>;
 }
 
 function unwrap<T>(v: T | T[] | null | undefined): T | null {
@@ -118,6 +123,7 @@ async function apiSend<T>(
 function relativeTime(iso: string): string {
   try {
     const d = new Date(iso).getTime();
+    if (!Number.isFinite(d)) return "Date unavailable";
     const diff = Date.now() - d;
     const mins = Math.floor(diff / 60_000);
     if (mins < 1) return "just now";
@@ -158,6 +164,10 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
   const [messagesError, setMessagesError] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState("");
   const [sending, setSending] = React.useState(false);
+  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
+  const [reportingId, setReportingId] = React.useState<string | null>(null);
+  const [reportReason, setReportReason] = React.useState("");
+  const [reporting, setReporting] = React.useState(false);
   const [showComposer, setShowComposer] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
@@ -173,7 +183,12 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
       setLoadingList(false);
       return;
     }
-    setConversations(data ?? []);
+    if (!Array.isArray(data)) {
+      setListError("Your inbox returned an unexpected response. Please try again.");
+      setLoadingList(false);
+      return;
+    }
+    setConversations(data);
     setListError(null);
     setLoadingList(false);
   }, [basePath]);
@@ -192,8 +207,10 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
     const { data, error } = await apiGet<Message[]>(`${basePath}/${convId}/messages`);
     if (error) {
       setMessagesError(error);
+    } else if (Array.isArray(data)) {
+      setMessages(data);
     } else {
-      setMessages(data ?? []);
+      setMessagesError("Messages returned an unexpected response. Please try again.");
     }
     setLoadingMessages(false);
     // Mark as read (student role only — landlord/agent read state is via
@@ -223,30 +240,68 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+
   async function handleSend() {
-    const body = draft.trim();
-    if (!body || !selectedId || sending) return;
+    const file = selectedFile;
+    const body = draft.trim() || (file ? "Shared an attachment: " + file.name : "");
+    if ((!body && !file) || !selectedId || sending) return;
     setSending(true);
-    setDraft("");
-    const { error, status } = await apiSend<{ message_id: string }>(`${basePath}/${selectedId}/messages`, { body });
-    if (error) {
-      // Restore the draft so the user can retry.
-      setDraft(body);
-      if (status === 403) {
-        toast.error("You are not authorized to send messages in this conversation.");
-      } else if (status === 404) {
-        toast.error("Conversation not available.");
-      } else if (status === 429) {
-        toast.error("Too many messages. Please slow down and try again shortly.");
-      } else {
-        toast.error("Could not send message.", { description: error });
+    try {
+      let attachment: { cloudinary_public_id: string; file_name: string; content_type: string; file_size: number } | undefined;
+      if (file) {
+        const authResponse = await fetch(basePath + "/" + selectedId + "/attachments/upload-auth", {
+          method: "POST", credentials: "include",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ content_type: file.type, file_size: file.size }),
+        });
+        const authJson = await authResponse.json().catch(() => null);
+        if (!authResponse.ok || !authJson?.data?.upload_url) throw new Error(authJson?.error?.message ?? "Could not authorize attachment upload");
+        const signed = authJson.data;
+        const form = new FormData();
+        form.append("file", file);
+        form.append("api_key", String(signed.api_key));
+        form.append("timestamp", String(signed.timestamp));
+        form.append("public_id", String(signed.public_id));
+        form.append("folder", String(signed.folder));
+        form.append("signature", String(signed.signature));
+        form.append("overwrite", String(signed.overwrite ?? "false"));
+        if (signed.allowed_formats) form.append("allowed_formats", String(signed.allowed_formats));
+        const uploadResponse = await fetch(String(signed.upload_url), { method: "POST", body: form });
+        const uploadJson = await uploadResponse.json().catch(() => null);
+        if (!uploadResponse.ok || !uploadJson?.public_id) throw new Error(uploadJson?.error?.message ?? "Attachment upload failed");
+        attachment = { cloudinary_public_id: uploadJson.public_id, file_name: file.name, content_type: file.type, file_size: Number(uploadJson.bytes) };
       }
-    } else {
-      // Optimistically reload messages to show the new one quickly.
-      loadMessages(selectedId);
-      loadInbox();
-    }
-    setSending(false);
+      const result = await apiSend<{ message_id: string }>(basePath + "/" + selectedId + "/messages", { body, ...(attachment ? { attachment } : {}) });
+      if (result.error) throw new Error(result.error);
+      setDraft("");
+      setSelectedFile(null);
+      await loadMessages(selectedId);
+      await loadInbox();
+    } catch (error) {
+      toast.error("Could not send message", { description: error instanceof Error ? error.message : "Please try again." });
+    } finally { setSending(false); }
+  }
+
+  async function downloadAttachment(messageId: string, attachmentId: string) {
+    try {
+      const response = await fetch(basePath + "/" + selectedId + "/messages/" + messageId + "/attachments/" + attachmentId, { credentials: "include", headers: { Accept: "application/json" } });
+      const json = await response.json().catch(() => null);
+      if (!response.ok || !json?.data?.download_url) throw new Error(json?.error?.message ?? "Could not open attachment");
+      window.open(json.data.download_url, "_blank", "noopener,noreferrer");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not open attachment"); }
+  }
+
+  async function reportMessage(messageId: string) {
+    if (reportReason.trim().length < 10 || reporting) return;
+    setReporting(true);
+    try {
+      const result = await apiSend(basePath + "/" + selectedId + "/messages/" + messageId + "/report", { reason: reportReason.trim() });
+      if (result.error) throw new Error(result.error);
+      toast.success("Message reported for review");
+      setReportingId(null);
+      setReportReason("");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not report message"); }
+    finally { setReporting(false); }
   }
 
   async function handleCreateConversation(propertyId?: string) {
@@ -280,19 +335,25 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
   const [searchQuery, setSearchQuery] = React.useState("");
   const [searchResults, setSearchResults] = React.useState<Array<{ id: string; name: string; address?: string | null; city?: string | null }>>([]);
   const [searching, setSearching] = React.useState(false);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
 
   async function searchProperties(q: string) {
     setSearchQuery(q);
-    if (q.trim().length < 2) { setSearchResults([]); return; }
+    if (q.trim().length < 2) { setSearchResults([]); setSearchError(null); return; }
     setSearching(true);
+    setSearchError(null);
     try {
       const res = await fetch(`/api/public/properties?q=${encodeURIComponent(q.trim())}&pageSize=10`, { headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: Array<{ id: string; name: string; address?: string | null; city?: string | null }> } | null;
-      setSearchResults(json?.data ?? []);
-    } catch {
+      if (!res.ok) throw new Error("Property search is temporarily unavailable");
+      if (!Array.isArray(json?.data)) throw new Error("Property search returned an unexpected response");
+      setSearchResults(json.data);
+    } catch (cause) {
       setSearchResults([]);
+      setSearchError(cause instanceof Error ? cause.message : "Property search is temporarily unavailable");
+    } finally {
+      setSearching(false);
     }
-    setSearching(false);
   }
 
   const selectedConv = conversations.find((c) => c.id === selectedId);
@@ -360,7 +421,8 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
           {searching && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Searching...</div>
           )}
-          {!searching && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
+          {searchError && <p role="alert" className="text-xs text-destructive">{searchError}</p>}
+          {!searching && !searchError && searchQuery.trim().length >= 2 && searchResults.length === 0 && (
             <p className="text-xs text-muted-foreground">No properties found. Try a different search.</p>
           )}
           {searchResults.length > 0 && (
@@ -390,9 +452,9 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr] h-[600px]">
+      <div className="grid h-[min(720px,calc(100dvh-220px))] min-h-[480px] gap-4 lg:grid-cols-[320px_1fr]">
         {/* Conversation list */}
-        <Card className="flex flex-col overflow-hidden">
+        <Card className={"flex flex-col overflow-hidden " + (selectedId ? "hidden lg:flex" : "flex")}>
           <div className="border-b border-border p-3 flex items-center justify-between">
             <p className="text-sm font-semibold">Conversations</p>
             <Button variant="ghost" size="sm" onClick={loadInbox} disabled={loadingList} aria-label="Refresh">
@@ -429,8 +491,8 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
             ) : (
               <ul className="divide-y divide-border">
                 {conversations.map((c) => {
-                  const propName = unwrap(c.properties)?.name ?? "—";
-                  const unread = c.unread_count ?? 0;
+                  const propName = unwrap(c.properties)?.name || "Property details unavailable";
+                  const unread = Number.isFinite(Number(c.unread_count)) ? Number(c.unread_count) : 0;
                   const cpName = c.counterparty
                     ? [c.counterparty.first_name, c.counterparty.last_name].filter(Boolean).join(" ").trim()
                     : "";
@@ -476,11 +538,12 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
         </Card>
 
         {/* Message view */}
-        <Card className="flex flex-col overflow-hidden">
+        <Card className={"flex flex-col overflow-hidden " + (selectedId ? "flex" : "hidden lg:flex")}>
           {selectedId ? (
             <>
-              <div className="flex items-center justify-between border-b border-border p-3">
-                <div className="min-w-0">
+              <div className="flex items-center gap-2 border-b border-border p-3">
+                <Button size="icon" variant="ghost" className="shrink-0 lg:hidden" onClick={() => setSelectedId(null)} aria-label="Back to conversations"><ArrowLeft className="h-4 w-4" aria-hidden /></Button>
+                <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{selectedPropertyName ?? "Conversation"}</p>
                   {selectedConv?.subject ? (
                     <p className="truncate text-xs text-muted-foreground">{selectedConv.subject}</p>
@@ -524,9 +587,25 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
                         >
                           {/* Render as plain text — React escapes by default. */}
                           <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                          <p className={`mt-1 text-xs ${isMe ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
-                            {relativeTime(m.created_at)}
-                          </p>
+                          {(m.message_attachments ?? []).map(file => (
+                            role === "student" ? (
+                              <button key={file.id} type="button" onClick={() => downloadAttachment(m.id, file.id)} className="mt-2 flex max-w-full items-center gap-2 rounded-md border border-current/20 px-2 py-1 text-left text-xs underline-offset-2 hover:underline">
+                                {file.content_type.startsWith("image/") ? <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden /> : <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                                <span className="truncate">{file.file_name}</span>
+                              </button>
+                            ) : <span key={file.id} className="mt-2 flex items-center gap-2 text-xs opacity-80"><FileText className="h-3.5 w-3.5" aria-hidden />{file.file_name}</span>
+                          ))}
+                          <p className={"mt-1 text-xs " + (isMe ? "text-primary-foreground/70" : "text-muted-foreground")}>{relativeTime(m.created_at)}</p>
+                          {!isMe && role === "student" && (
+                            <div className="mt-1">
+                              {reportingId === m.id ? (
+                                <div className="space-y-1">
+                                  <input value={reportReason} onChange={event => setReportReason(event.target.value)} maxLength={1000} placeholder="Why are you reporting this? (10+ characters)" className="w-full rounded border bg-background px-2 py-1 text-xs text-foreground" />
+                                  <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => reportMessage(m.id)} disabled={reporting || reportReason.trim().length < 10}>{reporting ? "Sending…" : "Submit report"}</Button><Button size="sm" variant="ghost" onClick={() => { setReportingId(null); setReportReason(""); }}>Cancel</Button></div>
+                                </div>
+                              ) : <button type="button" onClick={() => setReportingId(m.id)} className="text-xs underline opacity-70 hover:opacity-100"><Flag className="mr-1 inline h-3 w-3" aria-hidden />Report</button>}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
@@ -536,7 +615,12 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
               </div>
 
               <div className="border-t border-border p-3">
+                {role === "student" && selectedFile && <div className="mb-2 flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-xs"><span className="truncate">{selectedFile.name} · {(selectedFile.size / 1024 / 1024).toFixed(1)} MB</span><button type="button" onClick={() => setSelectedFile(null)} className="ml-2 underline">Remove</button></div>}
                 <div className="flex items-end gap-2">
+                  {role === "student" && <label className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md border hover:bg-muted" title="Attach a file">
+                    <Paperclip className="h-4 w-4" aria-hidden />
+                    <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={sending} onChange={event => setSelectedFile(event.target.files?.[0] ?? null)} />
+                  </label>}
                   <textarea
                     aria-label="Type your message"
                     value={draft}
@@ -557,13 +641,13 @@ export function MessagingPage({ role, initialPropertyId, initialPropertyName }: 
                   <Button
                     size="icon"
                     onClick={handleSend}
-                    disabled={sending || !draft.trim()}
+                    disabled={sending || (!draft.trim() && !(role === "student" && selectedFile))}
                     aria-label="Send message"
                   >
                     {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
                   </Button>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">Enter to send · Shift+Enter for newline · Max 5,000 characters</p>
+                <p className="mt-1 text-xs text-muted-foreground">Enter to send · Shift+Enter for newline · Attachments up to 10 MB</p>
               </div>
             </>
           ) : (

@@ -1,6 +1,6 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePropertyManagement } from "@/lib/auth/authorization";
+import { requirePropertyOwnership } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { z } from "zod";
 
@@ -22,12 +22,12 @@ const updatePropertySchema = z.object({
 export async function GET(_request: Request, { params }: { params: Promise<{ propertyId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId } = await params;
-    const { profileId } = await requirePropertyManagement(propertyId);
+    const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:property:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     const { data } = await supabase
       .from("properties")
-      .select("id, name, description, property_type, status, university_id, state_id, city_id, neighbourhood_id, address, house_rules, contact_phone, published_at, created_at, updated_at")
+      .select("id, name, description, property_type, status, verification_status, university_id, state_id, city_id, neighbourhood_id, address, house_rules, contact_phone, published_at, created_at, updated_at")
       .eq("id", propertyId)
       .maybeSingle();
     return ok(data);
@@ -38,7 +38,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
 export async function PATCH(request: Request, { params }: { params: Promise<{ propertyId: string }> }) {
   return withErrorHandling(async () => {
     const { propertyId } = await params;
-    const { profileId } = await requirePropertyManagement(propertyId);
+    const { profileId } = await requirePropertyOwnership(propertyId);
     const rl = await enforceRateLimit(`${profileId}:landlord:property:patch`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");

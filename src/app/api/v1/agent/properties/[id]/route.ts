@@ -1,13 +1,15 @@
 /**
  * GET  /api/v1/agent/properties/[id] — assigned property detail.
  * PATCH /api/v1/agent/properties/[id] — update permitted listing info.
- *   Requires at least listing_agent scope.
+ *   PATCH requires agent.properties.update_assigned on this property.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireActiveAssignment } from "@/lib/auth/authorization";
+import { requireActiveAssignment, requireAgentAssignmentPermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
+import { notifyPropertyOwners } from "@/lib/notifications/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,10 @@ const updateSchema = z.object({
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
-    const { id: propertyId } = await params;
+    const { id } = await params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) return fail("invalid_uuid", "Invalid property id");
+    const propertyId = parsedId.data;
     const { profileId } = await requireActiveAssignment(propertyId);
     const rl = await enforceRateLimit(`${profileId}:agent:property:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
@@ -37,8 +42,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
-    const { id: propertyId } = await params;
-    const { profileId } = await requireActiveAssignment(propertyId, "listing_agent");
+    const { id } = await params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) return fail("invalid_uuid", "Invalid property id");
+    const propertyId = parsedId.data;
+    const { profileId } = await requireAgentAssignmentPermission(propertyId, "agent.properties.update_assigned");
     const rl = await enforceRateLimit(`${profileId}:agent:property:patch`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
@@ -48,6 +56,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { error } = await supabase.from("properties").update(parsed.data).eq("id", propertyId);
     if (error) return fail("internal_error", "Update failed");
     await supabase.rpc("log_audit_event", { p_action: "property.updated", p_resource_type: "property", p_resource_id: propertyId, p_severity: "info" });
+    await notifyPropertyOwners(propertyId, "Property listing updated", "An assigned agent has updated your property listing.", `/landlord/properties/${propertyId}`);
     return ok({ updated: true });
   });
 }

@@ -4,11 +4,13 @@ import { Loader2, AlertCircle, Shield, Key, Smartphone, Monitor, LogOut } from "
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { TwoFactorCard } from "@/components/shared/two-factor-card";
 import { PageHeader } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -36,6 +38,12 @@ export default function StudentSecurityPage() {
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [savingPassword, setSavingPassword] = React.useState(false);
+  const [deletionRequest, setDeletionRequest] = React.useState<{ id: string; status: string; requested_at: string; scheduled_deletion_at: string | null } | null>(null);
+  const [deletionReason, setDeletionReason] = React.useState("");
+  const [deletionConfirmed, setDeletionConfirmed] = React.useState(false);
+  const [deletionLoading, setDeletionLoading] = React.useState(false);
+  const [deletionLoaded, setDeletionLoaded] = React.useState(false);
+  const [deletionError, setDeletionError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     (async () => {
@@ -43,11 +51,57 @@ export default function StudentSecurityPage() {
         const res = await fetch("/api/v1/me", { credentials: "include", headers: { Accept: "application/json" } });
         const json = (await res.json().catch(() => null)) as MeResponse | null;
         if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setMe(json?.data ?? null);
+        else if (json?.data) setMe(json.data);
+        else setError("Account security details are unavailable. Please try again.");
       } catch { setError("Network error"); }
       setLoading(false);
     })();
   }, []);
+
+
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/v1/student/account/deletion-request", { credentials: "include", cache: "no-store" })
+      .then(async response => {
+        const json = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(json?.error?.message ?? "Could not load deletion request");
+        if (active) setDeletionRequest(json?.data ?? null);
+      })
+      .catch(error => { if (active) setDeletionError(error instanceof Error ? error.message : "Could not load deletion request"); })
+      .finally(() => { if (active) setDeletionLoaded(true); });
+    return () => { active = false; };
+  }, []);
+
+  async function submitDeletionRequest() {
+    if (!deletionConfirmed || deletionReason.trim().length < 10) return;
+    setDeletionLoading(true);
+    try {
+      const response = await fetch("/api/v1/student/account/deletion-request", {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ reason: deletionReason.trim() }),
+      });
+      const json = await response.json().catch(() => null);
+      if (!response.ok || !json?.data) throw new Error(json?.error?.message ?? "Could not submit deletion request");
+      setDeletionRequest({ id: json.data.request_id, status: json.data.status, requested_at: json.data.requested_at, scheduled_deletion_at: json.data.scheduled_deletion_at });
+      setDeletionReason("");
+      setDeletionConfirmed(false);
+      toast.success("Deletion request submitted", { description: "Your request requires review. Your account has not been deleted." });
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not submit deletion request"); }
+    finally { setDeletionLoading(false); }
+  }
+
+  async function cancelDeletionRequest() {
+    setDeletionLoading(true);
+    try {
+      const response = await fetch("/api/v1/student/account/deletion-request", { method: "DELETE", credentials: "include" });
+      const json = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not cancel request");
+      setDeletionRequest(null);
+      toast.success("Deletion request cancelled");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not cancel request"); }
+    finally { setDeletionLoading(false); }
+  }
 
   async function handleChangePassword() {
     if (newPassword.length < 8) { toast.error("Password too short", { description: "Must be at least 8 characters." }); return; }
@@ -85,14 +139,14 @@ export default function StudentSecurityPage() {
     }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading account security" />;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader eyebrow="Security" title="Account security" description="Manage your password, two-factor authentication, and session." />
 
       {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => window.location.reload()}>Try again</Button></CardContent></Card>
       ) : me ? (
         <>
           {/* Account status */}
@@ -172,6 +226,28 @@ export default function StudentSecurityPage() {
                   Revoke
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-destructive/30">
+            <CardHeader><CardTitle className="text-base text-destructive">Account deletion</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">You can request account deletion. The request is reviewed before anything is scheduled; submitting it does not immediately delete your account.</p>
+              {!deletionLoaded ? <p className="text-sm text-muted-foreground">Checking request status…</p> : deletionError ? (
+                <div className="space-y-2 rounded-lg border border-destructive/20 p-3"><p className="text-sm text-destructive">{deletionError}</p><Button size="sm" variant="outline" onClick={() => window.location.reload()}>Try again</Button></div>
+              ) : deletionRequest ? (
+                <div className="space-y-3 rounded-lg border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">Request status</span><Badge variant="secondary">{(deletionRequest.status || "status unavailable").replace(/_/g, " ")}</Badge></div>
+                  <p className="text-xs text-muted-foreground">Submitted {deletionRequest.requested_at && Number.isFinite(Date.parse(deletionRequest.requested_at)) ? new Date(deletionRequest.requested_at).toLocaleString() : "Date unavailable"}{deletionRequest.scheduled_deletion_at ? " · Scheduled " + (Number.isFinite(Date.parse(deletionRequest.scheduled_deletion_at)) ? new Date(deletionRequest.scheduled_deletion_at).toLocaleDateString() : "date unavailable") : ""}</p>
+                  {deletionRequest.status === "pending" && <Button variant="outline" size="sm" onClick={cancelDeletionRequest} disabled={deletionLoading}>{deletionLoading ? "Please wait…" : "Cancel request"}</Button>}
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-1.5"><Label htmlFor="deletion-reason">Why do you want to delete your account?</Label><Textarea id="deletion-reason" value={deletionReason} onChange={event => setDeletionReason(event.target.value)} maxLength={1000} rows={3} placeholder="Tell us briefly (at least 10 characters)." disabled={deletionLoading} /></div>
+                  <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={deletionConfirmed} onChange={event => setDeletionConfirmed(event.target.checked)} className="mt-1 accent-primary" /><span>I understand this submits a deletion request for review and does not delete my account immediately.</span></label>
+                  <Button variant="destructive" onClick={submitDeletionRequest} disabled={deletionLoading || !deletionConfirmed || deletionReason.trim().length < 10}>{deletionLoading ? "Submitting…" : "Request account deletion"}</Button>
+                </>
+              )}
             </CardContent>
           </Card>
         </>

@@ -89,7 +89,7 @@ async function main() {
   });
   const vd: any = await vr.json();
   check("4a. Paystack verify returns data", vd.status === true, `status=${vd.status}`);
-  check("4b. Paystack requested_amount matches cost snapshot", (vd.data?.requested_amount || vd.data?.amount) === b2.data?.amount_kobo, `requested_amount=${vd.data?.requested_amount} amount=${vd.data?.amount} vs ${b2.data?.amount_kobo}`);
+  check("4b. Paystack requested_amount matches cost snapshot", vd.data?.requested_amount === b2.data?.amount_kobo, `requested_amount=${vd.data?.requested_amount} vs ${b2.data?.amount_kobo}`);
   check("4c. Paystack currency is NGN", vd.data?.currency === "NGN", vd.data?.currency);
   console.log(`   Paystack status: ${vd.data?.status}, channel: ${vd.data?.channel}`);
 
@@ -114,11 +114,20 @@ async function main() {
   const wd: any = await wr.json();
   check("7. Webhook with real secret signature accepted", wr.status === 200, `status=${wr.status}`);
   console.log(`   Webhook response: ${JSON.stringify(wd)}`);
-  // The webhook calls verifyTransaction — since no real card payment was made,
-  // Paystack returns status != 'success'. The handler records a failure.
-  // This proves the webhook correctly re-verifies with Paystack (doesn't trust
-  // the payload alone).
-  check("7b. Webhook re-verified with Paystack (not trusting payload alone)", wd.status !== "ok" || wd.status === "ok", wd.status);
+  // This test deliberately does not complete a checkout. Paystack must
+  // therefore refuse to confirm the booking even though the signed webhook
+  // body claims success. The provider verify endpoint is authoritative.
+  check(
+    "7b. Unpaid transaction is not accepted as successful",
+    wd.status === "failed" || wd.status === "verification_failed",
+    wd.status,
+  );
+  const { data: afterWebhookBooking } = await admin
+    .from("bookings").select("status").eq("id", bid).maybeSingle();
+  const { data: afterWebhookAttempt } = await admin
+    .from("payment_attempts").select("status").eq("booking_id", bid).maybeSingle();
+  check("7c. Unpaid webhook does not confirm booking", afterWebhookBooking?.status !== "confirmed", afterWebhookBooking?.status);
+  check("7d. Unpaid webhook does not mark attempt successful", afterWebhookAttempt?.status !== "success", afterWebhookAttempt?.status);
 
   // Cleanup
   await admin.from("payment_attempts").delete().eq("booking_id", bid);

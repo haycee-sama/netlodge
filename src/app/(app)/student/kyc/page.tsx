@@ -1,12 +1,14 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, Upload, FileText, Trash2, Download, RefreshCw, BadgeCheck, Clock, XCircle, ArrowRight } from "lucide-react";
+import { Loader2, AlertCircle, Upload, FileText, Trash2, RefreshCw, BadgeCheck, Clock, XCircle, ArrowRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/page-components";
+import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
 import { toast } from "sonner";
+import { MediaPreview } from "@/components/shared/media-preview";
 
 interface Requirements {
   student?: {
@@ -19,7 +21,7 @@ interface VerificationCase {
   id: string;
   entity_type: string;
   status: string;
-  submitted_at: string;
+  submitted_at: string | null;
   reviewed_at: string | null;
   decision_notes: string | null;
   created_at: string;
@@ -31,6 +33,8 @@ interface VerificationDocument {
   storage_path: string;
   uploaded_by: string;
   created_at: string;
+  review_status?: "pending" | "approved" | "rejected";
+  review_reason?: string | null;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -61,9 +65,11 @@ export default function StudentKycPage() {
   const [submitting, setSubmitting] = React.useState(false);
   const [uploadingType, setUploadingType] = React.useState<string | null>(null);
   const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
+  const [previewUrls, setPreviewUrls] = React.useState<Record<string, string>>({});
 
   async function refresh() {
     setLoading(true);
+    setError(null);
     try {
       // Fetch requirements + any active student case in parallel
       const [reqRes, casesRes] = await Promise.all([
@@ -127,58 +133,50 @@ export default function StudentKycPage() {
         setDocuments([]);
       }
     } catch { toast.error("Network error"); }
-    setSubmitting(false);
+    finally { setSubmitting(false); }
   }
 
   async function uploadDocument(evidenceType: string, file: File) {
     if (!activeCase) return;
-    const reqDocs = requirements?.student?.required_documents ?? [];
+    const reqDocs = Array.isArray(requirements?.student?.required_documents) ? requirements.student.required_documents : [];
     const docReq = reqDocs.find(d => d.evidence_type === evidenceType);
     if (!docReq) return;
-    const accepted = requirements?.student?.accepted_file_types ?? [];
+    const accepted = Array.isArray(requirements?.student?.accepted_file_types) ? requirements.student.accepted_file_types : [];
     if (!accepted.includes(file.type)) {
       toast.error("Unsupported file type", { description: `Accepted: ${accepted.join(", ")}` });
       return;
     }
-    const maxSize = requirements?.student?.max_file_size_bytes ?? 10 * 1024 * 1024;
-    if (file.size > maxSize) {
-      toast.error("File too large", { description: `Maximum: ${Math.round(maxSize / 1024 / 1024)} MB` });
+    const maxSize = requirements?.student?.max_file_size_bytes ?? 4 * 1024 * 1024;
+    if (file.size < 1 || file.size > maxSize) {
+      toast.error("File size not allowed", { description: `Choose a file no larger than ${Math.round(maxSize / 1024 / 1024)} MB.` });
       return;
     }
+
     setUploadingType(evidenceType);
     try {
-      // Step 1: request signed upload URL
-      const authRes = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ evidence_type: evidenceType, content_type: file.type, file_size: file.size }),
+      // Send the file to our authenticated same-origin API. The server checks
+      // case ownership, validates the file, stores it privately, and registers
+      // the evidence metadata in one operation.
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("evidence_type", evidenceType);
+      const res = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents`, {
+        method: "POST",
+        credentials: "include",
+        body: formData,
       });
-      const authJson = (await authRes.json().catch(() => null)) as { data?: { storage_path: string; signed_url: string }; error?: { message?: string } } | null;
-      if (!authRes.ok || !authJson?.data) {
-        toast.error("Upload authorization failed", { description: authJson?.error?.message });
+      const json = (await res.json().catch(() => null)) as { data?: VerificationDocument; error?: { message?: string } } | null;
+      if (!res.ok || !json?.data) {
+        toast.error("Document upload failed", {
+          description: json?.error?.message ?? "Please check your connection and try again.",
+        });
         return;
       }
-      // Step 2: PUT the file to the signed URL
-      const putRes = await fetch(authJson.data.signed_url, { method: "PUT", body: file });
-      if (!putRes.ok) {
-        toast.error("Upload failed", { description: `Storage returned HTTP ${putRes.status}` });
-        return;
-      }
-      // Step 3: register the document metadata
-      const regRes = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storage_path: authJson.data.storage_path, evidence_type: evidenceType }),
-      });
-      const regJson = (await regRes.json().catch(() => null)) as { data?: VerificationDocument; error?: { message?: string } } | null;
-      if (!regRes.ok) {
-        toast.error("Registration failed", { description: regJson?.error?.message });
-        return;
-      }
-      if (regJson?.data) {
-        setDocuments(prev => [regJson.data!, ...prev.filter(d => d.evidence_type !== evidenceType)]);
-        toast.success("Document uploaded");
-      }
+      setDocuments(prev => [json.data!, ...prev.filter(d => d.evidence_type !== evidenceType)]);
+      toast.success("Document uploaded", { description: "Your document is saved securely. The case status has been refreshed." });
+      await refresh();
     } catch (e) {
-      toast.error("Upload failed", { description: e instanceof Error ? e.message : "Please try again." });
+      toast.error("Document upload failed", { description: e instanceof Error ? e.message : "Please check your connection and try again." });
     } finally {
       setUploadingType(null);
     }
@@ -207,10 +205,10 @@ export default function StudentKycPage() {
       const res = await fetch(`/api/v1/verification/cases/${activeCase.id}/documents/${docId}`, { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: { signed_url: string; expires_in_seconds: number }; error?: { message?: string } } | null;
       if (!res.ok || !json?.data) { toast.error("Could not generate download URL", { description: json?.error?.message }); return; }
-      // Open the signed URL in a new tab (60-second expiry)
-      window.open(json.data.signed_url, "_blank", "noopener,noreferrer");
+      // Keep the signed URL in the page for inline preview.
+      setPreviewUrls(prev => ({ ...prev, [docId]: json.data!.signed_url }));
     } catch { toast.error("Network error"); }
-    setDownloadingId(null);
+    finally { setDownloadingId(null); }
   }
 
   async function resubmitCase() {
@@ -227,7 +225,7 @@ export default function StudentKycPage() {
       toast.success("Case resubmitted for review");
       refresh();
     } catch { toast.error("Network error"); }
-    setSubmitting(false);
+    finally { setSubmitting(false); }
   }
 
   async function submitForReview() {
@@ -237,57 +235,64 @@ export default function StudentKycPage() {
     try {
       const res = await fetch(`/api/v1/verification/cases/${activeCase.id}`, {
         method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ submit_for_review: true }),
+        body: JSON.stringify(activeCase.status === "not_submitted" ? { submit_for_review: true } : { resubmit: true }),
       });
       const json = (await res.json().catch(() => null)) as { data?: { status: string }; error?: { message?: string } } | null;
       if (!res.ok) { toast.error("Submission failed", { description: json?.error?.message }); return; }
       toast.success("Verification case submitted", { description: "A verification officer will review your documents shortly." });
       refresh();
     } catch { toast.error("Network error"); }
-    setSubmitting(false);
+    finally { setSubmitting(false); }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading && !requirements) return <WorkspaceLoadingScreen fullPage={false} message="Loading verification" />;
 
   const status = activeCase?.status ?? "not_submitted";
-  const canStartCase = status === "not_submitted" && !activeCase;
+  const canStartCase = !activeCase || status === "expired";
   const canUpload = status === "not_submitted" || status === "rejected" || status === "resubmission_required";
   // Two-step flow: a case created via POST is in `not_submitted` (draft).
   // The student uploads documents into the draft, then clicks "Submit for
   // review" to move the case into the review queue (status: pending).
   // Requires at least one uploaded document (the RPC enforces this too).
   const canResubmit = status === "rejected" || status === "resubmission_required";
-  const requiredDocs = requirements?.student?.required_documents ?? [];
+  const requiredDocs = Array.isArray(requirements?.student?.required_documents) ? requirements.student.required_documents : [];
   const allRequiredUploaded = requiredDocs.length > 0
     && requiredDocs.every(req => documents.some(d => d.evidence_type === req.evidence_type));
-  const canSubmitForReview = status === "not_submitted" && !!activeCase && allRequiredUploaded;
+  const canSubmitForReview = !!activeCase && (status === "not_submitted" || status === "resubmission_required" || status === "rejected");
+  const missingRequiredDocs = requiredDocs.filter(req => !documents.some(d => d.evidence_type === req.evidence_type));
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader eyebrow="Verification" title="Student verification (KYC)" description="Verify your identity to unlock booking and payment features." />
+      <PageHeader eyebrow="Verification" title="Verify your student account" description="Upload your ID, student ID and proof of address." actions={<Button size="sm" variant="outline" onClick={refresh} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>} />
 
-      {error ? (
-        <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
+      {error && !requirements ? (
+        <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={refresh}>Try again</Button></CardContent></Card>
       ) : (
         <>
+          {error ? <Card className="border-destructive/20"><CardContent className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground" role="alert"><span>{`Showing the last successfully loaded verification data. ${error}`}</span><Button size="sm" variant="outline" onClick={refresh} disabled={loading}>Retry</Button></CardContent></Card> : null}
           {/* Status card */}
           <Card><CardContent className="space-y-3 p-6">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold">Verification status</p>
-              <Badge variant={STATUS_VARIANT[status] ?? "secondary"}>{STATUS_LABEL[status] ?? status}</Badge>
+              <Badge variant={STATUS_VARIANT[status] ?? "secondary"}>{STATUS_LABEL[status] ?? (status || "Status unavailable")}</Badge>
             </div>
             {status === "approved" && activeCase?.reviewed_at && (
-              <p className="text-xs text-muted-foreground">Verified on {new Date(activeCase.reviewed_at).toLocaleDateString()}</p>
+              <p className="text-xs text-muted-foreground">Verified on {(Number.isFinite(Date.parse(activeCase.reviewed_at)) ? new Date(activeCase.reviewed_at).toLocaleDateString() : "Date unavailable")}</p>
             )}
             {status === "pending" && (
-              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> Your documents are being reviewed. This usually takes 1-2 business days.</p>
+              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> We’re reviewing your documents. We’ll notify you when there’s an update.</p>
             )}
             {status === "under_review" && (
-              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> A verification officer is reviewing your documents.</p>
+              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" aria-hidden /> Your documents are being reviewed.</p>
+            )}
+            {status === "under_review" && requiredDocs.length > 0 && requiredDocs.every(req => documents.some(doc => doc.evidence_type === req.evidence_type && doc.review_status === "approved")) && (
+              <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm text-foreground">
+                All your submitted documents have been approved. Your overall student verification is awaiting the final case approval. This page will update when that decision is recorded.
+              </p>
             )}
             {status === "rejected" && (
               <div className="space-y-2">
-                <p className="text-sm text-destructive flex items-center gap-2"><XCircle className="h-4 w-4" aria-hidden /> Your verification was rejected.</p>
+                <p className="text-sm text-destructive flex items-center gap-2"><XCircle className="h-4 w-4" aria-hidden /> We couldn’t verify your documents.</p>
                 {activeCase?.decision_notes && <p className="text-xs text-muted-foreground rounded-lg border border-destructive/30 bg-destructive/5 p-3">{activeCase.decision_notes}</p>}
                 <p className="text-xs text-muted-foreground">You can resubmit with corrected documents after reviewing the notes above.</p>
               </div>
@@ -296,15 +301,18 @@ export default function StudentKycPage() {
               <div className="space-y-2">
                 <p className="text-sm text-amber-700 dark:text-amber-500">Additional information is required.</p>
                 {activeCase?.decision_notes && <p className="text-xs text-muted-foreground rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">{activeCase.decision_notes}</p>}
-                <p className="text-xs text-muted-foreground">Upload the requested documents below and resubmit.</p>
+                <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit.</p>
               </div>
             )}
             {status === "not_submitted" && !activeCase && (
-              <p className="text-sm text-muted-foreground">You have not submitted any verification documents yet.</p>
+              <p className="text-sm text-muted-foreground">You haven’t started verification.</p>
+            )}
+            {status === "expired" && (
+              <p className="text-sm text-muted-foreground">Your previous verification has expired. Start a new submission.</p>
             )}
             {status === "not_submitted" && activeCase && (
               <p className="text-sm text-muted-foreground flex items-center gap-2">
-                <Clock className="h-4 w-4" aria-hidden /> Draft — upload your documents below, then click "Submit for review" when ready.
+                <Clock className="h-4 w-4" aria-hidden /> Draft — upload the required documents, then submit for review.
               </p>
             )}
           </CardContent></Card>
@@ -313,8 +321,8 @@ export default function StudentKycPage() {
           {requiredDocs.length > 0 && (canStartCase || canUpload) && (
             <Card><CardContent className="space-y-4 p-6">
               <p className="text-sm font-semibold">Required documents</p>
-              <p className="text-xs text-muted-foreground">Upload clear, legible copies. Accepted formats: {requirements?.student?.accepted_file_types.map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.student?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
-              {!activeCase && canStartCase ? (
+              <p className="text-xs text-muted-foreground">Accepted formats: {(requirements?.student?.accepted_file_types ?? []).map(t => t.replace("image/", ".").replace("application/", ".")).join(", ")}. Max {Math.round((requirements?.student?.max_file_size_bytes ?? 0) / 1024 / 1024)} MB per file.</p>
+              {canStartCase ? (
                 <Button onClick={startSubmission} disabled={submitting}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
                   Start verification
@@ -328,32 +336,53 @@ export default function StudentKycPage() {
                       <div key={req.evidence_type} className="rounded-lg border border-border p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1">
-                            <p className="text-sm font-medium">{req.evidence_type.replace(/_/g, " ")}</p>
+                            <p className="text-sm font-medium">{req.description}</p>
                             <p className="text-xs text-muted-foreground">{req.description}</p>
                           </div>
                           {doc ? (
                             <div className="flex items-center gap-1">
-                              <Button variant="ghost" size="sm" onClick={() => downloadDocument(doc.id)} disabled={!!downloadingId}>
-                                {downloadingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
+                              <Button variant="outline" size="sm" onClick={() => downloadDocument(doc.id)} disabled={!!downloadingId}>
+                                {downloadingId === doc.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileText className="h-4 w-4" aria-hidden />}
+                                <span className="ml-1">Preview</span>
                               </Button>
-                              <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc.id)} className="text-destructive">
+                              <Button variant="ghost" size="sm" onClick={() => deleteDocument(doc.id)} disabled={!activeCase || !["not_submitted", "rejected", "resubmission_required"].includes(activeCase.status)} className="text-destructive">
                                 <Trash2 className="h-4 w-4" aria-hidden />
                               </Button>
                             </div>
                           ) : (
                             <FileUploadButton
                               accept={(requirements?.student?.accepted_file_types ?? []).join(",")}
-                              disabled={!!isUploading}
+                              disabled={!!uploadingType}
                               onFile={(file) => uploadDocument(req.evidence_type, file)}
                               label={isUploading ? "Uploading…" : "Upload"}
                               icon={isUploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
                             />
                           )}
                         </div>
+                        {doc && previewUrls[doc.id] && <div className="mt-3"><MediaPreview src={previewUrls[doc.id]} title={req.description} /></div>}
                         {doc && (
-                          <p className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
-                            <FileText className="h-3 w-3" aria-hidden /> Uploaded {new Date(doc.created_at).toLocaleDateString()}
-                          </p>
+                          <div className="mt-2 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                              <FileText className="h-3 w-3" aria-hidden />
+                              Uploaded {new Date(doc.created_at).toLocaleDateString()}
+                              <Badge variant={doc.review_status === "approved" ? "default" : doc.review_status === "rejected" ? "destructive" : "secondary"}>
+                                {doc.review_status === "approved" ? "Approved" : doc.review_status === "rejected" ? "Correction needed" : "Awaiting document review"}
+                              </Badge>
+                            </div>
+                            {doc.review_status === "rejected" && (
+                              <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 space-y-2">
+                                <p className="text-xs font-semibold text-destructive">Why this document was returned</p>
+                                <p className="text-sm">{doc.review_reason || "The reviewer requested a replacement. Please upload a corrected document."}</p>
+                                <FileUploadButton
+                                  accept={(requirements?.student?.accepted_file_types ?? []).join(",")}
+                                  disabled={!!uploadingType}
+                                  onFile={(file) => uploadDocument(req.evidence_type, file)}
+                                  label={isUploading ? "Uploading replacement…" : "Upload corrected document"}
+                                  icon={isUploading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Upload className="h-4 w-4" aria-hidden />}
+                                />
+                              </div>
+                            )}
+                          </div>
                         )}
                       </div>
                     );
@@ -368,10 +397,12 @@ export default function StudentKycPage() {
             <Card className="border-primary/30 bg-primary/5"><CardContent className="space-y-3 p-6">
               <p className="text-sm font-semibold">Ready to submit?</p>
               <p className="text-xs text-muted-foreground">
-                "All required documents are uploaded. Click below to submit your case for review."
+                {allRequiredUploaded
+                  ? "All required documents are ready. Submit them for review."
+                  : `Upload the remaining required documents before submitting: ${missingRequiredDocs.map(doc => doc.evidence_type.replace(/_/g, " ")).join(", ")}.`}
               </p>
               <div className="flex items-center gap-2">
-                <Button onClick={submitForReview} disabled={submitting}>
+                <Button onClick={submitForReview} disabled={submitting || !allRequiredUploaded || !!uploadingType}>
                   {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
                   Submit for review
                 </Button>
@@ -384,7 +415,7 @@ export default function StudentKycPage() {
           {canResubmit && activeCase && (
             <Card><CardContent className="space-y-3 p-6">
               <p className="text-sm font-semibold">Resubmit for review</p>
-              <p className="text-xs text-muted-foreground">Make sure all requested documents are uploaded above. The verification officer will re-review your case.</p>
+              <p className="text-xs text-muted-foreground">Upload the requested documents, then resubmit for review.</p>
               <Button onClick={resubmitCase} disabled={submitting || !allRequiredUploaded}>
                 {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden />}
                 Resubmit case
@@ -401,7 +432,7 @@ export default function StudentKycPage() {
                   <li key={i} className="rounded-lg border border-border p-3 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-medium">{d.decision}</span>
-                      <span className="text-muted-foreground">{new Date(d.decided_at).toLocaleString()}</span>
+                      <span className="text-muted-foreground">{d.decided_at && Number.isFinite(Date.parse(d.decided_at)) ? new Date(d.decided_at).toLocaleString() : "Date unavailable"}</span>
                     </div>
                     {d.reason && <p className="mt-1 text-muted-foreground">{d.reason}</p>}
                   </li>
@@ -413,7 +444,7 @@ export default function StudentKycPage() {
           {/* Help */}
           <Card><CardContent className="p-4 text-xs text-muted-foreground">
             <p>Questions about verification? <Link href="/student/support" className="text-primary underline inline-flex items-center gap-1">Contact support <ArrowRight className="h-3 w-3" aria-hidden /></Link></p>
-            <p className="mt-1">Your documents are stored privately and can only be accessed by you and authorized verification officers.</p>
+            <p className="mt-1">Only you and authorized verification staff can view these documents.</p>
           </CardContent></Card>
         </>
       )}

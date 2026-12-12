@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Heart, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
+import { authHref } from "@/lib/auth/return-to";
 import { toast } from "sonner";
 
 interface SavedButtonProps {
@@ -64,7 +65,7 @@ export function SavedButton({ propertyId, className, size = "md" }: SavedButtonP
     e.stopPropagation();
 
     if (!session?.userId) {
-      router.push(`/register?redirect=${encodeURIComponent(pathname || "/")}`);
+      router.push(authHref("/register", pathname || "/"));
       return;
     }
     if (session.role !== "student") {

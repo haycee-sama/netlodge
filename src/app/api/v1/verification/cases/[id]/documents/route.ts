@@ -9,7 +9,9 @@ import { z } from "zod";
 export const dynamic = "force-dynamic";
 
 const ALLOWED_MIME = ["image/jpeg", "image/png", "application/pdf", "image/webp"];
-const MAX_SIZE = 10 * 1024 * 1024;
+const MAX_SIZE = 4 * 1024 * 1024;
+// Vercel Functions cap incoming request bodies at 4.5 MB; leave room for multipart overhead.
+const MAX_SERVER_UPLOAD_SIZE = MAX_SIZE;
 
 const uploadAuthSchema = z.object({
   evidence_type: z.enum(["identity", "address", "ownership", "management_authority", "incorporation", "tax_clearance", "inspection_report", "student_id"]),
@@ -38,7 +40,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     // List documents (RLS: uploaded_by = self OR case owner)
     const { data, error: documentsError } = await supabase
       .from("verification_documents")
-      .select("id, evidence_type, storage_path, uploaded_by, created_at")
+      .select("id, evidence_type, storage_path, uploaded_by, created_at, review_status, review_reason, reviewed_at")
       .eq("verification_case_id", parsed.data)
       .order("created_at", { ascending: false });
     if (documentsError) return fail("internal_error", "Could not list verification documents");
@@ -71,18 +73,81 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // Allow uploads while the case is a draft (not_submitted), rejected, or
     // resubmission_required. Once the case moves to pending / under_review / approved /
     // rejected, uploads are blocked.
-    if (!["not_submitted", "rejected", "resubmission_required"].includes(caseData.status)) {
+    if (!["not_submitted", "rejected", "resubmission_required", "under_review"].includes(caseData.status)) {
       return fail("conflict", `Cannot upload documents when case status is '${caseData.status}'`);
+    }
+
+    // Student KYC uses a same-origin multipart upload. This avoids relying
+    // on a browser cross-origin PUT to Supabase Storage (which can fail during
+    // CORS preflight on some mobile browsers/network paths).
+    if (request.headers.get("content-type")?.toLowerCase().includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const file = formData.get("file");
+      const evidenceType = z.enum(["identity", "address", "ownership", "management_authority", "incorporation", "tax_clearance", "inspection_report", "student_id"]).safeParse(formData.get("evidence_type"));
+      if (typeof File === "undefined" || !(file instanceof File)) {
+        return fail("validation_failed", "Choose a document to upload");
+      }
+      if (!evidenceType.success) {
+        return fail("validation_failed", "Choose a valid document category");
+      }
+      if (caseData.status === "under_review") {
+        const { data: rejectedDoc, error: rejectedDocError } = await supabase.from("verification_documents").select("id")
+          .eq("verification_case_id", parsed.data).eq("evidence_type", evidenceType.data)
+          .eq("review_status", "rejected").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+        if (rejectedDocError) return fail("internal_error", "Could not verify the rejected document");
+        if (!rejectedDoc) return fail("conflict", "Only a document specifically rejected by the reviewer can be replaced while review is in progress.");
+      }
+      if (!ALLOWED_MIME.includes(file.type)) {
+        return fail("validation_failed", "Unsupported file type. Upload a JPG, PNG, WebP, or PDF document");
+      }
+      if (file.size < 1 || file.size > MAX_SERVER_UPLOAD_SIZE) {
+        return fail("validation_failed", "The document must be 4 MB or smaller. Compress large photos or PDFs and try again.");
+      }
+
+      const storagePath = `${parsed.data}/${crypto.randomUUID()}`;
+      const svc = serviceClient();
+      const { error: uploadError } = await svc.storage
+        .from("verification-evidence")
+        .upload(storagePath, file, { contentType: file.type, upsert: false });
+      if (uploadError) {
+        return fail("internal_error", "The document could not be uploaded. Please try again.");
+      }
+
+      const { data, error } = await supabase
+        .from("verification_documents")
+        .insert({
+          verification_case_id: parsed.data,
+          evidence_type: evidenceType.data,
+          storage_path: storagePath,
+          uploaded_by: profileId,
+        })
+        .select("id, evidence_type, storage_path, uploaded_by, created_at, review_status, review_reason, reviewed_at")
+        .single();
+
+      if (error) {
+        // Do not leave an unregistered private object behind.
+        await svc.storage.from("verification-evidence").remove([storagePath]);
+        if (error.code === "23505") return fail("duplicate", "A document of this type is already registered", { status: 409 });
+        return fail("internal_error", "The document uploaded but could not be registered. Please try again.");
+      }
+      return created(data);
     }
 
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
 
-    // Branch: upload auth request vs registration
+    // Branch: legacy signed-upload authorization vs registration
     if ("content_type" in body && "file_size" in body) {
       // Upload authorization
       const parsedBody = uploadAuthSchema.safeParse(body);
       if (!parsedBody.success) return fail("validation_failed", "Validation failed", { details: parsedBody.error.issues });
+      if (caseData.status === "under_review") {
+        const { data: rejectedDoc, error: rejectedDocError } = await supabase.from("verification_documents").select("id")
+          .eq("verification_case_id", parsed.data).eq("evidence_type", parsedBody.data.evidence_type)
+          .eq("review_status", "rejected").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+        if (rejectedDocError) return fail("internal_error", "Could not verify the rejected document");
+        if (!rejectedDoc) return fail("conflict", "Only a document specifically rejected by the reviewer can be replaced while review is in progress.");
+      }
       // Generate server-controlled storage path: verification-evidence/{caseId}/{uuid}
       const fileId = crypto.randomUUID();
       const storagePath = `${parsed.data}/${fileId}`;
@@ -109,6 +174,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }).strict();
     const parsedReg = registerSchema.safeParse(body);
     if (!parsedReg.success) return fail("validation_failed", "Validation failed", { details: parsedReg.error.issues });
+    if (caseData.status === "under_review") {
+      const { data: rejectedDoc, error: rejectedDocError } = await supabase.from("verification_documents").select("id")
+        .eq("verification_case_id", parsed.data).eq("evidence_type", parsedReg.data.evidence_type)
+        .eq("review_status", "rejected").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+      if (rejectedDocError) return fail("internal_error", "Could not verify the rejected document");
+      if (!rejectedDoc) return fail("conflict", "Only a document specifically rejected by the reviewer can be replaced while review is in progress.");
+    }
     // Validate storage_path starts with caseId (server-generated)
     if (!parsedReg.data.storage_path.startsWith(`${parsed.data}/`)) {
       return fail("validation_failed", "Storage path does not match this verification case");

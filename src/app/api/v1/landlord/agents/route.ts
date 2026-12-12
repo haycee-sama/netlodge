@@ -25,7 +25,7 @@ export function GET() {
     const svc = serviceClient();
     const { data, error } = await svc
       .from("property_agent_assignments")
-      .select(`id, property_id, agent_user_id, scope, status, starts_at, expires_at, created_at,
+      .select(`id, property_id, agent_user_id, status, starts_at, expires_at, created_at,
         properties(name, slug),
         agent_profile:profiles!property_agent_assignments_agent_user_id_fkey(first_name, last_name, email)`)
       .in("property_id", propIds)
@@ -43,7 +43,6 @@ const assignmentDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((val
 const assignSchema = z.object({
   property_id: uuidSchema,
   agent_user_id: uuidSchema,
-  scope: z.enum(["listing_agent", "property_manager", "full_authorized_manager"]).default("listing_agent"),
   starts_at: assignmentDateSchema.optional(),
   expires_at: assignmentDateSchema.optional(),
 }).strict().superRefine((value, ctx) => {
@@ -75,9 +74,11 @@ export async function POST(request: Request) {
       {
         p_property_id: p.data.property_id,
         p_agent_user_id: p.data.agent_user_id,
-        p_scope: p.data.scope,
+        p_scope: "listing_agent",
         p_starts_at: p.data.starts_at ?? new Date().toISOString().slice(0, 10),
-        p_expires_at: p.data.expires_at ?? null,
+        // PostgREST's generated RPC type models this nullable SQL date as string.
+        // The function explicitly accepts NULL to represent an assignment with no expiry.
+        p_expires_at: (p.data.expires_at ?? null) as unknown as string,
       },
     );
     if (assignmentError) {

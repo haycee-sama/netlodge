@@ -30,23 +30,38 @@ export default function RiskFlagDetailPage() {
   const [statusTarget, setStatusTarget] = React.useState("");
   const [statusReason, setStatusReason] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   const load = React.useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const res = await fetch(`/api/v1/admin/risk/flags/${params.id}`, { credentials: "include", headers: { Accept: "application/json" } });
+      const res = await fetch(`/api/v1/admin/risk/flags/${params.id}`, {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
       const json = (await res.json().catch(() => null)) as { data?: Detail; error?: { message?: string } } | null;
-      if (res.ok) setDetail(json?.data ?? null);
-    } catch {}
-    setLoading(false);
+      if (!res.ok) throw new Error(json?.error?.message ?? `Could not load risk case (HTTP ${res.status}).`);
+      if (!json?.data?.flag || !Array.isArray(json.data.notes) || !Array.isArray(json.data.status_history)) {
+        throw new Error("Risk case returned incomplete investigation history.");
+      }
+      setDetail(json.data);
+    } catch (cause) {
+      setLoadError(cause instanceof Error ? cause.message : "Could not load this risk case. Try again.");
+    } finally {
+      setLoading(false);
+    }
   }, [params.id]);
-  React.useEffect(() => { load(); }, [load]);
+
+  React.useEffect(() => { void load(); }, [load, reloadKey]);
 
   async function addNote() {
     if (!noteBody.trim() || busy) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/v1/admin/risk/flags/${params.id}/notes`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: noteBody.trim(), visibility: noteVisibility }) });
+      const res = await fetch(`/api/v1/admin/risk/flags/${params.id}/notes`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, cache: "no-store", body: JSON.stringify({ body: noteBody.trim(), visibility: noteVisibility }) });
       if (res.ok) { setNoteBody(""); load(); toast.success("Note added"); }
       else { const j = (await res.json().catch(()=>null)) as { error?: { message?: string } } | null; toast.error("Failed", { description: j?.error?.message }); }
     } catch { toast.error("Network error"); }
@@ -57,7 +72,7 @@ export default function RiskFlagDetailPage() {
     if (!statusTarget || busy) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/v1/admin/risk/flags/${params.id}/status`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ new_status: statusTarget, reason: statusReason.trim() || undefined }) });
+      const res = await fetch(`/api/v1/admin/risk/flags/${params.id}/status`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, cache: "no-store", body: JSON.stringify({ new_status: statusTarget, reason: statusReason.trim() || undefined }) });
       if (res.ok) { setStatusTarget(""); setStatusReason(""); load(); toast.success("Status changed"); }
       else { const j = (await res.json().catch(()=>null)) as { error?: { message?: string } } | null; toast.error("Failed", { description: j?.error?.message }); }
     } catch { toast.error("Network error"); }
@@ -65,7 +80,7 @@ export default function RiskFlagDetailPage() {
   }
 
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
-  if (!detail) return <Card><CardContent className="p-6">Not found.</CardContent></Card>;
+  if (!detail) return <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm"><span>{loadError ?? "Risk case is unavailable."}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>;
   const f = detail.flag;
 
   return (

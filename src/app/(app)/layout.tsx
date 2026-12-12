@@ -17,7 +17,6 @@ function roleForPath(pathname: string): UserRole {
   if (pathname.startsWith("/admin")) return "super_admin";
   if (pathname.startsWith("/landlord")) return "landlord";
   if (pathname.startsWith("/agent")) return "agent";
-  if (pathname.startsWith("/manager")) return "manager";
   // default student for /student/*
   return "student";
 }

@@ -102,7 +102,18 @@ async function provisionUser(suffix: string, roleName: string) {
     await admin.from("landlord_profiles").upsert({ user_id: profileId, verification_status: "approved", verified_at: "2026-01-01T00:00:00Z" });
   }
   if (roleName === "student") {
-    await admin.from("student_profiles").upsert({ user_id: profileId });
+    const { error: studentProfileError } = await admin.from("student_profiles").update({
+      verification_status: "approved",
+      verified_at: "2026-01-01T00:00:00Z",
+    }).eq("user_id", profileId);
+    if (studentProfileError) throw new Error(`student KYC fixture failed: ${studentProfileError.message}`);
+    const { data: isStudentVerified, error: verificationCheckError } = await (admin as any).rpc("is_verified", {
+      p_user: profileId,
+      p_type: "student",
+    });
+    if (verificationCheckError || isStudentVerified !== true) {
+      throw new Error(`student KYC fixture is not approved: ${verificationCheckError?.message ?? String(isStudentVerified)}`);
+    }
   }
   return { email, password: "Test1234!", profileId, userId };
 }
@@ -116,8 +127,10 @@ async function main() {
   console.log("=== Phase 7 Payment Integration HTTP Tests ===\n");
 
   // Seed reference data (idempotent).
-  const { execSync } = await import("node:child_process");
-  try { execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } }); } catch {}
+  if (process.env.NETLODGE_SKIP_TEST_SEED !== "true") {
+    const { execSync } = await import("node:child_process");
+    execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "inherit", env: { ...process.env } });
+  }
 
   // Get seed landlord + property + unit.
   const { data: seedLandlord } = await admin.from("profiles")
@@ -290,7 +303,197 @@ async function main() {
     check("POST payment on expired-hold booking → 409", rExpiredInit.status === 409, `got ${rExpiredInit.status}`);
   }
 
-  // Cleanup
+  // =========================================================================
+  console.log("\n=== H. Concurrent payment retry idempotency ===");
+  const rRetryBooking = await req("POST", "/api/v1/student/bookings", cStu, {
+    unit_id: unit.id, property_id: property.id,
+    check_in: "2032-01-01", check_out: "2032-12-31", rental_period: "annual",
+  });
+  const retryBookingId = (rRetryBooking.json as { data?: { booking_id?: string } }).data?.booking_id;
+  if (retryBookingId) {
+    const { data: retryCost } = await admin.from("booking_cost_breakdowns")
+      .select("total_kobo").eq("booking_id", retryBookingId).single();
+    const { data: failedAttempt, error: failedAttemptError } = await admin.from("payment_attempts").insert({
+      booking_id: retryBookingId, student_id: student.profileId,
+      reference: `NL-PAY-FAILED-${Date.now()}`,
+      amount_kobo: Number(retryCost?.total_kobo ?? 0), currency: "NGN",
+      status: "failed", reconciliation_status: "ok", failure_reason: "Regression fixture",
+    }).select("id").single();
+    check("failed retry fixture inserted", !!failedAttempt && !failedAttemptError, failedAttemptError?.message ?? "");
+    if (failedAttempt) {
+      const retryPreflight = await req("POST", `/api/v1/student/payments/${failedAttempt.id}/retry`, cStu, {});
+      check("failed payment retry preflight is permitted", retryPreflight.status === 200, `got ${retryPreflight.status}`);
+
+      const rpcClient = createClient(URL, ANON, { auth: { persistSession: false } });
+      const { error: rpcSignInError } = await rpcClient.auth.signInWithPassword({ email: student.email, password: student.password });
+      const [retryRpcA, retryRpcB] = await Promise.all([
+        rpcClient.rpc("create_payment_attempt", { p_booking_id: retryBookingId }),
+        rpcClient.rpc("create_payment_attempt", { p_booking_id: retryBookingId }),
+      ]);
+      const retryRows = [retryRpcA, retryRpcB].map(result => {
+        const rows = Array.isArray(result.data) ? result.data : result.data ? [result.data] : [];
+        return rows[0]?.attempt_id;
+      });
+      const { count: activeRetryCount } = await admin.from("payment_attempts")
+        .select("id", { count: "exact", head: true })
+        .eq("booking_id", retryBookingId).in("status", ["initialized", "pending", "processing"]);
+      check("concurrent payment retry RPCs both succeed", !rpcSignInError && !retryRpcA.error && !retryRpcB.error,
+        JSON.stringify({ signIn: rpcSignInError?.message, a: retryRpcA.error?.message, b: retryRpcB.error?.message }));
+      check("concurrent payment retries return the same attempt", !!retryRows[0] && retryRows[0] === retryRows[1], JSON.stringify(retryRows));
+      check("concurrent payment retries leave one active attempt", activeRetryCount === 1, `got ${activeRetryCount}`);
+      await rpcClient.auth.signOut();
+    }
+  } else {
+    check("retry fixture booking created", false, `status=${rRetryBooking.status}`);
+  }
+
+  // =========================================================================
+  console.log("\n=== H. Cancellation/payment settlement race ===");
+  const rRaceBooking = await req("POST", "/api/v1/student/bookings", cStu, {
+    unit_id: unit.id, property_id: property.id,
+    check_in: "2029-01-01", check_out: "2029-12-31", rental_period: "annual",
+  });
+  const raceBookingId = (rRaceBooking.json as { data?: { booking_id?: string } }).data?.booking_id;
+  check("race fixture booking created", rRaceBooking.status === 200 && !!raceBookingId, `status=${rRaceBooking.status}`);
+  if (raceBookingId) {
+    const { data: raceCost } = await admin.from("booking_cost_breakdowns")
+      .select("total_kobo").eq("booking_id", raceBookingId).single();
+    const raceReference = `NL-PAY-RACE-${Date.now()}`;
+    const { data: raceAttempt, error: raceAttemptError } = await admin.from("payment_attempts").insert({
+      booking_id: raceBookingId,
+      student_id: student.profileId,
+      reference: raceReference,
+      amount_kobo: Number(raceCost?.total_kobo ?? 0),
+      currency: "NGN",
+      status: "initialized",
+      reconciliation_status: "ok",
+    }).select("id").single();
+    check("race payment attempt inserted", !!raceAttempt && !raceAttemptError, raceAttemptError?.message ?? "");
+    if (raceAttempt && raceCost) {
+      const webhookSettlement = async () => {
+        const claim = await admin.rpc("claim_paystack_webhook", {
+          p_event_type: "charge.success",
+          p_reference: raceReference,
+          p_raw_payload: {
+            event: "charge.success",
+            data: { reference: raceReference, amount: Number(raceCost.total_kobo), currency: "NGN", status: "success" },
+          },
+        });
+        const claimRow = Array.isArray(claim.data) ? claim.data[0] : claim.data;
+        if (claim.error || !claimRow?.claimed) {
+          return { error: claim.error ?? new Error("webhook claim was not acquired"), claimed: false, settlement: null };
+        }
+        const settlement = await admin.rpc("process_verified_payment", {
+          p_attempt_id: raceAttempt.id,
+          p_provider_data: {
+            reference: raceReference,
+            amount: Number(raceCost.total_kobo),
+            requested_amount: Number(raceCost.total_kobo),
+            currency: "NGN",
+            status: "success",
+          },
+        });
+        if (!settlement.error) {
+          await admin.from("webhook_events").update({
+            processing_result: "processed",
+            processed_at: new Date().toISOString(),
+            last_processing_error: null,
+          }).eq("id", claimRow.event_id);
+        }
+        return { error: settlement.error, claimed: true, settlement: settlement.data };
+      };
+      const [raceCancel, raceWebhook] = await Promise.all([
+        req("POST", `/api/v1/student/bookings/${raceBookingId}/cancel`, cStu, { reason: "Concurrent webhook/cancellation regression" }),
+        webhookSettlement(),
+      ]);
+      const [{ data: raceBookingAfter }, { data: raceAttemptAfter }] = await Promise.all([
+        admin.from("bookings").select("status").eq("id", raceBookingId).single(),
+        admin.from("payment_attempts").select("status,reconciliation_status").eq("id", raceAttempt.id).single(),
+      ]);
+      const raceConsistent =
+        (raceBookingAfter?.status === "cancelled" &&
+          raceAttemptAfter?.status === "success" &&
+          raceAttemptAfter?.reconciliation_status === "late_payment") ||
+        (raceBookingAfter?.status === "confirmed" &&
+          raceAttemptAfter?.status === "success" &&
+          raceAttemptAfter?.reconciliation_status === "ok" &&
+          raceCancel.status !== 200);
+      check("webhook claim wins exactly once during cancellation race", raceWebhook.claimed, JSON.stringify(raceWebhook));
+      check("webhook/cancellation race has one consistent winner", !raceWebhook.error && raceConsistent,
+        `cancel=${raceCancel.status}, webhookError=${raceWebhook.error?.message}, booking=${raceBookingAfter?.status}, payment=${JSON.stringify(raceAttemptAfter)}`);
+      await admin.from("webhook_events").delete().eq("reference", raceReference);
+    }
+  }
+
+  // Deterministic late-success case: cancellation commits first, then the
+  // provider-verified settlement RPC records money for reconciliation only.
+  const rLateBooking = await req("POST", "/api/v1/student/bookings", cStu, {
+    unit_id: unit.id, property_id: property.id,
+    check_in: "2031-01-01", check_out: "2031-12-31", rental_period: "annual",
+  });
+  const lateBookingId = (rLateBooking.json as { data?: { booking_id?: string } }).data?.booking_id;
+  if (lateBookingId) {
+    const { data: lateCost } = await admin.from("booking_cost_breakdowns")
+      .select("total_kobo").eq("booking_id", lateBookingId).single();
+    const lateReference = `NL-PAY-LATE-${Date.now()}`;
+    const { data: lateAttempt, error: lateAttemptError } = await admin.from("payment_attempts").insert({
+      booking_id: lateBookingId, student_id: student.profileId, reference: lateReference,
+      amount_kobo: Number(lateCost?.total_kobo ?? 0), currency: "NGN",
+      status: "initialized", reconciliation_status: "ok",
+    }).select("id").single();
+    const lateCancel = await req("POST", `/api/v1/student/bookings/${lateBookingId}/cancel`, cStu, { reason: "Cancelled before late payment" });
+    const lateSettlement = lateAttempt && lateCost ? await admin.rpc("process_verified_payment", {
+      p_attempt_id: lateAttempt.id,
+      p_provider_data: {
+        reference: lateReference, amount: Number(lateCost.total_kobo),
+        requested_amount: Number(lateCost.total_kobo), currency: "NGN", status: "success",
+      },
+    }) : { error: lateAttemptError ?? new Error("late payment fixture missing") };
+    const [{ data: lateBookingAfter }, { data: lateAttemptAfter }] = await Promise.all([
+      admin.from("bookings").select("status").eq("id", lateBookingId).single(),
+      admin.from("payment_attempts").select("status,reconciliation_status").eq("id", lateAttempt?.id ?? "").maybeSingle(),
+    ]);
+    check("late verified payment never resurrects cancelled booking",
+      lateCancel.status === 200 && !lateSettlement.error &&
+      lateBookingAfter?.status === "cancelled" &&
+      lateAttemptAfter?.status === "success" &&
+      lateAttemptAfter?.reconciliation_status === "late_payment",
+      `cancel=${lateCancel.status}, settlementError=${lateSettlement.error?.message}, booking=${lateBookingAfter?.status}, attempt=${JSON.stringify(lateAttemptAfter)}`);
+  } else {
+    check("late payment fixture booking created", false, `status=${rLateBooking.status}`);
+  }
+
+  // Concurrent webhook claims must produce exactly one owner for a new
+  // event/reference pair. The losing delivery remains retryable.
+  const claimReference = `NL-WH-RACE-${Date.now()}`;
+  const claimResults = await Promise.all([
+    admin.rpc("claim_paystack_webhook", {
+      p_event_type: "charge.success", p_reference: claimReference,
+      p_raw_payload: { event: "charge.success", data: { reference: claimReference } },
+    }),
+    admin.rpc("claim_paystack_webhook", {
+      p_event_type: "charge.success", p_reference: claimReference,
+      p_raw_payload: { event: "charge.success", data: { reference: claimReference } },
+    }),
+  ]);
+  const claimRows = claimResults.map(result => {
+    const rows = Array.isArray(result.data) ? result.data : result.data ? [result.data] : [];
+    return rows[0];
+  });
+  check("concurrent webhook deliveries produce exactly one processing claim",
+    claimResults.every(result => !result.error) && claimRows.filter(row => row?.claimed === true).length === 1,
+    JSON.stringify({ errors: claimResults.map(result => result.error?.message), claims: claimRows }));
+
+  // Cleanup only records owned by these test profiles. Remove webhook links
+  // and payment attempts before bookings because the payment FK is restrictive.
+  const { data: ownedAttempts } = await admin.from("payment_attempts")
+    .select("id").in("student_id", [student.profileId, student2.profileId]);
+  const ownedAttemptIds = (ownedAttempts ?? []).map(row => row.id);
+  if (ownedAttemptIds.length) {
+    await admin.from("webhook_events").delete().in("payment_attempt_id", ownedAttemptIds);
+    await admin.from("payment_attempts").delete().in("id", ownedAttemptIds);
+  }
+  await admin.from("webhook_events").delete().eq("reference", claimReference);
   await admin.from("bookings").delete().in("student_id", [student.profileId, student2.profileId]);
   for (const u of [student, student2]) {
     await admin.from("user_roles").delete().eq("user_id", u.profileId);

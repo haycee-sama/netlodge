@@ -1,7 +1,7 @@
 /**
  * Unit tests: src/lib/auth/authorization.ts (mocked Supabase client)
  * ===========================================================================
- * Covers the 11 authorization helpers' decision logic:
+ * Covers the authorization helpers' decision logic:
  *   - requireAuth: 401 when no session / no profile
  *   - getCurrentUser: null instead of throw on 401
  *   - requireAccountActive: 403 when suspended/deactivated/banned
@@ -9,8 +9,8 @@
  *   - requirePermissionAnyOf: success if ANY held; 403 if NONE
  *   - checkPermission: boolean (no throw)
  *   - requirePropertyOwnership: 404 (concealed) when not owner
- *   - requirePropertyManagement: 404 (concealed) when not owner/agent
- *   - requireActiveAssignment: 403 when no assignment; scope hierarchy
+ *   - requirePropertyOwnership: 404 (concealed) when not owner
+ *   - requireActiveAssignment: 403 when no active assignment
  *   - requireRole: 403 when role not held
  *   - requireMfa: 403 when MFA not enrolled
  *   - requireMfaForRootAdminTarget: MFA only for root_admin
@@ -33,8 +33,8 @@ import {
   requirePermissionAnyOf,
   checkPermission,
   requirePropertyOwnership,
-  requirePropertyManagement,
   requireActiveAssignment,
+  requireAgentAssignmentPermission,
   requireRole,
   requireMfa,
   requireMfaForRootAdminTarget,
@@ -276,37 +276,36 @@ describe("requirePropertyOwnership — relationship-based ABAC", () => {
   });
 });
 
-describe("requirePropertyManagement — owner OR active assignment", () => {
+describe("requirePropertyOwnership — owner-only landlord access", () => {
   it("resolves for the property owner", async () => {
     const user = activeLandlord();
     applyUserToClient(mockClient, user, { ownsPropertyIds: ["prop-1"] });
-    const result = await requirePropertyManagement("prop-1");
+    const result = await requirePropertyOwnership("prop-1");
     expect(result.profileId).toBe(user.profileId);
   });
 
-  it("resolves for an agent with an active assignment", async () => {
+  it("denies an Agent even when the Agent has an active property assignment", async () => {
     const user = activeAgent();
-    applyUserToClient(mockClient, user, { activeAssignmentPropertyIds: ["prop-1"] });
-    // can_manage_property should return true for assigned agents.
-    // We need to set canManagePropertyIds to include prop-1.
     applyUserToClient(mockClient, user, {
       activeAssignmentPropertyIds: ["prop-1"],
       canManagePropertyIds: ["prop-1"],
     });
-    const result = await requirePropertyManagement("prop-1");
-    expect(result.profileId).toBe(user.profileId);
+    const err = await requirePropertyOwnership("prop-1").catch((e) => e);
+    expect(err).toBeInstanceOf(AuthError);
+    expect(err.status).toBe(404);
+    expect(err.message).toBe("Resource not available");
   });
 
-  it("throws AuthError(404) for a user with neither ownership nor assignment", async () => {
+  it("denies a user with neither ownership nor assignment", async () => {
     const user = activeStudent();
     applyUserToClient(mockClient, user);
-    const err = await requirePropertyManagement("prop-1").catch((e) => e);
-    expect(err.status).toBe(404); // concealed
+    const err = await requirePropertyOwnership("prop-1").catch((e) => e);
+    expect(err.status).toBe(404);
   });
 });
 
-describe("requireActiveAssignment — agent assignment enforcement", () => {
-  it("resolves for an agent with an active assignment", async () => {
+describe("requireActiveAssignment — active assignment only", () => {
+  it("resolves for an Agent with an active assignment", async () => {
     const user = activeAgent();
     applyUserToClient(mockClient, user, { activeAssignmentPropertyIds: ["prop-1"] });
     const result = await requireActiveAssignment("prop-1");
@@ -321,9 +320,7 @@ describe("requireActiveAssignment — agent assignment enforcement", () => {
     expect(err.message).toContain("No active assignment");
   });
 
-  it("does NOT authorize a landlord owner (ownership ≠ assignment)", async () => {
-    // A landlord owns the property but has no agent assignment —
-    // requireActiveAssignment must deny (ownership is separate from assignment).
+  it("does NOT authorize a landlord owner (ownership is separate from assignment)", async () => {
     const user = activeLandlord();
     applyUserToClient(mockClient, user, {
       ownsPropertyIds: ["prop-1"],
@@ -332,31 +329,39 @@ describe("requireActiveAssignment — agent assignment enforcement", () => {
     const err = await requireActiveAssignment("prop-1").catch((e) => e);
     expect(err.status).toBe(403);
   });
+});
 
-  it("denies a listing agent when property_manager scope is required", async () => {
+describe("requireAgentAssignmentPermission — explicit property delegation", () => {
+  it("allows an Agent only when the exact capability is delegated for the assigned property", async () => {
     const user = activeAgent();
     applyUserToClient(mockClient, user, {
       activeAssignmentPropertyIds: ["prop-1"],
-      assignmentScopes: { "prop-1": "listing_agent" },
+      delegatedPermissions: { "prop-1": ["agent.units.manage_assigned"] },
     });
-    const err = await requireActiveAssignment("prop-1", "property_manager").catch((e) => e);
-    expect(err).toBeInstanceOf(AuthError);
-    expect(err.status).toBe(403);
+    const result = await requireAgentAssignmentPermission("prop-1", "agent.units.manage_assigned");
+    expect(result.profileId).toBe(user.profileId);
   });
 
-  it("allows a property manager assignment for property_manager scope", async () => {
+  it("denies a capability that was not delegated", async () => {
     const user = activeAgent();
     applyUserToClient(mockClient, user, {
       activeAssignmentPropertyIds: ["prop-1"],
-      assignmentScopes: { "prop-1": "property_manager" },
+      delegatedPermissions: { "prop-1": ["agent.properties.update_assigned"] },
     });
-    const result = await requireActiveAssignment("prop-1", "property_manager");
-    expect(result.profileId).toBe(user.profileId);
-    expect(mockClient.rpc).toHaveBeenCalledWith("has_assignment_with_scope", {
-      p_user: user.profileId,
-      p_property_id: "prop-1",
-      p_required_scope: "property_manager",
+    await expect(
+      requireAgentAssignmentPermission("prop-1", "agent.units.manage_assigned"),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("denies use of a capability on another property", async () => {
+    const user = activeAgent();
+    applyUserToClient(mockClient, user, {
+      activeAssignmentPropertyIds: ["prop-1"],
+      delegatedPermissions: { "prop-1": ["agent.units.manage_assigned"] },
     });
+    await expect(
+      requireAgentAssignmentPermission("prop-2", "agent.units.manage_assigned"),
+    ).rejects.toMatchObject({ status: 403 });
   });
 });
 
@@ -430,11 +435,12 @@ describe("authErrorResponse — structured error mapping", () => {
     expect(body.error).toBe("Resource not available");
   });
 
-  it("maps AuthError(403) → 403 with the original message", async () => {
+  it("maps AuthError(403) → 403 without exposing internal permission details", async () => {
     const res = authErrorResponse(new AuthError(403, "Missing permission: x"));
     expect(res.status).toBe(403);
     const body = await res.json();
-    expect(body.error).toBe("Missing permission: x");
+    expect(body.error).toBe("You do not have access to this information.");
+    expect(JSON.stringify(body)).not.toContain("Missing permission: x");
   });
 
   it("maps a non-AuthError → 500 internal_error (no leak)", async () => {
@@ -458,7 +464,7 @@ describe("Authorization contract invariants", () => {
     // Inspect the function signatures — none take a userId argument.
     // This is a static contract check against "never trust a client user id".
     // require* helpers take ONLY: (none) | permissionCode | propertyId |
-    // [propertyId + optional minScope] | roleName.
+    // propertyId | [propertyId + delegated capability] | roleName.
     expect(requireAuth.length).toBe(0);
     expect(requireAccountActive.length).toBe(0);
     expect(getCurrentUser.length).toBe(0);
@@ -466,8 +472,8 @@ describe("Authorization contract invariants", () => {
     expect(requirePermissionAnyOf.length).toBe(0); // variadic permissionCodes
     expect(checkPermission.length).toBe(1); // permissionCode only
     expect(requirePropertyOwnership.length).toBe(1); // propertyId only
-    expect(requirePropertyManagement.length).toBe(1); // propertyId only
-    expect(requireActiveAssignment.length).toBe(2); // propertyId + optional minScope
+    expect(requireActiveAssignment.length).toBe(1); // propertyId only
+    expect(requireAgentAssignmentPermission.length).toBe(2); // propertyId + capability
     expect(requireRole.length).toBe(1); // roleName only
     expect(requireMfa.length).toBe(0);
     expect(requireMfaForRootAdminTarget.length).toBe(1); // targetRoleName only

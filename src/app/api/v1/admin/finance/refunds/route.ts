@@ -11,7 +11,7 @@ const querySchema = z.object({ status: z.enum(["all", "pending", "approved", "re
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("finance.refunds.approve");
+    const { profileId } = await requirePermission("finance.refunds.read");
     const rl = await enforceRateLimit(`${profileId}:finance:refunds:list`, "read"); if (rl) return rl;
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!parsed.success) return fail("validation_failed", "Invalid refund filters", { details: parsed.error.issues });
@@ -19,7 +19,7 @@ export function GET(request: Request) {
     const svc: any = serviceClient();
     let query = svc
       .from("refunds")
-      .select(`id, booking_id, amount_kobo, status, reason, created_at, processed_at, bookings(reference, property_id)`, { count: "exact" })
+      .select(`id, booking_id, payment_attempt_id, support_ticket_id, amount_kobo, status, reason, created_at, processed_at, provider_status, provider_refund_id, provider_refund_reference, provider_updated_at, bookings(reference, property_id)`, { count: "exact" })
       .order("created_at", { ascending: false })
       .limit(50);
     if (status !== "all" && ["pending", "approved", "rejected", "processed"].includes(status)) {

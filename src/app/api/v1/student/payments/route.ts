@@ -47,7 +47,7 @@ export function GET(request: Request) {
           id, reference, check_in_date, check_out_date,
           booking_cost_breakdowns ( rent_kobo, caution_fee_kobo, service_fee_kobo, total_kobo ),
           booking_items ( unit_id, unit_name_snapshot ),
-          properties ( id, name, slug, public_address_line, address, city )
+          properties ( id, name, slug, address )
         )
       `, { count: "exact" })
       .eq("student_id", profileId)
@@ -57,14 +57,24 @@ export function GET(request: Request) {
     if (parsed.data.status) query = query.eq("status", parsed.data.status);
 
     const { data, error, count } = await query;
-    if (error) return fail("internal_error", "Lookup failed");
+    if (error) {
+      console.error("[student/payments] payment history query failed", {
+        code: error.code,
+        message: error.message,
+        hint: error.hint,
+      });
+      return fail("internal_error", "Could not load payment history. Please try again.");
+    }
 
     // Map payment_attempts rows → PaymentWithBooking shape expected by the
     // client. There is no `fee_kobo`/`net_kobo`/`channel` column on
     // payment_attempts, so those default to 0 / "card".
     const items = (data ?? []).map((row: any) => {
       const booking = row.bookings;
-      const cost = booking?.booking_cost_breakdowns?.[0];
+      // This relationship is one-to-one in the database, so PostgREST
+      // returns an object rather than an array.
+      const costRelation = booking?.booking_cost_breakdowns;
+      const cost = Array.isArray(costRelation) ? costRelation[0] : costRelation;
       const unit = booking?.booking_items?.[0];
       const property = booking?.properties;
       const providerResponse = row.provider_response as any;

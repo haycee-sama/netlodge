@@ -22,6 +22,7 @@ export interface AuthSession {
   email: string;
   firstName: string;
   lastName: string;
+  avatarUrl: string | null;
   role: UserRole;
   /** ISO timestamp when the session was created. */
   issuedAt: string;
@@ -32,6 +33,8 @@ export interface AuthSession {
 export interface AuthContextValue {
   session: AuthSession | null;
   isLoading: boolean;
+  authError: string | null;
+  retrySession: () => void;
   /**
    * Signs the user out by calling supabase.auth.signOut().
    * Returns true if the server-side session was invalidated successfully,
@@ -52,30 +55,68 @@ const AuthContext = React.createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = React.useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [authError, setAuthError] = React.useState<string | null>(null);
+  const [retryKey, setRetryKey] = React.useState(0);
 
-  // On mount, try to get a Supabase session.
+  // On mount, resolve the Supabase session with a hard upper bound. A stalled
+  // getUser/profile/role request must never leave every authenticated route
+  // behind an infinite workspace loader.
   React.useEffect(() => {
     let cancelled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    setIsLoading(true);
+    setAuthError(null);
 
     async function init() {
       try {
-        const { getCurrentSession } = await import("@/lib/supabase/auth-service");
-        const supabaseSession = await getCurrentSession();
+        // Start the deadline before loading the auth service itself, so even
+        // a stalled dynamic import cannot keep the route on a splash screen.
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(
+            () => reject(new Error("Authentication is taking longer than expected. Check your connection and try again.")),
+            12_000,
+          );
+        });
+        const sessionPromise = (async () => {
+          const { getCurrentSession } = await import("@/lib/supabase/auth-service");
+          return getCurrentSession();
+        })();
+        const supabaseSession = await Promise.race([sessionPromise, timeoutPromise]);
         if (!cancelled) {
           setSession(supabaseSession ? { ...supabaseSession, authenticated: true } : null);
+          setAuthError(null);
         }
-      } catch {
-        // Supabase not configured or error — user is unauthenticated.
-        if (!cancelled) setSession(null);
+      } catch (error) {
+        if (!cancelled) {
+          setSession(null);
+          setAuthError(error instanceof Error
+            ? error.message
+            : "Could not verify your session. Check your connection and try again.");
+        }
       } finally {
+        if (timeoutId) clearTimeout(timeoutId);
         if (!cancelled) setIsLoading(false);
       }
     }
 
-    init();
+    void init();
     return () => {
       cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
     };
+  }, [retryKey]);
+
+  React.useEffect(() => {
+    const handleAvatarUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ avatarUrl?: string | null }>).detail;
+      if (!detail || !("avatarUrl" in detail)) return;
+      setSession((current) => current ? { ...current, avatarUrl: detail.avatarUrl ?? null } : current);
+    };
+    window.addEventListener("netlodge:avatar-updated", handleAvatarUpdated);
+    return () => window.removeEventListener("netlodge:avatar-updated", handleAvatarUpdated);
+  }, []);
+  const retrySession = React.useCallback(() => {
+    setRetryKey((value) => value + 1);
   }, []);
 
   // Listen for Supabase auth state changes.
@@ -86,19 +127,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const { createClient } = await import("@/lib/supabase/client");
         const supabase = createClient();
-        const { data } = supabase.auth.onAuthStateChange(async (event, authSession) => {
+        const { data } = supabase.auth.onAuthStateChange((event, authSession) => {
           if (event === "SIGNED_OUT") {
             setSession(null);
-          } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-            if (authSession?.user) {
+            return;
+          }
+
+          // Do not await Supabase auth methods inside onAuthStateChange.
+          // Supabase holds an internal auth lock while invoking this callback;
+          // calling getUser() here can wait on that same lock and leave the
+          // workspace loading state unresolved after a reload.
+          if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && authSession?.user) {
+            void Promise.resolve().then(async () => {
               try {
                 const { getCurrentSession } = await import("@/lib/supabase/auth-service");
-                const s = await getCurrentSession();
-                if (s) setSession({ ...s, authenticated: true });
+                const refreshed = await getCurrentSession();
+                if (refreshed) {
+                  setSession({ ...refreshed, authenticated: true });
+                } else {
+                  // A refreshed token with no active profile/role must not
+                  // leave stale privileged UI state mounted in the browser.
+                  setSession(null);
+                }
+                setAuthError(null);
               } catch {
-                // ignore
+                // Keep the last known session on transient refresh errors.
               }
-            }
+            });
           }
         });
         unsubscribe = data.subscription.unsubscribe;
@@ -140,8 +195,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = React.useMemo<AuthContextValue>(
-    () => ({ session, isLoading, signOut }),
-    [session, isLoading, signOut],
+    () => ({ session, isLoading, authError, retrySession, signOut }),
+    [session, isLoading, authError, retrySession, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
