@@ -3,12 +3,21 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { listOwnBankAccounts, verifyAndSaveOwnBankAccount } from "@/lib/finance/bank-account-service";
+import { listBanks } from "@/lib/paystack/server";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("landlord.finance.read_own");
+    if (new URL(request.url).searchParams.get("directory") === "true") {
+      const banks = await listBanks();
+      if (banks.error || !banks.data) return fail("internal_error", "Bank directory is temporarily unavailable.");
+      return ok(banks.data.filter(bank => bank.active).map(bank => ({
+        name: bank.longname || bank.name,
+        code: bank.code,
+      })));
+    }
     const limited = await enforceRateLimit(`${profileId}:landlord:bank-accounts:list`, "read");
     if (limited) return limited;
     const result = await listOwnBankAccounts(profileId);
