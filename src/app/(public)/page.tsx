@@ -112,8 +112,6 @@ export default async function HomePage() {
       {/* ----------------------------------------------- Verification & trust */}
       <HomeTrustSection />
 
-      {/* ------------------------------------------------- Student benefits */}
-
       {/* ---------------------------------------------- Landlord onboarding */}
       <HomeLandlordCtaSection />
 
