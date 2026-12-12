@@ -174,8 +174,8 @@ jobs:
           # Reuse one deterministic seed across suites. Payment settlement writes
           # immutable ledger entries, so do not reseed or delete fixtures afterward.
           export NETLODGE_SKIP_TEST_SEED=true
+          bash scripts/tests/run-verification-tests.sh
           bash scripts/tests/run-booking-tests.sh
           bash scripts/tests/run-inventory-tests.sh
           bash scripts/tests/run-payment-tests.sh
           bash scripts/tests/run-finance-tests.sh
-          bash scripts/tests/run-verification-tests.sh
