@@ -43,12 +43,12 @@ export default function VerificationQueuePage() {
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = React.useState("pending");
-  const [typeFilter, setTypeFilter] = React.useState("all");
-  const [page, setPage] = React.useState(1);
-  const [search, setSearch] = React.useState("");
-  const [dateFrom, setDateFrom] = React.useState("");
-  const [dateTo, setDateTo] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("status") ?? "pending" : "pending");
+  const [typeFilter, setTypeFilter] = React.useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("entity_type") ?? "all" : "all");
+  const [page, setPage] = React.useState(() => typeof window !== "undefined" ? Number(new URLSearchParams(window.location.search).get("page") ?? "1") || 1 : 1);
+  const [search, setSearch] = React.useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("q") ?? "" : "");
+  const [dateFrom, setDateFrom] = React.useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("date_from") ?? "" : "");
+  const [dateTo, setDateTo] = React.useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("date_to") ?? "" : "");
   const [total, setTotal] = React.useState(0);
   const requestSequence = React.useRef(0);
   const hasLoaded = React.useRef(false);
@@ -196,7 +196,7 @@ export default function VerificationQueuePage() {
       ) : cases.length > 0 ? (
         <div className="space-y-3" aria-label="Verification cases">
           {cases.map(item => (
-            <Link key={item.id} href={`/admin/verification/cases/${item.id}`} className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+            <Link key={item.id} href={`/admin/verification/cases/${item.id}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`} className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
               <Card className="transition-colors hover:bg-muted/30">
                 <CardContent className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0 flex-1 space-y-1">
