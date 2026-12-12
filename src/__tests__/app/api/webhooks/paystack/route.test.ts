@@ -74,7 +74,7 @@ describe("Paystack webhook ingress guard", () => {
   });
 
   it("accepts the modern Paystack-Signature header with its dedicated TEST signing secret", async () => {
-    const body = JSON.stringify({ event: "transfer.success", data: { reference: "test-ref" } });
+    const body = JSON.stringify({ event: "subscription.create", data: { reference: "test-ref" } });
     vi.stubEnv("PAYSTACK_WEBHOOK_SECRET", "test-signing-secret");
     const modernRequest = new Request("http://localhost/api/webhooks/paystack", {
       method: "POST",
