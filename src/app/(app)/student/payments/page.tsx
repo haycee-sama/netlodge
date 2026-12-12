@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, AlertCircle, CreditCard, Download, Home, RotateCcw } from "lucide-react";
+import { Loader2, AlertCircle, CreditCard, Download, Home, RotateCcw, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -160,7 +160,7 @@ export default function StudentPaymentsPage() {
     setReceiptLoadingId(null);
   }
 
-  if (loading) return <WorkspaceLoadingScreen fullPage={false} message="Loading payments" />;
+  if (loading && payments.length === 0) return <WorkspaceLoadingScreen fullPage={false} message="Loading payments" />;
 
   const successfulCount = payments.filter((p) => p.status === "success" || p.status === "successful").length;
   const currentYear = new Date().getFullYear();
@@ -177,6 +177,7 @@ export default function StudentPaymentsPage() {
         eyebrow={t("student.payments.title")}
         title={t("student.payments.title")}
         description={t("student.payments.description")}
+        actions={<Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>}
       />
 
       {payments.length > 0 && (
@@ -207,7 +208,7 @@ export default function StudentPaymentsPage() {
         </>
       )}
 
-      {error ? (
+      {error && payments.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center">
             <span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span>
