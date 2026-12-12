@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { AlertCircle, Banknote, Plus, TrendingUp, Wallet, Clock, CheckCircle2 } from "lucide-react";
+import { AlertCircle, Banknote, Plus, TrendingUp, Wallet, Clock, CheckCircle2, RefreshCw } from "lucide-react";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -167,7 +167,7 @@ export default function LandlordPayoutsPage() {
     }
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" /></div>;
+  if (loading && !overview) return <div className="flex items-center justify-center py-12"><LoadingIndicator size="sm" /></div>;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -176,11 +176,18 @@ export default function LandlordPayoutsPage() {
         title="Payouts"
         description="Your earnings, payout requests, and history."
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)} disabled={!overview || overview.available_kobo <= 0}>
-            <Plus className="mr-2 h-4 w-4" aria-hidden /> Request payout
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>
+              <RefreshCw className="mr-2 h-4 w-4" aria-hidden /> Refresh
+            </Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)} disabled={!overview || overview.available_kobo <= 0}>
+              <Plus className="mr-2 h-4 w-4" aria-hidden /> Request payout
+            </Button>
+          </div>
         }
       />
+
+      {error && overview ? <Card className="border-destructive/20"><CardContent className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground" role="alert"><span>{`Showing the last successfully loaded payout information. ${error}`}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)} disabled={loading}>Retry</Button></CardContent></Card> : loading && overview ? <div className="flex items-center gap-2 text-xs text-muted-foreground" role="status"><LoadingIndicator size="xs" /> Refreshing payout information…</div> : null}
 
       {/* Overview cards */}
       {overview && (
@@ -193,7 +200,7 @@ export default function LandlordPayoutsPage() {
         </div>
       )}
 
-      {error ? (
+      {error && !overview ? (
         <Card><CardContent className="flex flex-col items-start gap-3 p-6 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="flex items-center gap-2 text-destructive"><AlertCircle className="h-4 w-4 shrink-0" aria-hidden /> {error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></CardContent></Card>
       ) : payouts.length === 0 ? (
         <EmptyState icon={<Banknote className="h-5 w-5" aria-hidden />} title="No payouts yet" description="Request a payout when you have an available balance." />
