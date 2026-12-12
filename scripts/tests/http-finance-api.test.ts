@@ -215,7 +215,7 @@ async function main() {
     check("landlord has gross_allocated > 0", (balance?.gross_allocated_kobo ?? 0) > 0, `got ${balance?.gross_allocated_kobo}`);
 
     // Request a payout
-    const rPayout = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 1000, bank_account_ref: payoutBank?.id });
+    const rPayout = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 100000, bank_account_ref: payoutBank?.id });
     check("landlord POST payout request → 200", rPayout.status === 200, `got ${rPayout.status}`);
     const payoutId = (rPayout.json as { data?: { payout_id: string } }).data?.payout_id;
 
@@ -278,7 +278,7 @@ async function main() {
         const debit = (payoutLedger ?? []).reduce((sum, entry) => sum + Number(entry.debit_kobo), 0);
         const credit = (payoutLedger ?? []).reduce((sum, entry) => sum + Number(entry.credit_kobo), 0);
         check("payout execution writes two balanced ledger lines",
-          payoutLedger?.length === 2 && debit === credit && debit === 1000,
+          payoutLedger?.length === 2 && debit === credit && debit === 100000,
           JSON.stringify({ entries: payoutLedger, debit, credit }));
         const { data: duplicateOutcome } = await admin.rpc("record_payout_transfer_result", {
           p_attempt_id: prepared.attempt_id,
@@ -325,7 +325,7 @@ async function main() {
         const reversalDebit = (reversalLedger ?? []).reduce((sum, entry) => sum + Number(entry.debit_kobo), 0);
         const reversalCredit = (reversalLedger ?? []).reduce((sum, entry) => sum + Number(entry.credit_kobo), 0);
         check("transfer reversal posts a balanced immutable reversal pair",
-          reversalLedger?.length === 2 && reversalDebit === 1000 && reversalCredit === 1000 &&
+          reversalLedger?.length === 2 && reversalDebit === 100000 && reversalCredit === 100000 &&
           reversalLedger.every(entry => !!entry.reversal_of_id),
           JSON.stringify({ entries: reversalLedger, reversalDebit, reversalCredit }));
 
@@ -400,7 +400,7 @@ async function main() {
     // =========================================================================
     console.log("\n=== F. Rejection releases reservation ===");
     // Create another payout + reject it
-    const rPayout2 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 500, bank_account_ref: payoutBank?.id });
+    const rPayout2 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 50000, bank_account_ref: payoutBank?.id });
     const payout2Id = (rPayout2.json as { data?: { payout_id: string } }).data?.payout_id;
     if (payout2Id) {
       const rReject = await req("POST", `/api/v1/admin/finance/payouts/${payout2Id}/reject`, cChecker, { reason: "Insufficient documentation" });
@@ -470,8 +470,8 @@ async function main() {
             .select("debit_kobo,credit_kobo").eq("source_type", "payout_execution").eq("source_id", payout3Id);
           check("retry execution records one balanced double-entry pair",
             retryLedger?.length === 2 &&
-            retryLedger.reduce((sum, entry) => sum + Number(entry.debit_kobo), 0) === 500 &&
-            retryLedger.reduce((sum, entry) => sum + Number(entry.credit_kobo), 0) === 500,
+            retryLedger.reduce((sum, entry) => sum + Number(entry.debit_kobo), 0) === 50000 &&
+            retryLedger.reduce((sum, entry) => sum + Number(entry.credit_kobo), 0) === 50000,
             JSON.stringify(retryLedger));
         }
       }
