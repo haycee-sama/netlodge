@@ -11,7 +11,7 @@ const SVC = process.env.SUPABASE_SECRET_KEY!;
 const studentEmail = process.env.NETLODGE_TEST_STUDENT_EMAIL ?? "seed_student_phase57@test.netlodge";
 const otherEmail = process.env.NETLODGE_TEST_LANDLORD_EMAIL ?? "seed_landlord_phase57@test.netlodge";
 const password = process.env.NETLODGE_TEST_ACCOUNT_PASSWORD ?? "Test1234!";
-const admin = createClient(URL, SVC, { auth: { persistSession: false, autoRefreshToken: false } });
+const admin = createClient(URL, SVC, { auth: { persistSession: false, autoRefreshToken: false } }) as any;
 const student = createClient(URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
 const other = createClient(URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
 
