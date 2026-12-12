@@ -23,7 +23,8 @@ const EMAIL_EVENTS = new Set([
   "refund.requested", "refund.approved", "refund.rejected", "refund.processed", "verification.approved",
   "verification.rejected", "support.ticket.created", "support.ticket.assigned", "support.ticket.reassigned",
   "support.ticket.responded", "support.ticket.escalated", "support.ticket.resolved", "support.ticket.closed",
-  "support.ticket.reopened", "assignment.created", "assignment.revoked",
+  "support.ticket.reopened", "assignment.created", "assignment.approved", "assignment.revoked",
+  "verification.case.assigned", "verification.case.reassigned",
 ]);
 const SMS_EVENTS = new Set([
   "payment_update", "payment_late_success", "payment_success", "payment_failure", "security_alert",
@@ -269,13 +270,18 @@ async function validateRecipientScope(svc: any, recipientId: string, eventType: 
   const { data: roleRows, error } = await svc.from("user_roles").select("roles!inner(name)").eq("user_id", recipientId).eq("status", "active");
   if (error) throw error;
   const roles = (roleRows ?? []).map((row: any) => row.roles?.name).filter(Boolean);
-  if (roles.includes("agent") && ["booking", "property"].includes(resourceType)) {
+  if (roles.includes("agent") && ["booking", "property", "conversation"].includes(resourceType)) {
     let propertyId = resourceId;
     if (resourceType === "booking") {
       const { data: booking, error: bookingError } = await svc.from("bookings").select("property_id").eq("id", resourceId).maybeSingle();
       if (bookingError) throw bookingError;
       if (!booking) return { allowed: false, reason: "booking_scope_missing" };
       propertyId = booking.property_id;
+    } else if (resourceType === "conversation") {
+      const { data: conversation, error: conversationError } = await svc.from("conversations").select("property_id").eq("id", resourceId).maybeSingle();
+      if (conversationError) throw conversationError;
+      if (!conversation) return { allowed: false, reason: "conversation_scope_missing" };
+      propertyId = conversation.property_id;
     }
     const now = new Date().toISOString();
     const { data: assignment, error: assignmentError } = await svc.from("property_agent_assignments")
