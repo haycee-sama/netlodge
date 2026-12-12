@@ -210,6 +210,14 @@ async function main() {
       check("verification metrics returns complete status counts", metrics.status === 200 && ["pending", "under_review", "approved", "rejected", "resubmission_required"].every(key => typeof metricCounts?.[key] === "number"), `got ${metrics.status}`);
       const assignment = await req("POST", "/api/v1/admin/verification/cases/bulk-assign", cO, { case_ids: [caseId], reviewer_id: officerProfile?.id, note: "Initial reviewer assignment test" });
       check("authorized reviewer can claim queue ownership", assignment.status === 200, `got ${assignment.status}`);
+      const { data: applicantProfile } = await admin.from("profiles").select("first_name, last_name, email").eq("auth_user_id", vA.id).single();
+      const fullApplicantName = [applicantProfile?.first_name, applicantProfile?.last_name].filter(Boolean).join(" ");
+      const searchedQueue = await req("GET", `/api/v1/admin/verification/cases?status=pending&q=${encodeURIComponent(fullApplicantName)}&per_page=20`, cO);
+      const searchedBody = searchedQueue.json as { data?: Array<{ id: string; assignment?: { reviewer?: { email?: string } } | null }>; meta?: { pagination?: { total?: number } } };
+      check("queue search finds an applicant by full name", searchedQueue.status === 200 && searchedBody.data?.some(item => item.id === caseId));
+      const assignedQueue = await req("GET", "/api/v1/admin/verification/cases?status=pending&per_page=20", cO);
+      const assignedQueueBody = assignedQueue.json as { data?: Array<{ id: string; assignment?: { reviewer?: { email?: string } } | null }>; meta?: { pagination?: { total?: number } } };
+      check("queue response includes reviewer ownership and pagination metadata", assignedQueue.status === 200 && assignedQueueBody.data?.find(item => item.id === caseId)?.assignment?.reviewer?.email === officer.email && typeof assignedQueueBody.meta?.pagination?.total === "number");
       check("different reviewer cannot start an assigned case", (await req("POST", `/api/v1/admin/verification/cases/${caseId}/start-review`, cO2)).status === 403);
       const assignedDetail = await req("GET", `/api/v1/admin/verification/cases/${caseId}`, cO);
       const assignedCase = (assignedDetail.json as { data?: { assignment?: { reviewer?: { email?: string } } | null; assignment_history?: unknown[] } })?.data;
