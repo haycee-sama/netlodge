@@ -98,6 +98,12 @@ async function main() {
   const { data: seedUnits } = await admin.from("units").select("id, property_id").eq("property_id", property.id).limit(1);
   const unit = (seedUnits ?? [])[0];
   if (!seedLandlord || !property || !unit) throw new Error("Seed landlord, property or unit fixture is missing");
+  // Explicitly enable payouts for this isolated finance acceptance fixture.
+  // The discovery seed intentionally does not enable real payout eligibility.
+  const { error: payoutEnableError } = await admin.from("landlord_profiles")
+    .update({ payouts_enabled: true })
+    .eq("user_id", seedLandlord.id);
+  if (payoutEnableError) throw new Error(`could not enable payout test fixture: ${payoutEnableError.message}`);
   const cLandlord = await signIn("seed_landlord_phase57@test.netlodge", "Test1234!");
 
   // Provision users
@@ -228,12 +234,12 @@ async function main() {
 
     // Request a payout
     const rPayout = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 100000, bank_account_ref: payoutBank?.id });
-    check("landlord POST payout request → 200", rPayout.status === 200, `got ${rPayout.status}`);
+    check("landlord POST payout request → 200", rPayout.status === 200, `got ${rPayout.status}: ${JSON.stringify(rPayout.json)}`);
     const payoutId = (rPayout.json as { data?: { payout_id: string } }).data?.payout_id;
 
     // Request exceeding balance → 409
     const rExcess = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 99999999999, bank_account_ref: payoutBank?.id });
-    check("payout exceeding balance → 409", rExcess.status === 409, `got ${rExcess.status}`);
+    check("payout exceeding balance → 409", rExcess.status === 409, `got ${rExcess.status}: ${JSON.stringify(rExcess.json)}`);
 
     // =========================================================================
     console.log("\n=== E. Maker-checker approval ===");
@@ -488,7 +494,7 @@ async function main() {
       notes: "Transfer retry regression",
     });
     const payout3Id = (rPayout3.json as { data?: { payout_id?: string } }).data?.payout_id;
-    check("third payout fixture requested", rPayout3.status === 200 && !!payout3Id, `status=${rPayout3.status}`);
+    check("third payout fixture requested", rPayout3.status === 200 && !!payout3Id, `status=${rPayout3.status}, body=${JSON.stringify(rPayout3.json)}`);
     if (payout3Id) {
       const approve3 = await req("POST", `/api/v1/admin/finance/payouts/${payout3Id}/approve`, cChecker, {});
       check("checker approves retry fixture", approve3.status === 200, `status=${approve3.status}`);
@@ -571,8 +577,8 @@ async function main() {
     console.log("\n=== G. Reconciliation ===");
     const rRecon = await req("GET", "/api/v1/admin/finance/reconciliation", cFin);
     check("finance_admin GET reconciliation → 200", rRecon.status === 200);
-    const reconData = (rRecon.json as { data?: { total_exceptions: number } }).data;
-    check("reconciliation returns exception count", typeof reconData?.total_exceptions === "number");
+    const reconData = (rRecon.json as { data?: { counts?: { total_exceptions: number } } }).data;
+    check("reconciliation returns aggregate exception count", typeof reconData?.counts?.total_exceptions === "number");
 
     // =========================================================================
     console.log("\n=== H. Security — anon + cross-user ===");
