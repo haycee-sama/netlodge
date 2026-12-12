@@ -24,7 +24,7 @@ export function GET(request: Request) {
     if (!p.success) return fail("validation_failed", "Invalid payout filters", { details: p.error.issues });
     const supabase = await createTypedClient();
     const from = (p.data.page - 1) * p.data.per_page;
-    let query = supabase.from("payout_requests").select("*", { count: "exact" })
+    let query = supabase.from("payout_requests").select("id,request_user_id,party_type,amount_kobo,currency,status,bank_account_ref,notes,created_at,reviewed_at,reviewed_by,rejection_reason,cancellation_reason,transfer_status,transfer_error,executed_at", { count: "exact" })
       .order("created_at", { ascending: false }).range(from, from + p.data.per_page - 1);
     if (p.data.status) query = query.eq("status", p.data.status);
     const { data, error, count } = await query;
