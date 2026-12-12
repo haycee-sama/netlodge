@@ -132,7 +132,7 @@ jobs:
       - name: Install Python TEST fixture dependencies
         run: python -m pip install --disable-pip-version-check supabase psycopg2-binary
 
-      - name: Run booking, payment, and inventory integration regressions on disposable local Supabase
+      - name: Run booking, payment, inventory, and finance regressions on disposable local Supabase
         shell: bash
         run: |
           set -euo pipefail
@@ -152,6 +152,9 @@ jobs:
           EOF
           export NETLODGE_ALLOW_LOCAL_TEST_DB=true
           bash scripts/tests/run-booking-tests.sh
-          bash scripts/tests/run-payment-tests.sh
           bash scripts/tests/run-inventory-tests.sh
+          bash scripts/tests/run-payment-tests.sh
+          # Payment settlement writes immutable ledger entries. Reuse the seeded
+          # local fixtures for finance tests instead of running destructive seed cleanup.
+          export NETLODGE_SKIP_TEST_SEED=true
           bash scripts/tests/run-finance-tests.sh
