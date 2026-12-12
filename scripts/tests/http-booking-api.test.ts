@@ -119,7 +119,6 @@ async function main() {
     .select("id, email").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
   if (!seedLandlord) throw new Error("seed landlord not found — run seed_public_discovery.py first");
   // Sign in as the seed landlord (we know the password).
-  const cLandlord = await signIn("seed_landlord_phase57@test.netlodge", "Test1234!");
 
   const { data: seedProps } = await admin.from("properties")
     .select("id, slug, name").eq("status", "published").order("created_at").limit(2);
@@ -191,6 +190,9 @@ async function main() {
   if (assignmentGrantError) {
     throw new Error(`agent assignment current-owner grant fixture failed: ${assignmentGrantError.message}`);
   }
+  // Sign in for HTTP-cookie tests after the grant client has completed its
+  // separate Auth session, avoiding refresh-token rotation of this cookie jar.
+  const cLandlord = await signIn("seed_landlord_phase57@test.netlodge", "Test1234!");
   const { data: assignmentIsActive, error: assignmentCheckError } = await admin
     .from("property_agent_assignments")
     .select("id,status,starts_at,expires_at")
@@ -412,7 +414,7 @@ async function main() {
 
   // Agent tries to check in → no endpoint
   const rAgentCheckIn = await req("POST", `/api/v1/agent/bookings/${bookingId}/check-in`, cAgent);
-  check("agent check-in attempt → 404 (no endpoint)", rAgentCheckIn.status === 404, `got ${rAgentCheckIn.status}`);
+  check("agent check-in without delegated booking permission → 403", rAgentCheckIn.status === 403, `got ${rAgentCheckIn.status}`);
 
   // =========================================================================
   console.log("\n=== G. Concurrency — overlapping dates on same unit ===");
