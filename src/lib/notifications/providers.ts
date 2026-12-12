@@ -88,9 +88,9 @@ export async function sendTermiiSms(input: {
 
 export function normalizeNigerianPhone(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const phone = value.replace(/[\\s\\-()]/g, "");
-  if (/^234\\d{10}$/.test(phone)) return phone;
-  if (/^\\+234\\d{10}$/.test(phone)) return phone.slice(1);
-  if (/^0\\d{10}$/.test(phone)) return `234${phone.slice(1)}`;
+  const phone = value.replace(/[\s\-()]/g, "");
+  if (/^234\d{10}$/.test(phone)) return phone;
+  if (/^\+234\d{10}$/.test(phone)) return phone.slice(1);
+  if (/^0\d{10}$/.test(phone)) return `234${phone.slice(1)}`;
   return null;
 }

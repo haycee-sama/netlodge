@@ -1,6 +1,7 @@
 import "server-only";
 
 import { serviceClient } from "@/lib/api/service-client";
+import { normalizeNigerianPhone, sendResendEmail, sendTermiiSms } from "./providers";
 
 type Channel = "in_app" | "email" | "sms";
 type Payload = Record<string, unknown>;
@@ -14,6 +15,10 @@ type ClaimedDelivery = {
 };
 
 const MAX_ATTEMPTS = 5;
+
+class DeliveryError extends Error {
+  constructor(message: string, readonly retryable: boolean, readonly outcomeUnknown = false) { super(message); }
+}
 const EMAIL_EVENTS = new Set([
   "booking_update", "payment_update", "payment_late_success", "verification_update",
   "payout_update", "dispute_update", "delegation_update", "property_update",
@@ -160,6 +165,7 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
 }
 
 async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sent" | "skipped" | "retry"> {
+  let providerAccepted = false;
   try {
     const [{ data: profile, error: profileError }, { data: prefs, error: prefsError }, { data: outbox, error: outboxError }] = await Promise.all([
       svc.from("profiles").select("id,email,phone,phone_verified_at,account_status").eq("id", delivery.recipient_id).maybeSingle(),
@@ -179,27 +185,20 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
     if (delivery.channel === "email") {
       if (prefs?.email_enabled === false) return await finishSkipped(svc, delivery.id, "user_preference_disabled");
       if (!profile.email) return await finishSkipped(svc, delivery.id, "email_address_missing");
-      const key = process.env.RESEND_API_KEY;
-      const from = process.env.RESEND_FROM_EMAIL;
-      if (!key || !from) return await finishSkipped(svc, delivery.id, "resend_not_configured");
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": `${delivery.outbox_event_id}-email`,
-        },
-        body: JSON.stringify({
-          from,
-          to: [profile.email],
-          subject: title.replace(/[\r\n]/g, " "),
-          html: `<div>${escapeHtml(body).replace(/\n/g, "<br>")}</div>${href ? `<p><a href="${escapeHtml(new URL(href, process.env.NEXT_PUBLIC_APP_URL ?? "https://netlodge.ng").toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
-        }),
-        signal: AbortSignal.timeout(12_000),
+      const result = await sendResendEmail({
+        apiKey: process.env.RESEND_API_KEY,
+        from: process.env.RESEND_FROM_EMAIL,
+        to: profile.email,
+        subject: title.replace(/[\r\n]/g, " "),
+        html: `<div>${escapeHtml(body).replace(/\n/g, "<br>")}</div>${href ? `<p><a href="${escapeHtml(new URL(href, process.env.NEXT_PUBLIC_APP_URL ?? "https://netlodge.ng").toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
+        idempotencyKey: `${delivery.outbox_event_id}-email`,
       });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.id) throw new Error(`resend_http_${response.status}`);
-      await markSent(svc, delivery.id, "resend", String(result.id));
+      if (result.status === "skipped") return await finishSkipped(svc, delivery.id, result.reason);
+      if (result.status === "retry") throw new DeliveryError(result.errorCode, true);
+      if (result.status === "failed") throw new DeliveryError(result.errorCode, false);
+      if (result.status === "unknown") throw new DeliveryError(result.errorCode, false, true);
+      providerAccepted = true;
+      await markSent(svc, delivery.id, "resend", result.messageId);
       return "sent";
     }
 
@@ -208,22 +207,20 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
       if (!SMS_EVENTS.has(outbox.event_type) || effectiveCategory(outbox.event_type, payload.category) !== "critical") {
         return await finishSkipped(svc, delivery.id, "event_not_eligible");
       }
-      const key = process.env.TERMII_API_KEY;
-      const sender = process.env.TERMII_SENDER_ID;
-      if (!key || !sender) return await finishSkipped(svc, delivery.id, "termii_not_configured");
       const phone = normalizeNigerianPhone(profile.phone);
       if (!phone || !profile.phone_verified_at) return await finishSkipped(svc, delivery.id, "verified_nigerian_phone_required");
-      if (!/^[A-Za-z0-9]{1,11}$/.test(sender)) return await finishSkipped(svc, delivery.id, "termii_sender_id_invalid");
-      const message = `NetLodge: ${title}. ${body}`.slice(0, 918);
-      const response = await fetch("https://api.ng.termii.com/api/sms/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ api_key: key, to: phone, from: sender, sms: message, type: "plain", channel: "generic" }),
-        signal: AbortSignal.timeout(12_000),
+      const result = await sendTermiiSms({
+        apiKey: process.env.TERMII_API_KEY,
+        senderId: process.env.TERMII_SENDER_ID,
+        to: phone,
+        message: `NetLodge: ${title}. ${body}`,
       });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.code !== "ok" || !result.message_id) throw new Error(`termii_http_${response.status}`);
-      await markSent(svc, delivery.id, "termii", String(result.message_id));
+      if (result.status === "skipped") return await finishSkipped(svc, delivery.id, result.reason);
+      if (result.status === "retry") throw new DeliveryError(result.errorCode, true);
+      if (result.status === "failed") throw new DeliveryError(result.errorCode, false);
+      if (result.status === "unknown") throw new DeliveryError(result.errorCode, false, true);
+      providerAccepted = true;
+      await markSent(svc, delivery.id, "termii", result.messageId);
       return "sent";
     }
 
@@ -231,21 +228,23 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
   } catch (error) {
     const message = safeError(error);
     const attempt = delivery.attempts;
-    const errorName = error && typeof error === "object" && "name" in error ? String((error as { name: unknown }).name) : "";
-    const ambiguousTermii = delivery.channel === "sms" && (error instanceof TypeError || ["AbortError", "TimeoutError"].includes(errorName));
-    const terminal = attempt >= MAX_ATTEMPTS || ambiguousTermii;
+    const deliveryError = error instanceof DeliveryError ? error : null;
+    const outcomeUnknown = deliveryError?.outcomeUnknown === true || (delivery.channel === "sms" && providerAccepted);
+    const retryable = deliveryError ? deliveryError.retryable : delivery.channel !== "sms";
+    const terminal = attempt >= MAX_ATTEMPTS || outcomeUnknown || !retryable;
     const delaySeconds = Math.min(3600, 30 * (2 ** Math.max(0, attempt - 1)));
     const nextRetry = terminal ? null : new Date(Date.now() + delaySeconds * 1000).toISOString();
     await svc.from("notification_delivery_logs").update({
       status: "failed",
       lease_expires_at: null,
       next_retry_at: nextRetry,
-      failure_code: ambiguousTermii ? "provider_outcome_unknown" : "provider_error",
-      failure_message: ambiguousTermii ? "Termii response was not confirmed. Reconcile with the provider before retrying." : message,
+      failure_code: outcomeUnknown ? "provider_outcome_unknown" : retryable ? "provider_error" : "provider_rejected",
+      failure_message: outcomeUnknown ? "Provider outcome is unknown. Reconcile with the provider before retrying." : message,
       last_error_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }).eq("id", delivery.id).eq("status", "processing");
     return "retry";
+
   }
 }
 
@@ -311,14 +310,7 @@ function effectiveCategory(eventType: string, supplied: unknown): string {
   if (/\.assigned|\.escalated|\.rejected|\.approved|payment|booking/.test(eventType)) return "action_required";
   return "informational";
 }
-function normalizeNigerianPhone(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const phone = value.replace(/[\s\-()]/g, "");
-  if (/^234\d{10}$/.test(phone)) return phone;
-  if (/^\+234\d{10}$/.test(phone)) return phone.slice(1);
-  if (/^0\d{10}$/.test(phone)) return `234${phone.slice(1)}`;
-  return null;
-}
+
 function asObject(value: unknown): Payload { return value && typeof value === "object" && !Array.isArray(value) ? value as Payload : {}; }
 function stringValue(value: unknown, fallback: string): string { return typeof value === "string" && value.length ? value : fallback; }
 function safeHref(value: unknown): string | null {
