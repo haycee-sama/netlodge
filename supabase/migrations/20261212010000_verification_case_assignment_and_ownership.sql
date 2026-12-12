@@ -275,4 +275,67 @@ REVOKE ALL ON FUNCTION public.assign_verification_cases(uuid[], uuid, text)
 GRANT EXECUTE ON FUNCTION public.assign_verification_cases(uuid[], uuid, text)
   TO authenticated;
 
+-- Enforce ownership at the database boundary: once a case is assigned, only
+-- its current reviewer (or a user manager acting as an override) may change
+-- the case state or make document-level review decisions.
+CREATE OR REPLACE FUNCTION public.enforce_verification_case_assignment_owner()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_actor uuid := public.self_profile_id();
+  v_owner uuid;
+BEGIN
+  IF NEW.status IS DISTINCT FROM OLD.status THEN
+    SELECT reviewer_id INTO v_owner
+    FROM public.verification_case_assignments
+    WHERE verification_case_id = OLD.id;
+    IF v_owner IS NOT NULL AND v_owner IS DISTINCT FROM v_actor
+       AND NOT public.has_permission(v_actor, 'admin.users.manage') THEN
+      RAISE EXCEPTION 'This verification case is owned by another reviewer'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS verification_case_assignment_owner_guard ON public.verification_cases;
+CREATE TRIGGER verification_case_assignment_owner_guard
+BEFORE UPDATE OF status ON public.verification_cases
+FOR EACH ROW EXECUTE FUNCTION public.enforce_verification_case_assignment_owner();
+REVOKE ALL ON FUNCTION public.enforce_verification_case_assignment_owner() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.enforce_verification_document_assignment_owner()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_actor uuid := public.self_profile_id();
+  v_owner uuid;
+BEGIN
+  IF NEW.review_status IS DISTINCT FROM OLD.review_status THEN
+    SELECT a.reviewer_id INTO v_owner
+    FROM public.verification_case_assignments a
+    WHERE a.verification_case_id = OLD.verification_case_id;
+    IF v_owner IS NOT NULL AND v_owner IS DISTINCT FROM v_actor
+       AND NOT public.has_permission(v_actor, 'admin.users.manage') THEN
+      RAISE EXCEPTION 'This verification case is owned by another reviewer'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS verification_document_assignment_owner_guard ON public.verification_documents;
+CREATE TRIGGER verification_document_assignment_owner_guard
+BEFORE UPDATE OF review_status ON public.verification_documents
+FOR EACH ROW EXECUTE FUNCTION public.enforce_verification_document_assignment_owner();
+REVOKE ALL ON FUNCTION public.enforce_verification_document_assignment_owner() FROM PUBLIC, anon, authenticated;
+
 COMMIT;
