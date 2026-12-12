@@ -5,6 +5,7 @@
 BEGIN;
 
 REVOKE SELECT ON public.payout_requests FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.payout_requests TO service_role;
 
 GRANT SELECT (
   id,
