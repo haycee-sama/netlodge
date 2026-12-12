@@ -136,6 +136,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # db reset may stop API containers; restart the full stack before
+          # generating local API keys and running HTTP-level integration tests.
+          supabase start
           eval "$(supabase status -o env)"
           cat > .env.local <<EOF
           NEXT_PUBLIC_SUPABASE_URL=${API_URL}
@@ -151,10 +154,11 @@ jobs:
           NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=local-test
           EOF
           export NETLODGE_ALLOW_LOCAL_TEST_DB=true
+          python3 scripts/db/seed_public_discovery.py
+          # Reuse one deterministic seed across suites. Payment settlement writes
+          # immutable ledger entries, so do not reseed or delete fixtures afterward.
+          export NETLODGE_SKIP_TEST_SEED=true
           bash scripts/tests/run-booking-tests.sh
           bash scripts/tests/run-inventory-tests.sh
           bash scripts/tests/run-payment-tests.sh
-          # Payment settlement writes immutable ledger entries. Reuse the seeded
-          # local fixtures for finance tests instead of running destructive seed cleanup.
-          export NETLODGE_SKIP_TEST_SEED=true
           bash scripts/tests/run-finance-tests.sh
