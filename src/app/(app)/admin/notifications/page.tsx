@@ -34,6 +34,8 @@ export default function AdminNotificationsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [filter, setFilter] = React.useState<"all" | "unread">("all");
+  const [deliveryHealth, setDeliveryHealth] = React.useState<any>(null);
+  const [deliveryLoading, setDeliveryLoading] = React.useState(false);
 
   const refresh = React.useCallback(async () => {
     setLoading(true);
@@ -57,7 +59,17 @@ export default function AdminNotificationsPage() {
     }
   }, []);
 
-  React.useEffect(() => { void refresh(); }, [refresh]);
+  const refreshDeliveryHealth = React.useCallback(async () => {
+    setDeliveryLoading(true);
+    try {
+      const response = await fetch("/api/v1/admin/notifications/delivery-health", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || result.success === false) throw new Error("Could not load delivery health");
+      setDeliveryHealth(result.data ?? result);
+    } catch { setDeliveryHealth(null); } finally { setDeliveryLoading(false); }
+  }, []);
+
+  React.useEffect(() => { void refresh(); void refreshDeliveryHealth(); }, [refresh, refreshDeliveryHealth]);
 
   async function markRead(id: string) {
     try {
@@ -90,6 +102,36 @@ export default function AdminNotificationsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader eyebrow="Inbox" title="Notifications" description="Updates and activity relevant to your signed-in staff account." actions={<Button variant="outline" size="sm" onClick={() => void refresh()} disabled={loading}>Refresh</Button>} />
+
+      <Card><CardContent className="space-y-4 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><p className="font-semibold">Delivery operations</p><p className="text-sm text-muted-foreground">Channel outcomes and provider readiness. Secrets are never displayed.</p></div>
+          <Button size="sm" variant="outline" onClick={() => void refreshDeliveryHealth()} disabled={deliveryLoading}>Refresh health</Button>
+        </div>
+        {!deliveryHealth ? <p className="text-sm text-muted-foreground">Delivery monitoring is unavailable or your account lacks permission.</p> : <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {["in_app", "email", "sms"].map((channel) => <div key={channel} className="rounded-lg border p-3">
+              <p className="text-sm font-medium capitalize">{channel.replace("_", " ")}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">{deliveryHealth.channels?.[channel]?.sent ?? 0} sent</p>
+              <p className="text-xs text-muted-foreground">{deliveryHealth.channels?.[channel]?.pending ?? 0} pending · {deliveryHealth.channels?.[channel]?.failed ?? 0} failed · {deliveryHealth.channels?.[channel]?.skipped ?? 0} skipped</p>
+            </div>)}
+          </div>
+          <div className="flex flex-wrap gap-3 text-sm">
+            <span>Resend: <Badge variant={deliveryHealth.providers?.resend?.configured ? "default" : "secondary"}>{deliveryHealth.providers?.resend?.configured ? "Configured" : "Not configured"}</Badge></span>
+            <span>Termii: <Badge variant={deliveryHealth.providers?.termii?.configured && deliveryHealth.providers?.termii?.sender_id_valid ? "default" : "secondary"}>{deliveryHealth.providers?.termii?.configured && deliveryHealth.providers?.termii?.sender_id_valid ? "Configured" : "Not ready"}</Badge></span>
+            <span>Open outbox events: {deliveryHealth.outbox_open_events ?? 0}</span>
+          </div>
+          <div className="space-y-2"><p className="text-sm font-semibold">Recent channel delivery history</p>
+            {(deliveryHealth.recent ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No delivery records yet. Apply the notification migrations to activate this ledger.</p> :
+              <div className="max-h-72 space-y-2 overflow-y-auto">{deliveryHealth.recent.map((row: any) => <div key={row.id} className="flex flex-wrap justify-between gap-2 rounded-md border p-3 text-sm">
+                <div><p className="font-medium capitalize">{row.channel.replace("_", " ")} · {row.status}</p><p className="text-xs text-muted-foreground">{row.provider ?? "internal"} · {row.attempts} attempts · {new Date(row.created_at).toLocaleString()}</p>
+                  {row.failure_code ? <p className="mt-1 text-xs text-destructive">{row.failure_code}: {row.failure_message ?? "No further detail"}</p> : null}
+                  {row.next_retry_at ? <p className="text-xs text-muted-foreground">Next retry: {new Date(row.next_retry_at).toLocaleString()}</p> : null}
+                </div>
+              </div>)}</div>}
+          </div>
+        </>}
+      </CardContent></Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2"><Button size="sm" variant={filter === "all" ? "default" : "outline"} onClick={() => setFilter("all")}>All ({items.length})</Button><Button size="sm" variant={filter === "unread" ? "default" : "outline"} onClick={() => setFilter("unread")}>Unread ({unreadCount})</Button></div>
         {unreadCount > 0 ? <Button size="sm" variant="ghost" onClick={() => void markAllRead()}><CheckCheck className="mr-2 h-4 w-4" />Mark all read</Button> : null}
