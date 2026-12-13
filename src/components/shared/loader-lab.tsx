@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Activity, ArrowDown, Check, Copy, Maximize2, Pause, Play, RotateCcw, Sparkles, Zap } from "lucide-react";
 
-type LoaderKey = "orbit" | "portal" | "constellation" | "liquid" | "type" | "blocks" | "ring" | "skeleton" | "wave" | "cube";
+type LoaderKey = "orbit" | "portal" | "constellation" | "liquid" | "type" | "blocks" | "ring" | "skeleton" | "wave" | "cube" | "monogram" | "key" | "blueprint" | "windows" | "wordmark";
 
 const concepts: { id: LoaderKey; name: string; family: string; note: string; bestFor: string }[] = [
   { id: "orbit", name: "Orbital home", family: "Brand signature", note: "A home mark with satellites tracing a quiet orbit.", bestFor: "Full-page waits" },
@@ -16,6 +16,11 @@ const concepts: { id: LoaderKey; name: string; family: string; note: string; bes
   { id: "skeleton", name: "Living skeleton", family: "Content-aware", note: "A property card takes shape before its content arrives.", bestFor: "Data fetching" },
   { id: "wave", name: "Signal wave", family: "Minimal motion", note: "A soft wave of light passes through a row of points.", bestFor: "Buttons and small spaces" },
   { id: "cube", name: "Isometric stack", family: "3D illusion", note: "Layered tiles rotate like a tiny architectural model.", bestFor: "Dashboard boot-up" },
+  { id: "monogram", name: "The NL monogram", family: "Brand identity", note: "The N and L interlock, unfold and lock into a confident signature.", bestFor: "First app launch" },
+  { id: "key", name: "Key to your stay", family: "Brand storytelling", note: "A golden key makes one elegant orbit around a tiny home.", bestFor: "Booking confirmation waits" },
+  { id: "blueprint", name: "Blueprint reveal", family: "Architectural", note: "A home is drafted line by line, as if NetLodge is drawing your next stay.", bestFor: "Property discovery" },
+  { id: "windows", name: "Lights are on", family: "Warm & human", note: "Windows illuminate one after another in a quiet little lodge.", bestFor: "Evening and welcome states" },
+  { id: "wordmark", name: "Wordmark journey", family: "Signature typography", note: "NETLODGE travels along a glowing path and resolves into the full name.", bestFor: "Branded transitions" },
 ];
 
 function Preview({ id }: { id: LoaderKey }) {
@@ -28,6 +33,11 @@ function Preview({ id }: { id: LoaderKey }) {
   if (id === "ring") return <div className="lab-ring"><span>68<small>%</small></span></div>;
   if (id === "skeleton") return <div className="lab-skeleton"><div className="lab-skeleton-photo" /><div className="lab-skeleton-lines"><i /><i /><i /></div><div className="lab-skeleton-chip" /></div>;
   if (id === "wave") return <div className="lab-wave">{Array.from({ length: 7 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 100}ms` }} />)}</div>;
+  if (id === "monogram") return <div className="lab-monogram"><b>N</b><b>L</b><i /></div>;
+  if (id === "key") return <div className="lab-key"><div className="lab-key-home"><HomeGlyph /></div><div className="lab-key-shaft"><i /><i /></div></div>;
+  if (id === "blueprint") return <div className="lab-blueprint"><svg viewBox="0 0 150 110" aria-hidden="true"><path d="M18 54 75 12l57 42M31 48v49h88V48M61 97V65h28v32M48 55h12v12H48zM96 55h12v12H96z" /></svg><i /><i /><i /></div>;
+  if (id === "windows") return <div className="lab-windows"><div className="lab-windows-roof" /><div className="lab-windows-house"><i /><i /><i /><i /><b /></div></div>;
+  if (id === "wordmark") return <div className="lab-wordmark"><span>NETLODGE</span><i /></div>;
   return <div className="lab-cube"><i /><i /><i /><i /></div>;
 }
 
@@ -96,6 +106,36 @@ export function LoaderLab() {
         .loader-lab .lab-cube {width:86px;height:86px;position:relative;transform-style:preserve-3d;transform:rotateX(58deg) rotateZ(45deg);animation:lab-cube 4s ease-in-out infinite}
         .loader-lab .lab-cube i {position:absolute;width:36px;height:36px;border:1px solid #1c7658;background:#1c765822;border-radius:5px}
         .loader-lab .lab-cube i:nth-child(1){left:0;top:0}.loader-lab .lab-cube i:nth-child(2){right:0;top:0;background:#d7ad6340;border-color:#d7ad63}.loader-lab .lab-cube i:nth-child(3){left:0;bottom:0;background:#9bbda566}.loader-lab .lab-cube i:nth-child(4){right:0;bottom:0}
+        .loader-lab .lab-monogram { position:relative;width:96px;height:78px;display:flex;align-items:center;justify-content:center;color:#1c7658;font-size:56px;font-weight:850;letter-spacing:-15px;text-shadow:0 8px 20px #1c76582b; }
+        .loader-lab .lab-monogram b:first-child { animation:lab-letter-n 2.4s cubic-bezier(.65,0,.35,1) infinite; }
+        .loader-lab .lab-monogram b:nth-child(2) { color:#d7ad63;animation:lab-letter-l 2.4s cubic-bezier(.65,0,.35,1) infinite; }
+        .loader-lab .lab-monogram i { position:absolute;inset:5px 14px;border:1px solid #1c76584d;border-radius:22px;transform:rotate(-9deg);animation:lab-frame 2.4s ease-in-out infinite; }
+        .loader-lab .lab-key { width:120px;height:90px;position:relative;display:grid;place-items:center;animation:lab-key-orbit 3.2s ease-in-out infinite; }
+        .loader-lab .lab-key-home { width:48px;height:48px;border-radius:15px;background:#e6f1e9;color:#1c7658;display:grid;place-items:center;box-shadow:0 8px 22px #1c76582b; }
+        .loader-lab .lab-key-home svg {width:28px;height:28px}
+        .loader-lab .lab-key-shaft {position:absolute;width:48px;height:8px;left:73px;top:37px;border-radius:10px;background:#d7ad63;transform:rotate(-35deg);transform-origin:left center;box-shadow:0 3px 9px #d7ad6355}
+        .loader-lab .lab-key-shaft:before {content:"";position:absolute;width:18px;height:18px;border:5px solid #d7ad63;border-radius:50%;left:-13px;top:-5px;background:transparent}
+        .loader-lab .lab-key-shaft i {position:absolute;right:4px;top:7px;width:5px;height:9px;background:#d7ad63}.loader-lab .lab-key-shaft i:nth-child(2){right:13px;top:7px}
+        .loader-lab .lab-blueprint {width:150px;height:110px;position:relative;display:grid;place-items:center}
+        .loader-lab .lab-blueprint svg {width:100%;height:100%;overflow:visible;fill:none;stroke:#1c7658;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:360;stroke-dashoffset:360;animation:lab-draw 3s ease-in-out infinite}
+        .loader-lab .lab-blueprint i {position:absolute;width:5px;height:5px;border-radius:50%;background:#d7ad63;animation:lab-twinkle 1s infinite alternate}.loader-lab .lab-blueprint i:nth-of-type(1){left:12%;top:49%}.loader-lab .lab-blueprint i:nth-of-type(2){right:10%;top:49%;animation-delay:.3s}.loader-lab .lab-blueprint i:nth-of-type(3){left:49%;bottom:2%;animation-delay:.6s}
+        .loader-lab .lab-windows {width:104px;height:96px;position:relative;display:grid;place-items:end center}
+        .loader-lab .lab-windows-roof {position:absolute;top:3px;width:75px;height:75px;border-left:5px solid #1c7658;border-top:5px solid #1c7658;transform:rotate(45deg);border-radius:4px}
+        .loader-lab .lab-windows-house {position:relative;width:88px;height:61px;border:3px solid #1c7658;border-top:0;border-radius:2px 2px 8px 8px;background:#1c76580a;display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:8px 10px}
+        .loader-lab .lab-windows-house i {border-radius:3px;background:#d7ad6333;border:1px solid #d7ad63;animation:lab-light 2.4s ease-in-out infinite}
+        .loader-lab .lab-windows-house i:nth-child(2){animation-delay:.4s}.loader-lab .lab-windows-house i:nth-child(3){animation-delay:.8s}.loader-lab .lab-windows-house i:nth-child(4){animation-delay:1.2s}
+        .loader-lab .lab-windows-house b {position:absolute;bottom:0;left:37px;width:15px;height:29px;border:2px solid #1c7658;border-bottom:0;border-radius:8px 8px 0 0;background:#d7ad6330}
+        .loader-lab .lab-wordmark {position:relative;color:#1c7658;font-size:21px;font-weight:850;letter-spacing:3px;padding:12px 4px;overflow:hidden}
+        .loader-lab .lab-wordmark span {animation:lab-word-reveal 2.8s ease-in-out infinite}
+        .loader-lab .lab-wordmark i {position:absolute;left:-30%;right:100%;bottom:7px;height:2px;background:#d7ad63;box-shadow:0 0 12px #d7ad63;animation:lab-word-line 2.8s ease-in-out infinite}
+        @keyframes lab-letter-n {0%,100%{transform:translateX(5px) rotate(-8deg)}50%{transform:translateX(-5px) rotate(0)}}
+        @keyframes lab-letter-l {0%,100%{transform:translateX(-5px) rotate(8deg)}50%{transform:translateX(5px) rotate(0)}}
+        @keyframes lab-frame {0%,100%{transform:rotate(-9deg) scale(.88);opacity:.35}50%{transform:rotate(0) scale(1);opacity:1}}
+        @keyframes lab-key-orbit {0%,100%{transform:rotate(-14deg) translateY(2px)}50%{transform:rotate(14deg) translateY(-5px)}}
+        @keyframes lab-draw {0%{stroke-dashoffset:360;opacity:.25}65%,100%{stroke-dashoffset:0;opacity:1}}
+        @keyframes lab-light {0%,25%,100%{background:#d7ad6333;box-shadow:none}45%,75%{background:#f4d48e;box-shadow:0 0 13px #d7ad63}}
+        @keyframes lab-word-reveal {0%,15%{opacity:.2;letter-spacing:8px;filter:blur(3px)}55%,100%{opacity:1;letter-spacing:3px;filter:blur(0)}}
+        @keyframes lab-word-line {0%{left:-30%;right:100%}60%,100%{left:0;right:0}}
         @keyframes lab-spin {to{transform:rotate(360deg)}}
         @keyframes lab-door {0%,100%{transform:perspective(100px) rotateY(-24deg) scaleY(.94);opacity:.45}50%{transform:perspective(100px) rotateY(24deg) scaleY(1.04);opacity:1}}
         @keyframes lab-dash {to{stroke-dashoffset:-44}}
@@ -132,7 +172,7 @@ export function LoaderLab() {
           </div>
         </div>
 
-        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-xl font-semibold tracking-tight">Explore the collection</h2><p className="mt-1 text-xs text-muted-foreground">10 directions · select any card to inspect it larger</p></div><span className="rounded-full bg-[#1c7658]/10 px-3 py-1 text-xs font-semibold text-[#1c7658] dark:text-[#9cc9ae]">01 / 10 concepts</span></div>
+        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-xl font-semibold tracking-tight">Explore the collection</h2><p className="mt-1 text-xs text-muted-foreground">10 directions · select any card to inspect it larger</p></div><span className="rounded-full bg-[#1c7658]/10 px-3 py-1 text-xs font-semibold text-[#1c7658] dark:text-[#9cc9ae]">01 / 15 concepts</span></div>
 
         <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 ${motion ? "" : "lab-paused"} ${speed==="slow" ? "lab-slow" : speed==="fast" ? "lab-fast" : ""}`}>
           {concepts.map((item, index) => <button key={item.id} onClick={() => setSelected(item.id)} className={`lab-card group rounded-2xl p-3 text-left transition duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c7658] ${selected===item.id ? "ring-2 ring-[#1c7658] ring-offset-2 ring-offset-[#f4f5ef] dark:ring-offset-[#101a17]" : ""}`} aria-pressed={selected===item.id}>
