@@ -164,7 +164,8 @@ async function main() {
     .select("property_id,landlord_user_id")
     .eq("landlord_user_id", llProf.id);
   console.log("DELEGATION_DIAGNOSTIC", JSON.stringify({
-    landlordCanAuthorize, landlordPermissionError: landlordPermissionError?.message ?? null,\n    landlordSelfProfile, landlordOwnsProperty, ownsPropertyError: ownsPropertyError?.message ?? null, landlordOwnsAssignmentProperty, ownsAssignmentError: ownsAssignmentError?.message ?? null, assignmentRowsForOwner,
+    landlordCanAuthorize, landlordPermissionError: landlordPermissionError?.message ?? null,
+    landlordSelfProfile, landlordOwnsProperty, ownsPropertyError: ownsPropertyError?.message ?? null, landlordOwnsAssignmentProperty, ownsAssignmentError: ownsAssignmentError?.message ?? null, assignmentRowsForOwner,
     assignmentDiagnostic, agentHasRole, agentIsActive,
   }));
   for (const assignmentId of [asgA?.id, asgB?.id]) {
