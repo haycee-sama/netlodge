@@ -199,7 +199,7 @@ export function LoaderLab() {
           </div>
         </div>
 
-        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-xl font-semibold tracking-tight">Explore the collection</h2><p className="mt-1 text-xs text-muted-foreground">15 directions · select any card to inspect it larger</p></div><span className="rounded-full bg-[#1c7658]/10 px-3 py-1 text-xs font-semibold text-[#1c7658] dark:text-[#9cc9ae]">15 concepts</span></div>
+        <div className="mb-4 flex items-center justify-between gap-3"><div><h2 className="text-xl font-semibold tracking-tight">Explore the collection</h2><p className="mt-1 text-xs text-muted-foreground">22 directions · select any card to inspect it larger</p></div><span className="rounded-full bg-[#1c7658]/10 px-3 py-1 text-xs font-semibold text-[#1c7658] dark:text-[#9cc9ae]">22 concepts</span></div>
 
         <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 ${motion ? "" : "lab-paused"} ${speed==="slow" ? "lab-slow" : speed==="fast" ? "lab-fast" : ""}`}>
           {concepts.map((item, index) => <button key={item.id} onClick={() => setSelected(item.id)} className={`lab-card group rounded-2xl p-3 text-left transition duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1c7658] ${selected===item.id ? "ring-2 ring-[#1c7658] ring-offset-2 ring-offset-[#f4f5ef] dark:ring-offset-[#101a17]" : ""}`} aria-pressed={selected===item.id}>
