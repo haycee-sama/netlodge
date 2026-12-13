@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Activity, ArrowDown, Check, Copy, Maximize2, Pause, Play, RotateCcw, Sparkles, Zap } from "lucide-react";
 
-type LoaderKey = "orbit" | "portal" | "constellation" | "liquid" | "type" | "blocks" | "ring" | "skeleton" | "wave" | "cube" | "monogram" | "key" | "blueprint" | "windows" | "wordmark";
+type LoaderKey = "orbit" | "portal" | "constellation" | "liquid" | "type" | "blocks" | "ring" | "skeleton" | "wave" | "cube" | "monogram" | "key" | "blueprint" | "windows" | "wordmark" | "skyline" | "compass" | "floorplan" | "arrival" | "ripple" | "ladder" | "glyph";
 
 const concepts: { id: LoaderKey; name: string; family: string; note: string; bestFor: string }[] = [
   { id: "orbit", name: "Orbital home", family: "Brand signature", note: "A home mark with satellites tracing a quiet orbit.", bestFor: "Full-page waits" },
@@ -21,6 +21,13 @@ const concepts: { id: LoaderKey; name: string; family: string; note: string; bes
   { id: "blueprint", name: "Blueprint reveal", family: "Architectural", note: "A home is drafted line by line, as if NetLodge is drawing your next stay.", bestFor: "Property discovery" },
   { id: "windows", name: "Lights are on", family: "Warm & human", note: "Windows illuminate one after another in a quiet little lodge.", bestFor: "Evening and welcome states" },
   { id: "wordmark", name: "Wordmark journey", family: "Signature typography", note: "NETLODGE travels along a glowing path and resolves into the full name.", bestFor: "Branded transitions" },
+  { id: "skyline", name: "Lodge skyline", family: "Architectural motion", note: "A row of tiny homes rises at different heights, creating a living neighbourhood silhouette.", bestFor: "Homepage and search loading" },
+  { id: "compass", name: "Find your north", family: "Wayfinding", note: "A refined compass needle sweeps toward a destination while its outer ring breathes.", bestFor: "Location search" },
+  { id: "floorplan", name: "Blueprint grid", family: "Spatial design", note: "A floor plan assembles from glowing walls and room divisions.", bestFor: "Property details and inventory" },
+  { id: "arrival", name: "The arrival", family: "Storytelling", note: "A small location marker glides along a path and lands at a welcoming home.", bestFor: "Booking and navigation" },
+  { id: "ripple", name: "Welcome ripple", family: "Ambient motion", note: "Soft concentric rings expand from the NetLodge home mark like a calm welcome signal.", bestFor: "Background refresh" },
+  { id: "ladder", name: "Level by level", family: "Progressive build", note: "A vertical stack of floors builds upward one illuminated level at a time.", bestFor: "Dashboard and setup progress" },
+  { id: "glyph", name: "Living N", family: "Brand mark", note: "A custom N-shaped ribbon folds through space and settles into the NetLodge signature.", bestFor: "Compact branded loader" },
 ];
 
 function Preview({ id }: { id: LoaderKey }) {
@@ -38,6 +45,13 @@ function Preview({ id }: { id: LoaderKey }) {
   if (id === "blueprint") return <div className="lab-blueprint"><svg viewBox="0 0 150 110" aria-hidden="true"><path d="M18 54 75 12l57 42M31 48v49h88V48M61 97V65h28v32M48 55h12v12H48zM96 55h12v12H96z" /></svg><i /><i /><i /></div>;
   if (id === "windows") return <div className="lab-windows"><div className="lab-windows-roof" /><div className="lab-windows-house"><i /><i /><i /><i /><b /></div></div>;
   if (id === "wordmark") return <div className="lab-wordmark"><span>NETLODGE</span><i /></div>;
+  if (id === "skyline") return <div className="lab-skyline"><i/><i/><i/><i/><i/><b/></div>;
+  if (id === "compass") return <div className="lab-compass"><i/><b>N</b><span>✦</span></div>;
+  if (id === "floorplan") return <div className="lab-floorplan"><i/><i/><i/><i/><b/></div>;
+  if (id === "arrival") return <div className="lab-arrival"><svg viewBox="0 0 180 80" aria-hidden="true"><path d="M10 60C40 60 45 18 82 18s38 42 88 42"/></svg><i/><b><HomeGlyph/></b></div>;
+  if (id === "ripple") return <div className="lab-ripple"><i/><i/><i/><b><HomeGlyph/></b></div>;
+  if (id === "ladder") return <div className="lab-ladder"><i/><i/><i/><i/><i/></div>;
+  if (id === "glyph") return <div className="lab-glyph"><b>N</b><i/></div>;
   return <div className="lab-cube"><i /><i /><i /><i /></div>;
 }
 
@@ -136,6 +150,19 @@ export function LoaderLab() {
         @keyframes lab-light {0%,25%,100%{background:#d7ad6333;box-shadow:none}45%,75%{background:#f4d48e;box-shadow:0 0 13px #d7ad63}}
         @keyframes lab-word-reveal {0%,15%{opacity:.2;letter-spacing:8px;filter:blur(3px)}55%,100%{opacity:1;letter-spacing:3px;filter:blur(0)}}
         @keyframes lab-word-line {0%{left:-30%;right:100%}60%,100%{left:0;right:0}}
+        .loader-lab .lab-skyline{height:78px;display:flex;align-items:end;gap:7px;position:relative;padding:0 8px 8px;border-bottom:1px solid #1c765866}.loader-lab .lab-skyline i{width:22px;height:35px;border:1px solid #1c7658;border-radius:5px 5px 1px 1px;background:repeating-linear-gradient(90deg,transparent 0 6px,#d7ad6380 7px 9px);animation:lab-risehouse 2.2s ease-in-out infinite}.loader-lab .lab-skyline i:nth-child(2){height:53px;animation-delay:.25s}.loader-lab .lab-skyline i:nth-child(3){height:42px;animation-delay:.5s}.loader-lab .lab-skyline i:nth-child(4){height:63px;animation-delay:.75s}.loader-lab .lab-skyline i:nth-child(5){height:31px;animation-delay:1s}.loader-lab .lab-skyline b{position:absolute;right:-1px;top:-2px;width:8px;height:8px;border-radius:50%;background:#d7ad63;box-shadow:0 0 15px #d7ad63}
+        .loader-lab .lab-compass{width:92px;height:92px;border:1px solid #1c765866;border-radius:50%;display:grid;place-items:center;position:relative;background:radial-gradient(circle,#1c765810,transparent 65%);animation:lab-compass 6s linear infinite}.loader-lab .lab-compass:before,.loader-lab .lab-compass:after{content:"";position:absolute;background:#1c76584d}.loader-lab .lab-compass:before{width:1px;height:100%}.loader-lab .lab-compass:after{height:1px;width:100%}.loader-lab .lab-compass i{position:absolute;width:3px;height:34px;background:linear-gradient(#d7ad63 50%,#1c7658 50%);clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%);animation:lab-needle 2.4s ease-in-out infinite}.loader-lab .lab-compass b{position:absolute;top:5px;font-size:9px;color:#1c7658}.loader-lab .lab-compass span{position:absolute;bottom:10px;color:#d7ad63}
+        .loader-lab .lab-floorplan{width:112px;height:76px;border:2px solid #1c7658;position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:5px;gap:5px;transform:perspective(150px) rotateX(12deg)}.loader-lab .lab-floorplan i{border:1px solid #d7ad63;background:#1c765814;animation:lab-room 1.8s infinite}.loader-lab .lab-floorplan i:nth-child(2){animation-delay:.3s}.loader-lab .lab-floorplan i:nth-child(3){animation-delay:.6s}.loader-lab .lab-floorplan i:nth-child(4){animation-delay:.9s}.loader-lab .lab-floorplan b{position:absolute;left:50%;top:0;bottom:0;border-left:2px solid #1c7658}
+        .loader-lab .lab-arrival{width:180px;height:80px;position:relative}.loader-lab .lab-arrival svg{width:100%;height:100%}.loader-lab .lab-arrival path{fill:none;stroke:#1c7658;stroke-width:2;stroke-dasharray:5 6;animation:lab-route 2.5s linear infinite}.loader-lab .lab-arrival i{position:absolute;left:10%;top:64%;width:8px;height:8px;border-radius:50%;background:#d7ad63;animation:lab-travel 2.6s ease-in-out infinite}.loader-lab .lab-arrival b{position:absolute;right:3%;top:4%;width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#e6f1e9;color:#1c7658}.loader-lab .lab-arrival b svg{width:20px;height:20px}
+        .loader-lab .lab-ripple{width:100px;height:100px;position:relative;display:grid;place-items:center}.loader-lab .lab-ripple i{position:absolute;inset:10px;border:1px solid #1c7658;border-radius:50%;animation:lab-ripple 2.4s ease-out infinite}.loader-lab .lab-ripple i:nth-child(2){animation-delay:.8s}.loader-lab .lab-ripple i:nth-child(3){animation-delay:1.6s}.loader-lab .lab-ripple b{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#e6f1e9;color:#1c7658;z-index:1}.loader-lab .lab-ripple svg{width:23px;height:23px}
+        .loader-lab .lab-ladder{display:flex;align-items:end;gap:7px;height:80px;padding:0 8px;border-bottom:1px solid #1c765866}.loader-lab .lab-ladder i{width:15px;height:18px;border:1px solid #1c7658;border-radius:3px 3px 0 0;background:#1c765822;animation:lab-level 2s ease-in-out infinite}.loader-lab .lab-ladder i:nth-child(2){height:30px;animation-delay:.2s}.loader-lab .lab-ladder i:nth-child(3){height:43px;animation-delay:.4s}.loader-lab .lab-ladder i:nth-child(4){height:56px;animation-delay:.6s}.loader-lab .lab-ladder i:nth-child(5){height:70px;animation-delay:.8s}
+        .loader-lab .lab-glyph{width:78px;height:78px;border:1px solid #1c765855;border-radius:20px;display:grid;place-items:center;position:relative;background:linear-gradient(135deg,#e6f1e9,#fff);perspective:180px}.loader-lab .lab-glyph b{font-size:54px;line-height:1;font-weight:900;color:#1c7658;animation:lab-glyph 2.8s ease-in-out infinite;text-shadow:3px 2px #d7ad63}.loader-lab .lab-glyph i{position:absolute;inset:-7px;border:1px solid #d7ad6380;border-radius:25px;animation:lab-spin 8s linear infinite}
+        @keyframes lab-risehouse{0%,100%{transform:translateY(4px);opacity:.55}50%{transform:translateY(-3px);opacity:1}}
+        @keyframes lab-compass{to{transform:rotate(360deg)}}@keyframes lab-needle{0%,100%{transform:rotate(-35deg)}50%{transform:rotate(35deg)}}
+        @keyframes lab-travel{0%{left:10%;top:64%}50%{left:48%;top:12%}100%{left:88%;top:64%}}
+        @keyframes lab-ripple{0%{transform:scale(.25);opacity:.8}100%{transform:scale(1.25);opacity:0}}
+        @keyframes lab-level{0%,100%{opacity:.35;transform:scaleY(.75);transform-origin:bottom}50%{opacity:1;transform:scaleY(1);transform-origin:bottom}}
+        @keyframes lab-glyph{0%,100%{transform:rotateY(0) rotateZ(0)}50%{transform:rotateY(180deg) rotateZ(-8deg)}}
         @keyframes lab-spin {to{transform:rotate(360deg)}}
         @keyframes lab-door {0%,100%{transform:perspective(100px) rotateY(-24deg) scaleY(.94);opacity:.45}50%{transform:perspective(100px) rotateY(24deg) scaleY(1.04);opacity:1}}
         @keyframes lab-dash {to{stroke-dashoffset:-44}}
