@@ -110,6 +110,7 @@ async function main() {
   check("landlord A GET unit detail → 200", (await req("GET", `/api/v1/landlord/properties/${propAId}/units/${unitId}`, cA)).status === 200);
   // PATCH unit
   check("landlord A PATCH unit → 200", (await req("PATCH", `/api/v1/landlord/properties/${propAId}/units/${unitId}`, cA, { rent_kobo: 30000000 })).status === 200);
+  check("PATCH missing unit in owned property → 404", (await req("PATCH", `/api/v1/landlord/properties/${propAId}/units/00000000-0000-0000-0000-000000000000`, cA, { rent_kobo: 30000000 })).status === 404);
   // Create unit in llB's property → 404
   check("landlord A POST unit in llB's property → 404", (await req("POST", `/api/v1/landlord/properties/${propB?.id}/units`, cA, { name: "hack", unit_type: "single_room", capacity: 1, rent_kobo: 100 })).status === 404);
   // Invalid capacity
