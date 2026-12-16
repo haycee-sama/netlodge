@@ -51,7 +51,15 @@ async function main() {
     if (p) {
       await admin.from("profiles").update({ account_status: "active" }).eq("id", p.id);
       await admin.from("user_roles").insert({ user_id: p.id, role_id: u === nonll ? studentRoleId : landlordRoleId, status: "active" });
-      if (u !== nonll) await admin.from("landlord_profiles").upsert({ user_id: p.id });
+      // Property creation is intentionally gated on landlord identity KYC.
+      // These two accounts model identity-verified landlords; each newly
+      // created property must still pass its own separate property review.
+      if (u !== nonll) await admin.from("landlord_profiles").upsert({
+        user_id: p.id,
+        verification_status: "approved",
+        verified_at: new Date().toISOString(),
+        payouts_enabled: false,
+      }, { onConflict: "user_id" });
     }
   }
   // Create a property for llB (so llA can't access it)
@@ -67,7 +75,8 @@ async function main() {
   check("unauthenticated GET landlord/properties → 401", (await req("GET", "/api/v1/landlord/properties", null)).status === 401);
   check("non-landlord GET landlord/properties → 403", (await req("GET", "/api/v1/landlord/properties", cN)).status === 403);
   check("landlord A GET landlord/properties → 200", (await req("GET", "/api/v1/landlord/properties", cA)).status === 200);
-  check("landlord A GET landlord/overview → 200", (await req("GET", "/api/v1/landlord/overview", cA)).status === 200);
+  const overviewResponse = await req("GET", "/api/v1/landlord/overview", cA);
+  check("landlord A GET landlord/overview → 200", overviewResponse.status === 200, `got ${overviewResponse.status} ${JSON.stringify(overviewResponse.json).slice(0,260)}`);
   check("landlord A GET landlord/profile → 200", (await req("GET", "/api/v1/landlord/profile", cA)).status === 200);
 
   console.log("\n=== Property CRUD ===");
@@ -114,9 +123,11 @@ async function main() {
   // Create unit in llB's property → 404
   check("landlord A POST unit in llB's property → 404", (await req("POST", `/api/v1/landlord/properties/${propB?.id}/units`, cA, { name: "hack", unit_type: "single_room", capacity: 1, rent_kobo: 100 })).status === 404);
   // Invalid capacity
-  check("invalid capacity (0) → validation error", (await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "single_room", capacity: 0, rent_kobo: 100 })).status === 400 || (await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "single_room", capacity: 0, rent_kobo: 100 })).status === 422);
+  const invalidCapacity = await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "single_room", capacity: 0, rent_kobo: 100 });
+  check("invalid capacity (0) → validation error", invalidCapacity.status === 400 || invalidCapacity.status === 422, `got ${invalidCapacity.status}`);
   // Invalid unit type
-  check("invalid unit_type → validation error", (await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "mansion", capacity: 1, rent_kobo: 100 })).status === 400 || (await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "mansion", capacity: 1, rent_kobo: 100 })).status === 422);
+  const invalidType = await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "mansion", capacity: 1, rent_kobo: 100 });
+  check("invalid unit_type → validation error", invalidType.status === 400 || invalidType.status === 422, `got ${invalidType.status}`);
 
   console.log("\n=== Ownership integrity ===");
   // Verify ownership was created
