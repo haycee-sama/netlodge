@@ -20,6 +20,6 @@ TEST_STATUS=$?
 set -e
 if [[ "$TEST_STATUS" -ne 0 ]]; then
   echo "=== Agent API server diagnostics (sanitized RPC error records) ==="
-  grep -F "Agent property submission RPC failed" /tmp/next-dev.log || true
+  grep -aF "Agent property submission RPC failed" /tmp/next-dev.log || true
 fi
 exit "$TEST_STATUS"
