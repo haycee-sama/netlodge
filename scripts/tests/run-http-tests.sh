@@ -11,7 +11,7 @@ set -a; source .env.local; set +a
 # start dev server
 npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
 NEXT_PID=$!
-trap "kill $NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
+trap 'kill "$NEXT_PID" 2>/dev/null || true; wait "$NEXT_PID" 2>/dev/null || true' EXIT
 
 # wait for ready
 echo "waiting for server..."
