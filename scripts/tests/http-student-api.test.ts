@@ -104,7 +104,7 @@ async function main() {
 
   // Create student_profiles
   for (const [name, pid] of Object.entries(profiles)) {
-    await admin.from("student_profiles").upsert({ user_id: pid, department: "CS", faculty: "Engineering" });
+    if (name !== "StudentA") await admin.from("student_profiles").upsert({ user_id: pid, department: "CS", faculty: "Engineering" });
   }
 
   // Create a genuinely verified public property fixture. A bare status=published
@@ -114,8 +114,11 @@ async function main() {
     status: "published", verification_status: "approved",
   }).select("id").single();
   if (publicPropertyError || !prop?.id) throw new Error(`Property fixture failed: ${publicPropertyError?.message}`);
+  const { data: verifiedLandlord, error: landlordLookupError } = await admin.from("profiles")
+    .select("id").eq("email", "seed_landlord_phase57@test.netlodge").single();
+  if (landlordLookupError || !verifiedLandlord?.id) throw new Error(`Verified seed landlord missing: ${landlordLookupError?.message}`);
   const { error: ownerError } = await admin.from("property_ownerships").insert({
-    property_id: prop.id, landlord_user_id: profiles["MultiRole"],
+    property_id: prop.id, landlord_user_id: verifiedLandlord.id,
   });
   if (ownerError) throw new Error(`Property ownership fixture failed: ${ownerError.message}`);
   const { data: propertyCase, error: caseError } = await admin.from("verification_cases").insert({
@@ -133,7 +136,7 @@ async function main() {
     evidencePaths.push(storagePath);
     const { error: documentError } = await admin.from("verification_documents").insert({
       verification_case_id: propertyCase.id, evidence_type: evidenceType,
-      storage_path: storagePath, uploaded_by: profiles["MultiRole"], review_status: "approved",
+      storage_path: storagePath, uploaded_by: verifiedLandlord.id, review_status: "approved",
     });
     if (documentError) throw new Error(`Property evidence metadata failed: ${documentError.message}`);
   }
@@ -211,6 +214,10 @@ async function main() {
   console.log("\n=== Profile update (mass-assignment protection) ===");
   const r13 = await req("PATCH", "/api/v1/student/profile", cookieA, { first_name: "UpdatedName" });
   check("PATCH allowed field → 200", r13.status === 200, `got ${r13.status}`);
+  const r13b = await req("PATCH", "/api/v1/student/profile", cookieA, { department: "Mechanical Engineering", faculty: "Engineering", level: "500" });
+  const { data: provisionedStudentProfile } = await admin.from("student_profiles")
+    .select("department, faculty, level").eq("user_id", profiles["StudentA"]).maybeSingle();
+  check("onboarding PATCH provisions a missing student_profiles row", r13b.status === 200 && provisionedStudentProfile?.department === "Mechanical Engineering" && provisionedStudentProfile?.faculty === "Engineering" && provisionedStudentProfile?.level === "500", `status=${r13b.status} profile=${JSON.stringify(provisionedStudentProfile)}`);
   // Try to update privileged field (account_status) — must be rejected
   const r14 = await req("PATCH", "/api/v1/student/profile", cookieA, { account_status: "active" } as unknown as Record<string, unknown>);
   check("PATCH privileged field (account_status) → validation_failed", r14.status === 400 || r14.status === 422, `got ${r14.status}`);
