@@ -10,6 +10,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
+import { randomUUID } from "node:crypto";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -106,13 +107,39 @@ async function main() {
     await admin.from("student_profiles").upsert({ user_id: pid, department: "CS", faculty: "Engineering" });
   }
 
-  // Use a genuinely public, verified seed listing. A bare status=published
-  // fixture is intentionally hidden by the public-verification RLS gate.
-  const { data: prop, error: publicPropertyError } = await admin.from("properties")
-    .select("id").eq("status", "published").order("created_at").limit(1).maybeSingle();
-  if (publicPropertyError || !prop?.id) {
-    throw new Error(`Public discovery fixture missing: ${publicPropertyError?.message ?? "no verified published property"}`);
+  // Create a genuinely verified public property fixture. A bare status=published
+  // row must remain hidden by the public-verification RLS gate.
+  const { data: prop, error: publicPropertyError } = await admin.from("properties").insert({
+    name: "Student Favourite Verified Fixture", property_type: "hostel_block",
+    status: "published", verification_status: "approved",
+  }).select("id").single();
+  if (publicPropertyError || !prop?.id) throw new Error(`Property fixture failed: ${publicPropertyError?.message}`);
+  const { error: ownerError } = await admin.from("property_ownerships").insert({
+    property_id: prop.id, landlord_user_id: profiles["MultiRole"],
+  });
+  if (ownerError) throw new Error(`Property ownership fixture failed: ${ownerError.message}`);
+  const { data: propertyCase, error: caseError } = await admin.from("verification_cases").insert({
+    entity_type: "property", entity_property_id: prop.id, status: "approved",
+  }).select("id").single();
+  if (caseError || !propertyCase?.id) throw new Error(`Property verification fixture failed: ${caseError?.message}`);
+  const evidencePaths: string[] = [];
+  for (const evidenceType of ["address", "ownership"] as const) {
+    const storagePath = `${propertyCase.id}/${randomUUID()}`;
+    const { error: uploadError } = await admin.storage.from("verification-evidence").upload(
+      storagePath, Buffer.from(`Verified TEST fixture: ${evidenceType}`),
+      { contentType: "application/pdf", upsert: false },
+    );
+    if (uploadError) throw new Error(`Property evidence upload failed: ${uploadError.message}`);
+    evidencePaths.push(storagePath);
+    const { error: documentError } = await admin.from("verification_documents").insert({
+      verification_case_id: propertyCase.id, evidence_type: evidenceType,
+      storage_path: storagePath, uploaded_by: profiles["MultiRole"], review_status: "approved",
+    });
+    if (documentError) throw new Error(`Property evidence metadata failed: ${documentError.message}`);
   }
+  const { data: publicCheck, error: publicCheckError } = await admin.from("properties")
+    .select("id").eq("id", prop.id).maybeSingle();
+  if (publicCheckError || !publicCheck) throw new Error(`Verified property fixture is not public: ${publicCheckError?.message ?? "hidden by RLS"}`);
 
   // 3. Sign in each user
   const cookieA = await signIn(studA.email, studA.password);
@@ -199,7 +226,9 @@ async function main() {
   check("non-existent property → 404", r17.status === 404, `got ${r17.status}`);
 
   // 5. Cleanup
-  // The public seed property is shared test data; do not delete it.
+  await admin.from("verification_cases").delete().eq("id", propertyCase.id);
+  await admin.storage.from("verification-evidence").remove(evidencePaths);
+  if (propId) await admin.from("properties").delete().eq("id", propId);
   for (const u of created) {
     await admin.auth.admin.deleteUser(u.id);
   }
