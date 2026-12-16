@@ -159,12 +159,22 @@ async function main() {
   const r1 = await req("GET", "/api/v1/student/profile", cookieA);
   check("student GET profile → 200", r1.status === 200, `got ${r1.status} ${JSON.stringify(r1.json).slice(0,200)}`);
   check("profile contains student's email", (r1.json as { data?: { profile?: { email?: string } } })?.data?.profile?.email?.toLowerCase() === studA.email.toLowerCase(), `expected ${studA.email}, got ${(r1.json as { data?: { profile?: { email?: string } } })?.data?.profile?.email}`);
+  const studentProfile = (r1.json as { data?: { student_profile?: { verification_status?: string } | null } })?.data?.student_profile;
+  check("active Student role auto-provisions an unverified student profile", !!studentProfile && studentProfile.verification_status === "not_submitted", `got ${JSON.stringify(studentProfile)}`);
 
   const r2 = await req("GET", "/api/v1/student/overview", cookieA);
   check("student GET overview → 200", r2.status === 200, `got ${r2.status}`);
 
   const r3 = await req("GET", "/api/v1/student/account", cookieA);
   check("student GET account → 200", r3.status === 200, `got ${r3.status}`);
+
+  console.log("\n=== Student records ===");
+  const bookingsResponse = await req("GET", "/api/v1/student/bookings", cookieA);
+  check("student GET bookings → 200", bookingsResponse.status === 200, `got ${bookingsResponse.status} ${bookingsResponse.text.slice(0,180)}`);
+  const paymentsResponse = await req("GET", "/api/v1/student/payments", cookieA);
+  check("student GET payment history → 200 (including empty history)", paymentsResponse.status === 200, `got ${paymentsResponse.status} ${paymentsResponse.text.slice(0,180)}`);
+  const refundsResponse = await req("GET", "/api/v1/student/refunds", cookieA);
+  check("student GET refund requests → 200 (read-own permission)", refundsResponse.status === 200, `got ${refundsResponse.status} ${refundsResponse.text.slice(0,180)}`);
 
   console.log("\n=== Favourites ===");
   const propId = prop?.id;
