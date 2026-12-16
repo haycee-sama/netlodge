@@ -392,6 +392,30 @@ describe("requireMfa — MFA enrollment enforcement", () => {
     const user = rootAdminWithoutMfa();
     applyUserToClient(mockClient, user);
     await expect(requireMfa()).rejects.toMatchObject({ status: 403 });
+    expect(mockClient.auth.mfa.getAuthenticatorAssuranceLevel).not.toHaveBeenCalled();
+  });
+
+  it("rejects an enrolled user whose current session has not completed MFA", async () => {
+    const user = rootAdminWithMfa();
+    applyUserToClient(mockClient, user);
+    mockClient.auth.mfa.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal2" },
+      error: null,
+    });
+
+    await expect(requireMfa()).rejects.toMatchObject({ status: 403 });
+    expect(mockClient.auth.mfa.getAuthenticatorAssuranceLevel).toHaveBeenCalledOnce();
+  });
+
+  it("fails closed when the MFA assurance level cannot be retrieved", async () => {
+    const user = rootAdminWithMfa();
+    applyUserToClient(mockClient, user);
+    mockClient.auth.mfa.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: null,
+      error: { message: "assurance lookup failed" },
+    });
+
+    await expect(requireMfa()).rejects.toMatchObject({ status: 403 });
   });
 });
 
