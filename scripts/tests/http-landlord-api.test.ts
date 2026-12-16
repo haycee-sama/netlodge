@@ -78,8 +78,19 @@ async function main() {
   check("property created with status=draft", (rCreate.json as { data?: { status?: string } })?.data?.status === "draft", `got ${(rCreate.json as { data?: { status?: string } })?.data?.status}`);
   // GET own property
   check("landlord A GET own property → 200", (await req("GET", `/api/v1/landlord/properties/${propAId}`, cA)).status === 200);
+  // Property verification is isolated per owned property.
+  const ownVerification = await req("GET", `/api/v1/landlord/properties/${propAId}/verification`, cA);
+  check("landlord A GET own property verification → 200", ownVerification.status === 200, `got ${ownVerification.status}`);
+  const ownEvidence = await req("GET", `/api/v1/landlord/properties/${propAId}/verification/documents`, cA);
+  check("landlord A GET own property evidence → 200", ownEvidence.status === 200, `got ${ownEvidence.status}`);
+  check("new property has no fabricated verification case", (ownVerification.json as { data?: { verification_case?: unknown } })?.data?.verification_case === null);
   // GET llB's property → 404 (concealed)
   check("landlord A GET llB's property → 404", (await req("GET", `/api/v1/landlord/properties/${propB?.id}`, cA)).status === 404);
+  check("landlord A cannot read llB property verification → 404", (await req("GET", `/api/v1/landlord/properties/${propB?.id}/verification`, cA)).status === 404);
+  check("landlord A cannot read llB property evidence → 404", (await req("GET", `/api/v1/landlord/properties/${propB?.id}/verification/documents`, cA)).status === 404);
+  // Publishing must remain blocked until this property's own verification is approved.
+  const prematurePublish = await req("POST", `/api/v1/landlord/properties/${propAId}/publish`, cA);
+  check("unverified property cannot be published → 409", prematurePublish.status === 409, `got ${prematurePublish.status} ${JSON.stringify(prematurePublish.json).slice(0,180)}`);
   // PATCH own property
   check("landlord A PATCH own property → 200", (await req("PATCH", `/api/v1/landlord/properties/${propAId}`, cA, { name: "PropA Updated" })).status === 200);
   // PATCH llB's property → 404
