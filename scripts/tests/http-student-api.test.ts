@@ -127,7 +127,7 @@ async function main() {
 
   console.log("\n=== Authenticated student ===");
   const r1 = await req("GET", "/api/v1/student/profile", cookieA);
-  check("student GET profile → 200", r1.status === 200, `got ${r0.status} ${JSON.stringify(r1.json).slice(0,100)}`);
+  check("student GET profile → 200", r1.status === 200, `got ${r1.status} ${JSON.stringify(r1.json).slice(0,200)}`);
   check("profile contains student's email", (r1.json as { data?: { profile?: { email?: string } } })?.data?.profile?.email?.toLowerCase() === studA.email.toLowerCase(), `expected ${studA.email}, got ${(r1.json as { data?: { profile?: { email?: string } } })?.data?.profile?.email}`);
 
   const r2 = await req("GET", "/api/v1/student/overview", cookieA);
@@ -158,11 +158,16 @@ async function main() {
   console.log("\n=== Cross-user access (IDOR) ===");
   // StudentB creates a favourite
   const r9 = await req("POST", "/api/v1/student/favourites", cookieB, { property_id: propId });
-  const favBId = (r9.json as { id?: string })?.id;
-  // StudentA tries to delete StudentB's favourite → 404
+  check("studentB POST favourite → 201", r9.status === 201, `got ${r9.status} ${JSON.stringify(r9.json).slice(0,200)}`);
+  const favBId = (r9.json as { data?: { id?: string } })?.data?.id;
+  check("studentB favourite response contains its own ID", typeof favBId === "string" && favBId.length > 0);
+  // Do not silently skip the IDOR assertion if the response shape changes.
   if (favBId) {
     const r10 = await req("DELETE", `/api/v1/student/favourites/${favBId}`, cookieA);
-    check("studentA DELETE studentB's favourite → 404", r10.status === 404, `got ${r10.status}`);
+    check("studentA DELETE studentB favourite → 404", r10.status === 404, `got ${r10.status}`);
+    const r10b = await req("GET", "/api/v1/student/favourites", cookieB);
+    const studentBFavourites = (r10b.json as { data?: { id?: string }[] })?.data ?? [];
+    check("studentB favourite remains after denied delete", r10b.status === 200 && studentBFavourites.some((f) => f.id === favBId), `status=${r10b.status}`);
   }
 
   console.log("\n=== Suspended user ===");
