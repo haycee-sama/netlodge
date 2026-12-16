@@ -21,5 +21,8 @@ set -e
 if [[ "$TEST_STATUS" -ne 0 ]]; then
   echo "=== Agent API server diagnostics (sanitized RPC error records) ==="
   grep -aF "Agent property submission RPC failed" /tmp/next-dev.log || true
+  echo "=== Agent API server log tail ==="
+  tail -n 100 /tmp/next-dev.log || true
 fi
+echo "Agent HTTP test process exit status: $TEST_STATUS"
 exit "$TEST_STATUS"
