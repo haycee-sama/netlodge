@@ -307,7 +307,11 @@ async function main() {
       check("owner grants property-update capability for verification submission → 200", grant.status === 200, `got ${grant.status}`);
     }
     const submitted = await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA);
-    check("assigned listing agent submits draft → 200", submitted.status === 200, `got ${submitted.status}`);
+    check(
+      "assigned listing agent submits draft → 200",
+      submitted.status === 200,
+      `got ${submitted.status} ${JSON.stringify(submitted.json)}`,
+    );
     const caseId = (submitted.json as { data?: { verification_case_id?: string } })?.data?.verification_case_id;
     const { data: statusRow } = await admin.from("properties").select("status").eq("id", propDraft.id).single();
     const { data: caseRow } = caseId
