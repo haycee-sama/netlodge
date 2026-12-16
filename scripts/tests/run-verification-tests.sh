@@ -12,10 +12,16 @@ cleanup() {
 }
 trap cleanup EXIT
 echo "waiting for server..."
+READY=false
 for i in $(seq 1 30); do
   code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/api/v1/me 2>/dev/null || echo 000)
-  if [ "$code" != "000" ]; then echo "server ready after ${i}s"; break; fi
+  if [ "$code" != "000" ]; then echo "server ready after ${i}s"; READY=true; break; fi
   sleep 1
 done
-echo "=== verification HTTP test ==="
+
+if [[ "$READY" != "true" ]]; then
+  echo "Next.js did not become ready; server log follows:" >&2
+  cat "/tmp/next-dev.log" >&2 || true
+  exit 1
+fiecho "=== verification HTTP test ==="
 npx tsx ./scripts/tests/http-verification-api.test.ts
