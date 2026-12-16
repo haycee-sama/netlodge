@@ -208,6 +208,13 @@ async function main() {
   check("student referral payout history loads", referralPayouts.status === 200, `got ${referralPayouts.status} ${referralPayouts.text.slice(0,180)}`);
 
   console.log("\\n=== Student refund request lifecycle ===");
+  // The earlier student journey asserts the default unverified state. For the
+  // paid-booking refund fixture only, mark this disposable test student approved
+  // so the booking guard is satisfied without bypassing the production rule.
+  const { error: refundKycFixtureError } = await admin.from("student_profiles")
+    .update({ verification_status: "approved", verified_at: new Date().toISOString() })
+    .eq("user_id", profiles["StudentA"]);
+  if (refundKycFixtureError) throw new Error(`Refund KYC fixture failed: ${refundKycFixtureError.message}`);
   const { data: refundUnit, error: refundUnitError } = await admin.from("units")
     .select("id, property_id, rent_kobo, caution_fee_kobo, legal_fee_kobo").limit(1).maybeSingle();
   if (refundUnitError || !refundUnit) throw new Error(`Refund fixture unit missing: ${refundUnitError?.message ?? "no seeded unit"}`);
