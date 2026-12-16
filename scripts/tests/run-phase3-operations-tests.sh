@@ -14,17 +14,28 @@ if [[ "${NEXT_PUBLIC_SUPABASE_URL:-}" != *"mmepornkpjfuvsmbzrlg"* && ! ( "${NEXT
   echo "ERROR: refusing to run Phase 3 integration tests against a non-TEST Supabase project." >&2
   exit 2
 fi
-./node_modules/.bin/next dev -p 3001 > /tmp/netlodge-phase3-next.log 2>&1 &
+setsid ./node_modules/.bin/next dev -p 3001 > /tmp/netlodge-phase3-next.log 2>&1 &
 NEXT_PID=$!
-trap 'kill -- -"$NEXT_PID" 2>/dev/null || true; wait "$NEXT_PID" 2>/dev/null || true' EXIT
+cleanup() {
+  kill -- -"$NEXT_PID" 2>/dev/null || true
+  wait "$NEXT_PID" 2>/dev/null || true
+}
+trap cleanup EXIT
+SERVER_READY=false
 for i in $(seq 1 60); do
   code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/api/v1/me 2>/dev/null || echo 000)"
   if [[ "$code" != "000" ]]; then
-    echo "Next.js server ready after ${i}s"
+    echo "Next.js server ready after ${i}s (HTTP $code)"
+    SERVER_READY=true
     break
   fi
   sleep 1
 done
+if [[ "$SERVER_READY" != true ]]; then
+  echo "ERROR: Next.js server did not become ready on port 3001." >&2
+  tail -n 120 /tmp/netlodge-phase3-next.log || true
+  exit 1
+fi
 set +e
 npx tsx ./scripts/tests/http-phase3-operations.test.ts
 TEST_STATUS=$?
