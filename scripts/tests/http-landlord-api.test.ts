@@ -26,8 +26,9 @@ async function req(method: string, path: string, cookie: string | null, body?: u
   if (cookie) h["cookie"] = cookie;
   if (body) h["content-type"] = "application/json";
   const r = await fetch(`${BASE}${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
-  let j: unknown = null; try { j = JSON.parse(await r.text()); } catch {}
-  return { status: r.status, json: j };
+  const text = await r.text();
+  let j: unknown = null; try { j = JSON.parse(text); } catch {}
+  return { status: r.status, json: j, text };
 }
 
 async function main() {
@@ -82,7 +83,7 @@ async function main() {
   check("non-landlord GET landlord/properties → 403", (await req("GET", "/api/v1/landlord/properties", cN)).status === 403);
   check("landlord A GET landlord/properties → 200", (await req("GET", "/api/v1/landlord/properties", cA)).status === 200);
   const overviewResponse = await req("GET", "/api/v1/landlord/overview", cA);
-  check("landlord A GET landlord/overview → 200", overviewResponse.status === 200, `got ${overviewResponse.status} ${JSON.stringify(overviewResponse.json).slice(0,260)}`);
+  check("landlord A GET landlord/overview → 200", overviewResponse.status === 200, `got ${overviewResponse.status} ${overviewResponse.text.slice(0,260)}`);
   check("landlord A GET landlord/profile → 200", (await req("GET", "/api/v1/landlord/profile", cA)).status === 200);
 
   console.log("\n=== Property CRUD ===");
