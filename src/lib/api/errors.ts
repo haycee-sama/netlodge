@@ -17,6 +17,7 @@ export const API_ERROR_CODES = {
   ACCOUNT_BANNED: "account_banned",
   EMAIL_NOT_VERIFIED: "email_not_verified",
   STUDENT_VERIFICATION_REQUIRED: "student_verification_required",
+  LANDLORD_VERIFICATION_REQUIRED: "landlord_verification_required",
   MISSING_PERMISSION: "missing_permission",
   NO_ACTIVE_ASSIGNMENT: "no_active_assignment",
   NOT_FOUND: "not_found",
@@ -61,6 +62,7 @@ export function statusFor(code: ApiErrorCode): number {
     case "account_banned":
     case "email_not_verified":
     case "student_verification_required":
+    case "landlord_verification_required":
     case "missing_permission":
     case "no_active_assignment":
       return 403;
