@@ -217,8 +217,8 @@ async function main() {
     student_id: profiles["StudentA"],
     property_id: refundUnit.property_id,
     status: "pending_payment",
-    check_in_date: "2027-12-01",
-    check_out_date: "2028-11-30",
+    check_in_date: "2040-12-01",
+    check_out_date: "2041-11-30",
     rental_period: "annual",
     hold_expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   }).select("id").single();
