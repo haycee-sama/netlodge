@@ -172,6 +172,8 @@ jobs:
           set +a
           export NETLODGE_ALLOW_LOCAL_TEST_DB=true
           python3 scripts/db/seed_public_discovery.py
+          # Student API coverage must run on the same disposable local TEST DB.
+          bash scripts/tests/run-http-tests.sh
           # Reuse one deterministic seed across suites. Payment settlement writes
           # immutable ledger entries, so do not reseed or delete fixtures afterward.
           export NETLODGE_SKIP_TEST_SEED=true
