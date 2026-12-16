@@ -51,11 +51,17 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pr
       return fail("validation_failed", "Complete these listing details before publishing.", { details: { missing } });
     }
 
-    const { error: updateError } = await supabase.from("properties")
+    const { data: publishedProperty, error: updateError } = await supabase.from("properties")
       .update({ status: "published", published_at: new Date().toISOString() })
-      .eq("id", parsed.data).eq("status", "verified").eq("verification_status", "approved");
+      .eq("id", parsed.data).eq("status", "verified").eq("verification_status", "approved")
+      .select("id").maybeSingle();
     if (updateError) {
       console.error("[landlord/property-publish] update failed", { propertyId: parsed.data, code: updateError.code });
+      return fail("internal_error", "The property could not be published. Please try again.");
+    }
+    // A concurrent state change can make the guarded UPDATE affect zero rows
+    // without a database error. Never report success unless the row changed.
+    if (!publishedProperty) {
       return fail("conflict", "The property changed while publishing. Refresh and try again.");
     }
     await supabase.rpc("log_audit_event", {
