@@ -25,4 +25,12 @@ for i in $(seq 1 60); do
   fi
   sleep 1
 done
+set +e
 npx tsx ./scripts/tests/http-phase3-operations.test.ts
+TEST_STATUS=$?
+set -e
+if [[ "$TEST_STATUS" -ne 0 ]]; then
+  echo "=== Phase 3 API server diagnostics ==="
+  tail -n 120 /tmp/netlodge-phase3-next.log || true
+fi
+exit "$TEST_STATUS"
