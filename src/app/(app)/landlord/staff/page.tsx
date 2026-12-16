@@ -396,6 +396,7 @@ export default function LandlordStaffPage() {
                 { title: "Team and reporting", items: [
                   ["agent.team.read_assigned", "View Agents assigned to this property"],
                   ["agent.team.assign_tasks_assigned", "Assign operational tasks to those Agents"],
+                  ["agent.team.tasks.update_assigned", "Update tasks assigned to this Agent"],
                   ["agent.operations.reports.read_assigned", "View property operations reports"],
                 ] },
               ].map((group) => (

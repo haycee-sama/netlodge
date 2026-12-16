@@ -51,6 +51,7 @@ const DELEGATABLE_PERMISSIONS = [
   "agent.tenants.complaints.manage_assigned",
   "agent.team.read_assigned",
   "agent.team.assign_tasks_assigned",
+  "agent.team.tasks.update_assigned",
   "agent.operations.reports.read_assigned",
 ] as const;
 

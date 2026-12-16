@@ -133,7 +133,7 @@ async function main() {
     await grant(assignmentSame, [
       "agent.maintenance.read_assigned", "agent.maintenance.update_assigned",
       "agent.inspections.read_assigned", "agent.inspections.perform_assigned",
-      "agent.team.read_assigned",
+      "agent.team.read_assigned", "agent.team.tasks.update_assigned",
     ]);
     await grant(assignmentOther, [
       "agent.maintenance.read_assigned", "agent.maintenance.update_assigned",
@@ -173,8 +173,12 @@ async function main() {
       assigned_agent_profile_id: agentOtherProperty.profileId,
     });
     check("cross-property task assignee is rejected", crossTask.status === 403, `got ${crossTask.status}`);
+    const legacyTeamUpdateGrant = await request("PUT", `/api/v1/landlord/agents/${assignmentOther}/permissions`, ownerCookie, { permissions: ["agent.team.update_assigned"] });
+    check("legacy team-wide update capability cannot be delegated", legacyTeamUpdateGrant.status === 400 || legacyTeamUpdateGrant.status === 422, `got ${legacyTeamUpdateGrant.status}`);
     const taskId = task.json?.data?.id;
     if (taskId) {
+      const creatorTransition = await request("POST", `/api/v1/agent/team-tasks/${taskId}/transition`, agentACookie, { status: "in_progress", message: "Creator must not transition another Agent's task" });
+      check("task creator without task-update grant is denied → 403", creatorTransition.status === 403, `got ${creatorTransition.status}`);
       const taskTransition = await request("POST", `/api/v1/agent/team-tasks/${taskId}/transition`, sameCookie, { status: "in_progress", message: "TEST assigned agent started task" });
       check("assigned same-property Agent transitions team task → 200", taskTransition.status === 200, `got ${taskTransition.status}`);
     } else check("team-task response includes id for lifecycle test", false);
