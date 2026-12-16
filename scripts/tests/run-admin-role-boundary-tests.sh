@@ -20,4 +20,5 @@ if [[ "$READY" != "true" ]]; then
   echo "Next.js did not become ready; server log follows:" >&2
   cat "/tmp/netlodge-admin-role-boundaries.log" >&2 || true
   exit 1
-finpx tsx "scripts/tests/http-admin-role-boundaries.test.ts"
+fi
+npx tsx "scripts/tests/http-admin-role-boundaries.test.ts"

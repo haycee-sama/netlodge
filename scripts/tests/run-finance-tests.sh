@@ -22,5 +22,6 @@ if [[ "$READY" != "true" ]]; then
   echo "Next.js did not become ready; server log follows:" >&2
   cat "/tmp/next-dev.log" >&2 || true
   exit 1
-fiecho "=== finance HTTP test ==="
+fi
+echo "=== finance HTTP test ==="
 npx tsx ./scripts/tests/http-finance-api.test.ts

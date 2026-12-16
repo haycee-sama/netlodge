@@ -23,5 +23,6 @@ if [[ "$READY" != "true" ]]; then
   echo "Next.js did not become ready; server log follows:" >&2
   cat "/tmp/next-dev.log" >&2 || true
   exit 1
-fiecho "=== verification HTTP test ==="
+fi
+echo "=== verification HTTP test ==="
 npx tsx ./scripts/tests/http-verification-api.test.ts
