@@ -31,7 +31,10 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       }
       console.error("Agent property submission RPC failed", {
         propertyId: parsedId.data,
+        code: submitError.code,
         error: submitError.message,
+        details: submitError.details,
+        hint: submitError.hint,
       });
       return fail("internal_error", "Property submission failed");
     }
