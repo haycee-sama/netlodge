@@ -106,12 +106,12 @@ async function main() {
     await admin.from("student_profiles").upsert({ user_id: pid, department: "CS", faculty: "Engineering" });
   }
 
-  // Create a property + ownership for StudentB (so StudentA can't access it)
-  const { data: prop } = await admin.from("properties").insert({ name: "TestProp HTTP", property_type: "hostel_block", status: "published" }).select().single();
-  if (prop) {
-    await admin.from("property_ownerships").insert({ property_id: prop.id, landlord_user_id: profiles["MultiRole"] });
-    // Create a unit
-    await admin.from("units").insert({ property_id: prop.id, name: "Room 1", unit_type: "single_room", rent_kobo: 25000000, status: "available" });
+  // Use a genuinely public, verified seed listing. A bare status=published
+  // fixture is intentionally hidden by the public-verification RLS gate.
+  const { data: prop, error: publicPropertyError } = await admin.from("properties")
+    .select("id").eq("status", "published").order("created_at").limit(1).maybeSingle();
+  if (publicPropertyError || !prop?.id) {
+    throw new Error(`Public discovery fixture missing: ${publicPropertyError?.message ?? "no verified published property"}`);
   }
 
   // 3. Sign in each user
@@ -148,9 +148,12 @@ async function main() {
   const r6 = await req("GET", "/api/v1/student/favourites", cookieA);
   check("student GET favourites → 200", r6.status === 200, `got ${r6.status}`);
   const favId = (r6.json as { data?: { id: string }[] })?.data?.[0]?.id;
+  check("favourite list includes the newly saved property", typeof favId === "string" && favId.length > 0);
   // DELETE own favourite
-  const r7 = await req("DELETE", `/api/v1/student/favourites/${favId}`, cookieA);
-  check("student DELETE own favourite → 204", r7.status === 204, `got ${r7.status}`);
+  if (favId) {
+    const r7 = await req("DELETE", `/api/v1/student/favourites/${favId}`, cookieA);
+    check("student DELETE own favourite → 204", r7.status === 204, `got ${r7.status}`);
+  }
   // DELETE non-existent → 404
   const r8 = await req("DELETE", `/api/v1/student/favourites/00000000-0000-0000-0000-000000000000`, cookieA);
   check("DELETE non-existent favourite → 404", r8.status === 404, `got ${r8.status}`);
@@ -196,9 +199,7 @@ async function main() {
   check("non-existent property → 404", r17.status === 404, `got ${r17.status}`);
 
   // 5. Cleanup
-  if (propId) {
-    await admin.from("properties").delete().eq("id", propId); // cascade removes ownerships, units, favourites
-  }
+  // The public seed property is shared test data; do not delete it.
   for (const u of created) {
     await admin.auth.admin.deleteUser(u.id);
   }
