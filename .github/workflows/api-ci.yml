@@ -13,8 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Push and pull_request events for the same branch share one CI slot.
-  group: netlodge-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Serialize runs within each event type. Push and pull_request events
+  # must not cancel one another for the same commit/branch.
+  group: netlodge-ci-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
