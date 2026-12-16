@@ -209,31 +209,63 @@ async function main() {
 
   console.log("\\n=== Student refund request lifecycle ===");
   const { data: refundUnit, error: refundUnitError } = await admin.from("units")
-    .select("id, property_id, rent_kobo").limit(1).maybeSingle();
+    .select("id, property_id, rent_kobo, caution_fee_kobo, legal_fee_kobo").limit(1).maybeSingle();
   if (refundUnitError || !refundUnit) throw new Error(`Refund fixture unit missing: ${refundUnitError?.message ?? "no seeded unit"}`);
   const refundBookingReference = `NL-REFUND-TEST-${ts}`;
   const { data: refundBooking, error: refundBookingError } = await admin.from("bookings").insert({
     reference: refundBookingReference,
     student_id: profiles["StudentA"],
     property_id: refundUnit.property_id,
-    status: "confirmed",
+    status: "pending_payment",
     check_in_date: "2027-12-01",
     check_out_date: "2028-11-30",
     rental_period: "annual",
-    hold_expires_at: null,
+    hold_expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   }).select("id").single();
   if (refundBookingError || !refundBooking) throw new Error(`Refund booking fixture failed: ${refundBookingError?.message}`);
+  const refundRent = Number(refundUnit.rent_kobo);
+  const refundServiceFee = Math.round(refundRent * 0.055);
+  const refundFindingFee = Math.round(refundRent * 0.10);
+  const refundLegalFee = Number(refundUnit.legal_fee_kobo ?? 0);
+  const refundCautionFee = Number(refundUnit.caution_fee_kobo ?? 0);
+  const refundTotal = refundRent + refundServiceFee + refundFindingFee + refundLegalFee + refundCautionFee;
+  const { error: refundItemError } = await admin.from("booking_items").insert({
+    booking_id: refundBooking.id,
+    property_id: refundUnit.property_id,
+    unit_id: refundUnit.id,
+    unit_name_snapshot: "Refund test unit",
+    unit_type_snapshot: "single_room",
+    rent_kobo_snapshot: refundRent,
+  });
+  if (refundItemError) throw new Error(`Refund booking item fixture failed: ${refundItemError.message}`);
+  const { error: refundCostError } = await admin.from("booking_cost_breakdowns").insert({
+    booking_id: refundBooking.id,
+    rent_kobo: refundRent,
+    service_fee_kobo: refundServiceFee,
+    finding_fee_kobo: refundFindingFee,
+    legal_fee_kobo: refundLegalFee,
+    caution_fee_kobo: refundCautionFee,
+    total_kobo: refundTotal,
+    rental_period: "annual",
+    service_fee_rate_pct: 0.055,
+    finding_fee_rate_pct: 0.10,
+    fee_rule_version: "2026.01",
+  });
+  if (refundCostError) throw new Error(`Refund cost fixture failed: ${refundCostError.message}`);
   const { data: refundPayment, error: refundPaymentError } = await admin.from("payment_attempts").insert({
     booking_id: refundBooking.id,
     student_id: profiles["StudentA"],
     reference: `NL-REFUND-PAY-${ts}`,
-    amount_kobo: 12500000,
+    amount_kobo: refundTotal,
     currency: "NGN",
     status: "success",
     provider_verified_at: new Date().toISOString(),
     reconciliation_status: "ok",
   }).select("id").single();
   if (refundPaymentError || !refundPayment) throw new Error(`Refund payment fixture failed: ${refundPaymentError?.message}`);
+  const { error: confirmRefundBookingError } = await admin.from("bookings")
+    .update({ status: "confirmed", hold_expires_at: null }).eq("id", refundBooking.id);
+  if (confirmRefundBookingError) throw new Error(`Refund booking confirmation fixture failed: ${confirmRefundBookingError.message}`);
   const refundCreate = await req("POST", "/api/v1/student/refunds", cookieA, {
     booking_id: refundBooking.id,
     payment_attempt_id: refundPayment.id,
@@ -243,7 +275,7 @@ async function main() {
   const refundCreateData = (refundCreate.json as { data?: { refund_id?: string; ticket_id?: string; amount_kobo?: number } })?.data;
   const refundId = refundCreateData?.refund_id;
   const refundTicketId = refundCreateData?.ticket_id;
-  check("student creates refund request for own provider-verified payment", refundCreate.status === 200 && !!refundId && !!refundTicketId && refundCreateData?.amount_kobo === 12500000, `got ${refundCreate.status} ${JSON.stringify(refundCreate.json).slice(0,240)}`);
+  check("student creates refund request for own provider-verified payment", refundCreate.status === 200 && !!refundId && !!refundTicketId && refundCreateData?.amount_kobo === refundTotal, `got ${refundCreate.status} ${JSON.stringify(refundCreate.json).slice(0,240)}`);
   const duplicateRefund = await req("POST", "/api/v1/student/refunds", cookieA, {
     booking_id: refundBooking.id, payment_attempt_id: refundPayment.id,
     reason: "duplicate_payment", details: "A duplicate successful payment was recorded for this booking.",
@@ -343,6 +375,8 @@ async function main() {
   if (refundId) await admin.from("refunds").delete().eq("id", refundId);
   if (refundTicketId) await admin.from("support_tickets").delete().eq("id", refundTicketId);
   await admin.from("payment_attempts").delete().eq("reference", `NL-REFUND-PAY-${ts}`);
+  await admin.from("booking_cost_breakdowns").delete().eq("booking_id", refundBooking.id);
+  await admin.from("booking_items").delete().eq("booking_id", refundBooking.id);
   await admin.from("bookings").delete().eq("reference", refundBookingReference);
   await admin.from("verification_cases").delete().eq("id", propertyCase.id);
   await admin.storage.from("verification-evidence").remove(evidencePaths);
