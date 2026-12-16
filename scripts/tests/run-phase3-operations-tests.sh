@@ -14,7 +14,7 @@ if [[ "${NEXT_PUBLIC_SUPABASE_URL:-}" != *"mmepornkpjfuvsmbzrlg"* && ! ( "${NEXT
   echo "ERROR: refusing to run Phase 3 integration tests against a non-TEST Supabase project." >&2
   exit 2
 fi
-npx next dev -p 3001 > /tmp/netlodge-phase3-next.log 2>&1 &
+./node_modules/.bin/next dev -p 3001 > /tmp/netlodge-phase3-next.log 2>&1 &
 NEXT_PID=$!
 trap 'kill "$NEXT_PID" 2>/dev/null || true; wait "$NEXT_PID" 2>/dev/null || true' EXIT
 for i in $(seq 1 60); do
