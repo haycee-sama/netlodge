@@ -366,7 +366,7 @@ BEGIN
     OR NOT coalesce(v_replace_config @> ARRAY['search_path=pg_catalog, public, auth, private'], false)
     OR v_replace NOT ILIKE '%agent.team.tasks.update_assigned%'
     OR v_replace ILIKE '%agent.team.update_assigned%'
-    OR v_replace ILIKE '%pg_advisory_xact_lock%'
+    OR v_replace NOT ILIKE '%pg_advisory_xact_lock%'
     OR v_replace ILIKE '%agent.bookings.coordinate_assigned%'
     OR v_transition IS NULL
     OR v_transition NOT ILIKE '%agent.team.tasks.update_assigned%'
