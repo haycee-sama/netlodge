@@ -9,9 +9,9 @@ source scripts/tests/require-test-env.sh
 set -a; source .env.local; set +a
 
 # start dev server
-npx next dev -p 3001 > /tmp/next-dev-p91.log 2>&1 &
+setsid npx next dev -p 3001 > /tmp/next-dev-p91.log 2>&1 &
 NEXT_PID=$!
-trap "kill $NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
+trap "kill -- -$NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
 
 # wait for ready
 echo "waiting for server..."
