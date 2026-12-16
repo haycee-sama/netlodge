@@ -35,13 +35,13 @@ async function main() {
   const ts = Date.now();
   // Create 2 landlords + 1 non-landlord
   const users: { email: string; pw: string; id: string }[] = [];
-  for (const n of ["llA", "llB", "nonll"]) {
+  for (const n of ["llA", "llB", "llUnverified", "nonll"]) {
     const e = `${n}_${ts}@test.netlodge`;
     const { data, error } = await admin.auth.admin.createUser({ email: e, password: "Test1234!", email_confirm: true });
     if (error) { console.log(`FAIL create ${n}: ${error.message}`); process.exit(1); }
     users.push({ email: e, pw: "Test1234!", id: data.user.id });
   }
-  const [llA, llB, nonll] = users;
+  const [llA, llB, llUnverified, nonll] = users;
   // Setup roles + profiles
   const { data: roles } = await admin.from("roles").select("id, name").in("name", ["landlord", "student"]);
   const landlordRoleId = roles?.find((r) => r.name === "landlord")?.id;
@@ -54,10 +54,15 @@ async function main() {
       // Property creation is intentionally gated on landlord identity KYC.
       // These two accounts model identity-verified landlords; each newly
       // created property must still pass its own separate property review.
-      if (u !== nonll) await admin.from("landlord_profiles").upsert({
+      if (u === llA || u === llB) await admin.from("landlord_profiles").upsert({
         user_id: p.id,
         verification_status: "approved",
         verified_at: new Date().toISOString(),
+        payouts_enabled: false,
+      }, { onConflict: "user_id" });
+      if (u === llUnverified) await admin.from("landlord_profiles").upsert({
+        user_id: p.id,
+        verification_status: "not_submitted",
         payouts_enabled: false,
       }, { onConflict: "user_id" });
     }
@@ -69,6 +74,7 @@ async function main() {
 
   const cA = await signIn(llA.email, llA.pw);
   const cB = await signIn(llB.email, llB.pw);
+  const cUnverified = await signIn(llUnverified.email, llUnverified.pw);
   const cN = await signIn(nonll.email, nonll.pw);
 
   console.log("=== Auth & account status ===");
@@ -80,6 +86,9 @@ async function main() {
   check("landlord A GET landlord/profile → 200", (await req("GET", "/api/v1/landlord/profile", cA)).status === 200);
 
   console.log("\n=== Property CRUD ===");
+  const unverifiedCreate = await req("POST", "/api/v1/landlord/properties", cUnverified, { name: "Unverified Prop", property_type: "hostel_block" });
+  check("unverified landlord property creation blocked → 403", unverifiedCreate.status === 403, `got ${unverifiedCreate.status} ${JSON.stringify(unverifiedCreate.json).slice(0,180)}`);
+  check("unverified landlord receives actionable KYC guidance", JSON.stringify(unverifiedCreate.json).includes("identity verification"));
   // Create property
   const rCreate = await req("POST", "/api/v1/landlord/properties", cA, { name: "PropA HTTP", property_type: "hostel_block", address: "123 Test St" });
   check("landlord A POST property → 201", rCreate.status === 201, `got ${rCreate.status} ${JSON.stringify(rCreate.json).slice(0,200)}`);
