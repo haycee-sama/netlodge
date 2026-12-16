@@ -11,7 +11,7 @@ set -a; source .env.local; set +a
 # start dev server
 ./node_modules/.bin/next dev -p 3001 > /tmp/next-dev.log 2>&1 &
 NEXT_PID=$!
-trap 'kill "$NEXT_PID" 2>/dev/null || true; wait "$NEXT_PID" 2>/dev/null || true' EXIT
+trap 'kill -- -"$NEXT_PID" 2>/dev/null || true; wait "$NEXT_PID" 2>/dev/null || true' EXIT
 
 # wait for ready
 echo "waiting for server..."
