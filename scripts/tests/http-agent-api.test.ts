@@ -5,6 +5,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
+import { randomUUID } from "node:crypto";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -290,39 +291,85 @@ async function main() {
   }
 
   console.log("\n=== Atomic property verification submission ===");
-  const { data: propDraft } = await admin.from("properties").insert({
+  const { data: propDraft, error: propDraftError } = await admin.from("properties").insert({
     name: "AgentDraftSubmit", property_type: "hostel_block", status: "draft",
   }).select().single();
   if (propDraft?.id && llProf?.id) {
-    await admin.from("property_ownerships").insert({ property_id: propDraft.id, landlord_user_id: llProf.id });
-    const { data: draftAssignment } = await admin.from("property_agent_assignments").insert({
+    const { error: ownershipError } = await admin.from("property_ownerships").insert({
+      property_id: propDraft.id, landlord_user_id: llProf.id,
+    });
+    if (ownershipError) throw new Error(`Property submission ownership fixture failed: ${ownershipError.message}`);
+
+    // Property verification is prepared by the verified owner. The assigned
+    // Agent may submit that prepared case, but cannot fabricate ownership
+    // evidence or create the owner-only draft case.
+    const { data: propertyCase, error: caseError } = await admin.from("verification_cases").insert({
+      entity_type: "property",
+      entity_property_id: propDraft.id,
+      status: "not_submitted",
+    }).select("id").single();
+    if (caseError || !propertyCase?.id) {
+      throw new Error(`Property verification case fixture failed: ${caseError?.message ?? "missing case"}`);
+    }
+
+    const evidencePaths: string[] = [];
+    for (const evidenceType of ["address", "ownership"] as const) {
+      const storagePath = `${propertyCase.id}/${randomUUID()}`;
+      const { error: uploadError } = await admin.storage.from("verification-evidence").upload(
+        storagePath,
+        Buffer.from(`NetLodge TEST fixture: ${evidenceType} evidence`),
+        { contentType: "application/pdf", upsert: false },
+      );
+      if (uploadError) throw new Error(`Property evidence storage fixture failed: ${uploadError.message}`);
+      evidencePaths.push(storagePath);
+      const { error: documentError } = await admin.from("verification_documents").insert({
+        verification_case_id: propertyCase.id,
+        evidence_type: evidenceType,
+        storage_path: storagePath,
+        uploaded_by: llProf.id,
+      });
+      if (documentError) throw new Error(`Property evidence metadata fixture failed: ${documentError.message}`);
+    }
+
+    const { data: draftAssignment, error: assignmentError } = await admin.from("property_agent_assignments").insert({
       property_id: propDraft.id, landlord_user_id: llProf.id, agent_user_id: profiles[agA.email],
       scope: "listing_agent", status: "approved",
       starts_at: new Date().toISOString().split("T")[0],
     }).select("id").single();
-    if (draftAssignment?.id) {
-      const grant = await req("PUT", `/api/v1/landlord/agents/${draftAssignment.id}/permissions`, cLandlord, {
-        permissions: ["agent.properties.update_assigned"],
-      });
-      check("owner grants property-update capability for verification submission → 200", grant.status === 200, `got ${grant.status}`);
+    if (assignmentError || !draftAssignment?.id) {
+      throw new Error(`Property submission assignment fixture failed: ${assignmentError?.message ?? "missing assignment"}`);
     }
+    const grant = await req("PUT", `/api/v1/landlord/agents/${draftAssignment.id}/permissions`, cLandlord, {
+      permissions: ["agent.properties.update_assigned"],
+    });
+    check("owner grants property-update capability for verification submission → 200", grant.status === 200, `got ${grant.status} ${JSON.stringify(grant.json)}`);
+
     const submitted = await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA);
     check(
-      "assigned listing agent submits draft → 200",
+      "assigned listing agent submits owner-prepared draft → 200",
       submitted.status === 200,
       `got ${submitted.status} ${JSON.stringify(submitted.json)}`,
     );
     const caseId = (submitted.json as { data?: { verification_case_id?: string } })?.data?.verification_case_id;
-    const { data: statusRow } = await admin.from("properties").select("status").eq("id", propDraft.id).single();
-    const { data: caseRow } = caseId
-      ? await admin.from("verification_cases").select("id, entity_property_id, entity_user_id").eq("id", caseId).single()
-      : { data: null };
-    check("property and case are committed consistently", statusRow?.status === "pending_verification" && caseRow?.entity_property_id === propDraft.id && caseRow?.entity_user_id == null);
-    check("duplicate property submission rejected → 409", (await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA)).status === 409);
-    if (caseId) await admin.from("verification_cases").delete().eq("id", caseId);
+    const { data: statusRow } = await admin.from("properties").select("status, verification_status").eq("id", propDraft.id).single();
+    const { data: caseRow } = await admin.from("verification_cases").select("id, entity_property_id, entity_user_id, status").eq("id", propertyCase.id).single();
+    check(
+      "property and owner-prepared case transition atomically",
+      statusRow?.status === "pending_verification"
+        && statusRow?.verification_status === "pending"
+        && caseRow?.status === "pending"
+        && caseRow?.entity_property_id === propDraft.id
+        && caseRow?.entity_user_id == null
+        && caseId === propertyCase.id,
+    );
+    const duplicate = await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA);
+    check("duplicate property submission rejected → 409", duplicate.status === 409, `got ${duplicate.status}`);
+
+    await admin.from("verification_cases").delete().eq("id", propertyCase.id);
+    await admin.storage.from("verification-evidence").remove(evidencePaths);
     await admin.from("properties").delete().eq("id", propDraft.id);
   } else {
-    check("draft property fixture created", false);
+    check("draft property fixture created", false, propDraftError?.message ?? "property fixture missing");
   }
 
   console.log("\n=== Landlord agent invitation (atomic + role-gated) ===");
