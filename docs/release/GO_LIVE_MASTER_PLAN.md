@@ -68,3 +68,39 @@ The user retains control of:
 - Confirming backup/restore readiness and explicitly approving PR merge and Production release.
 
 ChatGPT may inspect and modify repository code, tests, migrations and documentation on the feature branch; run available CI and TEST-only checks; review deployment evidence; and prepare release instructions. It must not represent an unperformed provider-dashboard action or Production check as complete.
+
+
+## Updated execution record — 2026-12-16
+
+### Phase 1 — current evidence and remaining gate
+
+- Restored baseline: `6d40350e7745506b1f88e2bd670e42dd17f9e11f`.
+- Current implementation head: `039c2bf27e6b73297f9033d47c999ae77eb60db0`.
+- PR #11 remains open, draft, unmerged and GitHub currently reports it as mergeable. The feature branch has a long shared history and is ahead of `main`; do not rewrite/rebase that history. Keep `main` as the PR base and preserve the two mainline commits.
+- On run [#49798373789](https://github.com/haycee-sama/netlodge/actions/runs/49798373789), the following passed: TypeScript, ESLint, unit tests, production build, local Supabase startup, full empty-database migration replay and migration-ledger verification.
+- In the disposable local HTTP regression stage, verification passed 65/65, booking 47/47, inventory atomicity 7/7, payment 36/36, finance 57/57. Agent API passed 41/44. The only three failures were the Agent property-verification submission request, its expected property/case persistence assertion, and the duplicate-submission conflict assertion.
+- The Agent capability grant, assignment listing, property scoping, unit scoping, invitation acceptance/rejection, and landlord invitation/approval/revocation checks all passed in that run.
+- Added server-side structured SQLSTATE/message diagnostics for the Agent property-submission RPC and taught the isolated Agent test runner to print only that tagged diagnostic when the test fails. The HTTP test now includes the structured response body in its failure output. These are diagnostic changes only; they do not relax authorization or expose SQL errors to API clients.
+- Runs #49799856490, #49799870377 and #49799875894 were cancelled as successive commits arrived; they are not final verification. A fresh run for the final head must finish.
+- **Phase 1 remains In progress** until the Agent submission failure is corrected, the full current-head CI run passes, and the resulting branch/PR metadata is rechecked.
+
+### Phase 2A — Student end-to-end journey (started)
+
+**Goal:** certify the Student journey as one complete vertical slice, from public discovery through onboarding/KYC, booking, payment, post-booking support and refunds. This starts with a read-only audit of existing implementation and regression coverage; code changes must follow evidence and must not weaken server-side authorization.
+
+Workstreams:
+1. Public discovery: search, filters, property/room detail, availability and verified/premium listing visibility.
+2. Student account: sign-up/sign-in/recovery, role resolution, onboarding completion, student profile provisioning and KYC evidence upload/submission/review status.
+3. Booking: quote/pricing, booking creation, hold expiry, idempotency, cancellation and status history.
+4. Payments: Paystack TEST initialization, callback, payment history, receipt, retry, webhook settlement and late-payment handling.
+5. Aftercare: refund request/destination/status, complaints/evidence, maintenance, messaging, notifications and support.
+6. Student dashboard: accurate metrics, useful empty/error/loading states, navigation, mobile layouts and accessible controls.
+
+**Known regression targets from prior audits (must be re-verified, not assumed unresolved):**
+- Student profile row provisioning after activation/onboarding.
+- KYC upload and visible Submit for review action; per-document correction/resubmission.
+- Student payment history relationship/lookup failures.
+- Student refund read/request permissions and data isolation.
+- Booking failures must show actionable messages rather than a generic toast.
+
+**Phase 2A exit evidence:** all Student pages and API endpoints mapped; authenticated Student HTTP tests pass on disposable local Supabase; key KYC/booking/payment/refund lifecycle cases pass; no cross-student data access; UI has exact-head preview and real-device acceptance before release.
