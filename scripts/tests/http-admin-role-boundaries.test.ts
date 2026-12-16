@@ -85,12 +85,21 @@ async function main() {
         .eq("id", profile.id);
       if (activateError) throw activateError;
 
-      const { error: assignError } = await admin.from("user_roles").insert({
-        user_id: profile.id,
-        role_id: roleIds.get(roleName)!,
-        status: "active",
-      });
-      if (assignError) throw assignError;
+      // New auth users receive the student role automatically. Reuse an
+      // existing active grant instead of colliding with the partial unique index.
+      const roleId = roleIds.get(roleName)!;
+      const { data: existingRole, error: existingRoleError } = await admin.from("user_roles")
+        .select("id").eq("user_id", profile.id).eq("role_id", roleId)
+        .eq("status", "active").maybeSingle();
+      if (existingRoleError) throw existingRoleError;
+      if (!existingRole) {
+        const { error: assignError } = await admin.from("user_roles").insert({
+          user_id: profile.id,
+          role_id: roleId,
+          status: "active",
+        });
+        if (assignError) throw assignError;
+      }
 
       users.push({ id: data.user.id, profileId: profile.id, role: roleName, cookie: await signIn(email, password) });
     }
