@@ -109,6 +109,20 @@ jobs:
         with:
           version: 3.5.0
 
+      - name: Enable local Supabase API before initial startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("supabase/config.toml")
+          source = path.read_text()
+          old = "[api]\\nenabled = false"
+          if old not in source:
+              raise SystemExit("Expected [api].enabled = false in supabase/config.toml")
+          path.write_text(source.replace(old, "[api]\\nenabled = true", 1))
+          PY
+
       - name: Start local Supabase stack for migration and API regressions
         run: supabase start
 
@@ -138,22 +152,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The repository disables the local API gateway for migration-only
-          # work. Enable it only in this disposable CI checkout for HTTP tests.
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("supabase/config.toml")
-          source = path.read_text()
-          old = """[api]
-          enabled = false"""
-          if old not in source:
-              raise SystemExit("Expected [api].enabled = false in supabase/config.toml")
-          path.write_text(source.replace(old, """[api]
-          enabled = true""", 1))
-          PY
-          # Restart after changing the local config; this preserves the replayed DB volume.
-          supabase stop --no-backup || true
-          supabase start
+          # API is enabled before initial startup; reuse the same local stack
+          # so its port bindings and replayed database remain stable.
           eval "$(supabase status -o env)"
           cat > .env.local <<EOF
           NEXT_PUBLIC_SUPABASE_URL=${API_URL}
