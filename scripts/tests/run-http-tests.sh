@@ -9,7 +9,7 @@ source scripts/tests/require-test-env.sh
 set -a; source .env.local; set +a
 
 # start dev server
-npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
+./node_modules/.bin/next dev -p 3001 > /tmp/next-dev.log 2>&1 &
 NEXT_PID=$!
 trap 'kill "$NEXT_PID" 2>/dev/null || true; wait "$NEXT_PID" 2>/dev/null || true' EXIT
 
