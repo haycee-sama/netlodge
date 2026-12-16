@@ -68,9 +68,9 @@ run_db_suite "post_remediation_audit" "scripts/db/post_remediation_audit.py"
 run_db_suite "api_authorization_test" "scripts/db/api_authorization_test.py"
 
 # --- HTTP-level suites ---
-npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
+setsid npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
 NEXT_PID=$!
-trap "kill $NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
+trap "kill -- -$NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
 echo ""
 echo "Waiting for shared dev server..."
 for i in $(seq 1 30); do
