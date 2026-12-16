@@ -147,7 +147,7 @@ async function main() {
       scheduled_at: new Date(Date.now() + 86400000).toISOString(),
       title: "TEST routine inspection", assigned_agent_profile_id: agentSameProperty.profileId,
     });
-    check("Agent creates inspection and assigns same-property Agent → 200", inspection.status === 200, `got ${inspection.status}`);
+    check("Agent creates inspection and assigns same-property Agent → 200", inspection.status === 200, `got ${inspection.status} ${JSON.stringify(inspection.json)}`);
     const crossInspection = await request("POST", "/api/v1/agent/inspections", agentACookie, {
       property_id: propertyA.id, inspection_type: "routine",
       scheduled_at: new Date(Date.now() + 86400000).toISOString(),
@@ -167,7 +167,7 @@ async function main() {
       property_id: propertyA.id, title: "TEST same-property task",
       assigned_agent_profile_id: agentSameProperty.profileId,
     });
-    check("Agent creates task for same-property Agent → 200", task.status === 200, `got ${task.status}`);
+    check("Agent creates task for same-property Agent → 200", task.status === 200, `got ${task.status} ${JSON.stringify(task.json)}`);
     const crossTask = await request("POST", "/api/v1/agent/team-tasks", agentACookie, {
       property_id: propertyA.id, title: "TEST cross-property task",
       assigned_agent_profile_id: agentOtherProperty.profileId,
