@@ -77,7 +77,7 @@ export function POST(request: Request) {
       p_contact_phone: parsed.data.contact_phone ?? undefined,
     });
     if (error?.message?.includes("Landlord verification required")) {
-      return fail("forbidden", "Complete landlord identity verification before creating a property.");
+      return fail("landlord_verification_required", "Complete landlord identity verification before creating a property.");
     }
     if (error || !propertyId) {
       console.error("[landlord/property-create] RPC failed", { profileId, code: error?.code });
