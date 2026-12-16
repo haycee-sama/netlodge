@@ -14,4 +14,12 @@ for i in $(seq 1 30); do
   sleep 1
 done
 echo "=== agent HTTP test ==="
+set +e
 npx tsx ./scripts/tests/http-agent-api.test.ts
+TEST_STATUS=$?
+set -e
+if [[ "$TEST_STATUS" -ne 0 ]]; then
+  echo "=== Agent API server diagnostics (sanitized RPC error records) ==="
+  grep -F "Agent property submission RPC failed" /tmp/next-dev.log || true
+fi
+exit "$TEST_STATUS"
