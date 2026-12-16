@@ -176,6 +176,101 @@ async function main() {
   const refundsResponse = await req("GET", "/api/v1/student/refunds", cookieA);
   check("student GET refund requests → 200 (read-own permission)", refundsResponse.status === 200, `got ${refundsResponse.status} ${refundsResponse.text.slice(0,180)}`);
 
+  console.log("\\n=== Student referrals ===");
+  const referralProfileA = await req("GET", "/api/v1/referrer/profile", cookieA);
+  const referralAData = (referralProfileA.json as { data?: { referralCode?: string; referralLink?: string; referralCodeId?: string; stats?: { total_referrals?: number; first_booked?: number }; referrals?: Array<{ referred_user_short?: string }> } })?.data;
+  let referralRowId: string | null = null;
+  const referralCodeAId: string | null = referralAData?.referralCodeId ?? null;
+  check("student receives referral code and absolute referral URL", referralProfileA.status === 200 && !!referralAData?.referralCode && !!referralAData?.referralLink && (() => { try { const u = new URL(referralAData.referralLink!); return u.pathname === "/register" && u.searchParams.get("ref") === referralAData.referralCode; } catch { return false; } })(), `got ${referralProfileA.status} ${JSON.stringify(referralProfileA.json).slice(0,220)}`);
+  const referralProfileARepeat = await req("GET", "/api/v1/referrer/profile", cookieA);
+  check("referral profile reuses the same code on repeat reads", referralProfileARepeat.status === 200 && (referralProfileARepeat.json as { data?: { referralCode?: string } })?.data?.referralCode === referralAData?.referralCode);
+  const referralProfileB = await req("GET", "/api/v1/referrer/profile", cookieB);
+  const referralBData = (referralProfileB.json as { data?: { referralCode?: string; referrals?: unknown[] } })?.data;
+  check("each student receives a distinct referral code", referralProfileB.status === 200 && !!referralBData?.referralCode && referralBData.referralCode !== referralAData?.referralCode);
+  if (referralCodeAId) {
+    const referralInsert = await admin.from("referrals").insert({
+      referrer_user_id: profiles["StudentA"],
+      referred_user_id: profiles["StudentB"],
+      referral_code_id: referralCodeAId,
+    }).select("id").single();
+    referralRowId = referralInsert.data?.id ?? null;
+    check("referral attribution fixture created", !!referralRowId && !referralInsert.error, referralInsert.error?.message ?? "");
+    const referralProfileAfter = await req("GET", "/api/v1/referrer/profile", cookieA);
+    const referralAfterData = (referralProfileAfter.json as { data?: { stats?: { total_referrals?: number; pending?: number }; referrals?: Array<{ referred_user_short?: string }> } })?.data;
+    check("referrer sees own referral and masked referred-user ID", referralProfileAfter.status === 200 && referralAfterData?.stats?.total_referrals === 1 && referralAfterData.referrals?.[0]?.referred_user_short === profiles["StudentB"].slice(0, 8) && referralAfterData.referrals[0].referred_user_short !== profiles["StudentB"], `got ${JSON.stringify(referralProfileAfter.json).slice(0,240)}`);
+    const referredUserProfile = await req("GET", "/api/v1/referrer/profile", cookieB);
+    const referredUserData = (referredUserProfile.json as { data?: { referrals?: unknown[]; stats?: { total_referrals?: number } } })?.data;
+    check("referred student cannot see another student's referral list", referredUserProfile.status === 200 && (referredUserData?.referrals ?? []).length === 0 && referredUserData?.stats?.total_referrals === 0);
+  }
+  const referralLedger = await req("GET", "/api/v1/referrer/finance/ledger", cookieA);
+  const referralPayouts = await req("GET", "/api/v1/referrer/finance/payouts", cookieA);
+  check("student referral commission ledger loads", referralLedger.status === 200, `got ${referralLedger.status} ${referralLedger.text.slice(0,180)}`);
+  check("student referral payout history loads", referralPayouts.status === 200, `got ${referralPayouts.status} ${referralPayouts.text.slice(0,180)}`);
+
+  console.log("\\n=== Student refund request lifecycle ===");
+  const { data: refundUnit, error: refundUnitError } = await admin.from("units")
+    .select("id, property_id, rent_kobo").limit(1).maybeSingle();
+  if (refundUnitError || !refundUnit) throw new Error(`Refund fixture unit missing: ${refundUnitError?.message ?? "no seeded unit"}`);
+  const refundBookingReference = `NL-REFUND-TEST-${ts}`;
+  const { data: refundBooking, error: refundBookingError } = await admin.from("bookings").insert({
+    reference: refundBookingReference,
+    student_id: profiles["StudentA"],
+    property_id: refundUnit.property_id,
+    status: "confirmed",
+    check_in_date: "2027-12-01",
+    check_out_date: "2028-11-30",
+    rental_period: "annual",
+    hold_expires_at: null,
+  }).select("id").single();
+  if (refundBookingError || !refundBooking) throw new Error(`Refund booking fixture failed: ${refundBookingError?.message}`);
+  const { data: refundPayment, error: refundPaymentError } = await admin.from("payment_attempts").insert({
+    booking_id: refundBooking.id,
+    student_id: profiles["StudentA"],
+    reference: `NL-REFUND-PAY-${ts}`,
+    amount_kobo: 12500000,
+    currency: "NGN",
+    status: "success",
+    provider_verified_at: new Date().toISOString(),
+    reconciliation_status: "ok",
+  }).select("id").single();
+  if (refundPaymentError || !refundPayment) throw new Error(`Refund payment fixture failed: ${refundPaymentError?.message}`);
+  const refundCreate = await req("POST", "/api/v1/student/refunds", cookieA, {
+    booking_id: refundBooking.id,
+    payment_attempt_id: refundPayment.id,
+    reason: "duplicate_payment",
+    details: "A duplicate successful payment was recorded for this booking.",
+  });
+  const refundCreateData = (refundCreate.json as { data?: { refund_id?: string; ticket_id?: string; amount_kobo?: number } })?.data;
+  const refundId = refundCreateData?.refund_id;
+  const refundTicketId = refundCreateData?.ticket_id;
+  check("student creates refund request for own provider-verified payment", refundCreate.status === 200 && !!refundId && !!refundTicketId && refundCreateData?.amount_kobo === 12500000, `got ${refundCreate.status} ${JSON.stringify(refundCreate.json).slice(0,240)}`);
+  const duplicateRefund = await req("POST", "/api/v1/student/refunds", cookieA, {
+    booking_id: refundBooking.id, payment_attempt_id: refundPayment.id,
+    reason: "duplicate_payment", details: "A duplicate successful payment was recorded for this booking.",
+  });
+  check("duplicate refund request for the same payment is rejected", duplicateRefund.status === 409, `got ${duplicateRefund.status}`);
+  const otherStudentRefund = await req("POST", "/api/v1/student/refunds", cookieB, {
+    booking_id: refundBooking.id, payment_attempt_id: refundPayment.id,
+    reason: "duplicate_payment", details: "This student does not own the booking or payment.",
+  });
+  check("another student cannot request a refund for this booking", otherStudentRefund.status === 409 || otherStudentRefund.status === 404, `got ${otherStudentRefund.status}`);
+  const ownRefundList = await req("GET", "/api/v1/student/refunds", cookieA);
+  const ownRefundRows = (ownRefundList.json as { data?: Array<{ id?: string; refund_id?: string }> })?.data ?? [];
+  check("student refund history includes the new request", ownRefundList.status === 200 && ownRefundRows.some(row => row.id === refundId || row.refund_id === refundId));
+  const otherRefundList = await req("GET", "/api/v1/student/refunds", cookieB);
+  const otherRefundRows = (otherRefundList.json as { data?: Array<{ id?: string; refund_id?: string }> })?.data ?? [];
+  check("another student cannot see this refund request", otherRefundList.status === 200 && !otherRefundRows.some(row => row.id === refundId || row.refund_id === refundId));
+  if (refundTicketId) {
+    const ownDestination = await req("GET", `/api/v1/student/refunds/${refundTicketId}/destination`, cookieA);
+    check("student can read own refund destination state without exposing account data", ownDestination.status === 200 && (ownDestination.json as { data?: unknown })?.data === null, `got ${ownDestination.status} ${JSON.stringify(ownDestination.json).slice(0,160)}`);
+    const otherDestination = await req("GET", `/api/v1/student/refunds/${refundTicketId}/destination`, cookieB);
+    check("another student cannot read refund destination", otherDestination.status === 404, `got ${otherDestination.status}`);
+    const invalidDestination = await req("POST", `/api/v1/student/refunds/${refundTicketId}/destination`, cookieA, { account_number: "123", bank_code: "1" });
+    check("refund destination rejects malformed bank details before provider lookup", invalidDestination.status === 400 || invalidDestination.status === 422, `got ${invalidDestination.status}`);
+  }
+  const invalidResolve = await req("POST", "/api/v1/student/refunds/resolve-account", cookieA, { account_number: "12", bank_code: "x" });
+  check("bank-account resolution rejects malformed input before provider lookup", invalidResolve.status === 400 || invalidResolve.status === 422, `got ${invalidResolve.status}`);
+
   console.log("\n=== Favourites ===");
   const propId = prop?.id;
   // POST favourite
@@ -242,7 +337,13 @@ async function main() {
   const r17 = await req("POST", "/api/v1/student/favourites", cookieA, { property_id: "00000000-0000-0000-0000-000000000000" });
   check("non-existent property → 404", r17.status === 404, `got ${r17.status}`);
 
-  // 5. Cleanup
+  // 5. Cleanup synthetic referral/refund fixtures before deleting the test users.
+  if (referralRowId) await admin.from("referrals").delete().eq("id", referralRowId);
+  if (referralCodeAId) await admin.from("referral_codes").delete().eq("id", referralCodeAId);
+  if (refundId) await admin.from("refunds").delete().eq("id", refundId);
+  if (refundTicketId) await admin.from("support_tickets").delete().eq("id", refundTicketId);
+  await admin.from("payment_attempts").delete().eq("reference", `NL-REFUND-PAY-${ts}`);
+  await admin.from("bookings").delete().eq("reference", refundBookingReference);
   await admin.from("verification_cases").delete().eq("id", propertyCase.id);
   await admin.storage.from("verification-evidence").remove(evidencePaths);
   if (propId) await admin.from("properties").delete().eq("id", propId);

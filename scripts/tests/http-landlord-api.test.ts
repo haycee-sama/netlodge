@@ -31,6 +31,16 @@ async function req(method: string, path: string, cookie: string | null, body?: u
   return { status: r.status, json: j, text };
 }
 
+async function reqMultipart(path: string, cookie: string, evidenceType: "address" | "ownership" | "management_authority") {
+  const form = new FormData();
+  form.set("evidence_type", evidenceType);
+  form.set("file", new Blob([`NetLodge TEST property evidence: ${evidenceType}`], { type: "application/pdf" }), `${evidenceType}.pdf`);
+  const response = await fetch(`${BASE}${path}`, { method: "POST", headers: { cookie }, body: form });
+  const text = await response.text();
+  let json: unknown = null; try { json = JSON.parse(text); } catch {}
+  return { status: response.status, json, text };
+}
+
 async function main() {
   console.log("=== Phase 5.2 Landlord API HTTP Integration Tests ===\n");
   const ts = Date.now();
@@ -139,13 +149,48 @@ async function main() {
   const invalidType = await req("POST", `/api/v1/landlord/properties/${propAId}/units`, cA, { name: "bad", unit_type: "mansion", capacity: 1, rent_kobo: 100 });
   check("invalid unit_type → validation error", invalidType.status === 400 || invalidType.status === 422, `got ${invalidType.status}`);
 
+  console.log("\n=== Per-property verification submission ===");
+  const preparedVerification = await req("POST", `/api/v1/landlord/properties/${propAId}/verification`, cA);
+  const preparedCaseId = (preparedVerification.json as { data?: { id?: string } })?.data?.id;
+  check("landlord prepares verification case for own property → 201", preparedVerification.status === 201 && !!preparedCaseId, `got ${preparedVerification.status} ${JSON.stringify(preparedVerification.json).slice(0,200)}`);
+  const uploadedEvidence: string[] = [];
+  if (preparedCaseId) {
+    for (const evidenceType of ["address", "ownership"] as const) {
+      const uploaded = await reqMultipart(`/api/v1/landlord/properties/${propAId}/verification/documents`, cA, evidenceType);
+      check(`landlord uploads ${evidenceType} evidence for this property → 201`, uploaded.status === 201, `got ${uploaded.status} ${JSON.stringify(uploaded.json).slice(0,180)}`);
+    }
+    const { data: propertyEvidence } = await admin.from("verification_documents").select("storage_path,evidence_type")
+      .eq("verification_case_id", preparedCaseId);
+    uploadedEvidence.push(...(propertyEvidence ?? []).map(row => row.storage_path));
+    check("property evidence is stored against this property's own case", (propertyEvidence ?? []).some(row => row.evidence_type === "address") && (propertyEvidence ?? []).some(row => row.evidence_type === "ownership"));
+    const submitted = await req("POST", `/api/v1/landlord/properties/${propAId}/submit`, cA);
+    const submittedData = (submitted.json as { data?: { submitted?: boolean; verification_case_id?: string; status?: string } })?.data;
+    check("landlord submits property only after required evidence is present → 200", submitted.status === 200 && submittedData?.submitted === true && submittedData.verification_case_id === preparedCaseId && submittedData.status === "pending_verification", `got ${submitted.status} ${JSON.stringify(submitted.json).slice(0,220)}`);
+    const { data: persistedCase } = await admin.from("verification_cases").select("status").eq("id", preparedCaseId).maybeSingle();
+    const { data: persistedProperty } = await admin.from("properties").select("status,verification_status").eq("id", propAId).maybeSingle();
+    check("property verification case and listing status transition together", persistedCase?.status === "pending" && persistedProperty?.status === "pending_verification" && persistedProperty?.verification_status === "pending", `case=${persistedCase?.status} property=${JSON.stringify(persistedProperty)}`);
+  }
+  const secondOwnedProperty = await req("POST", "/api/v1/landlord/properties", cA, { name: "PropA Second Verification Fixture", property_type: "hostel_block", address: "456 Test St" });
+  const secondOwnedPropertyId = (secondOwnedProperty.json as { data?: { id?: string } })?.data?.id;
+  check("landlord can create a second independently verifiable property → 201", secondOwnedProperty.status === 201 && !!secondOwnedPropertyId, `got ${secondOwnedProperty.status} ${JSON.stringify(secondOwnedProperty.json).slice(0,180)}`);
+  let secondCaseId: string | null = null;
+  if (secondOwnedPropertyId) {
+    const secondCaseBefore = await req("GET", `/api/v1/landlord/properties/${secondOwnedPropertyId}/verification`, cA);
+    check("second property starts with its own empty verification state", secondCaseBefore.status === 200 && (secondCaseBefore.json as { data?: { verification_case?: unknown } })?.data?.verification_case === null);
+    const secondPrepared = await req("POST", `/api/v1/landlord/properties/${secondOwnedPropertyId}/verification`, cA);
+    secondCaseId = (secondPrepared.json as { data?: { id?: string } })?.data?.id ?? null;
+    check("second property receives a separate verification case", secondPrepared.status === 201 && !!secondCaseId && secondCaseId !== preparedCaseId, `got ${secondPrepared.status}`);
+  }
+
   console.log("\n=== Ownership integrity ===");
   // Verify ownership was created
   const { data: llAProf } = await admin.from("profiles").select("id").eq("auth_user_id", llA.id).single();
   const { data: owns } = await admin.from("property_ownerships").select("landlord_user_id").eq("property_id", propAId);
   check("ownership created for landlord A", owns?.length === 1 && owns[0].landlord_user_id === llAProf?.id, `got ${JSON.stringify(owns)}`);
 
-  // Cleanup
+  // Cleanup verification objects and synthetic property fixtures.
+  if (uploadedEvidence.length) await admin.storage.from("verification-evidence").remove(uploadedEvidence);
+  await admin.from("properties").delete().eq("id", secondOwnedPropertyId ?? "00000000-0000-0000-0000-000000000000");
   await admin.from("properties").delete().eq("id", propAId);
   await admin.from("properties").delete().eq("id", propB?.id);
   for (const u of users) await admin.auth.admin.deleteUser(u.id);
