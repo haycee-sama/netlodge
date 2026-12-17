@@ -45,49 +45,70 @@ async function main() {
   const { data: role } = await admin.from("roles").select("id").eq("name", "student").maybeSingle();
   await admin.from("user_roles").insert({ user_id: profile.id, role_id: role!.id, status: "active", assigned_by: profile.id });
 
-  // Helper: create + allocate a booking
-  async function createAndAllocateBooking(propertyId: string, unitId: string, studentId: string): Promise<string> {
+  // Helper: settle a real pending payment through the provider-verified RPC.
+  // The RPC must confirm the booking AND create the balanced ledger allocation
+  // atomically; the test deliberately does not call allocate_booking_finances.
+  async function createAndAllocateBooking(
+    propertyId: string,
+    unitId: string,
+    studentId: string,
+    checkIn: string,
+    checkOut: string,
+  ): Promise<string> {
     const ts2 = Date.now();
     const booking = await admin.from("bookings").insert({
       reference: `NL-INT-${ts2}`, student_id: studentId, property_id: propertyId,
-      status: "pending_payment", check_in_date: "2027-12-01", check_out_date: "2028-11-30",
-      rental_period: "annual", hold_expires_at: "2027-12-31T23:59:59Z",
+      status: "pending_payment", check_in_date: checkIn, check_out_date: checkOut,
+      rental_period: "annual", hold_expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     }).select().single();
+    if (booking.error || !booking.data) throw new Error(`booking fixture failed: ${booking.error?.message}`);
     const bid = booking.data.id;
-    await admin.from("booking_items").insert({
+    const item = await admin.from("booking_items").insert({
       booking_id: bid, property_id: propertyId, unit_id: unitId,
       unit_name_snapshot: "Test", unit_type_snapshot: "single_room", rent_kobo_snapshot: u!.rent_kobo,
     });
+    if (item.error) throw new Error(`booking item fixture failed: ${item.error.message}`);
     const rent = Number(u!.rent_kobo);
     const sf = Math.round(rent * 0.055);
     const lf = Number(u!.legal_fee_kobo);
     const cf = Number(u!.caution_fee_kobo);
-    // §3: Check same-property repeat — finding_fee = 0 if repeat (mirrors create_booking RPC)
     const { data: prior } = await admin.from("bookings")
       .select("id").eq("student_id", studentId).eq("property_id", propertyId)
       .neq("id", bid).in("status", ["confirmed","checked_in","occupied","checked_out","completed"]);
-    const isRepeat = (prior && prior.length > 0);
-    const ff = isRepeat ? 0 : Math.round(rent * 0.10);
+    const ff = prior && prior.length > 0 ? 0 : Math.round(rent * 0.10);
     const total = rent + sf + ff + lf + cf;
-    await admin.from("booking_cost_breakdowns").insert({
+    const cost = await admin.from("booking_cost_breakdowns").insert({
       booking_id: bid, rent_kobo: rent, service_fee_kobo: sf, finding_fee_kobo: ff,
       legal_fee_kobo: lf, caution_fee_kobo: cf, total_kobo: total, rental_period: "annual",
       service_fee_rate_pct: 0.055, finding_fee_rate_pct: 0.10, fee_rule_version: "2026.01",
     });
-    await admin.from("payment_attempts").insert({
-      booking_id: bid, student_id: studentId, reference: `NL-PAY-INT-${ts2}`,
-      amount_kobo: total, currency: "NGN", status: "success",
-      provider_verified_at: new Date().toISOString(), reconciliation_status: "ok",
+    if (cost.error) throw new Error(`cost snapshot fixture failed: ${cost.error.message}`);
+    const reference = `NL-PAY-INT-${ts2}`;
+    const attempt = await admin.from("payment_attempts").insert({
+      booking_id: bid, student_id: studentId, reference,
+      amount_kobo: total, currency: "NGN", status: "pending",
+    }).select("id").single();
+    if (attempt.error || !attempt.data) throw new Error(`payment attempt fixture failed: ${attempt.error?.message}`);
+
+    const settled = await admin.rpc("process_verified_payment", {
+      p_attempt_id: attempt.data.id,
+      p_provider_data: { amount: total, currency: "NGN", status: "success", reference },
     });
-    await admin.from("bookings").update({ status: "confirmed", hold_expires_at: null }).eq("id", bid);
-    const alloc = await admin.rpc("allocate_booking_finances", { p_booking_id: bid });
+    if (settled.error) throw new Error(`provider-verified settlement failed: ${settled.error.message}`);
+
+    const { data: confirmed } = await admin.from("bookings").select("status").eq("id", bid).maybeSingle();
+    const { data: allocation } = await admin.from("booking_financial_allocations")
+      .select("transaction_id").eq("booking_id", bid).maybeSingle();
+    if (confirmed?.status !== "confirmed" || !allocation?.transaction_id) {
+      throw new Error("Payment settlement did not atomically confirm and allocate the booking");
+    }
     return bid;
   }
 
   // =========================================================================
   console.log("=== §2: Repeat-booking rule ===");
   // First booking on the property
-  const bid1 = await createAndAllocateBooking(p!.id, u!.id, profile.id);
+  const bid1 = await createAndAllocateBooking(p!.id, u!.id, profile.id, "2027-12-01", "2028-11-30");
   check("first booking allocated", !!bid1);
 
   // Check first allocation — finding fee should go to NetLodge (no referrer in snapshot)
@@ -96,7 +117,7 @@ async function main() {
   check("first booking: attribution_reason contains 'no_referrer'", alloc1.data?.allocation_snapshot?.attribution_reason?.includes("no_referrer"));
 
   // Second booking on the SAME property — should be repeat
-  const bid2 = await createAndAllocateBooking(p!.id, u!.id, profile.id);
+  const bid2 = await createAndAllocateBooking(p!.id, u!.id, profile.id, "2029-12-01", "2030-11-30");
   check("second booking (same property) allocated", !!bid2);
 
   const alloc2 = await admin.from("booking_financial_allocations").select("*").eq("booking_id", bid2).maybeSingle();
