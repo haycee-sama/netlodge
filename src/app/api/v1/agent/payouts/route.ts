@@ -12,19 +12,25 @@
  * (request_user_id = self_profile_id()).
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+export const querySchema = z.object({
+  status: z.enum(["pending", "approved", "rejected", "cancelled", "executed"]).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+}).strict();
 
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("agent.payouts.read_own");
     const rl = await enforceRateLimit(`${profileId}:agent:payouts:list`, "read"); if (rl) return rl;
-    const url = new URL(request.url);
-    const status = url.searchParams.get("status");
-    const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 50);
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid payout filters");
+    const { status, limit } = parsed.data;
 
     const supabase = await createTypedClient();
     let query = supabase
@@ -39,7 +45,7 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(limit);
 
-    if (status) query = query.eq("status", status as any);
+    if (status) query = query.eq("status", status);
 
     const { data, count, error } = await query;
     if (error) return ok([], { pagination: { page: 1, perPage: limit, total: 0 } });
