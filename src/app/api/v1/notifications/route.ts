@@ -3,8 +3,15 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAccountActive } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+export const querySchema = z.object({
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  per_page: z.coerce.number().int().min(1).max(50).default(20),
+  filter: z.enum(["all", "unread"]).default("all"),
+}).strict();
 
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
@@ -12,10 +19,10 @@ export async function GET(request: Request) {
     const limited = await enforceRateLimit(`${profileId}:notifications:list`, "read");
     if (limited) return limited;
 
-    const url = new URL(request.url);
-    const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
-    const perPage = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get("per_page") ?? "20", 10) || 20));
-    const unreadOnly = url.searchParams.get("filter") === "unread";
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid notification filters");
+    const { page, per_page: perPage, filter } = parsed.data;
+    const unreadOnly = filter === "unread";
     const offset = (page - 1) * perPage;
     const db = await createTypedClient();
 
