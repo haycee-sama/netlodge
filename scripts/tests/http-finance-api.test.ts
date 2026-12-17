@@ -289,6 +289,8 @@ async function main() {
             currency: prepared.currency,
             status: "success",
             transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
           },
           p_actor_user_id: payoutChecker.profileId,
         });
@@ -309,6 +311,15 @@ async function main() {
         check("payout execution writes two balanced ledger lines",
           payoutLedger?.length === 2 && debit === credit && debit === 100000,
           JSON.stringify({ entries: payoutLedger, debit, credit }));
+        const { data: transferFeeJournal } = await admin.from("financial_ledger_entries")
+          .select("transaction_id,account_code,debit_kobo,credit_kobo")
+          .eq("source_type", "paystack_transfer_fee_expense").eq("source_id", prepared.attempt_id);
+        check("Paystack transfer fee is expensed separately from landlord payout",
+          transferFeeJournal?.length === 2 &&
+          new Set((transferFeeJournal ?? []).map((entry: any) => entry.transaction_id)).size === 1 &&
+          (transferFeeJournal ?? []).some((entry: any) => entry.account_code === "6100" && Number(entry.debit_kobo) === 250) &&
+          (transferFeeJournal ?? []).some((entry: any) => entry.account_code === "1000" && Number(entry.credit_kobo) === 250),
+          JSON.stringify(transferFeeJournal));
         const { data: duplicateOutcome } = await admin.rpc("record_payout_transfer_result", {
           p_attempt_id: prepared.attempt_id,
           p_provider_status: "success",
@@ -318,15 +329,20 @@ async function main() {
             currency: prepared.currency,
             status: "success",
             transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
           },
           p_actor_user_id: payoutChecker.profileId,
         });
         const { count: duplicateLedgerCount } = await admin.from("financial_ledger_entries")
           .select("id", { count: "exact", head: true })
           .eq("source_type", "payout_execution").eq("source_id", payoutId);
-        check("duplicate success webhook does not duplicate ledger lines",
-          duplicateOutcome === "already_executed" && duplicateLedgerCount === 2,
-          `outcome=${duplicateOutcome}, ledgerLines=${duplicateLedgerCount}`);
+        const { count: duplicateTransferFeeCount } = await admin.from("financial_ledger_entries")
+          .select("id", { count: "exact", head: true })
+          .eq("source_type", "paystack_transfer_fee_expense").eq("source_id", prepared.attempt_id);
+        check("duplicate success webhook does not duplicate payout or fee journal lines",
+          duplicateOutcome === "already_executed" && duplicateLedgerCount === 2 && duplicateTransferFeeCount === 2,
+          `outcome=${duplicateOutcome}, payoutLines=${duplicateLedgerCount}, feeLines=${duplicateTransferFeeCount}`);
 
         const { data: reversalOutcome, error: reversalError } = await admin.rpc("record_payout_transfer_result", {
           p_attempt_id: prepared.attempt_id,
@@ -337,6 +353,8 @@ async function main() {
             currency: prepared.currency,
             status: "reversed",
             transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
           },
           p_actor_user_id: payoutChecker.profileId,
         });
@@ -367,6 +385,8 @@ async function main() {
             currency: prepared.currency,
             status: "reversed",
             transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
           },
           p_actor_user_id: payoutChecker.profileId,
         });
@@ -396,11 +416,22 @@ async function main() {
               currency: reversedRetry.currency,
               status: "success",
               transfer_code: "TRF_TEST_PAYOUT_RETRY_AFTER_REVERSAL",
+            fee_charged: 250,
+            fees_breakdown: null,
             },
             p_actor_user_id: payoutChecker.profileId,
           });
           check("retry after reversal executes payout again", !finalError && finalOutcome === "executed",
             finalError?.message ?? String(finalOutcome));
+          const { data: retryTransferFeeJournal } = await admin.from("financial_ledger_entries")
+            .select("transaction_id,account_code,debit_kobo,credit_kobo")
+            .eq("source_type", "paystack_transfer_fee_expense").eq("source_id", reversedRetry.attempt_id);
+          check("new transfer attempt records its own provider fee exactly once",
+            retryTransferFeeJournal?.length === 2 &&
+            new Set((retryTransferFeeJournal ?? []).map((entry: any) => entry.transaction_id)).size === 1 &&
+            (retryTransferFeeJournal ?? []).reduce((sum: number, entry: any) => sum + Number(entry.debit_kobo), 0) === 250 &&
+            (retryTransferFeeJournal ?? []).reduce((sum: number, entry: any) => sum + Number(entry.credit_kobo), 0) === 250,
+            JSON.stringify(retryTransferFeeJournal));
           const { data: retriedPayout } = await admin.from("payout_requests")
             .select("status,transfer_status,ledger_transaction_id").eq("id", payoutId).single();
           const { data: retriedJournal } = await admin.from("financial_ledger_entries")
@@ -423,6 +454,8 @@ async function main() {
               currency: reversedRetry.currency,
               status: "reversed",
               transfer_code: "TRF_TEST_PAYOUT_RETRY_AFTER_REVERSAL",
+            fee_charged: 250,
+            fees_breakdown: null,
             },
             p_actor_user_id: payoutChecker.profileId,
           });
@@ -446,6 +479,8 @@ async function main() {
               currency: prepared.currency,
               status: "reversed",
               transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
             },
             p_actor_user_id: payoutChecker.profileId,
           });
