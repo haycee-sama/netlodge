@@ -389,3 +389,37 @@ Exact-head GitHub Actions run [#49985980641](https://github.com/haycee-sama/netl
 
 The above items remain visible in their later phases and are not represented as completed. Phase 3 database certification is closed because the repository schema is reproducible and the technical database checks are complete; owner-controlled retention, account configuration, recovery and provider actions are separate gates. Production remains untouched.
 
+
+## Phase 4 — Security and access-control certification started (2026-12-17)
+
+Current implementation head: `e7c30834fdbafa0e91b16d1ba3af63ca5d41e59a`. PR #11 remains draft/open/unmerged. Exact-head CI for the security hardening commits is pending; do not treat code changes as CI-certified until that run completes.
+
+### 4.1 API inventory and initial cross-cutting review
+
+- Enumerated **253 App Router API route handlers** under `src/app/api/**/route.ts` on the feature branch. This is the review inventory, not a claim that every handler has completed semantic review.
+- Reviewed representative public, cron, internal worker, webhook, student, Agent and landlord handlers plus shared auth/rate-limit helpers.
+- Cron endpoints use `authenticateCronRequest`, require `CRON_SECRET`, and compare bearer tokens with `timingSafeEqual`. The private notification worker uses a separate `WORKER_SECRET`; it does not reuse the Supabase service-role credential.
+- Paystack webhook ingress reads the raw body, validates HMAC with timing-safe comparison, requires a TEST key, independently verifies transactions with Paystack, and binds provider results to the payment attempt. Full payment-path certification remains Phase 5.
+- Public property discovery endpoints are intentionally anonymous, validate query parameters with strict Zod schemas, rate-limit by client IP and query public listing helpers. RLS/query semantics remain under endpoint-by-endpoint review.
+- Student booking detail uses `requirePermission("student.bookings.read_own")` and caller-scoped RLS; missing/cross-student rows are concealed as 404.
+- Agent maintenance intake uses `requireRole("agent")`, strict Zod validation and RLS-backed per-property delegated scope. Cross-property denial is also covered by the disposable HTTP suite (Phase 2 evidence).
+
+### 4.14 initial hardening findings and changes
+
+- **Public chat cost-abuse control:** found the chat endpoint trusted `x-forwarded-for` before the platform client-IP helper, used fail-open read throttling despite invoking a paid model, and relied on Content-Length before calling `request.json()`. Updated it to use the shared client-IP resolver, fail closed when distributed rate limiting is unavailable, and cap the actual streamed body at 16 KiB even when Content-Length is absent or false. Message/history schema limits remain in force.
+- **CSP report log-amplification control:** the anonymous CSP report receiver already capped each body at 16 KiB and each batch at 10 reports, but had no request-rate control. Added shared IP-based rate limiting with fail-closed behavior before parsing/logging reports.
+- These code changes are committed on the feature branch. They have not yet been certified by exact-head CI or dedicated route regression tests.
+
+### Phase 4 remaining work
+
+- [ ] Review all 253 route handlers by method: authentication, permission, resource ownership/assignment, validation, rate limit, error behavior and audit requirements.
+- [ ] Build a route-to-permission matrix and identify handlers relying only on UI navigation or broad role checks.
+- [ ] Test cross-user, cross-property, cross-role and stale/revoked assignment IDOR cases for each resource family.
+- [ ] Audit service-role use and ensure each call is preceded by a session-derived authorization decision and narrowly scoped data access.
+- [ ] Audit upload/download routes, signed URL lifetime, content type/size validation and object-path ownership.
+- [ ] Audit CSRF/origin protections, cookie/session refresh and privileged reauthentication/MFA.
+- [ ] Verify mutation rate-limit coverage and fail-open/fail-closed choices; test Redis outage behavior.
+- [ ] Verify audit events for sensitive account, role, verification, finance, payout, refund, risk and configuration actions.
+- [ ] Project owner reviews/enables Supabase leaked-password protection if supported by the current plan (owner-controlled item 4.17).
+
+No Production changes, Production database access, live credentials or real-money operations were performed.
