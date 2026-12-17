@@ -33,6 +33,10 @@ export const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 }).strict();
 
+export function sanitizePropertySearch(search?: string): string | undefined {
+  return search?.replace(/[^\p{L}\p{N}\s'-]/gu, " ").trim().replace(/\s+/g, " ");
+}
+
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermissionAnyOf(
@@ -45,7 +49,7 @@ export async function GET(request: Request) {
     const { status, verification_status: verificationStatus, limit } = parsed.data;
     // Strip PostgREST filter grammar and wildcard characters before building
     // the OR expression; the search term remains bounded and literal.
-    const search = parsed.data.search?.replace(/[^\p{L}\p{N}\s'-]/gu, " ").trim().replace(/\s+/g, " ");
+    const search = sanitizePropertySearch(parsed.data.search);
 
     const supabase = await createTypedClient();
     let query = supabase
