@@ -26,6 +26,6 @@ if npx tsx "scripts/tests/http-admin-role-boundaries.test.ts"; then
 else
   status=$?
   echo "Sanitized API/Risk diagnostics from the local Next.js server:" >&2
-  grep -E '\\[api\\] unhandled route error|\\[risk\\.flag\\.(create|status|note)\\.rpc\\]' /tmp/netlodge-admin-role-boundaries.log | tail -n 120 >&2 || true
+  grep -E '\[api\] unhandled route error|\[risk\.flag\.(create|status|note)\.rpc\]' /tmp/netlodge-admin-role-boundaries.log | tail -n 120 >&2 || true
   exit "$status"
 fi
