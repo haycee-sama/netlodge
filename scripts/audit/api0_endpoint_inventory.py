@@ -254,7 +254,13 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
     elif _has_call(src, "authenticateWorkerRequest") or re.search(
             r'x-worker-secret|WORKER_SECRET', src):
         auth_tag = "worker-secret"
-    elif re.search(r'paystack|x-paystack-signature|verifyWebhookSignature', src):
+    elif (
+            route.startswith("/api/webhooks/paystack")
+            or _has_call(src, "verifyWebhookSignature")
+            or re.search(r'["']x-paystack-signature["']', src, re.IGNORECASE)
+    ):
+        # Paystack SDK usage is not webhook authentication. Only the signed
+        # webhook route/header or an explicit signature verifier qualifies.
         auth_tag = "paystack-webhook"
     elif permission_called:
         auth_tag = "permission"
@@ -480,6 +486,10 @@ def validate_auth_classifier_contract() -> None:
         ("/api/cron/example", "async function GET(req) { authenticateCronRequest(req); }", "cron-secret"),
         ("/api/internal/example", "async function POST(req) { authenticateWorkerRequest(req); }", "worker-secret"),
         ("/api/v1/admin/example", 'async function GET() { await requirePermission("admin.users.read_all"); }', "permission"),
+        # Provider SDK usage on an authenticated route must not be mistaken
+        # for webhook signature authentication.
+        ("/api/v1/landlord/bank-accounts", 'async function POST() { await requirePermission("landlord.finance.payout.request"); await initializePaystack(); }', "permission"),
+        ("/api/webhooks/paystack", 'async function POST(req) { verifyWebhookSignature(req); }', "paystack-webhook"),
         ("/api/v1/agent/bookings/[id]/check-in", "async function POST() { await requireAgentBookingCoordination(id); }", "ownership"),
         ("/api/v1/agent/properties/[id]/images", 'async function GET() { await requireAgentAssignmentPermission(id, "agent.properties.media.manage_assigned"); }', "ownership"),
     ]
