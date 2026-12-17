@@ -282,19 +282,14 @@ async function main() {
 
   // The assignment initially has unit-management only. Booking visibility
   // remains denied until the landlord grants the explicit read capability.
-  const { data: bookingReadPermission, error: bookingReadPermissionError } = await admin
-    .from("permissions").select("id").eq("code", "agent.bookings.read_assigned").single();
-  if (bookingReadPermissionError || !bookingReadPermission || !bookingId) {
-    throw new Error("Agent booking-read permission fixture is incomplete");
-  }
-  const { error: bookingReadGrantError } = await admin
-    .from("property_agent_assignment_permissions")
-    .insert({
-      assignment_id: agentAssignment.id,
-      permission_id: bookingReadPermission.id,
-      granted_by: seedLandlord.id,
-    });
-  if (bookingReadGrantError) throw new Error("Could not create delegated booking-read fixture");
+  if (!bookingId) throw new Error("Booking fixture was not created");
+  const bookingReadGrant = await req(
+    "PUT",
+    `/api/v1/landlord/agents/${agentAssignment.id}/permissions`,
+    cLandlord,
+    { permissions: ["agent.units.manage_assigned", "agent.bookings.read_assigned"] },
+  );
+  check("landlord explicitly delegates Agent booking reads → 200", bookingReadGrant.status === 200, `got ${bookingReadGrant.status}`);
 
   const rAgentAfterGrant = await req("GET", "/api/v1/agent/bookings?property_id=" + property.id, cAgent);
   const agentBookings = (rAgentAfterGrant.json as { data?: Array<Record<string, unknown>> })?.data ?? [];
