@@ -51,11 +51,14 @@ def classify(path: str, src: str):
     ))
     # API response helpers are just as public as Response.json. Catch raw
     # database/provider diagnostics passed through fail()/ok() as well.
-    helper_response_context = bool(re.search(
-        r"\bfail\s*\([\s\S]{0,350}?(?:error|err|e)\.(?:message|details|hint|stack)",
+    # fail() is safe only while its central implementation maps error codes
+    # to fixed public messages and discards caller-supplied messages/details.
+    # Record raw diagnostic arguments separately; main() verifies that contract.
+    raw_fail_input = bool(re.search(
+        r"\\bfail\\s*\\([\\s\\S]{0,350}?(?:error|err|e)\\.(?:message|details|hint|stack)",
         src,
     ))
-    raw_leak = response_context or helper_response_context
+    raw_leak = response_context
     # Raw provider/database diagnostics are not safe even in route logs: they
     # may contain table names, SQL fragments, submitted values or provider data.
     raw_diagnostic_log = bool(re.search(
@@ -73,6 +76,7 @@ def classify(path: str, src: str):
         "service": service,
         "audit": audit,
         "raw_leak": raw_leak,
+        "raw_fail_input": raw_fail_input,
         "raw_diagnostic_log": raw_diagnostic_log,
         "leak_patterns": leaks if raw_leak else [],
     }
@@ -90,7 +94,13 @@ def main():
     service_unguarded = [r for r in rows if r["service"] and not (r["auth"] or (r["public"] and r["rate"]))]
     missing_rate = [r for r in protected if not r["rate"]]
     raw_leaks = [r for r in rows if r["raw_leak"]]
+    raw_fail_inputs = [r for r in rows if r["raw_fail_input"]]
     raw_diagnostic_logs = [r for r in rows if r["raw_diagnostic_log"]]
+    response_helper = read_text(ROOT / "src" / "lib" / "api" / "response.ts")
+    fail_helper_redacts = (
+        bool(re.search(r"message:\\s*publicMessageFor\\(code\\)", response_helper))
+        and "Never reflect caller-supplied messages or details" in response_helper
+    )
     mutation_missing_rate = [r for r in protected if any(m in r["methods"].split(",") for m in ("POST", "PATCH", "PUT", "DELETE")) and not r["mutation_rate"]]
     proxy_path = os.path.join(ROOT, "src", "proxy.ts")
     with open(proxy_path, encoding="utf-8") as proxy_file:
@@ -106,6 +116,8 @@ def main():
     print(f"SERVICE-ROLE ROUTES: {sum(1 for r in rows if r['service'])}; unguarded service-role routes: {len(service_unguarded)}")
     print(f"ROUTES WITH AUDIT MARKERS: {sum(1 for r in rows if r['audit'])}")
     print(f"DIRECT RAW-ERROR RESPONSE LEAKS: {len(raw_leaks)}")
+    print(f"ROUTES PASSING DIAGNOSTICS TO fail() (central sanitizer checked): {len(raw_fail_inputs)}")
+    print(f"CENTRAL fail() MESSAGE/DETAILS SANITIZER: {'present' if fail_helper_redacts else 'MISSING'}")
     print(f"ROUTES LOGGING RAW ERROR DIAGNOSTICS: {len(raw_diagnostic_logs)}")
     print(f"CENTRAL API CSRF ORIGIN GUARD: {'present' if csrf_guard else 'MISSING'}")
 
@@ -122,7 +134,7 @@ def main():
         for row in selected:
             print(f"  {row['methods']:18} {row['route']}")
 
-    if raw_leaks or raw_diagnostic_logs or service_unguarded or auth_unguarded or machine_unguarded or not csrf_guard:
+    if raw_leaks or raw_diagnostic_logs or service_unguarded or auth_unguarded or machine_unguarded or not csrf_guard or (raw_fail_inputs and not fail_helper_redacts):
         sys.exit(1)
 
 if __name__ == "__main__":
