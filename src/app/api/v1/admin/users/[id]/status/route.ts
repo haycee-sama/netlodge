@@ -38,7 +38,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     });
 
     if (error) {
-      if (error.code === "42501") return fail("unauthorized", error.message || "Not authorized");
+      if (error.code === "42501") return fail("unauthorized", "This account is not permitted to change the requested status.");
       if (error.code === "P0002") return fail("not_found", "User not found");
       if (error.code === "23505") return fail("conflict", "Account already has the requested status");
       if (error.code === "22023") return fail("validation_failed", "Invalid status change");
