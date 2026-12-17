@@ -89,9 +89,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         if (!cancelled) {
           setSession(null);
-          setAuthError(error instanceof Error
-            ? error.message
-            : "Could not verify your session. Check your connection and try again.");
+          // Exception messages may include backend/schema details. Keep the
+          // session error actionable without reflecting internal diagnostics.
+          setAuthError("Could not verify your session. Check your connection and try again.");
         }
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
@@ -178,7 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (error) {
         // Supabase returned an error — the session may still be active.
         // Do NOT clear local state; the user is still authenticated.
-        return { success: false, error: error.message };
+        return { success: false, error: "Unable to sign out right now. Please try again." };
       }
       // Success — clear local session state. The onAuthStateChange
       // listener (SIGNED_OUT event) also clears, providing a second path.
@@ -189,7 +189,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // server-side. Do NOT clear local state; show an error instead.
       return {
         success: false,
-        error: err instanceof Error ? err.message : "Sign-out failed. Check your connection and try again.",
+        error: "Unable to sign out right now. Check your connection and try again.",
       };
     }
   }, []);
