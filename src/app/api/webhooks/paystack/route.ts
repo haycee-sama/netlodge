@@ -75,28 +75,35 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "error", reason: "TEST secret key required" }, { status: 500 });
   }
 
-  // 3. Prefer Paystack's modern signing-secret header. The legacy
-  // X-Paystack-Signature remains supported during TEST rollout.
+  // 3. Paystack's legacy X-Paystack-Signature is signed with the API
+  // secret key. The newer Paystack-Signature uses an optional, separately
+  // generated dashboard signing secret. While the API secret key remains
+  // active, Paystack can send BOTH headers. Prefer the modern header only
+  // when its dedicated signing secret is configured; otherwise verify the
+  // legacy header with PAYSTACK_SECRET_KEY instead of rejecting a valid
+  // delivery just because this account has not enabled the newer feature.
   const modernSignature = request.headers.get("paystack-signature") || "";
   const legacySignature = request.headers.get("x-paystack-signature") || "";
-  const signature = modernSignature || legacySignature;
   const modernSecrets = [
     process.env.PAYSTACK_WEBHOOK_SECRET,
     process.env.PAYSTACK_WEBHOOK_SECRET_PREVIOUS,
   ].filter((value): value is string => Boolean(value));
-  if (modernSignature && modernSecrets.length === 0) {
-    return NextResponse.json({ status: "error", reason: "Webhook signing secret is not configured" }, { status: 500 });
-  }
+  const useModernSignature = Boolean(modernSignature && modernSecrets.length > 0);
+  const signature = useModernSignature ? modernSignature : legacySignature;
+
   if (!signature) {
+    if (modernSignature && modernSecrets.length === 0) {
+      return NextResponse.json({ status: "error", reason: "Webhook signing secret is not configured for Paystack-Signature" }, { status: 500 });
+    }
     // Return non-2xx so a legitimate delivery is not silently discarded if
     // an intermediary strips the signature header.
     return NextResponse.json({ status: "unauthorized", reason: "missing signature" }, { status: 401 });
   }
 
   // 4. Verify the exact raw body. Modern signatures include a timestamp and
-  // support overlapping secrets during Paystack key rotation; legacy
-  // X-Paystack-Signature remains supported until migration is complete.
-  const signatureSecrets = modernSignature ? modernSecrets : [secret];
+  // support overlapping signing secrets during rotation. Legacy signatures
+  // use the Paystack API secret key and remain fully supported.
+  const signatureSecrets = useModernSignature ? modernSecrets : [secret];
   const signatureValid = verifyWebhookSignature(rawBody, signature, signatureSecrets);
   if (!signatureValid) {
     return NextResponse.json({ status: "unauthorized", reason: "invalid signature" }, { status: 401 });
