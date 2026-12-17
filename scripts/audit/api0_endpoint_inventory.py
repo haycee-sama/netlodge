@@ -182,7 +182,8 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
 
     own_hits = []
     for fn in ("requirePropertyOwnership", "requirePropertyManagement",
-               "requireActiveAssignment"):
+               "requireActiveAssignment", "requireAgentAssignmentPermission",
+               "requireAgentBookingCoordination"):
         if _has_call(src, fn):
             own_hits.append(fn)
     authz_tokens.extend(own_hits)
@@ -244,12 +245,14 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
     if route in RETIRED_NOOP_ROUTES:
         authz_tokens.append("retired-no-op")
 
-    # Determine primary auth tag — machine routes first, then explicit checks,
-    # then session variants. Use original src for header/string detection.
-    if re.search(r'\bCRON_SECRET\b', src) and re.search(
-            r'x-vercel-cron-auth|authenticateCron|cron', src, re.IGNORECASE):
+    # Determine primary auth tag — recognize shared authentication helpers
+    # by their call sites; handlers need not import the underlying secret.
+    if _has_call(src, "authenticateCronRequest") or (
+            re.search(r'\bCRON_SECRET\b', src) and re.search(
+                r'x-vercel-cron-auth|authenticateCron|cron', src, re.IGNORECASE)):
         auth_tag = "cron-secret"
-    elif re.search(r'x-worker-secret|WORKER_SECRET', src):
+    elif _has_call(src, "authenticateWorkerRequest") or re.search(
+            r'x-worker-secret|WORKER_SECRET', src):
         auth_tag = "worker-secret"
     elif re.search(r'paystack|x-paystack-signature|verifyWebhookSignature', src):
         auth_tag = "paystack-webhook"
@@ -275,6 +278,11 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
     # Authentication is optional and only improves the renewal calculation.
     if route == "/api/v1/student/bookings/pricing":
         auth_tag = "public"
+
+    # A machine-only namespace must never silently fall back to anonymous
+    # access when its authentication helper is missing or unrecognized.
+    if route.startswith(("/api/cron/", "/api/internal/")) and auth_tag == "public":
+        auth_tag = "missing-machine-auth"
 
     # Assemble authz string. Precedence: explicit tokens > ownership/rls-scope
     # > rpc-delegated > secret/signature > public/none.
@@ -409,6 +417,9 @@ def assess_status(auth_tag: str, authz: str, validation: str,
                 (authz == 'none' on session/permission/role routes), OR a
                 'public' route that performs writes without any gating.
     """
+    if auth_tag == "missing-machine-auth":
+        return "unsafe"
+
     is_public_route = auth_tag == "public"
     is_machine_route = auth_tag in ("cron-secret", "worker-secret",
                                     "paystack-webhook")
@@ -450,7 +461,29 @@ def assess_status(auth_tag: str, authz: str, validation: str,
 # Main
 # ---------------------------------------------------------------------------
 
+def validate_auth_classifier_contract() -> None:
+    """Prevent helper-indirection regressions in the route inventory."""
+    cases = [
+        ("/api/cron/example", "async function GET(req) { authenticateCronRequest(req); }", "cron-secret"),
+        ("/api/internal/example", "async function POST(req) { authenticateWorkerRequest(req); }", "worker-secret"),
+        ("/api/v1/admin/example", 'async function GET() { await requirePermission("admin.users.read_all"); }', "permission"),
+        ("/api/v1/agent/bookings/[id]/check-in", "async function POST() { await requireAgentBookingCoordination(id); }", "ownership"),
+        ("/api/v1/agent/properties/[id]/images", 'async function GET() { await requireAgentAssignmentPermission(id, "agent.properties.media.manage_assigned"); }', "ownership"),
+    ]
+    for route, source, expected in cases:
+        actual, _ = extract_auth(source, route)
+        if actual != expected:
+            raise SystemExit(f"Auth classifier regression for {route}: expected {expected}, got {actual}")
+    missing, _ = extract_auth(
+        "async function GET() { return Response.json({ ok: true }); }",
+        "/api/cron/unprotected",
+    )
+    if missing != "missing-machine-auth":
+        raise SystemExit(f"Unprotected cron route was not flagged: {missing}")
+
+
 def main() -> None:
+    validate_auth_classifier_contract()
     routes_files = list_route_files()
     rows = []
     for path in routes_files:
