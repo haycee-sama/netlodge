@@ -141,6 +141,90 @@ async function main() {
   check("repeat booking: NO account 9000 adjustment (fee waived at source)", (entries2_9000.data?.length ?? 0) === 0);
 
   // =========================================================================
+  console.log("\n=== §2C: Processed refund reverses the immutable allocation ===");
+  const { data: paymentForRefund } = await admin.from("payment_attempts")
+    .select("id,status").eq("booking_id", bid1).maybeSingle();
+  const { data: allocationForRefund } = await admin.from("booking_financial_allocations")
+    .select("transaction_id,total_kobo").eq("booking_id", bid1).maybeSingle();
+  const { data: originalRefundEntries } = await admin.from("financial_ledger_entries")
+    .select("id,account_code,debit_kobo,credit_kobo")
+    .eq("transaction_id", allocationForRefund!.transaction_id);
+  const refundFixture = await admin.from("refunds").insert({
+    booking_id: bid1,
+    payment_attempt_id: paymentForRefund!.id,
+    amount_kobo: allocationForRefund!.total_kobo,
+    currency: "NGN",
+    status: "approved",
+    reason: "Automated TEST refund reversal regression",
+    requested_by: profile.id,
+    approved_by: landlord!.id,
+    approved_at: new Date().toISOString(),
+    decision_reason: "TEST-only maker-checker fixture",
+    provider_status: "pending",
+  }).select("id").single();
+  check("approved full-refund fixture created", !!refundFixture.data, refundFixture.error?.message ?? "");
+  if (refundFixture.data && allocationForRefund && originalRefundEntries) {
+    const processed = await admin.rpc("record_paystack_refund_webhook", {
+      p_refund_id: refundFixture.data.id,
+      p_provider_status: "processed",
+      p_provider_refund_id: "TEST-REFUND-123",
+      p_provider_refund_reference: null,
+      p_amount_kobo: Number(allocationForRefund.total_kobo),
+      p_currency: "NGN",
+      p_provider_payload: {
+        event: "refund.processed",
+        status: "processed",
+        id: "TEST-REFUND-123",
+        amount: Number(allocationForRefund.total_kobo),
+        currency: "NGN",
+      },
+    });
+    check("provider-processed refund is recorded", !processed.error, processed.error?.message ?? "");
+    const { data: refundState } = await admin.from("refunds").select("status,provider_status")
+      .eq("id", refundFixture.data.id).maybeSingle();
+    check("refund lifecycle reaches processed", refundState?.status === "processed" && refundState?.provider_status === "processed");
+    const { data: reversedPayment } = await admin.from("payment_attempts").select("status")
+      .eq("id", paymentForRefund!.id).maybeSingle();
+    check("refunded payment attempt becomes reversed", reversedPayment?.status === "reversed");
+
+    const { data: reversalEntries } = await admin.from("financial_ledger_entries")
+      .select("id,reversal_of_id,account_code,debit_kobo,credit_kobo,transaction_id")
+      .eq("source_type", "refund_reversal").eq("source_id", refundFixture.data.id);
+    check("every original allocation entry has one reversal",
+      (reversalEntries?.length ?? 0) === originalRefundEntries.length &&
+      (reversalEntries ?? []).every((entry: any) => !!entry.reversal_of_id));
+    if (reversalEntries?.length) {
+      const debit = reversalEntries.reduce((sum: number, entry: any) => sum + Number(entry.debit_kobo), 0);
+      const credit = reversalEntries.reduce((sum: number, entry: any) => sum + Number(entry.credit_kobo), 0);
+      check("refund reversal journal is balanced", debit === credit, `debit=${debit} credit=${credit}`);
+      const netByAccount = new Map<string, number>();
+      for (const entry of [...originalRefundEntries, ...reversalEntries] as any[]) {
+        netByAccount.set(entry.account_code,
+          (netByAccount.get(entry.account_code) ?? 0) + Number(entry.credit_kobo) - Number(entry.debit_kobo));
+      }
+      check("full refund offsets every original allocation account",
+        Array.from(netByAccount.values()).every(value => value === 0),
+        JSON.stringify(Array.from(netByAccount.entries())));
+    }
+
+    // Duplicate provider status delivery must not duplicate immutable journal entries.
+    const duplicate = await admin.rpc("record_paystack_refund_webhook", {
+      p_refund_id: refundFixture.data.id,
+      p_provider_status: "processed",
+      p_provider_refund_id: "TEST-REFUND-123",
+      p_provider_refund_reference: null,
+      p_amount_kobo: Number(allocationForRefund.total_kobo),
+      p_currency: "NGN",
+      p_provider_payload: { event: "refund.processed", status: "processed", amount: Number(allocationForRefund.total_kobo), currency: "NGN" },
+    });
+    const { data: afterDuplicate } = await admin.from("financial_ledger_entries")
+      .select("id").eq("source_type", "refund_reversal").eq("source_id", refundFixture.data.id);
+    check("duplicate processed-refund event is idempotent",
+      !duplicate.error && (afterDuplicate?.length ?? 0) === (reversalEntries?.length ?? 0),
+      duplicate.error?.message ?? "");
+  }
+
+  // =========================================================================
   console.log("\n=== §3: Payout concurrency (advisory lock) ===");
   // The seed landlord should have balance from the allocations above.
   const { data: balance1 } = await admin.rpc("get_user_balance", {
