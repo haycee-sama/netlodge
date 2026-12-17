@@ -178,20 +178,9 @@ async function main() {
     // Scenario 4: Duplicate commission generation prevention
     // ===================================================================
     console.log("\n--- Scenario 4: Duplicate commission prevention ---");
-    // The booking_financial_allocations table has a UNIQUE constraint on
-    // booking_id (migration 0036:159). This prevents duplicate allocations.
-    // We verify the constraint exists and that calling allocate_booking_finances
-    // twice on the same booking is idempotent (not duplicative).
-
-    // Check the UNIQUE constraint exists
-    const { data: constraintCheck } = await admin
-      .from("information_schema.table_constraints")
-      .select("constraint_name, constraint_type")
-      .eq("table_name", "booking_financial_allocations")
-      .eq("table_schema", "public")
-      .eq("constraint_type", "UNIQUE");
-
-    check("booking_financial_allocations has UNIQUE constraint", (constraintCheck ?? []).length > 0, `found ${constraintCheck?.length ?? 0} unique constraints`);
+    // The unique booking_id index is asserted against pg_index by
+    // supabase/tests/agent_delegated_read_permissions.sql. This HTTP suite
+    // additionally exercises duplicate insertion when a fixture exists.
 
     // Try to insert a duplicate allocation for an existing booking (if any)
     const { data: existingAlloc } = await admin
@@ -275,13 +264,13 @@ async function main() {
     // Student A has 0 notifications (we didn't insert any for A)
     const rPagA = await req("GET", "/api/v1/student/notifications?limit=10", cA);
     const pagAData = (rPagA.json as any)?.data ?? [];
-    const pagATotal = (rPagA.json as any)?.pagination?.total ?? 0;
+    const pagATotal = (rPagA.json as any)?.meta?.pagination?.total ?? 0;
     check("student A pagination total = own count (0)", pagATotal === 0 || pagATotal === pagAData.length, `total: ${pagATotal}, data: ${pagAData.length}`);
 
     // Student B has 1 notification
     const rPagB = await req("GET", "/api/v1/student/notifications?limit=10", cB);
     const pagBData = (rPagB.json as any)?.data ?? [];
-    const pagBTotal = (rPagB.json as any)?.pagination?.total ?? 0;
+    const pagBTotal = (rPagB.json as any)?.meta?.pagination?.total ?? 0;
     check("student B pagination total = own count (1)", pagBTotal === 1 || pagBTotal === pagBData.length, `total: ${pagBTotal}, data: ${pagBData.length}`);
 
     // The totals should be different (proving no leak)
