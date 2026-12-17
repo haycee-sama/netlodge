@@ -155,6 +155,10 @@ export type AgentDelegatedPermission =
   | "agent.team.assign_tasks_assigned"
   | "agent.team.tasks.update_assigned"
   | "agent.operations.reports.read_assigned";
+/** Internal assignment capability codes; some are intentionally not landlord-delegatable. */
+export type AgentAssignmentPermission =
+  | AgentDelegatedPermission
+  | "agent.bookings.coordinate_assigned";
 
 /* ------------------------------------------------------ Verification */
 
