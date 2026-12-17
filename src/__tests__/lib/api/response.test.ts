@@ -22,6 +22,7 @@ vi.mock("server-only", () => ({}));
 
 import { ok, created, noContent, fail, withErrorHandling } from "@/lib/api/response";
 import { API_ERROR_CODES } from "@/lib/api/errors";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 import { AuthError } from "@/lib/auth/authorization";
 import {
   assertOk, assertCreated, assertNoContent, assertError,
@@ -220,5 +221,25 @@ describe("withErrorHandling() — error mapping", () => {
     const text = await wrapped.text();
     const body = JSON.parse(text);
     assertHasCorrelationId(body.error);
+  });
+});
+
+describe("public error sanitization", () => {
+  it("does not reflect unknown short backend messages", () => {
+    const message = sanitizeMessage("Could not find table private_customer_records for user person@example.com");
+    expect(message).not.toContain("private_customer_records");
+    expect(message).not.toContain("person@example.com");
+  });
+
+  it("does not reflect schema and SQL details", () => {
+    const message = sanitizeMessage('column "profiles.secret_token" does not exist in schema public');
+    expect(message).not.toContain("profiles");
+    expect(message).not.toContain("secret_token");
+    expect(message).not.toContain("schema public");
+  });
+
+  it("does not reflect provider secrets", () => {
+    const message = sanitizeMessage("Paystack failed with sk_test_123456789012345678901234567890");
+    expect(message).not.toContain("sk_test_");
   });
 });
