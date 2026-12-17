@@ -5,6 +5,11 @@
 
 drop policy if exists verification_evidence_insert_applicant_or_officer
 on storage.objects;
+-- The final owner-scoped policy may already exist on hosted TEST from a
+-- direct hotfix. Replace it transactionally before applying the legacy-owner
+-- intermediate definition; the following migration upgrades it to owner_id.
+drop policy if exists verification_evidence_insert_case_owner
+on storage.objects;
 
 create policy verification_evidence_insert_case_owner
 on storage.objects
