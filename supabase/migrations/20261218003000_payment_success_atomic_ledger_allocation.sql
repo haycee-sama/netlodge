@@ -288,7 +288,7 @@ BEGIN
 
   RETURN v_attempt.booking_id;
 END;
-$function$
+$function$;
 
 
 REVOKE ALL ON FUNCTION public.process_verified_payment(uuid,jsonb) FROM PUBLIC, anon, authenticated;
