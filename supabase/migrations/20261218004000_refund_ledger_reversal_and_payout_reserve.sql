@@ -95,6 +95,7 @@ BEGIN
       ) AS components(component,reserved_amount)
       WHERE r.status = 'approved'
         AND r.provider_status IS DISTINCT FROM 'processed'
+        AND r.provider_status IS DISTINCT FROM 'failed'
     ), shares AS (
       SELECT *,
         floor(reserved_amount * ownership_share / 100)::bigint AS floor_share,
@@ -132,6 +133,7 @@ BEGIN
     JOIN public.booking_financial_allocations a ON a.booking_id = r.booking_id
     WHERE r.status = 'approved'
       AND r.provider_status IS DISTINCT FROM 'processed'
+        AND r.provider_status IS DISTINCT FROM 'failed'
       AND a.referrer_user_id = p_user_id
       AND a.referrer_attributed = true;
   END IF;
@@ -537,6 +539,11 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'Refund request not found'; END IF;
   IF v_refund.status NOT IN ('approved','processed') THEN
     RAISE EXCEPTION 'Refund must be approved before accepting a provider refund event' USING ERRCODE='23514';
+  END IF;
+  IF nullif(p_provider_refund_reference,'') IS NOT NULL
+     AND nullif(v_refund.provider_refund_reference,'') IS NOT NULL
+     AND lower(p_provider_refund_reference) <> lower(v_refund.provider_refund_reference) THEN
+    RAISE EXCEPTION 'Paystack refund reference mismatch' USING ERRCODE='22023';
   END IF;
   IF p_amount_kobo<>v_refund.amount_kobo OR upper(v_refund.currency)<>upper(p_currency) THEN RAISE EXCEPTION USING errcode='22023',message='Paystack refund amount or currency mismatch'; END IF;
   IF v_refund.provider_status='processed' THEN
