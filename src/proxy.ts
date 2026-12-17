@@ -65,14 +65,32 @@ function withNonce(response: NextResponse, request: NextRequest, nonce: string):
  */
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (pathname.startsWith("/api/")) {
+    // API routes do not pass through the HTML session-refresh flow below.
+    // Reject cross-origin browser mutations here as a CSRF defense-in-depth
+    // layer. Cron, internal-worker and Paystack webhook endpoints use their
+    // own secret/signature authentication and are intentionally excluded.
+    const machineEndpoint = /^\\/api\\/(?:cron|internal|webhooks)\\//.test(pathname);
+    const unsafeMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method.toUpperCase());
+    if (unsafeMethod && !machineEndpoint) {
+      const origin = request.headers.get("origin");
+      const fetchSite = request.headers.get("sec-fetch-site");
+      if ((origin && origin !== request.nextUrl.origin) || fetchSite === "cross-site") {
+        return NextResponse.json(
+          { error: "Your request could not be verified." },
+          { status: 403 },
+        );
+      }
+    }
+    return NextResponse.next();
+  }
+
   if (
     pathname.startsWith("/_next/") ||
-    pathname.startsWith("/api/") ||
     pathname === "/favicon.ico" ||
-    pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$/)
+    pathname.match(/\\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$/)
   ) {
-    // Static assets + API routes: use the next.config.ts CSP fallback
-    // (with 'unsafe-inline' — fine for non-HTML responses).
+    // Static assets use the next.config.ts CSP fallback.
     return NextResponse.next();
   }
 
