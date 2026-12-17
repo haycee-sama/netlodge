@@ -7,20 +7,20 @@ import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
+export const configQuerySchema = z.object({
+  category: z.enum(["financial", "booking", "platform", "notification", "operational", "feature_flag"]).optional(),
+}).strict();
+
 export function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("admin.platform.settings.manage");
     const rl = await enforceRateLimit(`${profileId}:admin:config:list`, "read"); if (rl) return rl;
-    const url = new URL(request.url);
-    const category = url.searchParams.get("category");
+    const parsed = configQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid configuration category");
+    const category = parsed.data.category;
     const supabase = await createTypedClient();
     let query = supabase.from("platform_config_definitions").select("*").order("category").order("key");
-    if (category) {
-      const validCats = ["financial", "booking", "platform", "notification", "operational", "feature_flag"];
-      if (validCats.includes(category)) {
-        query = query.eq("category", category as "financial" | "booking" | "platform" | "notification" | "operational" | "feature_flag");
-      }
-    }
+    if (category) query = query.eq("category", category);
     const { data: definitions, error } = await query;
     if (error) return ok([]);
     // Get active version for each definition
@@ -76,21 +76,30 @@ async function validateConfigValue(
   const rules = def.validation_rules as { min?: number; max?: number; max_length?: number; pattern?: string } | null;
 
   if (def.value_type === "number" || def.value_type === "integer") {
-    const n = Number(value);
-    if (!Number.isFinite(n)) return { valid: false, error: "Invalid number" };
-    if (rules?.min !== undefined && n < rules.min) return { valid: false, error: `Value must be >= ${rules.min}` };
-    if (rules?.max !== undefined && n > rules.max) return { valid: false, error: `Value must be <= ${rules.max}` };
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      return { valid: false, error: "Value must be a finite number" };
+    }
+    if (def.value_type === "integer" && !Number.isInteger(value)) {
+      return { valid: false, error: "Value must be an integer" };
+    }
+    if (rules?.min !== undefined && value < rules.min) return { valid: false, error: "Value is below the allowed minimum" };
+    if (rules?.max !== undefined && value > rules.max) return { valid: false, error: "Value is above the allowed maximum" };
   } else if (def.value_type === "string") {
-    const s = String(value);
-    if (rules?.max_length !== undefined && s.length > rules.max_length) return { valid: false, error: `String too long (max ${rules.max_length})` };
+    if (typeof value !== "string") return { valid: false, error: "Value must be a string" };
+    if (rules?.max_length !== undefined && value.length > rules.max_length) return { valid: false, error: "String exceeds the allowed length" };
     if (rules?.pattern) {
       try {
         const re = new RegExp(rules.pattern);
-        if (!re.test(s)) return { valid: false, error: "Value does not match required pattern" };
-      } catch { /* invalid regex in rules — skip */ }
+        if (!re.test(value)) return { valid: false, error: "Value does not match the required format" };
+      } catch {
+        // Invalid stored validation rules fail closed; never silently skip them.
+        return { valid: false, error: "Configuration validation rules are invalid" };
+      }
     }
   } else if (def.value_type === "boolean") {
     if (typeof value !== "boolean") return { valid: false, error: "Value must be boolean" };
+  } else {
+    return { valid: false, error: "Unsupported configuration value type" };
   }
 
   return { valid: true };
