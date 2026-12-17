@@ -398,7 +398,7 @@ describe("Paystack TEST-mode enforcement", () => {
   it("marks a timed-out refund submission as ambiguous, not retryable", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network timeout")));
-    const result = await refundTransaction("NETLODGE-REFUND-AMBIGUOUS", 100_000);
+    const result = await refundTransaction("NETLODGE-REFUND-AMBIGUOUS", 100_000, "NLREF-AMBIGUOUS-0123456789");
     expect(result.success).toBe(false);
     expect(result.outcomeUnknown).toBe(true);
   });
@@ -406,7 +406,7 @@ describe("Paystack TEST-mode enforcement", () => {
   it("returns a provider refund id and pending status after accepted submission", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
-      JSON.stringify({ status: true, data: { id: 12345, status: "pending", reference: "RF-123" } }),
+      JSON.stringify({ status: true, data: { id: 12345, status: "pending", reference: "NLREF-0123456789abcdef0123456789abcdef" } }),
       { status: 200, headers: { "content-type": "application/json" } },
     )));
     const refundReference = "NLREF-0123456789abcdef0123456789abcdef";
@@ -419,7 +419,7 @@ describe("Paystack TEST-mode enforcement", () => {
     });
   });
 
-  it("recovers a timed-out refund by its merchant-note correlation marker", async () => {
+  it("recovers a timed-out refund by its provider-unique refund reference", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     const refundReference = "NLREF-0123456789abcdef0123456789abcdef";
     const fetchSpy = vi.fn()
@@ -446,7 +446,7 @@ describe("Paystack TEST-mode enforcement", () => {
             status: "pending",
             amount: 100_000,
             currency: "NGN",
-            merchant_note: `NetLodge refund ${refundReference}`,
+            reference: refundReference,
             transaction: 98765,
           }],
         }),
@@ -461,12 +461,15 @@ describe("Paystack TEST-mode enforcement", () => {
       refundReference,
     });
     expect(fetchSpy).toHaveBeenCalledTimes(3);
-    expect(String(fetchSpy.mock.calls[0][1]?.body)).toContain(`NetLodge refund ${refundReference}`);
+    expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toMatchObject({
+      reference: refundReference,
+      merchant_note: "NetLodge refund",
+    });
     expect(String(fetchSpy.mock.calls[1][0])).toContain("/transaction/verify/NETLODGE-PAY-REF");
     expect(String(fetchSpy.mock.calls[2][0])).toContain("/refund?transaction=98765");
   });
 
-  it("rejects invalid merchant-note correlation markers", async () => {
+  it("rejects invalid provider refund references", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
@@ -517,8 +520,8 @@ describe("Paystack TEST-mode enforcement", () => {
     const fetchSpy = vi.fn();
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     vi.stubGlobal("fetch", fetchSpy);
-    const zero = await refundTransaction("NETLODGE-REF", 0);
-    const negative = await refundTransaction("NETLODGE-REF", -1);
+    const zero = await refundTransaction("NETLODGE-REF", 0, "NLREF-INVALID-AMOUNT-0001");
+    const negative = await refundTransaction("NETLODGE-REF", -1, "NLREF-INVALID-AMOUNT-0002");
     expect(zero.success).toBe(false);
     expect(negative.success).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -620,7 +623,7 @@ describe("Paystack TEST-mode enforcement", () => {
     vi.stubGlobal("fetch", fetchSpy);
 
     const verification = await verifyTransaction("NETLODGE-TEST-REF");
-    const refund = await refundTransaction("NETLODGE-TEST-REF");
+    const refund = await refundTransaction("NETLODGE-TEST-REF", 100_000, "NLREF-LIVE-BLOCK-0001");
     const transfer = await initiateTransfer({
       amountKobo: 100_000,
       recipientCode: "RCP_TEST",
