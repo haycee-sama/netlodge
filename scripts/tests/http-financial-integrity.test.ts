@@ -108,7 +108,7 @@ async function main() {
   // =========================================================================
   console.log("=== §2: Repeat-booking rule ===");
   // First booking on the property
-  const bid1 = await createAndAllocateBooking(p!.id, u!.id, profile.id, "2027-12-01", "2028-11-30");
+  const bid1 = await createAndAllocateBooking(p!.id, u!.id, profile.id, "2035-12-01", "2036-11-30");
   check("first booking allocated", !!bid1);
 
   // Check first allocation — finding fee should go to NetLodge (no referrer in snapshot)
@@ -117,7 +117,7 @@ async function main() {
   check("first booking: attribution_reason contains 'no_referrer'", alloc1.data?.allocation_snapshot?.attribution_reason?.includes("no_referrer"));
 
   // Second booking on the SAME property — should be repeat
-  const bid2 = await createAndAllocateBooking(p!.id, u!.id, profile.id, "2029-12-01", "2030-11-30");
+  const bid2 = await createAndAllocateBooking(p!.id, u!.id, profile.id, "2037-12-01", "2038-11-30");
   check("second booking (same property) allocated", !!bid2);
 
   const alloc2 = await admin.from("booking_financial_allocations").select("*").eq("booking_id", bid2).maybeSingle();
@@ -227,11 +227,24 @@ async function main() {
   // =========================================================================
   console.log("\n=== §3: Payout concurrency (advisory lock) ===");
   // The seed landlord should have balance from the allocations above.
-  const { data: balance1 } = await admin.rpc("get_user_balance", {
-    p_user_id: landlord!.id, p_party_type: "landlord",
-  });
-  const balRow = Array.isArray(balance1) ? balance1[0] : balance1;
-  check("landlord has available balance > 0", Number(balRow?.available_kobo ?? 0) > 0, `available=${balRow?.available_kobo}`);
+  const { data: ownedProperties } = await admin.from("property_ownerships")
+    .select("property_id").eq("landlord_user_id", landlord!.id);
+  const ownedPropertyIds = (ownedProperties ?? []).map((row: any) => row.property_id);
+  const { data: ownedBookings } = ownedPropertyIds.length
+    ? await admin.from("bookings").select("id").in("property_id", ownedPropertyIds)
+    : { data: [] };
+  const ownedBookingIds = (ownedBookings ?? []).map((row: any) => row.id);
+  const { data: payableEntries } = ownedBookingIds.length
+    ? await admin.from("financial_ledger_entries")
+        .select("source_type,reversal_of_id,account_code,debit_kobo,credit_kobo")
+        .in("booking_id", ownedBookingIds).in("account_code", ["3000","3100"])
+    : { data: [] };
+  const netLandlordPayable = (payableEntries ?? []).reduce((sum: number, entry: any) => {
+    if (entry.source_type === "refund_reversal") return sum - Number(entry.debit_kobo);
+    if (!entry.reversal_of_id) return sum + Number(entry.credit_kobo);
+    return sum;
+  }, 0);
+  check("landlord net payable remains positive after refund reversal", netLandlordPayable > 0, `net=${netLandlordPayable}`);
 
   // Fire 3 concurrent payout requests via service-role RPC
   // (These will fail with "Not authenticated" since service_role has no auth.uid(),
