@@ -300,7 +300,7 @@ BEGIN
     RAISE EXCEPTION 'Payout transfer audit severity must be cast to its enum type';
   END IF;
   IF pg_get_functiondef('public.record_payout_transfer_result(uuid,text,jsonb,uuid)'::regprocedure)
-       NOT ILIKE '%v_attempt.status IN (''initiating'', ''pending'', ''unknown'')%' THEN
+       NOT ILIKE '%v_attempt.status IN (''initiating'',''pending'',''unknown'')%' THEN
     RAISE EXCEPTION 'Only unresolved transfer attempts may accept reversal-before-success events';
   END IF;
   IF has_function_privilege('authenticated','public.record_payout_transfer_result(uuid,text,jsonb,uuid)','EXECUTE')
