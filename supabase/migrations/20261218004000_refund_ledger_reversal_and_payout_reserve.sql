@@ -44,27 +44,64 @@ BEGIN
   END IF;
 
   IF p_party_type = 'landlord' THEN
+    -- Split each landlord payable by the current ownership shares. Non-primary
+    -- owners receive floored shares; the primary owner receives the exact
+    -- remainder so rounding can never create or destroy kobo.
+    WITH base AS (
+      SELECT e.id, po.landlord_user_id, po.is_primary_owner,
+        CASE
+          WHEN e.source_type = 'refund_reversal' THEN -e.debit_kobo
+          WHEN e.reversal_of_id IS NULL THEN e.credit_kobo
+          ELSE 0
+        END::numeric AS signed_amount,
+        po.ownership_share
+      FROM public.financial_ledger_entries e
+      JOIN public.bookings b ON b.id = e.booking_id
+      JOIN public.property_ownerships po ON po.property_id = b.property_id
+      WHERE e.account_code IN ('3000','3100')
+    ), shares AS (
+      SELECT *,
+        floor(signed_amount * ownership_share / 100)::bigint AS floor_share,
+        sum(floor(signed_amount * ownership_share / 100))
+          FILTER (WHERE NOT is_primary_owner) OVER (PARTITION BY id) AS non_primary_floor_total
+      FROM base
+    )
     SELECT coalesce(sum(
-      CASE
-        WHEN e.source_type = 'refund_reversal' THEN -e.debit_kobo
-        WHEN e.reversal_of_id IS NULL THEN e.credit_kobo
-        ELSE 0
+      CASE WHEN is_primary_owner
+        THEN (signed_amount - coalesce(non_primary_floor_total,0))::bigint
+        ELSE floor_share
       END
-    ), 0)::bigint
+    ),0)::bigint
     INTO v_gross
-    FROM public.financial_ledger_entries e
-    JOIN public.bookings b ON b.id = e.booking_id
-    WHERE e.account_code IN ('3000','3100')
-      AND public.owns_property(p_user_id, b.property_id);
+    FROM shares
+    WHERE landlord_user_id = p_user_id;
 
-    SELECT coalesce(sum(a.rent_kobo + a.legal_fee_kobo),0)::bigint
+    WITH base AS (
+      SELECT r.id, po.landlord_user_id, po.is_primary_owner,
+        (a.rent_kobo + a.legal_fee_kobo)::numeric AS reserved_amount,
+        po.ownership_share
+      FROM public.refunds r
+      JOIN public.booking_financial_allocations a ON a.booking_id = r.booking_id
+      JOIN public.bookings b ON b.id = r.booking_id
+      JOIN public.property_ownerships po ON po.property_id = b.property_id
+      WHERE r.status = 'approved'
+        AND r.provider_status IS DISTINCT FROM 'processed'
+    ), shares AS (
+      SELECT *,
+        floor(reserved_amount * ownership_share / 100)::bigint AS floor_share,
+        sum(floor(reserved_amount * ownership_share / 100))
+          FILTER (WHERE NOT is_primary_owner) OVER (PARTITION BY id) AS non_primary_floor_total
+      FROM base
+    )
+    SELECT coalesce(sum(
+      CASE WHEN is_primary_owner
+        THEN (reserved_amount - coalesce(non_primary_floor_total,0))::bigint
+        ELSE floor_share
+      END
+    ),0)::bigint
     INTO v_refund_reserved
-    FROM public.refunds r
-    JOIN public.booking_financial_allocations a ON a.booking_id = r.booking_id
-    JOIN public.bookings b ON b.id = r.booking_id
-    WHERE r.status = 'approved'
-      AND r.provider_status IS DISTINCT FROM 'processed'
-      AND public.owns_property(p_user_id, b.property_id);
+    FROM shares
+    WHERE landlord_user_id = p_user_id;
   ELSE
     SELECT coalesce(sum(
       CASE
@@ -533,13 +570,18 @@ AS $function$
 DECLARE
   v_actor uuid;
 BEGIN
-  v_actor := public.self_profile_id();
-  IF v_actor IS NULL THEN
-    RAISE EXCEPTION 'Not authenticated';
-  END IF;
-  IF p_user_id <> v_actor
-     AND NOT public.has_permission(v_actor, 'admin.finance.read_all') THEN
-    RAISE EXCEPTION 'Not authorized to view this user''s balance';
+  -- The service role is a trusted server-side caller and is used by
+  -- reconciliation/transfer workers. Browser-authenticated callers remain
+  -- strictly self-scoped unless they hold the finance read-all permission.
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    v_actor := public.self_profile_id();
+    IF v_actor IS NULL THEN
+      RAISE EXCEPTION 'Not authenticated';
+    END IF;
+    IF p_user_id <> v_actor
+       AND NOT public.has_permission(v_actor, 'admin.finance.read_all') THEN
+      RAISE EXCEPTION 'Not authorized to view this user''s balance';
+    END IF;
   END IF;
 
   RETURN QUERY
