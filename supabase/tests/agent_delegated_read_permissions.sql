@@ -10,21 +10,27 @@ BEGIN
      AND policyname='bookings_select_own_or_manager';
   IF v_policy IS NULL
      OR position('agent.bookings.read_assigned' in v_policy)=0
-     OR position('agent.bookings.coordinate_assigned' in v_policy)=0 THEN
-    RAISE EXCEPTION 'FAIL: booking reads must require an explicit read or coordination grant';
+     OR position('agent.bookings.coordinate_assigned' in v_policy)>0 THEN
+    RAISE EXCEPTION 'FAIL: Agent booking visibility must remain read-only';
   END IF;
 
   v_policy := pg_get_functiondef('public.replace_agent_assignment_permissions(uuid,text[])'::regprocedure);
   IF position('agent.bookings.read_assigned' in v_policy)=0
-     OR position('agent.bookings.coordinate_assigned' in v_policy)=0 THEN
-    RAISE EXCEPTION 'FAIL: landlord permission-replacement RPC booking grant allowlist is incorrect';
+     OR position('agent.bookings.coordinate_assigned' in v_policy)>0 THEN
+    RAISE EXCEPTION 'FAIL: landlord permission-replacement RPC must allow read but deny coordination';
   END IF;
   SELECT with_check INTO v_policy FROM pg_policies
    WHERE schemaname='public' AND tablename='property_agent_assignment_permissions'
      AND policyname='agent_assignment_permissions_insert_owner';
   IF v_policy IS NULL OR position('agent.bookings.read_assigned' in v_policy)=0
-     OR position('agent.bookings.coordinate_assigned' in v_policy)=0 THEN
-    RAISE EXCEPTION 'FAIL: assignment grant INSERT policy booking allowlist is incorrect';
+     OR position('agent.bookings.coordinate_assigned' in v_policy)>0 THEN
+    RAISE EXCEPTION 'FAIL: assignment grant INSERT policy must allow read but deny coordination';
+  END IF;
+
+  v_policy := pg_get_functiondef('public.has_agent_assignment_permission(uuid,uuid,text)'::regprocedure);
+  IF position('agent.bookings.read_assigned' in v_policy)=0
+     OR position('agent.bookings.coordinate_assigned' in v_policy)>0 THEN
+    RAISE EXCEPTION 'FAIL: Agent assignment helper must allow booking reads but deny booking coordination';
   END IF;
 
   v_policy := pg_get_functiondef('public.create_agent_conversation(uuid,uuid,text)'::regprocedure);
