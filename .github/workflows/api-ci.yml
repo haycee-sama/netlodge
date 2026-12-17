@@ -181,6 +181,7 @@ jobs:
           NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_test_placeholder
           PAYSTACK_SECRET_KEY=sk_test_placeholder
           PAYSTACK_WEBHOOK_SECRET=sk_test_placeholder
+          PAYOUTS_ENABLED=false
           CLOUDINARY_CLOUD_NAME=local-test
           CLOUDINARY_API_KEY=000000000000000
           CLOUDINARY_API_SECRET=local_test_secret
@@ -210,6 +211,10 @@ jobs:
           bash scripts/tests/run-agent-tests.sh
           bash scripts/tests/run-phase3-operations-tests.sh
           bash scripts/tests/run-support-api-tests.sh
+          # Full Support & Operations, Finance & Risk, and platform-config role suites.
+          bash scripts/tests/run-phase11-tests.sh
+          bash scripts/tests/run-phase12-tests.sh
+          bash scripts/tests/run-phase13-tests.sh
           bash scripts/tests/run-admin-role-boundary-tests.sh
           bash scripts/tests/run-root-governance-tests.sh
           # Explicit Phase 14 cross-role, session, realtime and pagination security regressions.
