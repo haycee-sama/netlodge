@@ -205,7 +205,7 @@ export async function getRefundByReference(
 
   try {
     const response = await fetch(
-      `${PAYSTACK_BASE_URL}/refund?transaction=${encodeURIComponent(String(verified.data.id))}&perPage=50&page=1`,
+      `${PAYSTACK_BASE_URL}/refund?transaction=${encodeURIComponent(String(verified.data.id))}&reference=${encodeURIComponent(refundReference)}&perPage=50&page=1`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
