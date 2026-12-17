@@ -227,8 +227,22 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
         "reject_verification_case", "moderate_review", "resolve_review_report",
         "activate_config_version", "approve_config_version",
         "reject_config_version", "submit_config_version",
+        # Current verification workflow uses these SECURITY DEFINER RPCs as
+        # the authoritative entity-specific permission and ownership boundary.
+        "decide_verification_case_atomic", "decide_verification_document",
+        "start_verification_case_review", "assign_verification_cases",
+        "list_verification_reviewers",
     }
     rpc_authz = [r for r in rpc_names if r in AUTHZ_RPC_HINTS]
+
+    # These endpoints intentionally perform no data access or mutation; the
+    # action is retired and they return a fixed guidance response after auth.
+    RETIRED_NOOP_ROUTES = {
+        "/api/v1/admin/verification/cases/[id]/reject",
+        "/api/v1/admin/verification/cases/[id]/request-correction",
+    }
+    if route in RETIRED_NOOP_ROUTES:
+        authz_tokens.append("retired-no-op")
 
     # Determine primary auth tag — machine routes first, then explicit checks,
     # then session variants. Use original src for header/string detection.
@@ -255,6 +269,11 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
         auth_tag = "session"
     else:
         # No auth markers found -> public (or relies purely on RLS)
+        auth_tag = "public"
+
+    # Public fee preview is intentionally callable before registration.
+    # Authentication is optional and only improves the renewal calculation.
+    if route == "/api/v1/student/bookings/pricing":
         auth_tag = "public"
 
     # Assemble authz string. Precedence: explicit tokens > ownership/rls-scope
