@@ -5,6 +5,14 @@ begin;
 
 drop policy if exists property_promotions_admin_select on public.property_promotions;
 drop policy if exists property_promotions_public_select on public.property_promotions;
+-- Some hosted TEST environments received these exact policies before the
+-- migration ledger was synchronized. Recreate them transactionally so replay
+-- is safe and the final policy definitions remain deterministic.
+drop policy if exists property_promotions_anon_select on public.property_promotions;
+drop policy if exists property_promotions_authenticated_select on public.property_promotions;
+drop policy if exists verification_cases_insert_authorized on public.verification_cases;
+drop policy if exists verification_document_decisions_select_scoped on public.verification_document_decisions;
+drop policy if exists verification_documents_select_scoped on public.verification_documents;
 
 create policy property_promotions_anon_select
 on public.property_promotions
