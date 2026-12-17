@@ -417,8 +417,8 @@ def extract_purpose(src: str, route: str, methods: list[str]) -> str:
 def assess_status(auth_tag: str, authz: str, validation: str,
                   error_handling: str, src: str) -> str:
     """
-    complete  : auth + authz + validation + error handling all present
-    partial   : missing validation OR (rare) missing error handling, but authz ok
+    complete  : auth + authz + validated caller input (or no input) + error handling
+    partial   : caller-controlled input lacks detectable validation OR error handling, but authz ok
     missing   : placeholder/stub (no db access, no real body) -- rare
     unsafe    : authz indicates no real authorization on a non-public route
                 (authz == 'none' on session/permission/role routes), OR a
@@ -649,7 +649,7 @@ def write_markdown(path: str, summary: dict, rows: list[dict]) -> None:
     lines.append("- `paystack-webhook` — HMAC-SHA512 signature verification\n")
     lines.append("\n## Status legend\n\n")
     lines.append("- `complete` — auth + authz + validation + error handling "
-                 "all present\n")
+                 "present; no-input routes and explicit manual file/path validation also qualify\n")
     lines.append("- `partial` — missing validation (or, rarely, error "
                  "handling); authz is present\n")
     lines.append("- `missing` — placeholder/stub (none found)\n")
