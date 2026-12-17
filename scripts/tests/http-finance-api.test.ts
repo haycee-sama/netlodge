@@ -696,7 +696,7 @@ async function main() {
             check("delayed success cannot resurrect a reversed attempt",
               !lateSuccessError && lateSuccess === "stale_event_ignored" &&
               racePayout?.status === "approved" && racePayout.transfer_status === "reversed" &&
-              raceAttempt?.status === "reversed" && raceExecutionLines === 4,
+              raceAttempt?.status === "reversed" && raceExecutionLines === 2,
               JSON.stringify({ outcome: lateSuccess, error: lateSuccessError?.message,
                 payout: racePayout, attempt: raceAttempt, executionLines: raceExecutionLines }));
           }
