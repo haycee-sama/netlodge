@@ -302,7 +302,7 @@ where
     (r.name = 'risk_admin' and p.code in (
       'risk.flags.read', 'risk.flags.investigate', 'risk.flags.notes.create', 'risk.flags.resolve'
     ))
-    or (r.name in ('super_admin', 'root_admin') and p.code in (
+    or (r.name in ('super_admin', 'root_admin', 'support_supervisor') and p.code in (
       'risk.flags.read', 'risk.flags.investigate', 'risk.flags.notes.create', 'risk.flags.resolve', 'risk.flags.manage_all'
     ))
     or (r.name = 'finance_admin' and p.code in (
