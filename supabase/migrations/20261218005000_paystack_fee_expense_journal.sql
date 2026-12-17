@@ -49,6 +49,15 @@ BEGIN
   FROM public.financial_ledger_entries
   WHERE source_type='paystack_fee_expense' AND source_id=p_payment_attempt_id;
 
+  IF v_existing_count=0 AND EXISTS(
+    SELECT 1 FROM public.refunds r
+    JOIN public.financial_ledger_entries legacy_fee
+      ON legacy_fee.source_type='refund_fee_expense' AND legacy_fee.source_id=r.id
+    WHERE r.payment_attempt_id=p_payment_attempt_id
+  ) THEN
+    RETURN NULL;
+  END IF;
+
   IF v_fee=0 THEN
     IF v_existing_count>0 THEN RAISE EXCEPTION 'Unexpected Paystack fee journal for zero-fee payment' USING ERRCODE='23514'; END IF;
     RETURN NULL;
