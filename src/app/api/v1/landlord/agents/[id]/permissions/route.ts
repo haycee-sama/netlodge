@@ -204,7 +204,7 @@ export async function PUT(
       if (auditResults.some((result) => result.error)) {
         console.error("Agent delegated-permission audit event failed", {
           assignmentId,
-          errors: auditResults.filter((result) => result.error).map((result) => result.error?.message),
+          errorCodes: auditResults.filter((result) => result.error).map((result) => result.error?.code ?? "unknown"),
         });
       }
     }
