@@ -163,6 +163,9 @@ BEGIN
   );
   v_provider_fee := coalesce(nullif(v_payment.provider_response->>'fees','')::bigint,0);
 
+  IF upper(v_payment.currency) <> 'NGN' THEN
+    RAISE EXCEPTION 'Only NGN refunds are supported by the financial ledger';
+  END IF;
   IF v_refund.amount_kobo <> v_provider_amount
      OR v_requested_amount <> v_payment.amount_kobo THEN
     RAISE EXCEPTION 'Refund must match the full verified Paystack transaction and requested booking amount'
@@ -403,6 +406,9 @@ BEGIN
   v_provider_amount := coalesce(nullif(v_payment.provider_response->>'total_charged','')::bigint,nullif(v_payment.provider_response->>'amount','')::bigint,v_payment.amount_kobo);
   v_requested_amount := coalesce(nullif(v_payment.provider_response->>'amount','')::bigint,nullif(v_payment.provider_response->>'requested_amount','')::bigint,v_payment.amount_kobo);
   v_provider_fee := coalesce(nullif(v_payment.provider_response->>'fees','')::bigint,0);
+  IF upper(v_payment.currency) <> 'NGN' THEN
+    RAISE EXCEPTION 'Only NGN refunds are supported by the financial ledger';
+  END IF;
   IF v_refund.amount_kobo <= 0 OR v_refund.amount_kobo <> v_provider_amount
      OR v_requested_amount <> v_payment.amount_kobo
      OR v_refund.amount_kobo - v_requested_amount <> v_provider_fee THEN
