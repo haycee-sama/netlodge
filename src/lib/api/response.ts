@@ -83,7 +83,7 @@ export function noContent(init?: ResponseInit) {
 
 export function fail(
   code: ApiErrorCode,
-  message: string,
+  _message: string,
   opts?: { details?: unknown; correlationId?: string; status?: number },
 ) {
   const cid = opts?.correlationId ?? correlationId();
