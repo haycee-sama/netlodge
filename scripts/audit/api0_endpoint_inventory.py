@@ -347,7 +347,7 @@ def extract_validation(src: str) -> str:
     if ("request.formData" in src and "file.size" in src
             and "ALLOWED_MIME" in src and "isSupportedAvatarSignature" in src):
         return "manual:file-type-size-signature"
-    if re.search(r'if\\s*\\(\\s*!\\w+\\s*\\|\\|\\s*\\w+\\.length\\s*>\\s*\\d+', src):
+    if re.search(r'if\s*\(\s*!\w+\s*\|\|\s*\w+\.length\s*>\s*\d+', src):
         return "manual:length-bound"
     return "none"
 
