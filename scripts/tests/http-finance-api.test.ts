@@ -624,6 +624,83 @@ async function main() {
             payoutAfterStaleEvent.transfer_status === "success" &&
             payout3ReversalLines === 0,
             JSON.stringify({ outcome: staleFailedAttemptReversal.data, error: staleFailedAttemptReversal.error?.message, payout: payoutAfterStaleEvent, reversalLines: payout3ReversalLines }));
+          // Re-open after a verified success, then deliver the provider's
+          // reversal before the local success callback has committed for the
+          // new attempt. A delayed success callback must not resurrect it.
+          const reopenAfterRetry = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: attempt2.attempt_id,
+            p_provider_status: "reversed",
+            p_provider_data: {
+              reference: attempt2.transfer_reference,
+              amount: Number(attempt2.amount_kobo),
+              currency: attempt2.currency,
+              status: "reversed",
+              transfer_code: "TRF_TEST_PAYOUT_RETRY",
+              fee_charged: 250,
+              fees_breakdown: null,
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          check("verified retry reversal reopens payout before race fixture",
+            !reopenAfterRetry.error && reopenAfterRetry.data === "reversed",
+            reopenAfterRetry.error?.message ?? String(reopenAfterRetry.data));
+
+          const { data: prepared3, error: prepare3Error } = await admin.rpc("prepare_payout_transfer", {
+            p_payout_id: payout3Id,
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          const attempt3 = Array.isArray(prepared3) ? prepared3[0] : prepared3;
+          check("new attempt prepared for reversal-before-success race",
+            !prepare3Error && !!attempt3?.attempt_id,
+            prepare3Error?.message ?? JSON.stringify(attempt3));
+          if (attempt3?.attempt_id) {
+            const { data: earlyReversal, error: earlyReversalError } = await admin.rpc("record_payout_transfer_result", {
+              p_attempt_id: attempt3.attempt_id,
+              p_provider_status: "reversed",
+              p_provider_data: {
+                reference: attempt3.transfer_reference,
+                amount: Number(attempt3.amount_kobo),
+                currency: attempt3.currency,
+                status: "reversed",
+                transfer_code: "TRF_TEST_PAYOUT_REVERSED_BEFORE_SUCCESS",
+                fee_charged: 250,
+                fees_breakdown: null,
+              },
+              p_actor_user_id: payoutChecker.profileId,
+            });
+            check("provider reversal before local success is persisted without an execution journal",
+              !earlyReversalError && earlyReversal === "reversed_before_local_success",
+              earlyReversalError?.message ?? String(earlyReversal));
+
+            const { data: lateSuccess, error: lateSuccessError } = await admin.rpc("record_payout_transfer_result", {
+              p_attempt_id: attempt3.attempt_id,
+              p_provider_status: "success",
+              p_provider_data: {
+                reference: attempt3.transfer_reference,
+                amount: Number(attempt3.amount_kobo),
+                currency: attempt3.currency,
+                status: "success",
+                transfer_code: "TRF_TEST_PAYOUT_REVERSED_BEFORE_SUCCESS",
+                fee_charged: 250,
+                fees_breakdown: null,
+              },
+              p_actor_user_id: payoutChecker.profileId,
+            });
+            const { data: racePayout } = await admin.from("payout_requests")
+              .select("status,transfer_status").eq("id", payout3Id).single();
+            const { count: raceExecutionLines } = await admin.from("financial_ledger_entries")
+              .select("id", { count: "exact", head: true })
+              .eq("source_type", "payout_execution").eq("source_id", payout3Id);
+            const { data: raceAttempt } = await admin.from("payout_transfer_attempts")
+              .select("status").eq("id", attempt3.attempt_id).single();
+            check("delayed success cannot resurrect a reversed attempt",
+              !lateSuccessError && lateSuccess === "stale_event_ignored" &&
+              racePayout?.status === "approved" && racePayout.transfer_status === "reversed" &&
+              raceAttempt?.status === "reversed" && raceExecutionLines === 4,
+              JSON.stringify({ outcome: lateSuccess, error: lateSuccessError?.message,
+                payout: racePayout, attempt: raceAttempt, executionLines: raceExecutionLines }));
+          }
+
         }
       }
     }
