@@ -1,17 +1,23 @@
 /** GET /api/v1/admin/review-reports — list pending/all review reports. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+export const querySchema = z.object({
+  status: z.enum(["pending", "reviewed", "dismissed", "actioned", "all"]).default("pending"),
+}).strict();
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("admin.reviews.moderate");
     const rl = await enforceRateLimit(`${profileId}:admin:review-reports:list`, "read"); if (rl) return rl;
-    const url = new URL(request.url);
-    const status = url.searchParams.get("status") || "pending"; // pending|reviewed|dismissed|actioned|all
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid report status filter");
+    const { status } = parsed.data;
 
     const supabase = await createTypedClient();
     let query = supabase
