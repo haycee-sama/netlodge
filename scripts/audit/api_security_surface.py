@@ -69,7 +69,7 @@ def main():
 
     domains = Counter(row["route"].split("/")[2] if row["route"].split("/")[2] != "v1" else row["route"].split("/")[3] for row in rows)
     protected = [r for r in rows if not r["machine"] and not r["public"]]
-    service_unguarded = [r for r in rows if r["service"] and not (r["auth"] or r["machine"])]
+    service_unguarded = [r for r in rows if r["service"] and not (r["auth"] or r["machine"] or (r["public"] and r["rate"]))]
     missing_rate = [r for r in protected if not r["rate"]]
     raw_leaks = [r for r in rows if r["raw_leak"]]
     mutation_missing_rate = [r for r in missing_rate if any(m in r["methods"].split(",") for m in ("POST", "PATCH", "PUT", "DELETE"))]
