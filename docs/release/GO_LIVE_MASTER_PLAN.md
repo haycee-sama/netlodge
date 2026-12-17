@@ -300,3 +300,31 @@ No Production database changes have been made.
 - Storage policy review: private buckets have owner/participant/reviewer-oriented policies; ticket attachment SELECT policy joins metadata by storage_path and relies on ticket_attachments RLS for participant scoping. Verification-evidence upload policy uses has_permission(auth.uid(), ...) while this codebase's has_permission expects profile IDs; investigate and correct if confirmed. Public property-images/room-photos are intentionally publicly readable; uploads remain owner-scoped.
 - Four financial/reconciliation views all have security_invoker=true, no anon SELECT grant, and authenticated SELECT grants; base-table RLS remains the enforcement layer.
 - Remaining Phase 3 work: finish exact storage-path/case linkage and signed-URL expiry review, audit SECURITY DEFINER authenticated grants individually, verify notification_delivery_logs service-only access, booking/inventory invariants and ledger reconciliation, and backup/restore evidence. Production remains untouched.
+
+
+## 2026-12-17 continuation — Phase 2 Risk RPC grant repair and Phase 3 certification
+
+### Phase 2D — Risk RPC failure diagnosis
+
+- The Risk lifecycle RPCs had lost their intended authenticated execution grants. Added TEST migration `20261217080000_restore_risk_lifecycle_rpc_grants.sql` to restore EXECUTE for `authenticated` and `service_role` on `change_risk_flag_status` and `add_risk_note`, while explicitly revoking `PUBLIC` and `anon`.
+- Verified on TEST: both RPCs are executable by authenticated/service_role and not executable by anon. This repairs the database permission prerequisite that caused authenticated API RPC calls to fail before the function-level authorization checks could run.
+- Note authoring remains a separate `risk.flags.notes.create` capability. The API route and SQL function both enforce it; TEST grants it to risk_admin, super_admin, root_admin and support_supervisor, not finance_admin. Finance retains risk read/investigate but cannot author notes or resolve/dismiss flags.
+- The status RPC retains its finer per-transition permission checks, including mandatory reasons for resolution/dismissal. No Finance grant was broadened.
+- Exact-head PR CI for `9806c4a06b694109f58842d0b314f14a568fd805`: runs #49983568188 and #49983561142 completed successfully, including TypeScript/unit checks and fresh local Supabase migration replay.
+- **Phase 2 is not yet formally closed.** The last recorded populated-TEST admin role journey had 22 passed / 5 failed. The latest CI job log confirms the destructive HTTP fixture runner refused to execute against shared TEST without explicit opt-in, so the green standard CI run does not re-prove those HTTP lifecycle assertions. Re-run the role journey against disposable local Supabase or an explicitly approved, cleanup-verified TEST fixture run before closure. PR #11 remains draft/unmerged.
+
+### Phase 3 — current TEST certification results
+
+- TEST migration ledger now contains 277 entries; latest applied migrations include the FK index migration, revoked-consistency constraint validation, risk RPC grant restoration, note-authoring scope and Support Supervisor note grant.
+- Public FK index check: 239 foreign keys, zero without a covering index.
+- Storage: all 10 Storage base tables have RLS enabled. The three private buckets remain private; the three intended public buckets are avatars, property-images and room-photos. Verification applicant download endpoint generates a 60-second signed URL.
+- Verified the verification-evidence policy's `has_permission(auth.uid(), ...)` call is valid: this repository's helper accepts either profile ID or the corresponding auth user ID. The earlier tracker concern that it necessarily expected only profile IDs is superseded.
+- Private verification evidence inventory: 15 objects; 3 match current verification document metadata, 12 do not; the objects occupy 5 case-folder prefixes, only 1 of which currently matches a verification case. Preserve all unmatched objects pending historical ownership/retention review; no storage object was deleted.
+- Public property-images inventory: one object has no matching property_images metadata row, no matching property folder, and no Storage owner_id. It is an orphan candidate; preserve pending owner/retention decision. No cleanup was performed.
+- `notification_delivery_logs` is RLS-enabled with no user-facing policies. Anon and authenticated have no SELECT/INSERT/UPDATE; service_role has SELECT/INSERT/UPDATE. This confirms the intended service-managed delivery ledger boundary.
+- SECURITY DEFINER inventory: 156 public functions; all 156 have pinned search_path; zero executable by PUBLIC or anon; 70 executable by authenticated. All 70 authenticated-executable functions contain an identity/permission guard marker in source. This is a first-pass automated source scan, not a substitute for semantic review of every function; no blanket revocation was applied.
+- All four financial views use `security_invoker=true`; authenticated has SELECT, anon does not. This preserves underlying table RLS.
+- Booking/inventory structural constraints include date-order and hold-expiry checks, one booking item per booking, property/unit foreign keys, and a GiST exclusion constraint preventing overlapping active booking-item date ranges for a unit. Current data checks found zero missing booking-item parents, property/unit mismatches, overlapping active booking-item pairs, or active items on deleted units.
+- **Important data limitation:** TEST currently has zero bookings, booking_items, payment_attempts, refunds and financial_ledger_entries. Therefore the zero-count booking and financial reconciliation views are structurally clean but data-vacuous; runtime lifecycle and ledger balancing still require disposable fixture-based acceptance.
+- Financial checks on current TEST: zero unbalanced journals, over-refunds, duplicate successful provider references, payment/booking amount mismatches, or successful payments missing a payment_received ledger entry. These are zero-row checks against an empty payment/ledger dataset, not proof of live transaction behavior.
+- No production database, production deployment, live Paystack credentials or real-money transaction was touched.
