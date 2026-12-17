@@ -267,14 +267,18 @@ async function main() {
       const credit = (refundJournal ?? []).reduce((sum: number, entry: any) => sum + Number(entry.credit_kobo), 0);
       check("refund reversal journal balances independently of the fee expense", debit === credit, `debit=${debit} credit=${credit}`);
       const { data: feeEntries } = await admin.from("financial_ledger_entries")
-        .select("account_code,debit_kobo,credit_kobo")
-        .eq("source_type", "refund_fee_expense").eq("source_id", refundFixture.data.id);
-      check("non-refundable Paystack fee is recorded as expense and clearing credit",
+        .select("transaction_id,account_code,debit_kobo,credit_kobo")
+        .eq("source_type", "paystack_fee_expense").eq("source_id", paymentForRefund!.id);
+      const { data: legacyRefundFeeEntries } = await admin.from("financial_ledger_entries")
+        .select("id").eq("source_type", "refund_fee_expense").eq("source_id", refundFixture.data.id);
+      check("Paystack fee remains a separate expense journal after full refund",
         (feeEntries?.length ?? 0) === 2 &&
+        new Set((feeEntries ?? []).map((entry: any) => entry.transaction_id)).size === 1 &&
         (feeEntries ?? []).some((entry: any) => entry.account_code === "6100" && Number(entry.debit_kobo) === 1200) &&
-        (feeEntries ?? []).some((entry: any) => entry.account_code === "1000" && Number(entry.credit_kobo) === 1200));
+        (feeEntries ?? []).some((entry: any) => entry.account_code === "1000" && Number(entry.credit_kobo) === 1200) &&
+        (legacyRefundFeeEntries?.length ?? 0) === 0);
       const netByAccount = new Map<string, number>();
-      for (const entry of [...originalRefundEntries, ...(refundJournal ?? [])] as any[]) {
+      for (const entry of [...originalRefundEntries, ...(refundJournal ?? []), ...(feeEntries ?? [])] as any[]) {
         netByAccount.set(entry.account_code,
           (netByAccount.get(entry.account_code) ?? 0) + Number(entry.credit_kobo) - Number(entry.debit_kobo));
       }
@@ -290,9 +294,9 @@ async function main() {
       p_provider_status: "processed",
       p_provider_refund_id: "TEST-REFUND-123",
       p_provider_refund_reference: "NLREF-TEST-0123456789abcdef0123456789",
-      p_amount_kobo: Number(allocationForRefund.total_kobo) + 1200,
+      p_amount_kobo: Number(allocationForRefund.total_kobo),
       p_currency: "NGN",
-      p_provider_payload: { event: "refund.processed", status: "processed", amount: Number(allocationForRefund.total_kobo) + 1200, currency: "NGN" },
+      p_provider_payload: { event: "refund.processed", status: "processed", amount: Number(allocationForRefund.total_kobo), currency: "NGN" },
     });
     const { data: afterDuplicate } = await admin.from("financial_ledger_entries")
       .select("id").eq("source_type", "refund_reversal").eq("source_id", refundFixture.data.id);
