@@ -232,6 +232,8 @@ export async function POST(request: Request) {
           status: transferVerification.data.status,
           transfer_code: transferVerification.data.transfer_code ?? null,
           id: transferVerification.data.id ?? null,
+          fee_charged: transferVerification.data.fee_charged ?? null,
+          fees_breakdown: transferVerification.data.fees_breakdown ?? null,
           event: eventType,
         },
         p_actor_user_id: null,
