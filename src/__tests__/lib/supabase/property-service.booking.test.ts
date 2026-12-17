@@ -79,7 +79,7 @@ describe("createBooking", () => {
     });
 
     expect(result.data).toBeNull();
-    expect(result.error).toBe("Booking service unavailable");
+    expect(result.error).toBe("We could not complete the booking. Please refresh and try again.");
   });
 
   it("preserves an idempotency key when the network rejects", async () => {
@@ -96,7 +96,8 @@ describe("createBooking", () => {
     });
 
     expect(result.data).toBeNull();
-    expect(result.error).toBe("connection reset");
+    expect(result.error).toBe("We could not complete the booking. Please refresh and try again.");
+    expect(result.error).not.toContain("connection reset");
     expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get("Idempotency-Key")).toBe("retry-this-intent");
   });
 });
