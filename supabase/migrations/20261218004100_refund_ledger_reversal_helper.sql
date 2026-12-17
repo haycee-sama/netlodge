@@ -55,7 +55,7 @@ BEGIN
   v_provider_fee := coalesce(nullif(v_payment.provider_response->>'fees','')::bigint,0);
 
   IF upper(v_payment.currency) <> 'NGN' THEN
-    RAISE EXCEPTION 'Only NGN refunds are supported by the financial ledger';
+    RAISE EXCEPTION 'NGN refunds only';
   END IF;
   IF v_refund.amount_kobo <> v_provider_amount
      OR v_requested_amount <> v_payment.amount_kobo THEN
@@ -115,7 +115,7 @@ BEGIN
         WHERE booking_id = v_refund.booking_id
           AND source_type <> 'late_payment_receipt'
       ) THEN
-        RAISE EXCEPTION 'Booking ledger requires manual reconciliation'
+        RAISE EXCEPTION 'Manual reconciliation required'
           USING ERRCODE='23514';
       END IF;
 
@@ -158,7 +158,7 @@ BEGIN
     AND reversal_of_id IS NULL;
 
   IF v_original_count = 0 OR v_original_debits <> v_original_credits THEN
-    RAISE EXCEPTION 'Original ledger is missing or unbalanced'
+    RAISE EXCEPTION 'Original ledger invalid'
       USING ERRCODE='23514';
   END IF;
 
@@ -181,7 +181,7 @@ BEGIN
          GROUP BY transaction_id
          HAVING sum(debit_kobo) <> sum(credit_kobo)
        ) THEN
-      RAISE EXCEPTION 'Existing refund journal is incomplete or unbalanced'
+      RAISE EXCEPTION 'Existing refund journal invalid'
         USING ERRCODE='23514';
     END IF;
     RETURN v_existing_transaction;
@@ -254,7 +254,7 @@ BEGIN
 
   IF v_reversal_count <> v_original_count
      OR v_fee_entry_count <> CASE WHEN v_fee_amount > 0 THEN 2 ELSE 0 END THEN
-    RAISE EXCEPTION 'Refund reversal journal is incomplete'
+    RAISE EXCEPTION 'Refund journal incomplete'
       USING ERRCODE='23514';
   END IF;
 
@@ -264,7 +264,7 @@ BEGIN
   WHERE transaction_id = v_reversal_transaction;
 
   IF v_reversal_debits <> v_reversal_credits THEN
-    RAISE EXCEPTION 'Refund reversal journal is unbalanced'
+    RAISE EXCEPTION 'Refund journal unbalanced'
       USING ERRCODE='23514';
   END IF;
 
