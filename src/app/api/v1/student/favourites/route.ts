@@ -37,7 +37,7 @@ export function GET(request: Request) {
       .order("created_at", { ascending: false })
       .range(from, from + perPage - 1);
     if (result.error) {
-      console.error("[student/favourites] favourites query failed", { code: result.error.code, message: result.error.message });
+      console.error("[student/favourites] favourites query failed", { code: result.error.code ?? "unknown" });
       return fail("internal_error", "Could not load saved properties. Please try again.");
     }
     const data = result.data as any[] | null;
@@ -52,7 +52,7 @@ export function GET(request: Request) {
         .select("property_id, rent_kobo, status")
         .in("property_id", propIds);
       if (unitsError) {
-        console.error("[student/favourites] property availability lookup failed", { code: unitsError.code, message: unitsError.message });
+        console.error("[student/favourites] property availability lookup failed", { code: unitsError.code ?? "unknown" });
         return fail("internal_error", "Could not load saved property availability. Please try again.");
       }
       unitsByProp = (unitsRows ?? []).reduce(
