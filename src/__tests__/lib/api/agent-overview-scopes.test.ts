@@ -13,7 +13,7 @@ describe("getAgentOverviewPropertyScopes", () => {
     expect(scopes.reportPropertyIds).toEqual([]);
   });
 
-  it("limits booking aggregates to properties with booking coordination or reporting grants", () => {
+  it("limits booking aggregates to properties with booking-read or reporting grants", () => {
     const scopes = getAgentOverviewPropertyScopes(
       [
         { id: "a1", property_id: "property-1" },
@@ -21,7 +21,7 @@ describe("getAgentOverviewPropertyScopes", () => {
         { id: "a3", property_id: "property-3" },
       ],
       [
-        { assignment_id: "a1", permission_code: "agent.bookings.coordinate_assigned" },
+        { assignment_id: "a1", permission_code: "agent.bookings.read_assigned" },
         { assignment_id: "a2", permission_code: "agent.operations.reports.read_assigned" },
         { assignment_id: "a3", permission_code: "agent.properties.update_assigned" },
       ],
