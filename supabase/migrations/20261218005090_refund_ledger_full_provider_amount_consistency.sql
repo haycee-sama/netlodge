@@ -64,7 +64,9 @@ BEGIN
   END IF;
   PERFORM private.record_paystack_fee_expense(v_payment.id);
 
-  SELECT * INTO v_allocation FROM public.booking_financial_allocations WHERE booking_id=v_refund.booking_id;
+  SELECT * INTO v_allocation
+  FROM public.booking_financial_allocations AS bfa
+  WHERE bfa.booking_id=v_refund.booking_id;
   IF FOUND THEN
     IF v_allocation.total_kobo<>v_requested_amount THEN
       RAISE EXCEPTION 'Refund amount does not match booking allocation' USING ERRCODE='23514';
@@ -77,7 +79,9 @@ BEGIN
     IF v_booking.status IN('confirmed','checked_in','occupied','checked_out','completed')
        AND v_payment.reconciliation_status='ok' THEN
       PERFORM public.allocate_booking_finances(v_refund.booking_id);
-      SELECT * INTO v_allocation FROM public.booking_financial_allocations WHERE booking_id=v_refund.booking_id;
+      SELECT * INTO v_allocation
+      FROM public.booking_financial_allocations AS bfa
+      WHERE bfa.booking_id=v_refund.booking_id;
     END IF;
 
     IF v_allocation.booking_id IS NOT NULL THEN
@@ -91,8 +95,8 @@ BEGIN
         RAISE EXCEPTION 'Payment is not eligible for late-payment refund' USING ERRCODE='23514';
       END IF;
       IF EXISTS(
-        SELECT 1 FROM public.financial_ledger_entries
-        WHERE booking_id=v_refund.booking_id AND source_type<>'late_payment_receipt'
+        SELECT 1 FROM public.financial_ledger_entries AS fle
+        WHERE fle.booking_id=v_refund.booking_id AND fle.source_type<>'late_payment_receipt'
       ) THEN
         RAISE EXCEPTION 'Manual reconciliation required' USING ERRCODE='23514';
       END IF;
@@ -146,6 +150,10 @@ BEGIN
      OR has_function_privilege('authenticated','private.resolve_refund_ledger_source(uuid)','EXECUTE')
      OR has_function_privilege('service_role','private.resolve_refund_ledger_source(uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'Private refund ledger resolver must remain non-executable by API roles';
+  END IF;
+  IF pg_get_functiondef('private.resolve_refund_ledger_source(uuid)'::regprocedure)
+       ILIKE '%WHERE booking_id=v_refund.booking_id%' THEN
+    RAISE EXCEPTION 'Refund ledger resolver must qualify booking_id column references';
   END IF;
 END;
 $assert$;
