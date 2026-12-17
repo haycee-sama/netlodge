@@ -303,6 +303,15 @@ async function main() {
   const agentCheckOutWithoutCoordination = await req("POST", `/api/v1/agent/bookings/${bookingId}/check-out`, cAgent, {});
   check("booking-read grant does not permit Agent check-in mutation → 403", agentCheckInWithoutCoordination.status === 403, `got ${agentCheckInWithoutCoordination.status}`);
   check("booking-read grant does not permit Agent check-out mutation → 403", agentCheckOutWithoutCoordination.status === 403, `got ${agentCheckOutWithoutCoordination.status}`);
+  const bookingCoordinationGrant = await req(
+    "PUT",
+    `/api/v1/landlord/agents/${agentAssignment.id}/permissions`,
+    cLandlord,
+    { permissions: ["agent.units.manage_assigned", "agent.bookings.read_assigned", "agent.bookings.coordinate_assigned"] },
+  );
+  check("landlord can explicitly delegate booking coordination → 200", bookingCoordinationGrant.status === 200, `got ${bookingCoordinationGrant.status}`);
+  const agentCheckInAfterCoordination = await req("POST", `/api/v1/agent/bookings/${bookingId}/check-in`, cAgent, {});
+  check("booking coordination grant passes authorization before status validation → 409", agentCheckInAfterCoordination.status === 409, `got ${agentCheckInAfterCoordination.status}`);
 
   // Verify cost snapshot is correct: rent from unit, fees 5.5% + 10%.
   const { data: costRow } = await admin.from("booking_cost_breakdowns").select("*").eq("booking_id", bookingId).maybeSingle();
