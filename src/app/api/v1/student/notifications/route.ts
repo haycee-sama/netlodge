@@ -26,8 +26,15 @@ export const dynamic = "force-dynamic";
 export const querySchema = z.object({
   filter: z.enum(["all", "unread"]).default("all"),
   page: z.coerce.number().int().min(1).max(10000).default(1),
-  per_page: z.coerce.number().int().min(1).max(50).default(20),
-}).strict();
+  per_page: z.coerce.number().int().min(1).max(50).optional(),
+  // Backward-compatible alias documented by the original endpoint contract.
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+}).strict().refine((value) => !(value.per_page !== undefined && value.limit !== undefined), {
+  message: "Use either per_page or limit, not both",
+}).transform(({ limit, per_page, ...rest }) => ({
+  ...rest,
+  per_page: per_page ?? limit ?? 20,
+}));
 
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
