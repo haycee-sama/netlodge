@@ -111,6 +111,7 @@ async function main() {
   // row must remain hidden by the public-verification RLS gate.
   const { data: prop, error: publicPropertyError } = await admin.from("properties").insert({
     name: "Student Favourite Verified Fixture", property_type: "hostel_block",
+    slug: `student-favourite-verified-${ts}`,
     status: "published", verification_status: "approved",
   }).select("id").single();
   if (publicPropertyError || !prop?.id) throw new Error(`Property fixture failed: ${publicPropertyError?.message}`);
@@ -125,6 +126,21 @@ async function main() {
     entity_type: "property", entity_property_id: prop.id, status: "approved",
   }).select("id").single();
   if (caseError || !propertyCase?.id) throw new Error(`Property verification fixture failed: ${caseError?.message}`);
+
+  const { data: publicPricingUnit, error: publicPricingUnitError } = await admin.from("units").insert({
+    property_id: prop.id, name: "Public Pricing Unit", unit_type: "single_room", rent_kobo: 12000000,
+  }).select("id").single();
+  if (publicPricingUnitError || !publicPricingUnit?.id) throw new Error(`Public pricing unit fixture failed: ${publicPricingUnitError?.message}`);
+
+  const { data: hiddenPricingProperty, error: hiddenPricingPropertyError } = await admin.from("properties").insert({
+    name: "Unverified Pricing Fixture", property_type: "hostel_block",
+    slug: `unverified-pricing-${ts}`, status: "published", verification_status: "pending",
+  }).select("id").single();
+  if (hiddenPricingPropertyError || !hiddenPricingProperty?.id) throw new Error(`Hidden pricing property fixture failed: ${hiddenPricingPropertyError?.message}`);
+  const { data: hiddenPricingUnit, error: hiddenPricingUnitError } = await admin.from("units").insert({
+    property_id: hiddenPricingProperty.id, name: "Hidden Pricing Unit", unit_type: "single_room", rent_kobo: 12000000,
+  }).select("id").single();
+  if (hiddenPricingUnitError || !hiddenPricingUnit?.id) throw new Error(`Hidden pricing unit fixture failed: ${hiddenPricingUnitError?.message}`);
   const evidencePaths: string[] = [];
   for (const evidenceType of ["address", "ownership"] as const) {
     const storagePath = `${propertyCase.id}/${randomUUID()}`;
@@ -143,6 +159,11 @@ async function main() {
   const { data: publicCheck, error: publicCheckError } = await admin.from("properties")
     .select("id").eq("id", prop.id).maybeSingle();
   if (publicCheckError || !publicCheck) throw new Error(`Verified property fixture is not public: ${publicCheckError?.message ?? "hidden by RLS"}`);
+
+  const publicPricing = await req("GET", `/api/v1/student/bookings/pricing?unit_id=${publicPricingUnit.id}`, null);
+  check("public pricing returns quote for published approved property → 200", publicPricing.status === 200, `got ${publicPricing.status}`);
+  const hiddenPricing = await req("GET", `/api/v1/student/bookings/pricing?unit_id=${hiddenPricingUnit.id}`, null);
+  check("public pricing hides unverified property by direct unit ID → 404", hiddenPricing.status === 404, `got ${hiddenPricing.status}`);
 
   // 3. Sign in each user
   const cookieA = await signIn(studA.email, studA.password);
@@ -451,6 +472,8 @@ async function main() {
   await admin.from("bookings").delete().eq("reference", refundBookingReference);
   await admin.from("verification_cases").delete().eq("id", propertyCase.id);
   await admin.storage.from("verification-evidence").remove(evidencePaths);
+  await admin.from("units").delete().in("id", [publicPricingUnit.id, hiddenPricingUnit.id]);
+  await admin.from("properties").delete().eq("id", hiddenPricingProperty.id);
   if (propId) await admin.from("properties").delete().eq("id", propId);
   for (const u of created) {
     await admin.auth.admin.deleteUser(u.id);
