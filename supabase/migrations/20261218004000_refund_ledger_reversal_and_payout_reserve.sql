@@ -61,9 +61,14 @@ BEGIN
       WHERE e.account_code IN ('3000','3100')
     ), shares AS (
       SELECT *,
-        floor(signed_amount * ownership_share / 100)::bigint AS floor_share,
-        sum(floor(signed_amount * ownership_share / 100))
-          FILTER (WHERE NOT is_primary_owner) OVER (PARTITION BY id) AS non_primary_floor_total
+        CASE WHEN signed_amount < 0
+          THEN -floor(abs(signed_amount) * ownership_share / 100)::bigint
+          ELSE floor(signed_amount * ownership_share / 100)::bigint
+        END AS floor_share,
+        sum(CASE WHEN signed_amount < 0
+          THEN -floor(abs(signed_amount) * ownership_share / 100)
+          ELSE floor(signed_amount * ownership_share / 100)
+        END) FILTER (WHERE NOT is_primary_owner) OVER (PARTITION BY id) AS non_primary_floor_total
       FROM base
     )
     SELECT coalesce(sum(
