@@ -475,30 +475,75 @@ export async function retryRefundWithCustomerDetails(params: {
 }
 
 /**
- * Verify a Paystack webhook signature.
- * Uses HMAC-SHA512 with the secret key against the raw body.
+ * Verify Paystack webhook signatures.
  *
- * Paystack's modern `Paystack-Signature` header uses the dashboard signing
- * secret. The deprecated `X-Paystack-Signature` uses the API secret key.
- * Both signatures are HMAC-SHA512 over the exact raw request body.
+ * Modern Paystack-Signature:
+ *   t=<unix-seconds>,v1=<key-id>:<HMAC-SHA512>
+ * HMAC input is `<timestamp>.<raw-body>`, using the dashboard signing
+ * secret. Multiple v1 signatures are supported during secret rotation.
+ *
+ * Legacy X-Paystack-Signature remains HMAC-SHA512(secret, raw-body).
  */
 export function verifyWebhookSignature(
   rawBody: string,
   signature: string,
-  secret: string,
+  secret: string | string[],
+  nowSeconds = Math.floor(Date.now() / 1000),
 ): boolean {
   try {
-    if (!/^[a-f0-9]{128}$/i.test(signature)) return false;
-    const expectedSignature = createHmac("sha512", secret)
-      .update(rawBody)
-      .digest("hex")
-      .toLowerCase();
+    const secrets = (Array.isArray(secret) ? secret : [secret])
+      .filter((value): value is string => typeof value === "string" && value.length > 0);
+    if (!rawBody || !signature || secrets.length === 0) return false;
 
-    // Use timing-safe comparison
-    return timingSafeEqual(
-      Buffer.from(expectedSignature, "hex"),
-      Buffer.from(signature.toLowerCase(), "hex"),
-    );
+    // Modern, timestamped signing-secret header.
+    if (signature.trimStart().startsWith("t=")) {
+      let timestamp: number | null = null;
+      const signatures: string[] = [];
+
+      for (const part of signature.split(",")) {
+        const separator = part.indexOf("=");
+        if (separator <= 0) return false;
+        const key = part.slice(0, separator).trim();
+        const value = part.slice(separator + 1).trim();
+
+        if (key === "t") {
+          if (timestamp !== null || !/^\d+$/.test(value)) return false;
+          timestamp = Number(value);
+          if (!Number.isSafeInteger(timestamp)) return false;
+        } else if (key === "v1") {
+          const colon = value.indexOf(":");
+          if (colon <= 0) return false;
+          const keyId = value.slice(0, colon);
+          const digest = value.slice(colon + 1);
+          if (!/^whk_[A-Za-z0-9_-]{1,128}$/.test(keyId) || !/^[a-f0-9]{128}$/i.test(digest)) {
+            return false;
+          }
+          signatures.push(digest.toLowerCase());
+        }
+      }
+
+      if (timestamp === null || signatures.length === 0 ||
+          Math.abs(nowSeconds - timestamp) > 300) return false;
+
+      const message = `${timestamp}.${rawBody}`;
+      for (const candidateSecret of secrets) {
+        const expected = createHmac("sha512", candidateSecret).update(message).digest();
+        for (const candidateSignature of signatures) {
+          const received = Buffer.from(candidateSignature, "hex");
+          if (received.length === expected.length && timingSafeEqual(expected, received)) return true;
+        }
+      }
+      return false;
+    }
+
+    // Legacy X-Paystack-Signature has no timestamp or key identifier.
+    if (!/^[a-f0-9]{128}$/i.test(signature)) return false;
+    const received = Buffer.from(signature.toLowerCase(), "hex");
+    for (const candidateSecret of secrets) {
+      const expected = createHmac("sha512", candidateSecret).update(rawBody).digest();
+      if (received.length === expected.length && timingSafeEqual(expected, received)) return true;
+    }
+    return false;
   } catch {
     return false;
   }
