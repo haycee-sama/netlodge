@@ -49,7 +49,13 @@ def classify(path: str, src: str):
         r"(?:NextResponse|Response)\.json\s*\([\s\S]{0,500}?(?:error|detail|message)\s*:\s*(?:error|err|e)\.message",
         src,
     ))
-    raw_leak = response_context
+    # API response helpers are just as public as Response.json. Catch raw
+    # database/provider diagnostics passed through fail()/ok() as well.
+    helper_response_context = bool(re.search(
+        r"\bfail\s*\([\s\S]{0,350}?(?:error|err|e)\.(?:message|details|hint|stack)",
+        src,
+    ))
+    raw_leak = response_context or helper_response_context
     # Raw provider/database diagnostics are not safe even in route logs: they
     # may contain table names, SQL fragments, submitted values or provider data.
     raw_diagnostic_log = bool(re.search(
@@ -109,7 +115,7 @@ def main():
         ("PROTECTED ROUTES WITHOUT RATE LIMITER", missing_rate),
         ("PROTECTED MUTATIONS WITHOUT FAIL-CLOSED MUTATION TIER", mutation_missing_rate),
         ("SERVICE-ROLE ROUTES WITHOUT VISIBLE AUTH GATE", service_unguarded),
-        ("RAW ERROR RESPONSE LEAKS", raw_leaks),
+        ("RAW ERROR RESPONSE LEAKS (including fail helper)", raw_leaks),
         ("ROUTES LOGGING RAW ERROR DIAGNOSTICS", raw_diagnostic_logs),
     ):
         print(f"\n{label}:")
