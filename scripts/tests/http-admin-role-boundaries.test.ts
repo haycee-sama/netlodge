@@ -44,6 +44,15 @@ async function get(path: string, cookie: string) {
   return { status: response.status, body: await response.json().catch(() => null) };
 }
 
+async function mutate(method: "POST" | "PATCH", path: string, cookie: string, body: unknown) {
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json().catch(() => null) };
+}
+
 async function main() {
   console.log("=== Admin subrole API boundary tests ===\n");
   const roleNames = ["operations_admin", "risk_admin", "finance_admin", "student"];
@@ -127,6 +136,30 @@ async function main() {
     for (const [roleName, session] of [["operations_admin", operations], ["risk_admin", risk], ["finance_admin", finance], ["student", student]] as const) {
       check(`${roleName} cannot access super-admin overview`, (await get("/api/v1/admin/overview", session)).status === 403);
     }
+
+    const studentProfileId = users.find((user) => user.role === "student")!.profileId;
+    const unknownFlagId = "00000000-0000-4000-8000-000000000099";
+    const validRiskTransition = { new_status: "investigating", reason: "TEST role boundary" };
+    check(
+      "finance_admin cannot change risk-flag status despite read access",
+      (await mutate("POST", `/api/v1/admin/risk/flags/${unknownFlagId}/status`, finance, validRiskTransition)).status === 403,
+    );
+    check(
+      "operations_admin cannot change risk-flag status",
+      (await mutate("POST", `/api/v1/admin/risk/flags/${unknownFlagId}/status`, operations, validRiskTransition)).status === 403,
+    );
+    check(
+      "risk_admin cannot change privileged account status",
+      (await mutate("PATCH", `/api/v1/admin/users/${studentProfileId}/status`, risk, { account_status: "suspended", reason: "TEST role boundary" })).status === 403,
+    );
+    check(
+      "finance_admin cannot change privileged account status",
+      (await mutate("PATCH", `/api/v1/admin/users/${studentProfileId}/status`, finance, { account_status: "suspended", reason: "TEST role boundary" })).status === 403,
+    );
+    check(
+      "risk_admin cannot browse unrestricted administrative audit logs",
+      (await get("/api/v1/admin/audit-logs", risk)).status === 403,
+    );
   } finally {
     for (const user of users) await admin.auth.admin.deleteUser(user.id);
   }
