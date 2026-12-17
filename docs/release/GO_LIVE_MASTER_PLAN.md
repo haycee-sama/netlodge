@@ -272,3 +272,18 @@ Scope: TEST project `mmepornkpjfuvsmbzrlg` only. Read-only inspection so far; no
 6. Prepare TEST backup/restore validation procedure; owner confirms correct project and authorizes any account-level or backup action.
 
 No Production database changes have been made.
+
+
+### Phase 3 implementation update — FK index closure (2026-12-17)
+
+- Identified all **9** public foreign keys lacking a covering index: `units(floor_id, property_id)`; `verification_documents(reviewed_by)`; `payout_requests(executed_by)`; `refunds(processing_started_by)`; `property_promotions(approved_by)`; `property_promotions(created_by)`; `verification_document_decisions(decided_by)`; `verification_document_decisions(verification_case_id)`; `payout_transfer_attempts(requested_by)`.
+- Added migration `20261217060000_add_missing_foreign_key_indexes.sql` and applied it to TEST only.
+- Verified on TEST: **239 public foreign keys; 0 without a covering index**. This resolves the nine missing-index findings. No Production schema changes.
+- The migration is additive and does not alter RLS, grants, row contents or business behavior.
+
+### Exact-head CI and risk lifecycle diagnostic update
+
+- Run #49980736702 completed with failure: admin role boundary tests **22 passed / 5 failed**. The failing assertions cover risk status transitions, note insertion, Finance denial and detail history. Concurrent creation passed.
+- Added response-status/body diagnostics to those five assertions so the next exact-head run exposes the actual API error instead of blank failure labels.
+- Latest diagnostic run and FK-index migration are now queued/running from the updated branch; do not use the earlier failed run as final acceptance evidence.
+- Inspection of TEST role grants shows `finance_admin` currently has `risk.flags.read` and `risk.flags.investigate`, but not `risk.flags.resolve`. This matches the intended read/investigate boundary; the failing HTTP response must be diagnosed before altering grants or weakening checks.
