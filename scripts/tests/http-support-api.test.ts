@@ -135,7 +135,7 @@ async function main() {
       })).status === 403);
     }
 
-    check("support_admin can read supervisor queue", (await request("/api/v1/support/operations/queue", supportAdmin)).status === 200);
+    check("support_admin cannot read supervisor operations queue", (await request("/api/v1/support/operations/queue", supportAdmin)).status === 403);
     check("support_supervisor can read supervisor queue", (await request("/api/v1/support/operations/queue", supervisor)).status === 200);
     check("student cannot read supervisor queue", (await request("/api/v1/support/operations/queue", student)).status === 403);
 
