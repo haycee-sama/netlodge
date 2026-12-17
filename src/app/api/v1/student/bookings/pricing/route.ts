@@ -22,7 +22,7 @@
  *
  * Returns: the pricing breakdown in kobo + rate percentages.
  */
-import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { getCurrentUser } from "@/lib/auth/authorization";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -47,7 +47,7 @@ export function GET(request: Request) {
     const auth = await getCurrentUser();
     const profileId = auth?.profileId ?? null;
     // Rate limit by profileId (authenticated) or IP (unauthenticated).
-    const rlKey = profileId ?? (request.headers.get("x-forwarded-for") ?? "anonymous").split(",")[0].trim();
+    const rlKey = profileId ?? getClientIp(request);
     const rl = await enforceRateLimit(`${rlKey}:student:bookings:pricing`, "read");
     if (rl) return rl;
 
