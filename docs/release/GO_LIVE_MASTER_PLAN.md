@@ -21,7 +21,7 @@
 | 2 | Complete role-based application journeys | ChatGPT-led, user acceptance | **2A/2B complete; 2C/2D underway** | Student 46/46 and Landlord 41/41 passed; Agent 44/44 and property operations 18/18 passed; admin role-boundary suites passed; remaining negative-path, lifecycle and frontend coverage under audit |
 | 3 | Database certification | ChatGPT-led; user confirms environment access | **CLOSED — 2026-12-17** | Exact-head clean replay passed; TEST migration/schema/RLS/grants/functions/FKs/indexes/storage/booking-inventory/ledger structural checks certified. Owner-controlled retention and backup tasks carried to Phases 8/9. |
 | 4 | Security and authorization certification | ChatGPT-led; owner action for Supabase Auth setting | **IN PROGRESS** | Route-by-route authorization, validation, rate-limit, isolation, IDOR, session/CSRF and privilege-boundary evidence; leaked-password protection owner decision tracked as 4.17. |
-| 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — code hardening; provider TEST blocked by missing secrets** | Exact-head CI, clean replay, populated TEST checkout/webhook/refund/payout/reconciliation and concurrency evidence |
+| 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — code/regression certification green; provider-backed TEST execution pending** | Exact-head CI, clean replay, populated TEST checkout/webhook/refund/payout/reconciliation and concurrency evidence |
 | 6 | Notifications and communications | Shared | Not started | Email/SMS delivery, retry/idempotency, event coverage and recipient-isolation evidence |
 | 7 | Frontend and user acceptance | Shared | Not started | Responsive, accessibility, role-by-role and public marketplace acceptance |
 | 8 | Infrastructure and operational readiness | Shared | **OWNER ITEMS CARRIED FORWARD** | Vercel/Supabase configuration, observability, cron/worker, rollback, TEST backup/restore drill and storage-object retention review. |
@@ -579,3 +579,51 @@ Paystack webhook modes are distinct: the legacy `X-Paystack-Signature` is HMAC-S
 - [ ] 5.22 Authorize LIVE credentials only at the formal release gate; no live credentials are currently authorized.
 
 **Phase 5 exit gate:** exact-head CI green; clean migration replay green; all authenticated financial regressions green; populated Paystack TEST checkout/webhook/refund/transfer scenarios pass; no unbalanced or duplicate ledger entries; maker-checker and payout-reversal tests pass; owner-controlled account and policy actions evidenced. Keep PR #11 draft and Production unchanged until the user authorizes the later release phase.
+
+
+## Phase 5 continuation — provider TEST execution (2026-12-17)
+
+### Corrected Vercel credential inventory
+
+The owner supplied the Vercel Environment Variables screen. The previous statement that Paystack and refund-encryption secrets were missing was incorrect; the Vercel metadata endpoint masks sensitive values and does not permit their contents to be inspected in this workflow.
+
+Owner-confirmed configuration:
+- `PAYSTACK_SECRET_KEY`: configured for Development, Preview and Production; owner confirms it is a Paystack TEST key.
+- `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY`: configured for Preview and Production.
+- `PAYSTACK_WEBHOOK_SECRET`: configured for Preview and Production.
+- `REFUND_DESTINATION_ENCRYPTION_KEY`: configured for Development, Preview and Production.
+- `PAYOUTS_ENABLED=false`: owner-confirmed; keep this safeguard unchanged.
+- `SUPABASE_SECRET_KEY`, `SUPABASE_DB_PASSWORD`, `DATABASE_URL`, `WORKER_SECRET`, Redis and Cloudinary settings are shown as configured in the owner's environment inventory.
+
+Do not ask the owner to paste secrets into chat. The Vercel environment API confirms variable records exist but masks their values, so it cannot independently establish key prefixes or compare Production/Preview secret contents.
+
+### Latest CI and code work
+
+- [x] Run #2622 passed on commit `3a16f9d6f9f1371d0bb8594241577956b9633104`: clean local migration replay and ledger verification; booking 58/58; payment 40/40; finance 64/64; financial integrity 52/52; role/API suites 46/46, 26/26 and 35/35.
+- [x] Corrected the refund fixture to use the provider-captured total (booking amount plus provider fee).
+- [x] Corrected booking outbox assertions to select the student's booking-confirmation event rather than assuming one recipient.
+- [x] Fixed the refund ledger resolver's ambiguous `booking_id` references and added a migration assertion against reintroducing unqualified references.
+- [ ] Validate the additional Paystack webhook signature fallback on exact-head CI. The handler now validates the modern timestamped signature first and independently accepts a valid legacy `X-Paystack-Signature` when Paystack sends both headers; an invalid modern signature cannot bypass validation.
+- [ ] Run provider-backed TEST checkout, transaction verification, webhook delivery/idempotency, and provider refund lifecycle against Paystack TEST.
+
+### Provider TEST environment boundary
+
+The connected Supabase account currently lists one project, `netlodge-test` (`mmepornkpjfuvsmbzrlg`). The TEST database contains the previous 308 migration-ledger entries; the current branch contains 21 additional Phase 5 migrations that have passed fresh local CI replay but have not been applied to the hosted TEST database.
+
+Do not apply these migrations to the hosted TEST project until Preview and Production database separation is confirmed. The existing Vercel configuration was previously observed to use the TEST Supabase project for the Production deployment as well; applying schema changes to that shared project could change the live site's backing database. A separate Production Supabase project must be provisioned and connected before hosted TEST migrations are applied.
+
+The TEST database also has no synthetic approved UNILAG/ESUT student fixture yet. Provisioning is intentionally guarded and must be run only against the allowlisted TEST project using the documented local procedure. It creates encrypted local credentials and does not approve KYC or create bookings/payments.
+
+### Remaining Phase 5 gates
+
+1. Complete the exact-head CI run for the webhook signature fallback.
+2. Establish separate Production and TEST Supabase projects/connections; retain Preview on TEST and verify Production no longer points at TEST.
+3. Apply and verify the 21 branch migrations on the isolated hosted TEST database.
+4. Provision the synthetic TEST student and complete the normal KYC approval flow.
+5. Use Paystack TEST to initialize a real provider test checkout, complete a test payment, verify server-side settlement, and capture an actual signed webhook delivery.
+6. Exercise duplicate/retried webhook delivery and ensure one booking confirmation and one ledger allocation.
+7. Submit a provider-backed refund, observe pending/processing/processed webhook states, and reconcile provider amount/fees against the NetLodge ledger.
+8. Run populated reconciliation and payout-reserve checks again against hosted TEST data; payouts remain disabled.
+9. Publish the evidence report. Phase 5 remains open until all gates above pass.
+
+No Production migrations, live Paystack payments, payout transfers, PR merge, or Production deployment are authorized by this continuation.
