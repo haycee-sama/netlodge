@@ -147,6 +147,18 @@ BEGIN
 END;
 $function$;
 
+-- These RPCs are called with the user's authenticated client. They perform
+-- their own actor permission checks (and maker-checker validation), so grant
+-- authenticated execution explicitly while keeping anonymous execution denied.
+REVOKE ALL ON FUNCTION public.submit_config_for_approval(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.submit_config_for_approval(uuid) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.approve_config_version(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.approve_config_version(uuid) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.reject_config_version(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.reject_config_version(uuid, text) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.list_verification_reviewers(
   p_entity_type public.verification_entity_type
 )
@@ -504,6 +516,15 @@ BEGIN
   IF position('private.has_permission_for_other_user' IN
       pg_get_functiondef('public.list_verification_reviewers(public.verification_entity_type)'::regprocedure)) = 0 THEN
     RAISE EXCEPTION 'Verification reviewer lookup must use the private cross-user permission resolver';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.submit_config_for_approval(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.approve_config_version(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.reject_config_version(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.submit_config_for_approval(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.approve_config_version(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.reject_config_version(uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Platform config lifecycle RPCs must be authenticated-only with internal permission checks';
   END IF;
   IF position('private.has_permission_for_other_user(p_reviewer_id, v_review_permission)' IN
       pg_get_functiondef('public.assign_verification_cases(uuid[],uuid,text)'::regprocedure)) = 0
