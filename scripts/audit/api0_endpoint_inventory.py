@@ -236,6 +236,11 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
                          or bool(explicit_guard_hits)
                          or bool(rls_comment_hits)
                          or bool(table_hits))
+    if implicit_ownership:
+        # Preserve direct caller-ID filters as an explicit resource boundary.
+        # This is especially important for self-service routes that are not
+        # backed by a permission helper (e.g. /me and applicant-owned KYC).
+        authz_tokens.append("ownership-scope")
 
     # RPC-delegated authz: routes that call a SECURITY DEFINER RPC which
     # performs authorization internally (the RPC receives profileId or relies
@@ -476,6 +481,12 @@ def assess_status(route: str, auth_tag: str, authz: str, validation: str,
     if auth_tag == "missing-machine-auth":
         return "unsafe"
 
+    # Retired endpoints are authenticated, rate-limited no-ops: they expose no
+    # resource and cannot mutate state. Do not mislabel their path parameter as
+    # an unresolved IDOR surface.
+    if "retired-no-op" in authz:
+        return "complete" if error_handling != "none" and validation != "none" else "partial"
+
     is_public_route = auth_tag == "public"
     is_machine_route = auth_tag in ("cron-secret", "worker-secret",
                                     "paystack-webhook")
@@ -563,6 +574,37 @@ def validate_auth_classifier_contract() -> None:
         actual, _ = extract_auth(source, route)
         if actual != expected:
             raise SystemExit(f"Auth classifier regression for {route}: expected {expected}, got {actual}")
+    self_auth, self_authz = extract_auth(
+        '''async function GET() {
+          const { profileId } = await requireAuth();
+          await supabase.from("profiles").select("*").eq("id", profileId).single();
+        }''',
+        "/api/v1/me",
+    )
+    if self_auth != "session" or "ownership-scope" not in self_authz:
+        raise SystemExit(f"Self-profile ownership scope was not detected: {self_auth} / {self_authz}")
+
+    direct_id_auth, direct_id_authz = extract_auth(
+        '''async function POST() {
+          const { profileId } = await requireAccountActive();
+          await supabase.from("notifications").update({ read_at: now() })
+            .eq("id", id).eq("user_id", profileId);
+        }''',
+        "/api/v1/notifications/[id]/read",
+    )
+    if direct_id_auth != "session-active" or "ownership-scope" not in direct_id_authz:
+        raise SystemExit(f"Direct-ID owner filter was not detected: {direct_id_auth} / {direct_id_authz}")
+
+    retired_auth, retired_authz = extract_auth(
+        '''async function POST() {
+          await requireAuth();
+          return fail("conflict", "This route is retired");
+        }''',
+        "/api/v1/admin/verification/cases/[id]/reject",
+    )
+    if retired_auth != "session" or "retired-no-op" not in retired_authz:
+        raise SystemExit(f"Retired no-op contract was not detected: {retired_auth} / {retired_authz}")
+
     scoped_auth, scoped_authz = extract_auth(
         '''async function POST() {
           await requireRole("agent");
