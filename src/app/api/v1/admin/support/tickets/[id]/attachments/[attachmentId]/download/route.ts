@@ -1,7 +1,7 @@
 /** GET /api/v1/admin/support/tickets/[id]/attachments/[attachmentId]/download — signed URL for attachment. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePermission } from "@/lib/auth/authorization";
+import { checkPermission, requirePermission } from "@/lib/auth/authorization";
 import { createClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/api/validation";
 
@@ -17,7 +17,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const rl = await enforceRateLimit(`${profileId}:support:attachment:download`, "read"); if (rl) return rl;
 
     const supabase = await createClient();
-    // Get the attachment metadata (RLS ensures only ticket participants can see it)
+    const canManageAll = await checkPermission("support.tickets.manage_all");
+    const parentQuery = supabase
+      .from("support_tickets")
+      .select("id")
+      .eq("id", parsedTicket.data);
+    const scopedParentQuery = canManageAll
+      ? parentQuery
+      : parentQuery.eq("assigned_to", profileId);
+    const { data: parentTicket, error: parentError } = await scopedParentQuery.maybeSingle();
+    if (parentError || !parentTicket) return fail("not_found", "Attachment not available");
+
+    // The parent ticket is scope-checked before the attachment ID is resolved.
     const { data: attachment, error } = await supabase
       .from("ticket_attachments")
       .select("storage_path, file_name, content_type")
