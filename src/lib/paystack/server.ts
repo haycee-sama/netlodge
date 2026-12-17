@@ -655,7 +655,16 @@ export async function initiateTransfer(params: {
 /** Verify an existing Paystack transfer by the merchant reference. */
 export async function verifyTransfer(reference: string): Promise<{
   success: boolean;
-  data?: { reference: string; amount: number; currency: string; status: string; transfer_code?: string; id?: number };
+  data?: {
+    reference: string;
+    amount: number;
+    currency: string;
+    status: string;
+    transfer_code?: string;
+    id?: number;
+    fee_charged?: number;
+    fees_breakdown?: unknown;
+  };
   error?: string;
   notFound?: boolean;
 }> {
@@ -693,6 +702,10 @@ export async function verifyTransfer(reference: string): Promise<{
         status: String(json.data.status ?? ""),
         transfer_code: typeof json.data.transfer_code === "string" ? json.data.transfer_code : undefined,
         id: typeof json.data.id === "number" ? json.data.id : undefined,
+        fee_charged: Number.isSafeInteger(json.data.fee_charged) && json.data.fee_charged >= 0
+          ? json.data.fee_charged
+          : undefined,
+        fees_breakdown: json.data.fees_breakdown ?? null,
       },
     };
   } catch (error) {
