@@ -165,6 +165,8 @@ async function main() {
     if (riskFlagId) {
       const investigating = await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, risk, { new_status: "investigating", reason: "TEST investigation started" });
       check("risk_admin can move a risk flag into investigation", investigating.status === 200, `HTTP ${investigating.status}: ${JSON.stringify(investigating.body)}`);
+      const financeNote = await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/notes`, finance, { body: "Finance role must not add investigation notes", visibility: "public" });
+      check("finance_admin cannot add investigation notes", financeNote.status === 403, `HTTP ${financeNote.status}: ${JSON.stringify(financeNote.body)}`);
       const note = await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/notes`, risk, { body: "TEST investigation note", visibility: "public" });
       check("risk_admin can add an investigation note", note.status === 200, `HTTP ${note.status}: ${JSON.stringify(note.body)}`);
       const financeResolve = await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, finance, { new_status: "resolved", reason: "Finance role must not resolve risk cases" });
