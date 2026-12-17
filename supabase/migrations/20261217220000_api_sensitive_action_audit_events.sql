@@ -74,4 +74,37 @@ CREATE TRIGGER risk_flag_automatic_central_audit
 AFTER INSERT ON public.risk_flags
 FOR EACH ROW EXECUTE FUNCTION public.audit_automatic_risk_flag_created();
 
+
+CREATE OR REPLACE FUNCTION public.audit_payout_transfer_attempt_created()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+BEGIN
+  INSERT INTO public.audit_logs (
+    action, actor_user_id, resource_type, resource_id, severity, new_value
+  ) VALUES (
+    'finance.payout_transfer_initiated',
+    NEW.requested_by,
+    'payout_transfer_attempt',
+    NEW.id,
+    'warning'::public.audit_severity,
+    jsonb_build_object(
+      'payout_id', NEW.payout_id,
+      'attempt_number', NEW.attempt_number,
+      'amount_kobo', NEW.amount_kobo,
+      'currency', NEW.currency
+    )
+  );
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.audit_payout_transfer_attempt_created() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS payout_transfer_attempt_central_audit ON public.payout_transfer_attempts;
+CREATE TRIGGER payout_transfer_attempt_central_audit
+AFTER INSERT ON public.payout_transfer_attempts
+FOR EACH ROW EXECUTE FUNCTION public.audit_payout_transfer_attempt_created();
+
 COMMIT;
