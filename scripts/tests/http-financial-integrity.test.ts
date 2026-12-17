@@ -73,7 +73,26 @@ async function main() {
   if (!profile) { console.log("FATAL"); process.exit(1); }
   await admin.from("profiles").update({ account_status: "active" }).eq("id", profile.id);
   const { data: role } = await admin.from("roles").select("id").eq("name", "student").maybeSingle();
-  await admin.from("user_roles").insert({ user_id: profile.id, role_id: role!.id, status: "active", assigned_by: profile.id });
+  if (!role) throw new Error("Student role is missing from financial integrity TEST fixture.");
+  await admin.from("user_roles").insert({ user_id: profile.id, role_id: role.id, status: "active", assigned_by: profile.id });
+
+  // Booking creation enforces student KYC. Mark only this synthetic TEST
+  // student as approved, then assert the same predicate used by the RPC.
+  const { error: studentProfileError } = await admin.from("student_profiles").upsert({
+    user_id: profile.id,
+    verification_status: "approved",
+    verified_at: "2026-01-01T00:00:00Z",
+  }, { onConflict: "user_id" });
+  if (studentProfileError) {
+    throw new Error(`student KYC fixture failed: ${studentProfileError.message}`);
+  }
+  const { data: isStudentVerified, error: verificationCheckError } = await admin.rpc("is_verified", {
+    p_user: profile.id,
+    p_type: "student",
+  });
+  if (verificationCheckError || isStudentVerified !== true) {
+    throw new Error(`student KYC fixture is not approved: ${verificationCheckError?.message ?? String(isStudentVerified)}`);
+  }
 
   async function readLandlordBalance(userId: string): Promise<any> {
     const { data, error } = await admin.rpc("get_user_balance", {
