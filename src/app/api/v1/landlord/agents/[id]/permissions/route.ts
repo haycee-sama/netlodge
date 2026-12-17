@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 type AuditRpcResult = {
   data: string | null;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
 };
 
 type AuditRpcClient = {
