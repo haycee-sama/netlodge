@@ -57,9 +57,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (prepareError) {
       const message = prepareError.message || "";
       if (/not approved|already succeeded|maker-checker|verified bank account/i.test(message)) {
-        return fail("conflict", message);
+        return fail("conflict", "The payout is not eligible for execution in its current state.");
       }
-      if (/permission/i.test(message)) return fail("missing_permission", message);
+      if (/permission/i.test(message)) return fail("missing_permission", "Payout execution is not permitted.");
       console.error("[payout-execute] prepare failed", { code: prepareError.code });
       return fail("internal_error", "Could not prepare the payout transfer.");
     }
