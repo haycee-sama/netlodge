@@ -305,12 +305,13 @@ export async function requireMfaForRootAdminTarget(
  */
 export function authErrorResponse(err: unknown): Response {
   if (err instanceof AuthError) {
-    // Never expose internal permission identifiers or authorization rules.
+    // Never reflect the exception message; it may include internal permission
+    // codes, schema names or request-derived details.
     const message =
       err.status === 404 ? "Resource not available"
       : err.status === 403 ? "You do not have access to this information."
-      : err.status === 401 ? "Authentication required"
-      : "The request could not be completed.";
+      : err.status === 401 ? "Your session could not be verified. Please sign in again."
+      : "Something went wrong. Please try again.";
     return new Response(JSON.stringify({ error: message }), {
       status: err.status,
       headers: { "content-type": "application/json" },
