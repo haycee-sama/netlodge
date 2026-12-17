@@ -458,3 +458,60 @@ Current feature-branch implementation head at this record: `aa8cac2cdb1e6eb9f423
 - [ ] Project owner reviews leaked-password protection capability under 4.17.
 
 Phase 4 remains **IN PROGRESS**. No Production deployment, Production DB change, live payment credential or real-money action occurred.
+
+
+## Phase 4 closure — Security and access-control certification (2026-12-17)
+
+<badge>Phase 4 technical certification: CLOSED</badge>
+
+This closure record supersedes the earlier Phase 4 **IN PROGRESS** notes above. The technical acceptance gate passed on the unchanged feature-branch head `717ac522c9c502798625dea783c0873a1daee50a`.
+
+### Exact-head CI evidence
+
+Both workflow events passed on the same exact commit:
+
+- Push run [#50060378428](https://github.com/haycee-sama/netlodge/actions/runs/50060378428): **success**.
+- Pull-request run [#50060387788](https://github.com/haycee-sama/netlodge/actions/runs/50060387788): **success**.
+- Both jobs passed: Typecheck and unit tests; fresh local Supabase migration replay and role/API regression suite.
+- Every repository migration replayed from an empty local database; migration ledger verification passed.
+- Unit suite: **285 passed**, 33 intentionally skipped; production build and lint passed.
+
+### API and authorization evidence
+
+- Generated API security inventory: **253 handlers**; 253 complete, 0 partial, 0 missing, 0 unsafe.
+- Protected mutations without fail-closed mutation limiting: **0**.
+- Direct raw-error response leaks: **0**.
+- Routes logging raw error diagnostics: **0**.
+- Reviewed privileged/service-role route surfaces, database RPC authorization, caller identity, ownership/assignment scope, and the role-specific boundaries. All exposed SECURITY DEFINER functions executable by authenticated users are pinned to a search_path and actor-bound; none are executable by anon.
+- The shared TEST security advisor reports 71 authenticated-executable SECURITY DEFINER functions. Inspection found all 71 pinned and session-actor-bound; 64 have explicit permission/ownership guards, while the remaining functions are self-service, invitation, audit-helper, or identity/permission helper operations with their own caller-bound constraints. These intentional RPCs remain visible to the advisor; the warning was not hidden by weakening or blanket-revoking application permissions.
+- `notification_delivery_logs` has RLS enabled and no policies, with no anon or authenticated SELECT privilege and service-role-only access. Its RLS-without-policy advisor notice is intentional and does not expose rows to users.
+
+### Role and cross-boundary regression evidence
+
+All disposable local integration suites passed with zero failures:
+
+- Student HTTP: 48/48.
+- Landlord HTTP: 41/41.
+- Verification HTTP: 65/65.
+- Booking engine: 58/58.
+- Inventory atomicity: 7/7.
+- Payment lifecycle: 36/36.
+- Financial ledger: 57/57.
+- Agent API: 55/55, including direct known-unit-ID denial after assignment revocation.
+- Support API: 18/18.
+- Phase 11 support/operations: 46/46.
+- Phase 12 finance/risk: 26/26.
+- Phase 13 platform configuration: 35/35.
+- Admin role boundaries: 29/29.
+- Root governance: 10/10.
+- Phase 14 security coverage: 22/22.
+
+The former concurrent Risk flag defect is fixed. Reference allocation now uses an atomic PostgreSQL sequence instead of `MAX(reference) + 1`. The regression that previously produced SQLSTATE 23505 now passes: five concurrent requests produced five successful responses with unique references; Admin role boundary suite passed 29/29.
+
+### Owner-controlled carry-forward — not a code/CI blocker
+
+The shared TEST security advisor still reports **Supabase Auth leaked-password protection disabled**. This is an Auth project setting and must be reviewed/enabled by the project owner in Supabase Auth settings; the available engineering connection does not expose a supported control to change it. It remains an explicit owner-controlled release checklist item and is **not** represented as completed. No account setting was changed.
+
+### Release boundary
+
+PR #11 remains draft, open and unmerged. No Production database, deployment, live payment credential or real-money action was touched. Phase 4 closes the technical API/security certification only; the owner-controlled Auth setting and all later release approvals remain separate gates.
