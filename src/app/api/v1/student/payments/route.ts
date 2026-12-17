@@ -59,9 +59,7 @@ export function GET(request: Request) {
     const { data, error, count } = await query;
     if (error) {
       console.error("[student/payments] payment history query failed", {
-        code: error.code,
-        message: error.message,
-        hint: error.hint,
+        code: error.code ?? "unknown",
       });
       return fail("internal_error", "Could not load payment history. Please try again.");
     }
