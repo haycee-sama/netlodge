@@ -54,6 +54,7 @@ async function main() {
     studentId: string,
     checkIn: string,
     checkOut: string,
+    providerFeeKobo = 0,
   ): Promise<string> {
     const ts2 = Date.now();
     const booking = await admin.from("bookings").insert({
@@ -92,7 +93,10 @@ async function main() {
 
     const settled = await admin.rpc("process_verified_payment", {
       p_attempt_id: attempt.data.id,
-      p_provider_data: { amount: total, currency: "NGN", status: "success", reference },
+      p_provider_data: {
+        amount: total, currency: "NGN", status: "success", reference,
+        fees: providerFeeKobo, total_charged: total + providerFeeKobo,
+      },
     });
     if (settled.error) throw new Error(`provider-verified settlement failed: ${settled.error.message}`);
 
@@ -108,7 +112,7 @@ async function main() {
   // =========================================================================
   console.log("=== §2: Repeat-booking rule ===");
   // First booking on the property
-  const bid1 = await createAndAllocateBooking(p!.id, u!.id, profile.id, "2035-12-01", "2036-11-30");
+  const bid1 = await createAndAllocateBooking(p!.id, u!.id, profile.id, "2035-12-01", "2036-11-30", 1200);
   check("first booking allocated", !!bid1);
 
   // Check first allocation — finding fee should go to NetLodge (no referrer in snapshot)
@@ -152,7 +156,7 @@ async function main() {
   const refundFixture = await admin.from("refunds").insert({
     booking_id: bid1,
     payment_attempt_id: paymentForRefund!.id,
-    amount_kobo: allocationForRefund!.total_kobo,
+    amount_kobo: Number(allocationForRefund!.total_kobo) + 1200,
     currency: "NGN",
     status: "approved",
     reason: "Automated TEST refund reversal regression",
@@ -169,13 +173,13 @@ async function main() {
       p_provider_status: "processed",
       p_provider_refund_id: "TEST-REFUND-123",
       p_provider_refund_reference: null,
-      p_amount_kobo: Number(allocationForRefund.total_kobo),
+      p_amount_kobo: Number(allocationForRefund.total_kobo) + 1200,
       p_currency: "NGN",
       p_provider_payload: {
         event: "refund.processed",
         status: "processed",
         id: "TEST-REFUND-123",
-        amount: Number(allocationForRefund.total_kobo),
+        amount: Number(allocationForRefund.total_kobo) + 1200,
         currency: "NGN",
       },
     });
@@ -194,16 +198,28 @@ async function main() {
       (reversalEntries?.length ?? 0) === originalRefundEntries.length &&
       (reversalEntries ?? []).every((entry: any) => !!entry.reversal_of_id));
     if (reversalEntries?.length) {
-      const debit = reversalEntries.reduce((sum: number, entry: any) => sum + Number(entry.debit_kobo), 0);
-      const credit = reversalEntries.reduce((sum: number, entry: any) => sum + Number(entry.credit_kobo), 0);
-      check("refund reversal journal is balanced", debit === credit, `debit=${debit} credit=${credit}`);
+      const reversalTransactionId = reversalEntries[0].transaction_id;
+      const { data: refundJournal } = await admin.from("financial_ledger_entries")
+        .select("account_code,debit_kobo,credit_kobo")
+        .eq("transaction_id", reversalTransactionId);
+      const debit = (refundJournal ?? []).reduce((sum: number, entry: any) => sum + Number(entry.debit_kobo), 0);
+      const credit = (refundJournal ?? []).reduce((sum: number, entry: any) => sum + Number(entry.credit_kobo), 0);
+      check("full refund journal including non-refundable provider fee is balanced", debit === credit, `debit=${debit} credit=${credit}`);
+      const { data: feeEntries } = await admin.from("financial_ledger_entries")
+        .select("account_code,debit_kobo,credit_kobo")
+        .eq("source_type", "refund_fee_expense").eq("source_id", refundFixture.data.id);
+      check("non-refundable Paystack fee is recorded as expense and clearing credit",
+        (feeEntries?.length ?? 0) === 2 &&
+        (feeEntries ?? []).some((entry: any) => entry.account_code === "6100" && Number(entry.debit_kobo) === 1200) &&
+        (feeEntries ?? []).some((entry: any) => entry.account_code === "1000" && Number(entry.credit_kobo) === 1200));
       const netByAccount = new Map<string, number>();
-      for (const entry of [...originalRefundEntries, ...reversalEntries] as any[]) {
+      for (const entry of [...originalRefundEntries, ...(refundJournal ?? [])] as any[]) {
         netByAccount.set(entry.account_code,
           (netByAccount.get(entry.account_code) ?? 0) + Number(entry.credit_kobo) - Number(entry.debit_kobo));
       }
-      check("full refund offsets every original allocation account",
-        Array.from(netByAccount.values()).every(value => value === 0),
+      check("refund offsets all booking allocations and records the fee loss",
+        Array.from(netByAccount.entries()).every(([account, value]) =>
+          account === "1000" || account === "6100" ? value === -1200 : value === 0),
         JSON.stringify(Array.from(netByAccount.entries())));
     }
 
@@ -213,9 +229,9 @@ async function main() {
       p_provider_status: "processed",
       p_provider_refund_id: "TEST-REFUND-123",
       p_provider_refund_reference: null,
-      p_amount_kobo: Number(allocationForRefund.total_kobo),
+      p_amount_kobo: Number(allocationForRefund.total_kobo) + 1200,
       p_currency: "NGN",
-      p_provider_payload: { event: "refund.processed", status: "processed", amount: Number(allocationForRefund.total_kobo), currency: "NGN" },
+      p_provider_payload: { event: "refund.processed", status: "processed", amount: Number(allocationForRefund.total_kobo) + 1200, currency: "NGN" },
     });
     const { data: afterDuplicate } = await admin.from("financial_ledger_entries")
       .select("id").eq("source_type", "refund_reversal").eq("source_id", refundFixture.data.id);
