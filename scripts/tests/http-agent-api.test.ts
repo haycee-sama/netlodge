@@ -171,11 +171,16 @@ async function main() {
   }));
   for (const assignmentId of [asgA?.id, asgB?.id]) {
     if (!assignmentId) throw new Error("Approved Agent assignment fixture was not created");
+    // Agent B deliberately lacks tenant coordination. An active assignment
+    // and role-level messaging permission must not substitute for this grant.
+    const permissions = assignmentId === asgB?.id
+      ? delegatedCapabilities.filter((code) => code !== "agent.tenants.coordinate_assigned")
+      : delegatedCapabilities;
     const grant = await req(
       "PUT",
       `/api/v1/landlord/agents/${assignmentId}/permissions`,
       cLandlord,
-      { permissions: delegatedCapabilities },
+      { permissions },
     );
     check("owner grants property-scoped Agent capabilities → 200", grant.status === 200, `got ${grant.status} ${JSON.stringify(grant.json)}`);
   }
@@ -184,6 +189,28 @@ async function main() {
   const cB = await signIn(agB.email, agB.pw);
   const cN = await signIn(nonAg.email, nonAg.pw);
   const cS = await signIn(susp.email, susp.pw);
+
+  console.log("\\n=== Delegated tenant coordination and cross-Agent IDOR ===");
+  const bCannotStartConversation = await req("POST", "/api/v1/agent/conversations", cB, {
+    property_id: propB?.id,
+    student_id: profiles[nonAg.email],
+    subject: "Should be denied without tenant coordination",
+  });
+  check("active Agent without tenant-coordination grant cannot create conversation → 403", bCannotStartConversation.status === 403, `got ${bCannotStartConversation.status}`);
+  const aConversation = await req("POST", "/api/v1/agent/conversations", cA, {
+    property_id: propA?.id,
+    student_id: profiles[nonAg.email],
+    subject: "Authorized assigned-property conversation",
+  });
+  check("Agent with tenant-coordination grant can create assigned-property conversation → 201", aConversation.status === 201, `got ${aConversation.status}`);
+  const conversationId = (aConversation.json as { data?: { conversation_id?: string } })?.data?.conversation_id;
+  if (conversationId) {
+    const bCrossAgentMessages = await req("GET", `/api/v1/agent/conversations/${conversationId}/messages`, cB);
+    const bCrossAgentMessageRows = (bCrossAgentMessages.json as { data?: unknown[] })?.data ?? [];
+    check("Agent B cannot read Agent A's conversation messages", bCrossAgentMessages.status === 200 && bCrossAgentMessageRows.length === 0, `got ${bCrossAgentMessages.status}, rows ${bCrossAgentMessageRows.length}`);
+    const bCrossAgentSend = await req("POST", `/api/v1/agent/conversations/${conversationId}/messages`, cB, { body: "Unauthorized cross-property message" });
+    check("Agent B cannot send into Agent A's conversation → 403", bCrossAgentSend.status === 403, `got ${bCrossAgentSend.status}`);
+  }
 
   console.log("=== Authentication ===");
   check("unauthenticated GET agent/profile → 401", (await req("GET", "/api/v1/agent/profile", null)).status === 401);
