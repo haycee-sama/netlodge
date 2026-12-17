@@ -299,6 +299,10 @@ async function main() {
   const agentBookingDetail = (rAgentDetail.json as { data?: Record<string, unknown> })?.data;
   check("explicitly delegated Agent can read assigned booking detail", rAgentDetail.status === 200);
   check("Agent booking detail omits tenant identity and financial breakdown", !!agentBookingDetail && !("student_id" in agentBookingDetail) && !("student" in agentBookingDetail) && !("booking_cost_breakdowns" in agentBookingDetail) && !("cancellation_reason" in agentBookingDetail));
+  const agentCheckInWithoutCoordination = await req("POST", `/api/v1/agent/bookings/${bookingId}/check-in`, cAgent, {});
+  const agentCheckOutWithoutCoordination = await req("POST", `/api/v1/agent/bookings/${bookingId}/check-out`, cAgent, {});
+  check("booking-read grant does not permit Agent check-in mutation → 403", agentCheckInWithoutCoordination.status === 403, `got ${agentCheckInWithoutCoordination.status}`);
+  check("booking-read grant does not permit Agent check-out mutation → 403", agentCheckOutWithoutCoordination.status === 403, `got ${agentCheckOutWithoutCoordination.status}`);
 
   // Verify cost snapshot is correct: rent from unit, fees 5.5% + 10%.
   const { data: costRow } = await admin.from("booking_cost_breakdowns").select("*").eq("booking_id", bookingId).maybeSingle();
