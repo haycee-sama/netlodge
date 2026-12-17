@@ -270,7 +270,7 @@ async function main() {
     await admin.from("notifications").delete().in("user_id", [student.profileId, landlord.profileId, agent.profileId, supportStaff.profileId, supervisor.profileId]);
     await admin.from("notification_outbox").delete().in("recipient_id", [student.profileId, landlord.profileId, agent.profileId, supportStaff.profileId, supervisor.profileId]);
     // audit_logs is append-only — can't delete. Leave test audit rows.
-    for (const u of [student, otherStudent, landlord, agent, supportStaff, supervisor, supportSupervisor]) {
+    for (const u of [student, otherStudent, landlord, agent, supportStaff, supportStaffOther, supervisor, supportSupervisor]) {
       await admin.from("user_roles").delete().eq("user_id", u.profileId);
       await admin.from("profiles").delete().eq("id", u.profileId);
       await admin.auth.admin.deleteUser(u.userId);
