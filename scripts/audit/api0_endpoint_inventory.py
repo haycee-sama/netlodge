@@ -257,7 +257,7 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
     elif (
             route.startswith("/api/webhooks/paystack")
             or _has_call(src, "verifyWebhookSignature")
-            or re.search(r'["']x-paystack-signature["']', src, re.IGNORECASE)
+            or re.search(r"""["']x-paystack-signature["']""", src, re.IGNORECASE)
     ):
         # Paystack SDK usage is not webhook authentication. Only the signed
         # webhook route/header or an explicit signature verifier qualifies.
