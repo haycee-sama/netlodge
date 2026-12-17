@@ -16,7 +16,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     // In production this would log to Sentry / Datadog.
-    console.error("[NetLodge] route error:", error);
+    console.error("[NetLodge] route error", { digest: error.digest ?? "unavailable" });
   }, [error]);
 
   return (
