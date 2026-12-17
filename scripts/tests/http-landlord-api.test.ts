@@ -97,11 +97,11 @@ async function main() {
   check("landlord A GET landlord/overview → 200", overviewResponse.status === 200, `got ${overviewResponse.status} ${overviewResponse.text.slice(0,260)}`);
   check("landlord A GET landlord/profile → 200", (await req("GET", "/api/v1/landlord/profile", cA)).status === 200);
 
-  console.log("\\n=== Landlord referrals ===");
+  console.log("\n=== Landlord referrals ===");
   const landlordReferralProfile = await req("GET", "/api/v1/referrer/profile", cA);
   const landlordReferralData = (landlordReferralProfile.json as { data?: { referralCode?: string; referralLink?: string; referralCodeId?: string } })?.data;
   landlordReferralCodeId = landlordReferralData?.referralCodeId ?? null;
-  check("landlord receives an absolute referral link", landlordReferralProfile.status === 200 && !!landlordReferralData?.referralCode && !!landlordReferralData?.referralLink && (() => { try { const url = new URL(landlordReferralData.referralLink!); return url.pathname === "/register" && url.searchParams.get("ref") === landlordReferralData.referralCode; } catch { return false; } })(), `got ${landlordReferralProfile.status} ${JSON.stringify(landlordReferralProfile.json).slice(0,180)}`);
+  check("landlord receives an absolute referral link", landlordReferralProfile.status === 200 && !!landlordReferralData?.referralCode && !!landlordReferralData?.referralLink && (() => { try { const url = new globalThis.URL(landlordReferralData.referralLink!); return url.pathname === "/register" && url.searchParams.get("ref") === landlordReferralData.referralCode; } catch { return false; } })(), `got ${landlordReferralProfile.status} ${JSON.stringify(landlordReferralProfile.json).slice(0,180)}`);
   const landlordReferralLedger = await req("GET", "/api/v1/referrer/finance/ledger", cA);
   const landlordReferralPayouts = await req("GET", "/api/v1/referrer/finance/payouts", cA);
   check("landlord referral commission ledger loads", landlordReferralLedger.status === 200, `got ${landlordReferralLedger.status}`);
