@@ -41,4 +41,4 @@ if [[ "$READY" != "true" ]]; then
   exit 1
 fi
 
-exec npx tsx scripts/tests/e2e-paystack-real.test.ts
+npx tsx scripts/tests/e2e-paystack-real.test.ts
