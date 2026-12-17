@@ -195,9 +195,9 @@ export async function getRefundByReference(
     return { success: false, error: "Payments are temporarily unavailable. Please contact support." };
   }
 
-  // Paystack's Refunds API does not expose a dedicated idempotency-reference
-  // query. We store a unique marker in merchant_note, then list refunds for the
-  // verified original transaction and match that marker exactly.
+  // Paystack supports a caller-supplied unique refund reference. We list
+  // refunds for the verified original transaction and match that reference
+  // exactly after an ambiguous submission.
   const verified = await verifyTransaction(paymentReference);
   if (!verified.success || !verified.data?.id) {
     return { success: false, error: "The original payment could not be verified. Please try again or contact support." };
@@ -218,8 +218,7 @@ export async function getRefundByReference(
     }
 
     const rows = Array.isArray(data.data) ? data.data : [];
-    const marker = `NetLodge refund ${refundReference}`;
-    const refund = rows.find((row: any) => row?.merchant_note === marker);
+    const refund = rows.find((row: any) => row?.reference === refundReference);
     if (!refund) {
       return { success: false, notFound: true, error: "Paystack has no refund with this merchant reference yet" };
     }
@@ -249,8 +248,8 @@ export async function getRefundByReference(
  * Paystack supports full and partial refunds. The amount is in kobo.
  * If amount is omitted, Paystack refunds the full transaction amount.
  *
- * Returns the provider refund id and status. A NetLodge correlation marker is
- * written to Paystack's supported `merchant_note` field for safe recovery.
+ * Returns the provider refund id and status. A stable NetLodge refund reference
+ * is sent using Paystack's unique `reference` field for safe recovery.
  *
  * IMPORTANT: A successful return here means Paystack accepted the refund
  * request — the actual money movement may take time to settle. The
@@ -263,7 +262,7 @@ export async function getRefundByReference(
 export async function refundTransaction(
   reference: string,
   amountKobo?: number,
-  refundReference?: string,
+  refundReference: string,
 ): Promise<{
   success: boolean;
   refundId?: string;
@@ -274,7 +273,7 @@ export async function refundTransaction(
 }> {
   if (!reference || reference.length > 200 ||
       (amountKobo !== undefined && (!Number.isSafeInteger(amountKobo) || amountKobo <= 0)) ||
-      (refundReference !== undefined && !/^[A-Za-z0-9_-]{8,64}$/.test(refundReference))) {
+      !/^[A-Za-z0-9_-]{8,64}$/.test(refundReference)) {
     return { success: false, error: "Invalid Paystack refund reference or amount" };
   }
   const secretKey = getPaystackTestSecretKey();
@@ -285,7 +284,8 @@ export async function refundTransaction(
   try {
     const body: Record<string, unknown> = { transaction: reference };
     if (amountKobo !== undefined) body.amount = amountKobo;
-    if (refundReference) body.merchant_note = `NetLodge refund ${refundReference}`;
+    body.reference = refundReference;
+    body.merchant_note = "NetLodge refund";
 
     const response = await fetch(`${PAYSTACK_BASE_URL}/refund`, {
       method: "POST",
@@ -322,10 +322,22 @@ export async function refundTransaction(
 
     const refundId = data.data?.id;
     const refundStatus = String(data.data?.status ?? "");
+    const returnedReference = String(data.data?.reference ?? "");
     if (refundId === undefined || refundId === null ||
-        !["pending", "processing", "needs-attention", "failed", "processed"].includes(refundStatus)) {
-      // Paystack may have accepted the refund even though its response is
-      // incomplete. Do not permit an automatic second refund request.
+        !["pending", "processing", "needs-attention", "failed", "processed"].includes(refundStatus) ||
+        returnedReference !== refundReference) {
+      // Paystack may have accepted the refund but returned an incomplete or
+      // mismatched reference. Recover by the unique reference before marking
+      // the outcome unknown; never issue a second refund.
+      const recovered = await getRefundByReference(reference, refundReference);
+      if (recovered.success) {
+        return {
+          success: true,
+          refundId: recovered.refundId,
+          refundStatus: recovered.refundStatus,
+          refundReference,
+        };
+      }
       return {
         success: false,
         outcomeUnknown: true,
@@ -336,7 +348,7 @@ export async function refundTransaction(
       success: true,
       refundId: String(refundId),
       refundStatus,
-      refundReference: refundReference ?? "",
+      refundReference: returnedReference,
     };
   } catch (err) {
     if (refundReference) {
@@ -353,7 +365,7 @@ export async function refundTransaction(
     return {
       success: false,
       // A timeout/connection reset can occur after Paystack accepted the
-      // refund. Do not retry unless the merchant-note correlation marker is reconciled.
+      // refund. Do not retry unless the unique refund reference is reconciled.
       outcomeUnknown: true,
       error: "The refund service is temporarily unavailable. Please try again or contact support.",
     };
