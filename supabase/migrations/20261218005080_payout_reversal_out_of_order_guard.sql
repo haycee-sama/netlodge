@@ -91,7 +91,20 @@ BEGIN
   -- still the payout's latest attempt and the payout has not been executed,
   -- persist the terminal reversal without inventing a payout journal entry.
   -- A later success event will then be rejected by the terminal-state guard.
-  IF p_provider_status='reversed' AND v_attempt.status<>'success' THEN
+  -- A definitive provider failure is terminal for this attempt. A later
+  -- reversal event for that failed reference must not turn it into a reversal
+  -- or interfere with a newer successful retry.
+  IF p_provider_status='reversed' AND v_attempt.status='failed' THEN
+    INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
+    VALUES('finance.payout_transfer_stale_event',p_actor_user_id,'payout_request',v_payout.id,'warning',
+      jsonb_build_object('attempt_id',p_attempt_id,'reference',v_attempt.reference,
+        'stored_status','failed','ignored_provider_status','reversed'));
+    RETURN 'stale_reversal_ignored';
+  END IF;
+
+  -- Reversal-before-local-success is valid only while the provider outcome
+  -- is still initiating, pending or unknown; failed is handled as terminal above.
+  IF p_provider_status='reversed' AND v_attempt.status IN ('initiating','pending','unknown') THEN
     IF v_payout.status='approved'
        AND v_payout.transfer_reference IS NOT DISTINCT FROM v_attempt.reference THEN
       UPDATE public.payout_transfer_attempts
@@ -264,7 +277,7 @@ BEGIN
 
   INSERT INTO public.audit_logs(action,actor_user_id,resource_type,resource_id,severity,new_value)
   VALUES('finance.payout_transfer_'||p_provider_status,p_actor_user_id,'payout_request',v_payout.id,
-    CASE WHEN p_provider_status IN ('failed','reversed','unknown') THEN 'warning' ELSE 'info' END,
+    (CASE WHEN p_provider_status IN ('failed','reversed','unknown') THEN 'warning' ELSE 'info' END)::public.audit_severity,
     jsonb_build_object('attempt_id',p_attempt_id,'reference',v_attempt.reference,
       'provider_status',p_provider_status,'provider_data',p_provider_data));
   RETURN p_provider_status;
@@ -281,6 +294,14 @@ BEGIN
   IF pg_get_functiondef('public.record_payout_transfer_result(uuid,text,jsonb,uuid)'::regprocedure)
        NOT ILIKE '%stale_event_ignored%' THEN
     RAISE EXCEPTION 'Terminal payout reversal state must reject delayed provider events';
+  END IF;
+  IF pg_get_functiondef('public.record_payout_transfer_result(uuid,text,jsonb,uuid)'::regprocedure)
+       NOT ILIKE '%::public.audit_severity%' THEN
+    RAISE EXCEPTION 'Payout transfer audit severity must be cast to its enum type';
+  END IF;
+  IF pg_get_functiondef('public.record_payout_transfer_result(uuid,text,jsonb,uuid)'::regprocedure)
+       NOT ILIKE '%v_attempt.status IN (''initiating'', ''pending'', ''unknown'')%' THEN
+    RAISE EXCEPTION 'Only unresolved transfer attempts may accept reversal-before-success events';
   END IF;
   IF has_function_privilege('authenticated','public.record_payout_transfer_result(uuid,text,jsonb,uuid)','EXECUTE')
      OR has_function_privilege('anon','public.record_payout_transfer_result(uuid,text,jsonb,uuid)','EXECUTE') THEN
