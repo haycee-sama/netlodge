@@ -166,6 +166,11 @@ async function main() {
     new Set((initialFeeEntries ?? []).map((entry: any) => entry.transaction_id)).size === 1 &&
     (initialFeeEntries ?? []).some((entry: any) => entry.account_code === "6100" && Number(entry.debit_kobo) === 1200) &&
     (initialFeeEntries ?? []).some((entry: any) => entry.account_code === "1000" && Number(entry.credit_kobo) === 1200));
+  const { data: reconciliationRows, error: reconciliationError } = await admin.rpc("run_financial_reconciliation");
+  const feeJournalIssue = (reconciliationRows ?? []).find((row: any) => row.issue_type === "paystack_fee_journal_exceptions");
+  check("financial reconciliation reports no Paystack fee journal exception",
+    !reconciliationError && Number(feeJournalIssue?.issue_count ?? -1) === 0,
+    reconciliationError?.message ?? JSON.stringify(feeJournalIssue));
   check("first booking: referrer_attributed=false (no referrer)", alloc1.data?.referrer_attributed === false);
   check("first booking: attribution_reason contains 'no_referrer'", alloc1.data?.allocation_snapshot?.attribution_reason?.includes("no_referrer"));
 
