@@ -234,3 +234,41 @@ Gaps still being investigated before 2D certification: risk flag create/assign/s
 - The risk serialization migration has been applied to TEST only; Production remains untouched.
 - No Production deployment, live Paystack credential activation or real-money movement has occurred.
 - Phase 1.8 ancestry reconciliation and later release gates remain separate from Phase 2C/2D.
+
+
+## Phase 3 — Database certification started (TEST audit, 2026-12-17)
+
+Scope: TEST project `mmepornkpjfuvsmbzrlg` only. Read-only inspection so far; no production database access or changes.
+
+### 3.1 Migration inventory and ledger comparison — initial result
+
+- Repository contains **272 SQL migration files** under `supabase/migrations`.
+- TEST migration ledger contains **272 recorded migrations**.
+- Fresh empty-database replay and ledger verification passed in exact-head CI run #49980736702, so migration replay is independently confirmed.
+- A first naive filename-prefix comparison is not a valid discrepancy test for this repository: the ledger's `version` is the applied migration version while `name` often preserves a renamed/original filename. The next comparison must reconcile by migration name and the timestamp/version aliases, not mark those as missing.
+- Rollback scripts are located under `supabase/rollback/` (0081–0113), and SQL verification scripts are under `supabase/tests/`. They are **not** mixed into `supabase/migrations/` on the current branch. This resolves the earlier directory-placement concern for the current tree.
+- No missing/unapplied migration is declared until the version/name mapping is reconciled.
+
+### 3.7–3.9 RLS, SECURITY DEFINER and grants — initial TEST findings
+
+- 101 public base tables; all 101 have RLS enabled.
+- 156 public SECURITY DEFINER functions; none executable by `anon`; all 156 have pinned `search_path`.
+- Supabase security advisor reports 68 SECURITY DEFINER functions executable by `authenticated`. These require function-by-function authorization review; do not blanket-revoke because some are intended authenticated RPC entry points.
+- Advisor reports one RLS-enabled table with no policies: `public.notification_delivery_logs`. Initial inspection shows it is a delivery ledger with no direct user-facing policy; verify service-worker/service-role-only access is intentional and document the decision rather than adding a broad policy.
+- Supabase security advisor also reports Auth leaked-password protection disabled. This is an account/project setting requiring owner review; no setting changed.
+- Performance advisor reports 9 unindexed foreign keys, 4 multiple-permissive-policy warnings, and 114 unused indexes. Unused-index warnings are informational and must be reviewed against workload before any removal.
+- Two constraints are NOT VALID: `realtime.messages_payload_exclusive` and `public.user_roles_revoked_consistent_check`. The latter is application authorization data and needs investigation/validation; the Realtime constraint belongs to the managed Realtime schema and must not be altered casually.
+- No invalid indexes were found.
+- Six storage buckets exist: avatars, property-images and room-photos are public; message-attachments, ticket-attachments and verification-evidence are private. Current object inventory: avatars 2, property-images 1, verification-evidence 15; no objects in the other three buckets. This is an inventory only, not yet proof of policy correctness or absence of orphan objects.
+- Four public views exist: `v_duplicate_provider_refs`, `v_financial_reconciliation_summary`, `v_refunds_exceeding_captured`, `v_unbalanced_journals`. Their security-invoker/owner and grants need explicit verification.
+
+### Phase 3 next work
+
+1. Reconcile all 272 migration names/versions with a deterministic alias-aware comparison.
+2. Inspect and resolve the nine missing FK indexes, four permissive-policy warnings and two NOT VALID constraints.
+3. Audit all 68 authenticated-executable SECURITY DEFINER functions and the four public views, preserving intended workflows while closing unintended grants.
+4. Verify all storage policies, private-document access/expiry and the reported single orphan image.
+5. Run booking/room inventory and financial-ledger consistency checks.
+6. Prepare TEST backup/restore validation procedure; owner confirms correct project and authorizes any account-level or backup action.
+
+No Production database changes have been made.
