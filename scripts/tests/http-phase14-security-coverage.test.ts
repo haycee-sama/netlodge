@@ -244,8 +244,22 @@ async function main() {
     const foundBNotif = notifsAData.some((n: any) => n.id === notifB?.id || n.title === "Private notification for B");
     check("student A cannot see student B's notifications", !foundBNotif, `found ${notifsAData.length} notifications, leaked: ${foundBNotif}`);
 
-    // Student A tries to directly read B's notification by ID
-    const rDirectRead = await req("GET", `/api/v1/student/notifications`, cA);
+    // IDOR regression: Student A submits Student B's exact notification ID
+    // to the single-resource mutation. The API intentionally returns the same
+    // success shape for an absent/foreign row, so verify the database state:
+    // the foreign notification must remain unread and owned by Student B.
+    if (notifB?.id) {
+      const rDirectRead = await req("POST", `/api/v1/student/notifications/${notifB.id}/read`, cA, {});
+      const { data: afterCrossUserRead } = await admin
+        .from("notifications")
+        .select("id, user_id, read_at")
+        .eq("id", notifB.id)
+        .maybeSingle();
+      check("student A direct-ID read request is handled without exposing B's notification", rDirectRead.status === 200, `got ${rDirectRead.status}`);
+      check("student A cannot mutate student B's notification by direct resource ID", afterCrossUserRead?.user_id === studentB.profileId && afterCrossUserRead?.read_at == null, `owner: ${afterCrossUserRead?.user_id ?? "missing"}, read_at: ${afterCrossUserRead?.read_at ?? "null"}`);
+    } else {
+      check("direct notification-ID IDOR fixture exists", false, "notification fixture missing");
+    }
     check("student A notification list count = own only", notifsAData.length === 0 || notifsAData.every((n: any) => n.user_id === studentA.profileId), `count: ${notifsAData.length}`);
 
     // Student B CAN see their own notification
