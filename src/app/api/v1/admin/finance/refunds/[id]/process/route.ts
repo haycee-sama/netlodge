@@ -101,6 +101,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         id: result.refundId ?? null,
         reference: result.refundReference ?? String(claim.provider_refund_reference),
         status: result.refundStatus ?? "pending",
+        amount_kobo: result.amountKobo ?? null,
+        currency: result.currency ?? null,
+        transaction_reference: result.transactionReference ?? null,
       },
     });
     if (recordError) {
