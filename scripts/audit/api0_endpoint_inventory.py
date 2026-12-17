@@ -82,6 +82,19 @@ METHOD_RE = re.compile(
     re.MULTILINE,
 )
 
+# Tables whose RLS policies were reviewed and are the row-level resource
+# boundary for owner/delegated-Agent workflows. Keep this allowlist tied to
+# the policy migrations, not to table names alone.
+RLS_SCOPED_TABLES = {
+    "property_inspections",
+    "inspection_checklist_items",
+    "property_team_tasks",
+    "maintenance_requests",
+    "maintenance_attachments",
+    "tenant_complaints",
+    "tenant_complaint_attachments",
+}
+
 
 def extract_methods(src: str) -> list[str]:
     found = METHOD_RE.findall(src)
@@ -215,9 +228,14 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
     # Comment marker that the route relies on RLS for row-level access control.
     # (Check the ORIGINAL source, not the stripped one, since comments are gone.)
     rls_comment_hits = re.findall(r'//.*RLS|/\*.*RLS', src)
+    table_hits = sorted(
+        set(re.findall(r'\.from\(\s*["\']([A-Za-z_][A-Za-z0-9_]*)["\']', src))
+        & RLS_SCOPED_TABLES
+    )
     implicit_ownership = (bool(ownership_scope_hits)
                          or bool(explicit_guard_hits)
-                         or bool(rls_comment_hits))
+                         or bool(rls_comment_hits)
+                         or bool(table_hits))
 
     # RPC-delegated authz: routes that call a SECURITY DEFINER RPC which
     # performs authorization internally (the RPC receives profileId or relies
@@ -239,6 +257,15 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
         "decide_verification_case_atomic", "decide_verification_document",
         "start_verification_case_review", "assign_verification_cases",
         "list_verification_reviewers",
+        # Agent/property authorization RPCs enforce current owner, active
+        # assignment, delegated capability and resource/property binding.
+        "accept_assignment", "reject_assignment", "approve_property_agent_assignment",
+        "create_property_agent_assignment", "replace_agent_assignment_permissions",
+        "revoke_property_agent_assignment", "get_effective_agent_assignment_permissions",
+        "has_active_assignment", "has_agent_assignment_permission", "owns_property",
+        "assign_maintenance_request", "transition_maintenance_request",
+        "transition_property_inspection", "transition_tenant_complaint",
+        "transition_property_team_task",
     }
     rpc_authz = [r for r in rpc_names if r in AUTHZ_RPC_HINTS]
 
@@ -306,22 +333,22 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
     if route.startswith(("/api/cron/", "/api/internal/")) and auth_tag == "public":
         auth_tag = "missing-machine-auth"
 
-    # Assemble authz string. Precedence: explicit tokens > ownership/rls-scope
-    # > rpc-delegated > secret/signature > public/none.
-    if authz_tokens:
-        authz = ", ".join(dict.fromkeys(authz_tokens))
-    elif auth_tag == "session-active" and implicit_ownership:
-        authz = "rls-active-account + ownership-scope"
-    elif auth_tag == "session" and implicit_ownership:
-        authz = "rls-ownership-scope"
-    elif rpc_authz:
-        authz = f"rpc-delegated:{','.join(rpc_authz)}"
-    elif auth_tag in ("cron-secret", "worker-secret", "paystack-webhook"):
-        authz = "secret/signature"
-    elif auth_tag == "public":
+    # Preserve every independent authorization layer in the matrix. A role
+    # gate does not replace row ownership, and an RPC scope check should not
+    # disappear just because a route also has a role/permission gate.
+    if table_hits:
+        authz_tokens.extend(f"rls:{table}" for table in table_hits)
+    elif rls_comment_hits:
+        authz_tokens.append("rls-ownership")
+    if auth_tag == "session-active":
+        authz_tokens.append("active-account")
+    authz_tokens.extend(f"rpc-delegated:{name}" for name in rpc_authz)
+    if auth_tag in ("cron-secret", "worker-secret", "paystack-webhook"):
+        authz_tokens.append("secret/signature")
+    if auth_tag == "public" and not authz_tokens:
         authz = "none (public)"
     else:
-        authz = "none"
+        authz = ", ".join(dict.fromkeys(authz_tokens)) or "none"
     return auth_tag, authz
 
 
@@ -436,7 +463,7 @@ def extract_purpose(src: str, route: str, methods: list[str]) -> str:
     return desc
 
 
-def assess_status(auth_tag: str, authz: str, validation: str,
+def assess_status(route: str, auth_tag: str, authz: str, validation: str,
                   error_handling: str, src: str) -> str:
     """
     complete  : auth + authz + validated caller input (or no input) + error handling
@@ -482,6 +509,25 @@ def assess_status(auth_tag: str, authz: str, validation: str,
             return "partial"
         return "partial"
 
+    # A role/session check alone is not enough for a dynamic resource ID.
+    # Require an explicit ownership helper, RLS-scoped table, or an RPC whose
+    # database body performs the resource/property authorization.
+    dynamic_resource_route = bool(re.search(r"\[[A-Za-z][A-Za-z0-9]*\]", route))
+    authz_tokens_for_scope = [token.strip() for token in authz.split(",")]
+    has_resource_scope = any(
+        token == "rls-ownership"
+        or token.startswith("rls:")
+        or token.startswith("rpc-delegated:")
+        or token in {
+            "requirePropertyOwnership", "requirePropertyManagement",
+            "requireActiveAssignment", "requireAgentAssignmentPermission",
+            "requireAgentBookingCoordination", "storage-upload-authz",
+        }
+        for token in authz_tokens_for_scope
+    )
+    if auth_tag in ("role", "session", "session-active") and dynamic_resource_route and not has_resource_scope:
+        return "unsafe"
+
     # authenticated routes
     if not authz_present:
         return "unsafe"
@@ -516,6 +562,17 @@ def validate_auth_classifier_contract() -> None:
         actual, _ = extract_auth(source, route)
         if actual != expected:
             raise SystemExit(f"Auth classifier regression for {route}: expected {expected}, got {actual}")
+    scoped_auth, scoped_authz = extract_auth(
+        '''async function POST() {
+          await requireRole("agent");
+          await supabase.from("property_inspections").select("*");
+          await supabase.rpc("transition_property_inspection", { p_inspection_id: id });
+        }''',
+        "/api/v1/agent/inspections/[id]/transition",
+    )
+    if scoped_auth != "role" or "rls:property_inspections" not in scoped_authz or "rpc-delegated:transition_property_inspection" not in scoped_authz:
+        raise SystemExit(f"Role/resource/RPC scope classifier regression: {scoped_auth} / {scoped_authz}")
+
     missing, _ = extract_auth(
         "async function GET() { return Response.json({ ok: true }); }",
         "/api/cron/unprotected",
@@ -538,7 +595,7 @@ def main() -> None:
         validation = extract_validation(src)
         error_handling = extract_error_handling(src)
         purpose = extract_purpose(src, route, methods)
-        status = assess_status(auth_tag, authz, validation, error_handling, src)
+        status = assess_status(route, auth_tag, authz, validation, error_handling, src)
         rows.append({
             "route": route,
             "methods": methods,
@@ -585,6 +642,7 @@ def main() -> None:
         "routes_with_rate_limit": sum(1 for r in rows if r["rate_limit"]),
         "routes_with_mutation_rate_limit": sum(1 for r in rows if r["mutation_rate_limit"]),
         "routes_with_audit_markers": sum(1 for r in rows if r["audit_marker"]),
+        "routes_with_resource_scope": sum(1 for r in rows if "rls:" in r["authz"] or "rpc-delegated:" in r["authz"] or "ownership" in r["authz"]),
     }
 
     # Write JSON
