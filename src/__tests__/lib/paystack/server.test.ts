@@ -97,6 +97,66 @@ describe("verifyWebhookSignature — HMAC verification", () => {
   });
 });
 
+describe("verifyWebhookSignature — modern Paystack signing secret", () => {
+  const signingSecret = "whsec_test_signing_secret_for_unit_tests";
+  const previousSecret = "whsec_previous_signing_secret_for_unit_tests";
+  const now = 1_800_000_000;
+  const modernSignature = (body: string, timestamp: number, keyId: string, secret: string) =>
+    createHmac("sha512", secret).update(`${timestamp}.${body}`).digest("hex");
+
+  it("accepts a valid timestamped Paystack-Signature", () => {
+    const body = JSON.stringify({ event: "charge.success", data: { reference: "ref-modern" } });
+    const digest = modernSignature(body, now, "whk_test_current", signingSecret);
+    expect(verifyWebhookSignature(body, `t=${now},v1=whk_test_current:${digest}`, signingSecret, now)).toBe(true);
+  });
+
+  it("rejects a signature outside the five-minute tolerance", () => {
+    const body = '{"event":"charge.success"}';
+    const oldTimestamp = now - 301;
+    const digest = modernSignature(body, oldTimestamp, "whk_test_current", signingSecret);
+    expect(verifyWebhookSignature(body, `t=${oldTimestamp},v1=whk_test_current:${digest}`, signingSecret, now)).toBe(false);
+  });
+
+  it("rejects a timestamp more than five minutes in the future", () => {
+    const body = '{"event":"charge.success"}';
+    const futureTimestamp = now + 301;
+    const digest = modernSignature(body, futureTimestamp, "whk_test_current", signingSecret);
+    expect(verifyWebhookSignature(body, `t=${futureTimestamp},v1=whk_test_current:${digest}`, signingSecret, now)).toBe(false);
+  });
+
+  it("accepts any valid v1 during overlapping secret rotation", () => {
+    const body = '{"event":"charge.success"}';
+    const oldDigest = modernSignature(body, now, "whk_test_old", previousSecret);
+    const newDigest = modernSignature(body, now, "whk_test_new", signingSecret);
+    const header = `t=${now},v1=whk_test_old:${oldDigest},v1=whk_test_new:${newDigest}`;
+    expect(verifyWebhookSignature(body, header, [signingSecret, previousSecret], now)).toBe(true);
+  });
+
+  it("rejects malformed key identifiers", () => {
+    const body = '{"event":"charge.success"}';
+    const digest = modernSignature(body, now, "whk_test_current", signingSecret);
+    expect(verifyWebhookSignature(body, `t=${now},v1=invalid-key-id:${digest}`, signingSecret, now)).toBe(false);
+  });
+
+  it("rejects raw-body tampering", () => {
+    const original = '{"event":"charge.success"}';
+    const digest = modernSignature(original, now, "whk_test_current", signingSecret);
+    expect(verifyWebhookSignature(original + " ", `t=${now},v1=whk_test_current:${digest}`, signingSecret, now)).toBe(false);
+  });
+
+  it("rejects malformed and duplicate timestamp fields", () => {
+    const body = '{"event":"charge.success"}';
+    const digest = modernSignature(body, now, "whk_test_current", signingSecret);
+    expect(verifyWebhookSignature(body, `t=not-a-time,v1=whk_test_current:${digest}`, signingSecret, now)).toBe(false);
+    expect(verifyWebhookSignature(body, `t=${now},t=${now},v1=whk_test_current:${digest}`, signingSecret, now)).toBe(false);
+  });
+
+  it("continues to accept the legacy X-Paystack-Signature format", () => {
+    const body = '{"event":"charge.success"}';
+    expect(verifyWebhookSignature(body, sign(body), SECRET, now)).toBe(true);
+  });
+});
+
 describe("namesMatch — bank account name matching", () => {
   it("matches identical names", () => {
     expect(namesMatch("John Doe", "John Doe")).toBe(true);
