@@ -17,8 +17,8 @@
 
 | Phase | Scope | Owner | Status | Exit evidence |
 |---|---|---|---|---|
-| 1 | Repository stabilization and baseline CI | ChatGPT-led | In progress | Exact-head CI green; root causes fixed; branch/main relationship documented; clean reviewable history |
-| 2 | Complete role-based application journeys | ChatGPT-led, user acceptance | Not started | Student, Landlord, Agent, Support, Finance, Operations, Risk, Verification, Super Admin and Root Admin acceptance |
+| 1 | Repository stabilization and baseline CI | ChatGPT-led | **Completed — 2026-12-17** | Exact-head CI green; root permission regression fixed; branch/main drift reviewed; PR mergeable with no conflicts; reverted test file remains absent |
+| 2 | Complete role-based application journeys | ChatGPT-led, user acceptance | **Student (2A) and Landlord (2B) implementation/API acceptance complete — 2026-12-17** | Student 46/46 and Landlord 41/41 authenticated HTTP integration tests pass on disposable local Supabase; full UI/device UAT remains Phase 7 |
 | 3 | Database certification | ChatGPT-led; user confirms environment access | Not started | Migration replay, TEST ledger/schema/RLS/function/grant/storage checks and backup/restore evidence |
 | 4 | Security and authorization certification | ChatGPT-led | Not started | Route-by-route authorization, validation, rate-limit, isolation, IDOR and privilege-boundary evidence |
 | 5 | Booking, Paystack and financial integrity | Shared | Not started | TEST checkout/webhook/refund/payout/reconciliation and concurrency evidence |
@@ -104,3 +104,62 @@ Workstreams:
 - Booking failures must show actionable messages rather than a generic toast.
 
 **Phase 2A exit evidence:** all Student pages and API endpoints mapped; authenticated Student HTTP tests pass on disposable local Supabase; key KYC/booking/payment/refund lifecycle cases pass; no cross-student data access; UI has exact-head preview and real-device acceptance before release.
+
+
+## Phase 1, 2A and 2B closeout — 2026-12-17
+
+### Phase 1 — Repository stabilization: completed
+
+**Certified code head:** `13c83d6268d421bafdce4a9eb4b2a8e3538dca10`  
+**PR:** [#11](https://github.com/haycee-sama/netlodge/pull/11) — open, draft, unmerged, GitHub reports mergeable.  
+**Exact-head PR validation:** [GitHub Actions run 49976595803](https://github.com/haycee-sama/netlodge/actions/runs/49976595803) — both jobs completed successfully:
+- TypeScript, ESLint, unit tests and production build.
+- Fresh local Supabase startup, empty-database migration replay and migration-ledger verification.
+
+The related push run 49976591271 was still completing its local migration replay when inspected; the PR-triggered run above is the completed green validation used for this closeout.
+
+**Root Admin authorization regression:** fixed by migration `20261217042743_restrict_root_admin_general_directory_access.sql`, applied to TEST project `mmepornkpjfuvsmbzrlg`. The TEST migration ledger records version `20261217042743`. General user-directory and ordinary role-management grants were removed from `root_admin`; dedicated root governance grants remain. Production was not changed.
+
+**Branch reconciliation review:** GitHub compare reports the feature branch 1,760 commits ahead and 2 behind `main`, but PR #11 is mergeable and has no unresolved merge conflict. The two behind commits are the previously inspected add-then-revert sequence for `src/lib/auth/return-to.test.ts`; the reverted file is absent from the feature branch. No rebase, force-push or history rewrite was performed. This is a deliberate no-op reconciliation: preserve the long-lived feature history and the net-zero mainline change rather than importing an add/revert pair solely to make the behind count zero.
+
+**Phase 1 result:** CI and fresh migration replay are green on the certified code head; the MFA certification remains accepted as complete and was not reopened. PR #11 remains draft and unmerged. No Production database, deployment or live payment changes were made.
+
+### Phase 2A — Student: implementation and authenticated API acceptance complete
+
+On the same certified code head, the disposable-local-Supabase authenticated HTTP suite completed **46 passed, 0 failed**. It covered:
+- Student referral profile and stable referral code behavior.
+- First successful referred booking attribution exactly once; referral locks after the first successful booking.
+- Referrer visibility is masked and scoped; referred users cannot inspect another student's referral list.
+- Student referral commission ledger and payout-history reads.
+- Student booking/payment and related HTTP journeys included in the Student suite.
+
+The broader current-head regression run also passed:
+- Booking lifecycle: 47/47.
+- Payment lifecycle: 36/36.
+- Inventory atomicity: 7/7.
+- Verification workflow: 65/65.
+- Support API: 18/18.
+
+### Phase 2B — Landlord: implementation and authenticated API acceptance complete
+
+On the same certified code head, the disposable-local-Supabase authenticated HTTP suite completed **41 passed, 0 failed**. It covered:
+- Landlord referral link is absolute and uses the expected registration route.
+- Landlord referral commission ledger and payout-history endpoints.
+- Property/inventory, landlord workflow and finance-related API regression coverage included in the suite.
+
+The broader current-head regression run also passed:
+- Finance/payout lifecycle: 57/57.
+- Inventory atomicity: 7/7.
+- Booking lifecycle: 47/47.
+- Payment lifecycle: 36/36.
+
+### Phase 2A/2B boundary and deferred acceptance
+
+The Student and Landlord implementation/API acceptance gates are closed against the green CI evidence above. This does **not** claim that all visual and physical-device UAT is complete. Exact-head Vercel preview/browser review, responsive/mobile inspection, and user-operated Windows/Android journeys remain explicitly assigned to Phase 7. Paystack provider-dashboard transactions, live provider credentials, financial policy approvals and Production actions remain in their later shared/user-authorized phases.
+
+### Release safeguards retained
+
+- PR #11 remains **draft, open and unmerged**.
+- No Production migration, Production deployment, live Paystack credential activation or real-money transaction was performed.
+- No Manager role was introduced; Agent remains the sole delegated property-operations role.
+- TEST and disposable local CI evidence are kept distinct from Production evidence.
