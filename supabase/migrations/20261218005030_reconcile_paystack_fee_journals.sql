@@ -107,7 +107,7 @@ BEGIN
           LEFT JOIN public.financial_ledger_entries fle
             ON fle.source_type='paystack_fee_expense' AND fle.source_id=pa.id
           WHERE pa.status='success' AND pa.provider_verified_at IS NOT NULL
-            AND coalesce(nullif(pa.provider_response->>'fees','')::bigint,0)>0
+            AND coalesce(pa.provider_response->>'fees','') ~ '^[0-9]+
             AND NOT EXISTS(
               SELECT 1 FROM public.refunds r
               JOIN public.financial_ledger_entries legacy_fee
@@ -136,6 +136,90 @@ BEGIN
         ON fle.source_type='paystack_fee_expense' AND fle.source_id=pa.id
       WHERE pa.status='success' AND pa.provider_verified_at IS NOT NULL
         AND coalesce(nullif(pa.provider_response->>'fees','')::bigint,0)>0
+        AND NOT EXISTS(
+          SELECT 1 FROM public.refunds r
+          JOIN public.financial_ledger_entries legacy_fee
+            ON legacy_fee.source_type='refund_fee_expense' AND legacy_fee.source_id=r.id
+          WHERE r.payment_attempt_id=pa.id
+        )
+      GROUP BY pa.id
+      HAVING count(fle.id)<>2
+        OR count(DISTINCT fle.transaction_id)<>1
+        OR coalesce(sum(fle.debit_kobo),0)<>(pa.provider_response->>'fees')::bigint
+        OR coalesce(sum(fle.credit_kobo),0)<>(pa.provider_response->>'fees')::bigint
+        OR count(fle.id) FILTER(
+          WHERE fle.account_code='6100' AND fle.debit_kobo=(pa.provider_response->>'fees')::bigint
+            AND fle.credit_kobo=0
+        )<>1
+        OR count(fle.id) FILTER(
+          WHERE fle.account_code='1000' AND fle.debit_kobo=0
+            AND fle.credit_kobo=(pa.provider_response->>'fees')::bigint
+        )<>1
+    ) exceptions;
+
+  RETURN;
+END;
+$function$;
+
+COMMIT;
+
+            AND (pa.provider_response->>'fees')::bigint>0
+            AND NOT EXISTS(
+              SELECT 1 FROM public.refunds r
+              JOIN public.financial_ledger_entries legacy_fee
+                ON legacy_fee.source_type='refund_fee_expense' AND legacy_fee.source_id=r.id
+              WHERE r.payment_attempt_id=pa.id
+            )
+          GROUP BY pa.id
+          HAVING count(fle.id)<>2
+            OR count(DISTINCT fle.transaction_id)<>1
+            OR coalesce(sum(fle.debit_kobo),0)<>(pa.provider_response->>'fees')::bigint
+            OR coalesce(sum(fle.credit_kobo),0)<>(pa.provider_response->>'fees')::bigint
+            OR count(fle.id) FILTER(
+              WHERE fle.account_code='6100' AND fle.debit_kobo=(pa.provider_response->>'fees')::bigint
+                AND fle.credit_kobo=0
+            )<>1
+            OR count(fle.id) FILTER(
+              WHERE fle.account_code='1000' AND fle.debit_kobo=0
+                AND fle.credit_kobo=(pa.provider_response->>'fees')::bigint
+            )<>1
+        ) x
+      ),'[]'::jsonb)
+    FROM (
+      SELECT pa.id,pa.reference,pa.created_at
+      FROM public.payment_attempts pa
+      LEFT JOIN public.financial_ledger_entries fle
+        ON fle.source_type='paystack_fee_expense' AND fle.source_id=pa.id
+      WHERE pa.status='success' AND pa.provider_verified_at IS NOT NULL
+        AND coalesce(pa.provider_response->>'fees','') ~ '^[0-9]+
+        AND NOT EXISTS(
+          SELECT 1 FROM public.refunds r
+          JOIN public.financial_ledger_entries legacy_fee
+            ON legacy_fee.source_type='refund_fee_expense' AND legacy_fee.source_id=r.id
+          WHERE r.payment_attempt_id=pa.id
+        )
+      GROUP BY pa.id
+      HAVING count(fle.id)<>2
+        OR count(DISTINCT fle.transaction_id)<>1
+        OR coalesce(sum(fle.debit_kobo),0)<>(pa.provider_response->>'fees')::bigint
+        OR coalesce(sum(fle.credit_kobo),0)<>(pa.provider_response->>'fees')::bigint
+        OR count(fle.id) FILTER(
+          WHERE fle.account_code='6100' AND fle.debit_kobo=(pa.provider_response->>'fees')::bigint
+            AND fle.credit_kobo=0
+        )<>1
+        OR count(fle.id) FILTER(
+          WHERE fle.account_code='1000' AND fle.debit_kobo=0
+            AND fle.credit_kobo=(pa.provider_response->>'fees')::bigint
+        )<>1
+    ) exceptions;
+
+  RETURN;
+END;
+$function$;
+
+COMMIT;
+
+            AND (pa.provider_response->>'fees')::bigint>0
         AND NOT EXISTS(
           SELECT 1 FROM public.refunds r
           JOIN public.financial_ledger_entries legacy_fee
