@@ -82,20 +82,24 @@ BEGIN
     WHERE landlord_user_id = p_user_id;
 
     WITH base AS (
-      SELECT r.id, po.landlord_user_id, po.is_primary_owner,
-        (a.rent_kobo + a.legal_fee_kobo)::numeric AS reserved_amount,
+      SELECT r.id, components.component, po.landlord_user_id, po.is_primary_owner,
+        components.reserved_amount::numeric AS reserved_amount,
         po.ownership_share
       FROM public.refunds r
       JOIN public.booking_financial_allocations a ON a.booking_id = r.booking_id
       JOIN public.bookings b ON b.id = r.booking_id
       JOIN public.property_ownerships po ON po.property_id = b.property_id
+      CROSS JOIN LATERAL (VALUES
+        ('rent', a.rent_kobo),
+        ('legal', a.legal_fee_kobo)
+      ) AS components(component,reserved_amount)
       WHERE r.status = 'approved'
         AND r.provider_status IS DISTINCT FROM 'processed'
     ), shares AS (
       SELECT *,
         floor(reserved_amount * ownership_share / 100)::bigint AS floor_share,
         sum(floor(reserved_amount * ownership_share / 100))
-          FILTER (WHERE NOT is_primary_owner) OVER (PARTITION BY id) AS non_primary_floor_total
+          FILTER (WHERE NOT is_primary_owner) OVER (PARTITION BY id,component) AS non_primary_floor_total
       FROM base
     )
     SELECT coalesce(sum(
