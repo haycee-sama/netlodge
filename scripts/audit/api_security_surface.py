@@ -96,7 +96,7 @@ def main():
     raw_leaks = [r for r in rows if r["raw_leak"]]
     raw_fail_inputs = [r for r in rows if r["raw_fail_input"]]
     raw_diagnostic_logs = [r for r in rows if r["raw_diagnostic_log"]]
-    response_helper = read_text(ROOT / "src" / "lib" / "api" / "response.ts")
+    response_helper = (ROOT / "src" / "lib" / "api" / "response.ts").read_text(encoding="utf-8")
     fail_helper_redacts = (
         bool(re.search(r"message:\s*publicMessageFor\(code\)", response_helper))
         and "Never reflect caller-supplied messages or details" in response_helper
