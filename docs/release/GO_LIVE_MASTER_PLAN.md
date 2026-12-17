@@ -17,8 +17,8 @@
 
 | Phase | Scope | Owner | Status | Exit evidence |
 |---|---|---|---|---|
-| 1 | Repository stabilization and baseline CI | ChatGPT-led | **Completed — 2026-12-17** | Exact-head CI green; root permission regression fixed; branch/main drift reviewed; PR mergeable with no conflicts; reverted test file remains absent |
-| 2 | Complete role-based application journeys | ChatGPT-led, user acceptance | **Student (2A) and Landlord (2B) implementation/API acceptance complete — 2026-12-17** | Student 46/46 and Landlord 41/41 authenticated HTTP integration tests pass on disposable local Supabase; full UI/device UAT remains Phase 7 |
+| 1 | Repository stabilization and baseline CI | ChatGPT-led | **CI baseline complete; 1.8 ancestry reconciliation pending** | Exact-head CI green; root permission regression fixed; mainline add/revert net change verified; feature branch still 2 commits behind main |
+| 2 | Complete role-based application journeys | ChatGPT-led, user acceptance | **2A/2B complete; 2C/2D underway** | Student 46/46 and Landlord 41/41 passed; Agent 44/44 and property operations 18/18 passed; admin role-boundary suites passed; remaining negative-path, lifecycle and frontend coverage under audit |
 | 3 | Database certification | ChatGPT-led; user confirms environment access | Not started | Migration replay, TEST ledger/schema/RLS/function/grant/storage checks and backup/restore evidence |
 | 4 | Security and authorization certification | ChatGPT-led | Not started | Route-by-route authorization, validation, rate-limit, isolation, IDOR and privilege-boundary evidence |
 | 5 | Booking, Paystack and financial integrity | Shared | Not started | TEST checkout/webhook/refund/payout/reconciliation and concurrency evidence |
@@ -163,3 +163,48 @@ The Student and Landlord implementation/API acceptance gates are closed against 
 - No Production migration, Production deployment, live Paystack credential activation or real-money transaction was performed.
 - No Manager role was introduced; Agent remains the sole delegated property-operations role.
 - TEST and disposable local CI evidence are kept distinct from Production evidence.
+
+
+## Phase 1.8 and Phase 2C/2D execution update — 2026-12-17
+
+### Phase 1.8 — branch reconciliation: not yet complete
+
+The current GitHub compare is still **1,761 commits ahead and 2 behind** (feature/agent-delegated-operations compared with main). The two commits on main were inspected individually:
+
+- 0a926a0189f11c729779d479dc3ffccf9b236287 adds only src/lib/auth/return-to.test.ts.
+- dcef0aa4aba8a79fcfb51439f7f3564a381c201a removes that exact test file.
+
+Their net file-tree effect is zero, and the reverted file remains absent on the feature branch. This verifies content-level reconciliation and confirms no reverted work was reintroduced. **The branch ancestry has not been synchronized**: no merge commit/rebase has been created, so item 1.8 remains pending. The PR remains draft and unmerged. Do not mark Phase 1 fully closed until the ancestry decision is completed and exact-head CI is green afterward.
+
+### Phase 2C — Agent: implementation exists; deeper acceptance underway
+
+Current CI evidence on commit cb2f3bec4e7a898171fe6b31dcb32e675be0a725:
+
+- Agent authenticated API suite: **44 passed, 0 failed**.
+- Property operations suite: **18 passed, 0 failed**.
+- The latter covers inspection scheduling and completion, same-property Agent task assignment, task transitions, maintenance intake/assignment/transitions, complaint visibility and complaint transitions.
+- Existing Agent suite covers invitation acceptance/rejection, landlord approval/revocation, assignment visibility, active/expired assignment property isolation, and unit-to-property IDOR.
+- Agent remains the only delegated property-management role. No Manager role or role-wide management grant was added.
+
+A follow-up test commit fb2acb1b0884a781af7d2fadfaa40fec2c7cfd7e adds assertions for immediate loss of property access after assignment revocation and denial of Agent access to verification approval, payout approval, refund approval and the administrative user directory. Its CI run is pending at the time of this update.
+
+Remaining Agent acceptance work: verify those new assertions on CI; review assignment expiry/revocation against every mutation/read path; inspect Agent UI for maintenance, inspections, complaints and team tasks; verify attachment handling and tenant-visible versus internal notes; and inspect every Agent route for sensitive-data minimization. Phase 2C is not certified yet.
+
+### Phase 2D — administrative roles: backend baseline verified; lifecycle gaps remain
+
+Current CI evidence on commit cb2f3bec4e7a898171fe6b31dcb32e675be0a725:
+
+- Support role-boundary suite: **18/18**.
+- Operations/Risk/Finance role-boundary suite: **16/16**.
+- Root governance suite: **8/8**.
+- Verification workflow suite: **65/65**.
+- Finance/payout lifecycle suite: **57/57**.
+- Role management suite covers role assignment/revocation, privilege separation, actor-derived audit records, concurrency, and last-root structural protection.
+
+Gaps still being investigated before 2D certification: risk flag create/assign/status-transition and note lifecycle assertions by role; administrative account-status change authorization/history; support ticket assignment/reply/reopen and attachment workflow coverage; audit-log access and sensitive-action event completeness; and frontend navigation/action visibility for Support, Finance, Operations, Risk, Verification, Super Admin and Root Admin. Existing read-boundary tests are not being treated as proof of complete lifecycle functionality.
+
+### Safeguards
+
+- PR #11 remains open, draft and unmerged.
+- TEST and disposable-local CI evidence remain separate from Production.
+- No Production migration, deployment, live Paystack credential activation or real-money transaction was performed.
