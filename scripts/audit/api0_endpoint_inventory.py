@@ -91,20 +91,26 @@ def extract_methods(src: str) -> list[str]:
 
 
 def _strip_comments_and_strings(src: str) -> str:
-    """Remove // line comments, /* */ block comments, and string/template
-    literals so that call-site detection does not match prose mentions of a
-    function name inside a JSDoc comment."""
-    # Block comments /* ... */ (non-greedy, DOTALL)
-    out = re.sub(r'/\*.*?\*/', '', src, flags=re.DOTALL)
-    # Line comments //...
-    out = re.sub(r'//[^\n]*', '', out)
-    # Double-quoted strings (naive — fine for call-site detection)
-    out = re.sub(r'"(?:\\.|[^"\\])*"', '""', out)
-    # Single-quoted strings
-    out = re.sub(r"'(?:\\.|[^'\\])*'", "''", out)
-    # Template literals (backtick) — strip contents
-    out = re.sub(r'`(?:\\.|[^`\\])*`', '``', out, flags=re.DOTALL)
-    return out
+    """Remove comments and quoted literals without confusing nested quote styles.
+
+    A single-quote character inside a double-quoted literal (or vice versa)
+    must not start a second string match. The former sequential regex passes
+    could consume code after a string such as the valid TypeScript literal
+    '"', hiding a later requirePermission() call from the route inventory.
+    """
+    token_re = re.compile(
+        r"""//[^\\n]*|/\\*[\\s\\S]*?\\*/|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`""",
+        re.DOTALL,
+    )
+
+    def replace_token(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token.startswith("//") or token.startswith("/*"):
+            # Preserve line positions for useful diagnostics.
+            return "\\n" * token.count("\\n")
+        return " "
+
+    return token_re.sub(replace_token, src)
 
 
 def _has_call(src: str, fn: str) -> bool:
@@ -499,6 +505,9 @@ def validate_auth_classifier_contract() -> None:
         # Provider SDK usage on an authenticated route must not be mistaken
         # for webhook signature authentication.
         ("/api/v1/landlord/bank-accounts", 'async function POST() { await requirePermission("landlord.finance.payout.request"); await initializePaystack(); }', "permission"),
+        # Reproduce the mixed quote characters in landlord agent-search validation;
+        # they must not hide the later permission call from call-site detection.
+        ("/api/v1/landlord/agents/search", """const querySchema = z.string().refine((value) => ![", "(", '"'].some((x) => value.includes(x))); async function GET() { await requirePermission("landlord.agents.invite"); }""", "permission"),
         ("/api/webhooks/paystack", 'async function POST(req) { verifyWebhookSignature(req); }', "paystack-webhook"),
         ("/api/v1/agent/bookings/[id]/check-in", "async function POST() { await requireAgentBookingCoordination(id); }", "ownership"),
         ("/api/v1/agent/properties/[id]/images", 'async function GET() { await requireAgentAssignmentPermission(id, "agent.properties.media.manage_assigned"); }', "ownership"),
