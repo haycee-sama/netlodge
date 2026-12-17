@@ -205,6 +205,7 @@ async function main() {
     approved_at: new Date().toISOString(),
     decision_reason: "TEST-only maker-checker fixture",
     provider_status: "pending",
+    provider_refund_reference: "NLREF-TEST-0123456789abcdef0123456789",
   }).select("id").single();
   check("approved full-refund fixture created", !!refundFixture.data, refundFixture.error?.message ?? "");
   if (refundFixture.data && allocationForRefund && originalRefundEntries) {
@@ -216,7 +217,7 @@ async function main() {
       p_refund_id: refundFixture.data.id,
       p_provider_status: "processed",
       p_provider_refund_id: "TEST-REFUND-123",
-      p_provider_refund_reference: null,
+      p_provider_refund_reference: "NLREF-TEST-0123456789abcdef0123456789",
       p_amount_kobo: Number(allocationForRefund.total_kobo) + 1200,
       p_currency: "NGN",
       p_provider_payload: {
@@ -277,7 +278,7 @@ async function main() {
       p_refund_id: refundFixture.data.id,
       p_provider_status: "processed",
       p_provider_refund_id: "TEST-REFUND-123",
-      p_provider_refund_reference: null,
+      p_provider_refund_reference: "NLREF-TEST-0123456789abcdef0123456789",
       p_amount_kobo: Number(allocationForRefund.total_kobo) + 1200,
       p_currency: "NGN",
       p_provider_payload: { event: "refund.processed", status: "processed", amount: Number(allocationForRefund.total_kobo) + 1200, currency: "NGN" },
@@ -291,6 +292,57 @@ async function main() {
       (afterDuplicate?.length ?? 0) === (reversalEntries?.length ?? 0) &&
       (feeEntriesAfterDuplicate?.length ?? 0) === 2,
       duplicate.error?.message ?? "");
+
+    // A failed provider refund returns the reserve to the landlord and must
+    // not reverse the booking allocation or mark the payment as reversed.
+    const paymentForFailedRefund = await admin.from("payment_attempts")
+      .select("id").eq("booking_id", bid2).maybeSingle();
+    const allocationForFailedRefund = await admin.from("booking_financial_allocations")
+      .select("id,total_kobo,rent_kobo,legal_fee_kobo").eq("booking_id", bid2).maybeSingle();
+    const balanceBeforeFailedRefund = await readLandlordBalance(landlord!.id);
+    const failedRefundFixture = await admin.from("refunds").insert({
+      booking_id: bid2,
+      payment_attempt_id: paymentForFailedRefund.data!.id,
+      amount_kobo: allocationForFailedRefund.data!.total_kobo,
+      currency: "NGN",
+      status: "approved",
+      reason: "Automated TEST failed-refund reserve regression",
+      requested_by: profile.id,
+      approved_by: landlord!.id,
+      approved_at: new Date().toISOString(),
+      decision_reason: "TEST-only maker-checker fixture",
+      provider_status: "pending",
+      provider_refund_reference: "NLREF-FAIL-0123456789abcdef012345",
+    }).select("id").single();
+    check("approved failed-refund fixture created", !!failedRefundFixture.data, failedRefundFixture.error?.message ?? "");
+    if (failedRefundFixture.data && allocationForFailedRefund.data) {
+      const failedRefundPayable =
+        Number(allocationForFailedRefund.data.rent_kobo) + Number(allocationForFailedRefund.data.legal_fee_kobo);
+      const failedRefundReserve = ownershipComponentShare(failedRefundPayable);
+      const balanceDuringFailedRefund = await readLandlordBalance(landlord!.id);
+      check("pending refund reserves landlord payable before provider failure",
+        Number(balanceDuringFailedRefund?.available_kobo) === Number(balanceBeforeFailedRefund?.available_kobo) - failedRefundReserve);
+      const failedResult = await admin.rpc("record_paystack_refund_webhook", {
+        p_refund_id: failedRefundFixture.data.id,
+        p_provider_status: "failed",
+        p_provider_refund_id: "TEST-REFUND-FAILED",
+        p_provider_refund_reference: "NLREF-FAIL-0123456789abcdef012345",
+        p_amount_kobo: Number(allocationForFailedRefund.data.total_kobo),
+        p_currency: "NGN",
+        p_provider_payload: { event: "refund.failed", status: "failed", amount: Number(allocationForFailedRefund.data.total_kobo), currency: "NGN" },
+      });
+      const balanceAfterFailedRefund = await readLandlordBalance(landlord!.id);
+      const { data: failedRefundState } = await admin.from("refunds").select("status,provider_status")
+        .eq("id", failedRefundFixture.data.id).maybeSingle();
+      const { data: stillSuccessfulPayment } = await admin.from("payment_attempts").select("status")
+        .eq("id", paymentForFailedRefund.data!.id).maybeSingle();
+      check("failed provider refund is recorded without ledger reversal",
+        !failedResult.error && failedRefundState?.status === "approved" && failedRefundState?.provider_status === "failed" &&
+        stillSuccessfulPayment?.status === "success",
+        failedResult.error?.message ?? "");
+      check("failed provider refund releases landlord reserve",
+        Number(balanceAfterFailedRefund?.available_kobo) === Number(balanceBeforeFailedRefund?.available_kobo));
+    }
   }
 
   // =========================================================================
