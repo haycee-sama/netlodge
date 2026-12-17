@@ -67,7 +67,7 @@ export default function StudentSecurityPage() {
         if (!response.ok) throw new Error(json?.error?.message ?? "Could not load deletion request");
         if (active) setDeletionRequest(json?.data ?? null);
       })
-      .catch(error => { if (active) setDeletionError(error instanceof Error ? error.message : "Could not load deletion request"); })
+      .catch(error => { if (active) setDeletionError("Could not load your deletion request. Please try again."); })
       .finally(() => { if (active) setDeletionLoaded(true); });
     return () => { active = false; };
   }, []);
@@ -87,7 +87,7 @@ export default function StudentSecurityPage() {
       setDeletionReason("");
       setDeletionConfirmed(false);
       toast.success("Deletion request submitted", { description: "Your request requires review. Your account has not been deleted." });
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not submit deletion request"); }
+    } catch (error) { toast.error("Could not submit your deletion request. Please try again."); }
     finally { setDeletionLoading(false); }
   }
 
@@ -99,7 +99,7 @@ export default function StudentSecurityPage() {
       if (!response.ok) throw new Error(json?.error?.message ?? "Could not cancel request");
       setDeletionRequest(null);
       toast.success("Deletion request cancelled");
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not cancel request"); }
+    } catch (error) { toast.error("Could not cancel your deletion request. Please try again."); }
     finally { setDeletionLoading(false); }
   }
 
@@ -113,12 +113,12 @@ export default function StudentSecurityPage() {
       const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error: updError } = await supabase.auth.updateUser({ password: newPassword });
-      if (updError) throw new Error(updError.message);
+      if (updError) throw new Error("Password update failed");
       toast.success("Password updated", { description: "Use your new password next time you sign in." });
       setNewPassword("");
       setConfirmPassword("");
     } catch (e) {
-      toast.error("Could not update password", { description: e instanceof Error ? e.message : "Please try again." });
+      toast.error("Could not update password", { description: "Please check your current password and try again." });
     } finally {
       setSavingPassword(false);
     }
@@ -216,10 +216,10 @@ export default function StudentSecurityPage() {
                       const { createClient } = await import("@/lib/supabase/client");
                       const supabase = createClient();
                       const { error } = await supabase.auth.signOut({ scope: "others" });
-                      if (error) throw new Error(error.message);
+                      if (error) throw new Error("Session revocation failed");
                       toast.success("Other sessions revoked");
                     } catch (e) {
-                      toast.error("Could not revoke sessions", { description: e instanceof Error ? e.message : "Please try again." });
+                      toast.error("Could not revoke sessions", { description: "Please try again." });
                     }
                   }}
                 >
