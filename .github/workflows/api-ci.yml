@@ -141,7 +141,9 @@ jobs:
           PY
 
       - name: Start local Supabase stack for migration and API regressions
-        run: supabase start
+        # Mailpit is not used by these API/DB regression suites. Excluding it
+        # avoids its default host-port collision on hosted GitHub runners.
+        run: supabase start --exclude mailpit
 
       - name: Replay every repository migration from an empty database
         run: supabase db reset --local
