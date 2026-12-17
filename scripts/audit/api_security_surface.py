@@ -15,7 +15,7 @@ from collections import Counter
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 API_DIR = os.path.join(ROOT, "src", "app", "api")
 METHOD_RE = re.compile(r"^export\s+(?:async\s+)?function\s+(GET|POST|PATCH|PUT|DELETE|OPTIONS|HEAD)\b", re.M)
-AUTH_RE = re.compile(r"\b(requireAuth|requireAccountActive|requirePermission|requirePermissionAnyOf|requireRole|requireMfa|requireMfaForRootAdminTarget|requireActiveAssignment|requireAgentAssignmentPermission|requirePropertyOwnership|requirePropertyManagement|requireStorageUploadAuthorization|authenticateCronRequest|authenticateWorkerRequest|verifyWebhookSignature|getCurrentUser)\s*\(")
+AUTH_RE = re.compile(r"\b(requireAuth|requireAccountActive|requirePermission|requirePermissionAnyOf|requireRole|requireMfa|requireMfaForRootAdminTarget|requireActiveAssignment|requireAgentAssignmentPermission|requirePropertyOwnership|requirePropertyManagement|requireStorageUploadAuthorization|authenticateCronRequest|authenticateWorkerRequest|verifyWebhookSignature|getCurrentUser|getUser|getClaims)\s*\(")
 RATE_RE = re.compile(r"\b(enforceRateLimit|rateLimit|withRateLimit)\s*\(")
 SERVICE_RE = re.compile(r"\b(serviceClient|createServiceRoleClient|createAdminClient)\s*\(|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY")
 AUDIT_RE = re.compile(r"\b(log_audit_event|audit_logs|auditLog|writeAudit|auditEvent|recordAudit)\b")
