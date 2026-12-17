@@ -53,7 +53,7 @@ def classify(path: str, src: str):
     # Raw provider/database diagnostics are not safe even in route logs: they
     # may contain table names, SQL fragments, submitted values or provider data.
     raw_diagnostic_log = bool(re.search(
-        r"console\\.(?:error|warn|log)\\s*\\([\\s\\S]{0,600}?(?:error|err|e)\\.(?:message|details|hint|stack)",
+        r"console\.(?:error|warn|log)\s*\([\s\S]{0,600}?(?:error|err|e)\.(?:message|details|hint|stack)",
         src,
     ))
     return {
