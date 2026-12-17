@@ -158,7 +158,7 @@ BEGIN
       USING ERRCODE='23514';
   END IF;
 
-  SELECT count(*), min(transaction_id)
+  SELECT count(*), (array_agg(transaction_id))[1]
   INTO v_existing_count, v_existing_transaction
   FROM public.financial_ledger_entries
   WHERE source_type = 'refund_reversal'
