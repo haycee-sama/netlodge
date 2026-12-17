@@ -61,12 +61,13 @@ async function main() {
     execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } });
   } catch {}
 
-  const [student, otherStudent, landlord, agent, supportStaff, supervisor, supportSupervisor] = await Promise.all([
+  const [student, otherStudent, landlord, agent, supportStaff, supportStaffOther, supervisor, supportSupervisor] = await Promise.all([
     provisionUser("p11_stu", "student"),
     provisionUser("p11_stu2", "student"),
     provisionUser("p11_ll", "landlord"),
     provisionUser("p11_ag", "agent"),
     provisionUser("p11_ssup", "support_admin"),
+    provisionUser("p11_ssup2", "support_admin"),
     provisionUser("p11_sup", "super_admin"),
     provisionUser("p11_ssuper", "support_supervisor"),
   ]);
@@ -76,6 +77,7 @@ async function main() {
   const cLL = await signIn(landlord.email, landlord.password);
   const cAgent = await signIn(agent.email, agent.password);
   const cStaff = await signIn(supportStaff.email, supportStaff.password);
+  const cStaffOther = await signIn(supportStaffOther.email, supportStaffOther.password);
   const cSuper = await signIn(supervisor.email, supervisor.password);
   const cSupportSupervisor = await signIn(supportSupervisor.email, supportSupervisor.password);
 
@@ -132,8 +134,13 @@ async function main() {
   const rStudentQueue = await req("GET", "/api/v1/support/tickets", cStu);
   check("student cannot access staff queue → 403", rStudentQueue.status === 403, `got ${rStudentQueue.status}`);
 
+  const rAssignNonStaff = await req("POST", `/api/v1/support/tickets/${ticketId}/assign`, cStaff, { assigned_to: student.profileId, reason: "Must not route to requester" });
+  check("staff cannot assign ticket to a requester/non-staff user → 400", rAssignNonStaff.status === 400, `got ${rAssignNonStaff.status}`);
+  const rAssign = await req("POST", `/api/v1/support/tickets/${ticketId}/assign`, cStaff, { assigned_to: supportStaff.profileId, reason: "Phase 11 test assignment" });
+  check("staff assigns ticket to active support staff → 200", rAssign.status === 200, `got ${rAssign.status}`);
+
   const rStaffDetail = await req("GET", `/api/v1/support/tickets/${ticketId}`, cStaff);
-  check("staff views ticket detail → 200", rStaffDetail.status === 200, `got ${rStaffDetail.status}`);
+  check("assigned staff views ticket detail → 200", rStaffDetail.status === 200, `got ${rStaffDetail.status}`);
 
   // =========================================================================
   console.log("\n=== D. Communication — Public + Internal notes ===");
@@ -163,11 +170,12 @@ async function main() {
   check("staff sees internal notes", staffSeesInternal, `messages=${JSON.stringify(staffMessages.map(m=>m.visibility))}`);
 
   // =========================================================================
-  console.log("\n=== E. Assignment and status transitions ===");
-  const rAssignNonStaff = await req("POST", `/api/v1/support/tickets/${ticketId}/assign`, cStaff, { assigned_to: student.profileId, reason: "Must not route to requester" });
-  check("staff cannot assign ticket to a requester/non-staff user → 400", rAssignNonStaff.status === 400, `got ${rAssignNonStaff.status}`);
-  const rAssign = await req("POST", `/api/v1/support/tickets/${ticketId}/assign`, cStaff, { assigned_to: supportStaff.profileId, reason: "Phase 11 test assignment" });
-  check("staff assigns ticket to active support staff → 200", rAssign.status === 200, `got ${rAssign.status}`);
+  console.log("\n=== E. Direct-ID isolation and status transitions ===");
+  check("unassigned support staff cannot read another ticket by direct ID → 404", (await req("GET", `/api/v1/support/tickets/${ticketId}`, cStaffOther)).status === 404);
+  check("unassigned support staff cannot message another ticket by direct ID → 403", (await req("POST", `/api/v1/support/tickets/${ticketId}/messages`, cStaffOther, { body: "cross-assignment attempt", visibility: "public" })).status === 403);
+  check("unassigned support staff cannot change another ticket by direct ID → 403", (await req("POST", `/api/v1/support/tickets/${ticketId}/status`, cStaffOther, { new_status: "resolved", reason: "cross-assignment attempt" })).status === 403);
+  check("unassigned support staff cannot reassign another staff member's ticket → 403", (await req("POST", `/api/v1/support/tickets/${ticketId}/assign`, cStaffOther, { assigned_to: supportStaffOther.profileId, reason: "cross-assignment attempt" })).status === 403);
+  check("supervisor can read any ticket by direct ID → 200", (await req("GET", `/api/v1/support/tickets/${ticketId}`, cSupportSupervisor)).status === 200);
 
   const rStatusInProgress = await req("POST", `/api/v1/support/tickets/${ticketId}/status`, cStaff, { new_status: "in_progress", reason: "Working on it" });
   check("staff sets in_progress → 200", rStatusInProgress.status === 200, `got ${rStatusInProgress.status}`);
