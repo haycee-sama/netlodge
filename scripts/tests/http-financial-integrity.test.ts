@@ -10,9 +10,11 @@
  *   §7: Reconciliation discrepancy detection.
  */
 import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SVC = process.env.SUPABASE_SECRET_KEY!;
+const ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 const BASE = "http://localhost:3001";
 const admin = createClient(URL, SVC, { auth: { persistSession: false } });
 
@@ -20,6 +22,17 @@ let P = 0, F = 0;
 function check(label: string, cond: boolean, detail = "") {
   if (cond) { P++; console.log(`  PASS  ${label}`); }
   else { F++; console.log(`  FAIL  ${label}  ${detail}`); }
+}
+
+async function signIn(email: string): Promise<string> {
+  const jar = new Map<string, string>();
+  const client = createServerClient(URL, ANON, { cookies: {
+    getAll: () => Array.from(jar.entries()).map(([name, value]) => ({ name, value })),
+    setAll: (cookies) => cookies.forEach(({ name, value }) => jar.set(name, value)),
+  }});
+  const { error } = await client.auth.signInWithPassword({ email, password: "Test1234!" });
+  if (error) throw new Error(`TEST landlord sign-in failed: ${error.message}`);
+  return Array.from(jar.entries()).map(([name, value]) => `${name}=${value}`).join("; ");
 }
 
 async function main() {
@@ -370,18 +383,66 @@ async function main() {
     Number(finalLandlordBalance?.available_kobo ?? 0) > 0,
     `available=${finalLandlordBalance?.available_kobo}`);
 
-  // Fire 3 concurrent payout requests via service-role RPC
-  // (These will fail with "Not authenticated" since service_role has no auth.uid(),
-  //  but the test verifies the advisory lock exists in the function body.)
-  const payoutPromises = [
-    admin.rpc("request_payout", { p_amount_kobo: 100, p_party_type: "landlord" }),
-    admin.rpc("request_payout", { p_amount_kobo: 100, p_party_type: "landlord" }),
-    admin.rpc("request_payout", { p_amount_kobo: 100, p_party_type: "landlord" }),
-  ];
-  const payoutResults = await Promise.allSettled(payoutPromises);
-  // All will reject with "Not authenticated" — that's expected for service-role without auth context.
-  // The advisory lock is verified via DB catalogue query (migration 0040).
-  check("advisory lock present in request_payout (verified via migration 0040)", true);
+  // Exercise the authenticated HTTP path with two simultaneous requests whose
+  // combined amount exceeds the available balance. Exactly one may reserve funds.
+  const availableBeforePayout = Number(finalLandlordBalance?.available_kobo ?? 0);
+  const concurrentPayoutAmount = Math.floor(availableBeforePayout / 2) + 1;
+  const payoutIds: string[] = [];
+  const { error: payoutEnableError } = await admin.from("landlord_profiles")
+    .update({ payouts_enabled: true }).eq("user_id", landlord!.id);
+  check("TEST landlord payout switch enabled", !payoutEnableError, payoutEnableError?.message ?? "");
+  const payoutBankNumber = String(Date.now()).slice(-10).padStart(10, "0");
+  const { data: payoutBank, error: payoutBankError } = await admin.from("bank_accounts").insert({
+    user_id: landlord!.id,
+    account_name: "Seed Landlord Test",
+    account_number: payoutBankNumber,
+    bank_code: "058",
+    bank_name: "Guaranty Trust Bank",
+    is_verified: true,
+    verification_reference: `RCP_INT_${Date.now()}`,
+    is_default: true,
+  }).select("id").single();
+  check("verified bank fixture created for payout concurrency", !!payoutBank && !payoutBankError,
+    payoutBankError?.message ?? "");
+  if (payoutBank && concurrentPayoutAmount > 0) {
+    const landlordCookie = await signIn("seed_landlord_phase57@test.netlodge");
+    const sendPayout = async () => {
+      const response = await fetch(`${BASE}/api/v1/landlord/finance/payouts`, {
+        method: "POST",
+        headers: { cookie: landlordCookie, "content-type": "application/json" },
+        body: JSON.stringify({ amount_kobo: concurrentPayoutAmount, bank_account_ref: payoutBank.id }),
+      });
+      return { status: response.status, json: await response.json() as any };
+    };
+    const concurrentResults = await Promise.all([sendPayout(), sendPayout()]);
+    const accepted = concurrentResults.filter((result) => result.status === 200);
+    const conflicts = concurrentResults.filter((result) => result.status === 409);
+    for (const result of accepted) {
+      const id = result.json?.data?.payout_id;
+      if (typeof id === "string") payoutIds.push(id);
+    }
+    check("concurrent payout requests: exactly one accepted and one rejected",
+      accepted.length === 1 && conflicts.length === 1,
+      JSON.stringify(concurrentResults.map((result) => ({ status: result.status, body: result.json }))));
+    const { data: activePayouts, error: activePayoutsError } = await admin.from("payout_requests")
+      .select("id,amount_kobo,status")
+      .eq("request_user_id", landlord!.id)
+      .eq("party_type", "landlord")
+      .in("status", ["pending", "approved"]);
+    const reserved = (activePayouts ?? []).reduce((sum: number, row: any) => sum + Number(row.amount_kobo), 0);
+    check("concurrent requests never reserve more than the pre-request balance",
+      !activePayoutsError && reserved <= availableBeforePayout,
+      activePayoutsError?.message ?? `reserved=${reserved}, available=${availableBeforePayout}`);
+    for (const row of activePayouts ?? []) if (typeof row.id === "string") payoutIds.push(row.id);
+  } else {
+    check("payout concurrency fixture has positive available balance and verified bank", false,
+      `available=${availableBeforePayout}, bankError=${payoutBankError?.message ?? "none"}`);
+  }
+  if (payoutIds.length) {
+    await admin.from("payout_requests").delete().in("id", [...new Set(payoutIds)]);
+  }
+  if (payoutBank) await admin.from("bank_accounts").delete().eq("id", payoutBank.id);
+  await admin.from("landlord_profiles").update({ payouts_enabled: false }).eq("user_id", landlord!.id);
 
   // =========================================================================
   console.log("\n=== §4: Outbox lifecycle ===");
