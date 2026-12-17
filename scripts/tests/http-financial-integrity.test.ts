@@ -29,10 +29,27 @@ async function main() {
   const { execSync } = await import("node:child_process");
   try { execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } }); } catch {}
 
-  // Get seed data
-  const { data: p } = await admin.from("properties").select("id, slug").eq("status", "published").limit(1).maybeSingle();
-  const { data: u } = await admin.from("units").select("id, property_id, rent_kobo, caution_fee_kobo, legal_fee_kobo").eq("property_id", p!.id).limit(1).maybeSingle();
-  const { data: landlord } = await admin.from("profiles").select("id").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
+  // Select a published property/unit belonging to the seed landlord.
+  const { data: landlord } = await admin.from("profiles").select("id")
+    .eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
+  const { data: landlordOwnerships } = await admin.from("property_ownerships")
+    .select("property_id,ownership_share,is_primary_owner")
+    .eq("landlord_user_id", landlord!.id);
+  let p: any = null;
+  let u: any = null;
+  let landlordOwnership: any = null;
+  for (const owned of landlordOwnerships ?? []) {
+    const { data: candidate } = await admin.from("properties").select("id,slug,status")
+      .eq("id", owned.property_id).eq("status", "published").maybeSingle();
+    if (!candidate) continue;
+    const { data: candidateUnit } = await admin.from("units")
+      .select("id,property_id,rent_kobo,caution_fee_kobo,legal_fee_kobo")
+      .eq("property_id", candidate.id).limit(1).maybeSingle();
+    if (candidateUnit) { p = candidate; u = candidateUnit; landlordOwnership = owned; break; }
+  }
+  if (!p || !u || !landlord || !landlordOwnership) {
+    throw new Error("No published seed-landlord property/unit is available for financial integrity tests");
+  }
 
   // Create test student
   const ts = Date.now();
@@ -44,6 +61,14 @@ async function main() {
   await admin.from("profiles").update({ account_status: "active" }).eq("id", profile.id);
   const { data: role } = await admin.from("roles").select("id").eq("name", "student").maybeSingle();
   await admin.from("user_roles").insert({ user_id: profile.id, role_id: role!.id, status: "active", assigned_by: profile.id });
+
+  async function readLandlordBalance(userId: string): Promise<any> {
+    const { data, error } = await admin.rpc("get_user_balance", {
+      p_user_id: userId, p_party_type: "landlord",
+    });
+    if (error) throw new Error(`landlord balance RPC failed: ${error.message}`);
+    return Array.isArray(data) ? data[0] : data;
+  }
 
   // Helper: settle a real pending payment through the provider-verified RPC.
   // The RPC must confirm the booking AND create the balanced ledger allocation
@@ -153,6 +178,17 @@ async function main() {
   const { data: originalRefundEntries } = await admin.from("financial_ledger_entries")
     .select("id,account_code,debit_kobo,credit_kobo")
     .eq("transaction_id", allocationForRefund!.transaction_id);
+  const balanceBeforeRefund = await readLandlordBalance(landlord!.id);
+  const { data: allOwnersForProperty } = await admin.from("property_ownerships")
+    .select("landlord_user_id,ownership_share,is_primary_owner").eq("property_id", p!.id);
+  const refundPayable = Number(alloc1.data!.rent_kobo) + Number(alloc1.data!.legal_fee_kobo);
+  const nonPrimaryFloor = (allOwnersForProperty ?? [])
+    .filter((owner: any) => !owner.is_primary_owner)
+    .reduce((sum: number, owner: any) => sum + Math.floor(refundPayable * Number(owner.ownership_share) / 100), 0);
+  const expectedLandlordRefundShare = landlordOwnership!.is_primary_owner
+    ? refundPayable - nonPrimaryFloor
+    : Math.floor(refundPayable * Number(landlordOwnership!.ownership_share) / 100);
+
   const refundFixture = await admin.from("refunds").insert({
     booking_id: bid1,
     payment_attempt_id: paymentForRefund!.id,
@@ -168,6 +204,10 @@ async function main() {
   }).select("id").single();
   check("approved full-refund fixture created", !!refundFixture.data, refundFixture.error?.message ?? "");
   if (refundFixture.data && allocationForRefund && originalRefundEntries) {
+    const balanceDuringRefund = await readLandlordBalance(landlord!.id);
+    check("approved refund reserves the landlord's exact ownership share",
+      Number(balanceDuringRefund?.available_kobo) === Number(balanceBeforeRefund?.available_kobo) - expectedLandlordRefundShare);
+
     const processed = await admin.rpc("record_paystack_refund_webhook", {
       p_refund_id: refundFixture.data.id,
       p_provider_status: "processed",
@@ -190,6 +230,11 @@ async function main() {
     const { data: reversedPayment } = await admin.from("payment_attempts").select("status")
       .eq("id", paymentForRefund!.id).maybeSingle();
     check("refunded payment attempt becomes reversed", reversedPayment?.status === "reversed");
+    const balanceAfterRefund = await readLandlordBalance(landlord!.id);
+    check("refund reversal removes the same ownership share from net payable",
+      Number(balanceAfterRefund?.gross_allocated_kobo) === Number(balanceBeforeRefund?.gross_allocated_kobo) - expectedLandlordRefundShare);
+    check("processed refund releases reserve without changing available balance",
+      Number(balanceAfterRefund?.available_kobo) === Number(balanceDuringRefund?.available_kobo));
 
     const { data: reversalEntries } = await admin.from("financial_ledger_entries")
       .select("id,reversal_of_id,account_code,debit_kobo,credit_kobo,transaction_id")
@@ -246,25 +291,10 @@ async function main() {
 
   // =========================================================================
   console.log("\n=== §3: Payout concurrency (advisory lock) ===");
-  // The seed landlord should have balance from the allocations above.
-  const { data: ownedProperties } = await admin.from("property_ownerships")
-    .select("property_id").eq("landlord_user_id", landlord!.id);
-  const ownedPropertyIds = (ownedProperties ?? []).map((row: any) => row.property_id);
-  const { data: ownedBookings } = ownedPropertyIds.length
-    ? await admin.from("bookings").select("id").in("property_id", ownedPropertyIds)
-    : { data: [] };
-  const ownedBookingIds = (ownedBookings ?? []).map((row: any) => row.id);
-  const { data: payableEntries } = ownedBookingIds.length
-    ? await admin.from("financial_ledger_entries")
-        .select("source_type,reversal_of_id,account_code,debit_kobo,credit_kobo")
-        .in("booking_id", ownedBookingIds).in("account_code", ["3000","3100"])
-    : { data: [] };
-  const netLandlordPayable = (payableEntries ?? []).reduce((sum: number, entry: any) => {
-    if (entry.source_type === "refund_reversal") return sum - Number(entry.debit_kobo);
-    if (!entry.reversal_of_id) return sum + Number(entry.credit_kobo);
-    return sum;
-  }, 0);
-  check("landlord net payable remains positive after refund reversal", netLandlordPayable > 0, `net=${netLandlordPayable}`);
+  const finalLandlordBalance = await readLandlordBalance(landlord!.id);
+  check("landlord net payable remains positive after refund reversal",
+    Number(finalLandlordBalance?.available_kobo ?? 0) > 0,
+    `available=${finalLandlordBalance?.available_kobo}`);
 
   // Fire 3 concurrent payout requests via service-role RPC
   // (These will fail with "Not authenticated" since service_role has no auth.uid(),
