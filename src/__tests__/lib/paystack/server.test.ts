@@ -406,7 +406,7 @@ describe("Paystack TEST-mode enforcement", () => {
   it("returns a provider refund id and pending status after accepted submission", async () => {
     vi.stubEnv("PAYSTACK_SECRET_KEY", "sk_test_example");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
-      JSON.stringify({ status: true, data: { id: 12345, status: "pending", reference: "NLREF-0123456789abcdef0123456789abcdef" } }),
+      JSON.stringify({ status: true, data: { id: 12345, status: "pending", reference: "NLREF-0123456789abcdef0123456789abcdef", amount: 100_000, currency: "NGN" } }),
       { status: 200, headers: { "content-type": "application/json" } },
     )));
     const refundReference = "NLREF-0123456789abcdef0123456789abcdef";
