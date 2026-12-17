@@ -138,15 +138,43 @@ async function main() {
     }
 
     const studentProfileId = users.find((user) => user.role === "student")!.profileId;
-    const unknownFlagId = "00000000-0000-4000-8000-000000000099";
-    const validRiskTransition = { new_status: "investigating", reason: "TEST role boundary" };
-    check(
-      "finance_admin cannot change risk-flag status despite read access",
-      (await mutate("POST", `/api/v1/admin/risk/flags/${unknownFlagId}/status`, finance, validRiskTransition)).status === 403,
-    );
+    const riskFlagTitle = `TEST admin-role lifecycle ${timestamp}`;
+    const createdFlag = await mutate("POST", "/api/v1/admin/risk/flags", risk, {
+      category: "other",
+      severity: "low",
+      title: riskFlagTitle,
+      description: "Synthetic risk flag for administrative role lifecycle acceptance.",
+      subject_type: "user",
+      subject_id: studentProfileId,
+    });
+    const riskFlagId = (createdFlag.body as { data?: { flag_id?: string } } | null)?.data?.flag_id;
+    check("risk_admin can create a risk flag", createdFlag.status === 200 && !!riskFlagId, `got ${createdFlag.status}`);
+    if (riskFlagId) {
+      check(
+        "risk_admin can move a risk flag into investigation",
+        (await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, risk, { new_status: "investigating", reason: "TEST investigation started" })).status === 200,
+      );
+      check(
+        "risk_admin can add an investigation note",
+        (await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/notes`, risk, { body: "TEST investigation note", visibility: "public" })).status === 200,
+      );
+      check(
+        "finance_admin cannot resolve risk flags without risk.flags.resolve",
+        (await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, finance, { new_status: "resolved", reason: "Finance role must not resolve risk cases" })).status === 403,
+      );
+      check(
+        "risk_admin can resolve a risk flag with a reason",
+        (await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, risk, { new_status: "resolved", reason: "TEST resolution completed" })).status === 200,
+      );
+      const riskDetail = await get(`/api/v1/admin/risk/flags/${riskFlagId}`, risk);
+      const riskData = (riskDetail.body as { data?: { status_history?: unknown[]; notes?: unknown[]; audit_history?: unknown[] } } | null)?.data;
+      check("risk detail returns transition, note and audit history", riskDetail.status === 200 && (riskData?.status_history?.length ?? 0) >= 2 && (riskData?.notes?.length ?? 0) >= 1 && (riskData?.audit_history?.length ?? 0) >= 3);
+    } else {
+      check("risk flag lifecycle fixture created", false, JSON.stringify(createdFlag.body));
+    }
     check(
       "operations_admin cannot change risk-flag status",
-      (await mutate("POST", `/api/v1/admin/risk/flags/${unknownFlagId}/status`, operations, validRiskTransition)).status === 403,
+      (await mutate("POST", "/api/v1/admin/risk/flags/00000000-0000-4000-8000-000000000099/status", operations, { new_status: "investigating", reason: "TEST role boundary" })).status === 403,
     );
     check(
       "risk_admin cannot change privileged account status",
