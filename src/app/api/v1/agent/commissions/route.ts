@@ -13,18 +13,24 @@
  * referrer_user_id = self_profile_id() (via the financial ledger RLS).
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+export const querySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+}).strict();
 
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("agent.commissions.read_own");
     const rl = await enforceRateLimit(`${profileId}:agent:commissions:list`, "read"); if (rl) return rl;
-    const url = new URL(request.url);
-    const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 50);
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid commission filters");
+    const { limit } = parsed.data;
 
     const supabase = await createTypedClient();
     const { data, error } = await (supabase as any)
