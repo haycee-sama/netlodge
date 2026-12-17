@@ -50,6 +50,12 @@ def classify(path: str, src: str):
         src,
     ))
     raw_leak = response_context
+    # Raw provider/database diagnostics are not safe even in route logs: they
+    # may contain table names, SQL fragments, submitted values or provider data.
+    raw_diagnostic_log = bool(re.search(
+        r"console\\.(?:error|warn|log)\\s*\\([\\s\\S]{0,600}?(?:error|err|e)\\.(?:message|details|hint|stack)",
+        src,
+    ))
     return {
         "route": "/api/" + rel.removesuffix("/route.ts"),
         "methods": methods,
@@ -61,6 +67,7 @@ def classify(path: str, src: str):
         "service": service,
         "audit": audit,
         "raw_leak": raw_leak,
+        "raw_diagnostic_log": raw_diagnostic_log,
         "leak_patterns": leaks if raw_leak else [],
     }
 
@@ -77,6 +84,7 @@ def main():
     service_unguarded = [r for r in rows if r["service"] and not (r["auth"] or (r["public"] and r["rate"]))]
     missing_rate = [r for r in protected if not r["rate"]]
     raw_leaks = [r for r in rows if r["raw_leak"]]
+    raw_diagnostic_logs = [r for r in rows if r["raw_diagnostic_log"]]
     mutation_missing_rate = [r for r in protected if any(m in r["methods"].split(",") for m in ("POST", "PATCH", "PUT", "DELETE")) and not r["mutation_rate"]]
     proxy_path = os.path.join(ROOT, "src", "proxy.ts")
     with open(proxy_path, encoding="utf-8") as proxy_file:
@@ -92,6 +100,7 @@ def main():
     print(f"SERVICE-ROLE ROUTES: {sum(1 for r in rows if r['service'])}; unguarded service-role routes: {len(service_unguarded)}")
     print(f"ROUTES WITH AUDIT MARKERS: {sum(1 for r in rows if r['audit'])}")
     print(f"DIRECT RAW-ERROR RESPONSE LEAKS: {len(raw_leaks)}")
+    print(f"ROUTES LOGGING RAW ERROR DIAGNOSTICS: {len(raw_diagnostic_logs)}")
     print(f"CENTRAL API CSRF ORIGIN GUARD: {'present' if csrf_guard else 'MISSING'}")
 
     for label, selected in (
@@ -101,12 +110,13 @@ def main():
         ("PROTECTED MUTATIONS WITHOUT FAIL-CLOSED MUTATION TIER", mutation_missing_rate),
         ("SERVICE-ROLE ROUTES WITHOUT VISIBLE AUTH GATE", service_unguarded),
         ("RAW ERROR RESPONSE LEAKS", raw_leaks),
+        ("ROUTES LOGGING RAW ERROR DIAGNOSTICS", raw_diagnostic_logs),
     ):
         print(f"\n{label}:")
         for row in selected:
             print(f"  {row['methods']:18} {row['route']}")
 
-    if raw_leaks or service_unguarded or auth_unguarded or machine_unguarded or not csrf_guard:
+    if raw_leaks or raw_diagnostic_logs or service_unguarded or auth_unguarded or machine_unguarded or not csrf_guard:
         sys.exit(1)
 
 if __name__ == "__main__":
