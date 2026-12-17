@@ -95,5 +95,45 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'FAIL: expected central audit event types are not registered';
   END IF;
+
+  IF EXISTS (
+    SELECT required.proname
+    FROM unnest(ARRAY[
+      'assign_role', 'revoke_role', 'decide_verification_case_atomic',
+      'decide_verification_document', 'start_verification_case_review',
+      'approve_payout_request', 'reject_payout_request',
+      'approve_refund_request', 'reject_refund_request',
+      'change_risk_flag_status', 'add_risk_note', 'assign_ticket',
+      'change_ticket_status', 'create_booking', 'process_verified_payment',
+      'record_payout_transfer_result'
+    ]) AS required(proname)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'public'
+        AND p.proname = required.proname
+        AND (p.prosrc ILIKE '%audit_logs%' OR p.prosrc ILIKE '%log_audit_event%')
+    )
+  ) THEN
+    RAISE EXCEPTION 'FAIL: a sensitive role, verification, finance, risk, support or booking RPC lacks a central audit write';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'assign_verification_cases'
+      AND p.prosrc ILIKE '%verification_case_assignment_history%'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: verification case assignment history is missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'assign_maintenance_request'
+      AND p.prosrc ILIKE '%maintenance_work_updates%'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: maintenance assignment event history is missing';
+  END IF;
 END;
 $test$;
