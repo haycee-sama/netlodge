@@ -1,5 +1,6 @@
 import { withErrorHandling, fail } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/authorization";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { uuidSchema } from "@/lib/api/validation";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid case id");
-    await requireAuth();
+    const { profileId } = await requireAuth();
+    const rateLimit = await enforceRateLimit(`${profileId}:verification:retired-case-action`, "mutation");
+    if (rateLimit) return rateLimit;
     return fail(
       "conflict",
       "Reject the specific document that has an issue and provide its correction reason. The applicant will only need to replace that document.",
