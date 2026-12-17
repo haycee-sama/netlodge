@@ -434,9 +434,9 @@ def assess_status(auth_tag: str, authz: str, validation: str,
     # An authz string is considered "present" if it carries any real gate.
     authz_absent_markers = ("none", "none (public)")
     authz_present = authz not in authz_absent_markers
-    has_body_input = bool(re.search(r'\\brequest\\.(?:json|formData|text|arrayBuffer|blob)\\s*\\(', src))
-    has_query_input = bool(re.search(r'searchParams\\.get\\s*\\(', src))
-    has_route_params = bool(re.search(r'params\\s*:\\s*Promise|params\\s*:', src))
+    has_body_input = bool(re.search(r'\brequest\.(?:json|formData|text|arrayBuffer|blob)\s*\(', src))
+    has_query_input = bool(re.search(r'searchParams\.get\s*\(', src))
+    has_route_params = bool(re.search(r'params\s*:\s*Promise|params\s*:', src))
     has_caller_input = has_body_input or has_query_input or has_route_params
     # No caller-controlled input requires no schema. Manual file/slug guards
     # are recorded by extract_validation() as explicit validation.
