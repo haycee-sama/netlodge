@@ -34,7 +34,7 @@ export default function ResetPasswordPage() {
       setSuccess(true);
       toast.success("Password updated successfully");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      setError("Something went wrong. Please try again.");
       setSubmitting(false);
     }
   }
