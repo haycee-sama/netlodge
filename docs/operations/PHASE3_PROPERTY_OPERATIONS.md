@@ -1,6 +1,6 @@
 # Phase 3 — Property operations workflows
 
-Status: **Maintenance backend, API routes and first owner/Agent workspace are implemented on the PR branch; TEST migrations applied. Inspection, complaints and team-task workflows remain pending.**
+Status: **Maintenance, inspection, complaint and team-task backend/API workflows are implemented on the PR branch and have passed the current disposable-local integration suite (18/18). Frontend completeness, deeper lifecycle/attachment acceptance and revocation/expiry negative paths remain under verification.**
 
 ## Guardrails
 
@@ -252,3 +252,12 @@ The Agent maintenance collection now also supports POST intake for an Agent with
 The Agent HTTP fixture was updated to use the single `listing_agent` assignment label and to grant capabilities through the owner permission API rather than assuming legacy Manager-style scope grants. A dedicated TEST-only Phase 3 HTTP suite and runner were added at `scripts/tests/http-phase3-operations.test.ts` and `scripts/tests/run-phase3-operations-tests.sh`.
 
 The new HTTP suites have not yet been executed in an environment with TEST `.env.local` credentials and a running Next.js server. Do not treat the four structural assertions as a substitute for those live HTTP tests.
+
+
+## Updated implementation and CI evidence — 2026-12-17
+
+The current PR branch contains Agent API routes for maintenance intake/queue/assignment/transitions, inspection scheduling/transitions, tenant complaint queue/transitions, and property team-task creation/transitions. The CI property-operations integration suite passed **18/18**, covering same-property assignment, cross-property denial, lifecycle transitions and complaint isolation. The broader Agent API suite passed **44/44**, covering authentication, invitation acceptance/rejection, owner approval/revocation, property/unit boundaries and expiry behavior.
+
+A follow-up Agent regression commit adds explicit post-revocation access denial and Agent denial against verification approval, payout approval, refund approval and the administrative user directory. That follow-up run is pending; do not count those new assertions as passed until its CI finishes.
+
+The remaining Phase 2C work is not just schema/API existence: verify all relevant frontend screens, attachment upload/download and signed URL scope, tenant-visible versus internal operational notes, read-path data minimization, and immediate revocation/expiry behavior across all operations. Keep the Agent role as the only delegated property-management role.
