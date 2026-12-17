@@ -98,7 +98,7 @@ def main():
     raw_diagnostic_logs = [r for r in rows if r["raw_diagnostic_log"]]
     response_helper = read_text(ROOT / "src" / "lib" / "api" / "response.ts")
     fail_helper_redacts = (
-        bool(re.search(r"message:\\s*publicMessageFor\\(code\\)", response_helper))
+        bool(re.search(r"message:\s*publicMessageFor\(code\)", response_helper))
         and "Never reflect caller-supplied messages or details" in response_helper
     )
     mutation_missing_rate = [r for r in protected if any(m in r["methods"].split(",") for m in ("POST", "PATCH", "PUT", "DELETE")) and not r["mutation_rate"]]
