@@ -131,6 +131,12 @@ async function main() {
   const rStaffQueue = await req("GET", "/api/v1/support/tickets", cStaff);
   check("support staff GET queue → 200", rStaffQueue.status === 200, `got ${rStaffQueue.status}`);
 
+  // Unassigned ticket IDs must not be enough for ordinary support staff to
+  // read, message or transition a ticket before it is assigned to them.
+  check("unassigned support staff cannot read unassigned ticket by direct ID → 404", (await req("GET", `/api/v1/support/tickets/${ticketId}`, cStaffOther)).status === 404);
+  check("unassigned support staff cannot message unassigned ticket by direct ID → 403", (await req("POST", `/api/v1/support/tickets/${ticketId}/messages`, cStaffOther, { body: "unassigned IDOR attempt", visibility: "public" })).status === 403);
+  check("unassigned support staff cannot change unassigned ticket by direct ID → 403", (await req("POST", `/api/v1/support/tickets/${ticketId}/status`, cStaffOther, { new_status: "resolved", reason: "unassigned IDOR attempt" })).status === 403);
+
   const rStudentQueue = await req("GET", "/api/v1/support/tickets", cStu);
   check("student cannot access staff queue → 403", rStudentQueue.status === 403, `got ${rStudentQueue.status}`);
 
