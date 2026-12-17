@@ -9,6 +9,7 @@ import {
 } from "@/app/api/v1/admin/properties/route";
 import { querySchema as reportsQuerySchema } from "@/app/api/v1/admin/review-reports/route";
 import { querySchema as reviewsQueueQuerySchema } from "@/app/api/v1/admin/reviews/queue/route";
+import { configQuerySchema } from "@/app/api/v1/admin/config/route";
 import { querySchema as faqsQuerySchema } from "@/app/api/public/faqs/route";
 import { querySchema as agentCommissionsQuerySchema } from "@/app/api/v1/agent/commissions/route";
 import { querySchema as agentPayoutsQuerySchema } from "@/app/api/v1/agent/payouts/route";
@@ -77,6 +78,12 @@ describe("admin list query validation", () => {
     expect(agentPayoutsQuerySchema.safeParse({ status: "executed", limit: "25" }).success).toBe(true);
     expect(agentPayoutsQuerySchema.safeParse({ status: "pending_internal" }).success).toBe(false);
     expect(agentPayoutsQuerySchema.safeParse({ limit: "-1" }).success).toBe(false);
+  });
+
+  it("strictly validates platform configuration category filters", () => {
+    expect(configQuerySchema.safeParse({ category: "financial" }).success).toBe(true);
+    expect(configQuerySchema.safeParse({ category: "unknown" }).success).toBe(false);
+    expect(configQuerySchema.safeParse({ extra: "ignored" }).success).toBe(false);
   });
 
   it("validates landlord review status filters", () => {
