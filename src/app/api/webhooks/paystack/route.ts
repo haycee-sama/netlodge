@@ -660,7 +660,7 @@ export async function POST(request: Request) {
         resource_type: "payment_attempt",
         resource_id: attempt.id,
         severity: "critical",
-        new_value: { reference: txRef, reason: procErr.message },
+        new_value: { reference: txRef, processing_error_code: procErr.code ?? "unknown" },
       });
       if (auditError) return NextResponse.json({ status: "retry" }, { status: 500 });
       return NextResponse.json({ status: "retry" }, { status: 500 });
