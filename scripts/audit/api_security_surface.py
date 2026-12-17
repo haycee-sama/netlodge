@@ -17,6 +17,7 @@ API_DIR = os.path.join(ROOT, "src", "app", "api")
 METHOD_RE = re.compile(r"^export\s+(?:async\s+)?function\s+(GET|POST|PATCH|PUT|DELETE|OPTIONS|HEAD)\b", re.M)
 AUTH_RE = re.compile(r"\b(requireAuth|requireAccountActive|requirePermission|requirePermissionAnyOf|requireRole|requireMfa|requireMfaForRootAdminTarget|requireActiveAssignment|requireAgentAssignmentPermission|requireAgentBookingCoordination|requirePropertyOwnership|requirePropertyManagement|requireStorageUploadAuthorization|authenticateCronRequest|authenticateWorkerRequest|verifyWebhookSignature|getCurrentUser|getUser|getClaims)\s*\(")
 RATE_RE = re.compile(r"\b(enforceRateLimit|rateLimit|withRateLimit)\s*\(")
+MUTATION_RATE_RE = re.compile(r"""enforceRateLimit\s*\([\s\S]{0,300}?,\s*["']mutation["']""")
 SERVICE_RE = re.compile(r"\b(serviceClient|createServiceRoleClient|createAdminClient)\s*\(|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY")
 AUDIT_RE = re.compile(r"\b(log_audit_event|audit_logs|auditLog|writeAudit|auditEvent|recordAudit)\b")
 RAW_LEAK_PATTERNS = [
@@ -37,6 +38,7 @@ def classify(path: str, src: str):
     public = parts[0] == "public" or parts[0] in {"chat", "csp-report"}
     auth = bool(AUTH_RE.search(src))
     rate = bool(RATE_RE.search(src))
+    mutation_rate = bool(MUTATION_RATE_RE.search(src))
     service = bool(SERVICE_RE.search(src))
     audit = bool(AUDIT_RE.search(src))
     methods = ",".join(METHOD_RE.findall(src)) or "-"
@@ -55,6 +57,7 @@ def classify(path: str, src: str):
         "public": public,
         "auth": auth,
         "rate": rate,
+        "mutation_rate": mutation_rate,
         "service": service,
         "audit": audit,
         "raw_leak": raw_leak,
@@ -74,7 +77,7 @@ def main():
     service_unguarded = [r for r in rows if r["service"] and not (r["auth"] or (r["public"] and r["rate"]))]
     missing_rate = [r for r in protected if not r["rate"]]
     raw_leaks = [r for r in rows if r["raw_leak"]]
-    mutation_missing_rate = [r for r in missing_rate if any(m in r["methods"].split(",") for m in ("POST", "PATCH", "PUT", "DELETE"))]
+    mutation_missing_rate = [r for r in protected if any(m in r["methods"].split(",") for m in ("POST", "PATCH", "PUT", "DELETE")) and not r["mutation_rate"]]
     proxy_path = os.path.join(ROOT, "src", "proxy.ts")
     with open(proxy_path, encoding="utf-8") as proxy_file:
         proxy_source = proxy_file.read()
@@ -85,7 +88,7 @@ def main():
     print(f"PROTECTED ROUTES: {len(protected)}; with visible auth helper: {sum(1 for r in protected if r['auth'])}; missing visible auth: {len(auth_unguarded)}")
     print(f"MACHINE ROUTES WITHOUT SECRET/SIGNATURE AUTH: {len(machine_unguarded)}")
     print(f"RATE LIMIT: {sum(1 for r in rows if r['rate'])} routes; protected without visible rate limiter: {len(missing_rate)}")
-    print(f"PROTECTED MUTATIONS WITHOUT VISIBLE RATE LIMITER: {len(mutation_missing_rate)}")
+    print(f"PROTECTED MUTATIONS WITHOUT FAIL-CLOSED MUTATION TIER: {len(mutation_missing_rate)}")
     print(f"SERVICE-ROLE ROUTES: {sum(1 for r in rows if r['service'])}; unguarded service-role routes: {len(service_unguarded)}")
     print(f"ROUTES WITH AUDIT MARKERS: {sum(1 for r in rows if r['audit'])}")
     print(f"DIRECT RAW-ERROR RESPONSE LEAKS: {len(raw_leaks)}")
@@ -95,7 +98,7 @@ def main():
         ("PROTECTED ROUTES WITHOUT VISIBLE AUTH", auth_unguarded),
         ("MACHINE ROUTES WITHOUT SECRET/SIGNATURE AUTH", machine_unguarded),
         ("PROTECTED ROUTES WITHOUT RATE LIMITER", missing_rate),
-        ("PROTECTED MUTATIONS WITHOUT RATE LIMITER", mutation_missing_rate),
+        ("PROTECTED MUTATIONS WITHOUT FAIL-CLOSED MUTATION TIER", mutation_missing_rate),
         ("SERVICE-ROLE ROUTES WITHOUT VISIBLE AUTH GATE", service_unguarded),
         ("RAW ERROR RESPONSE LEAKS", raw_leaks),
     ):
