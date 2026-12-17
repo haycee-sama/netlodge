@@ -25,3 +25,5 @@ if [[ "$READY" != "true" ]]; then
 fi
 echo "=== finance HTTP test ==="
 npx tsx ./scripts/tests/http-finance-api.test.ts
+echo "=== financial integrity HTTP test ==="
+npx tsx ./scripts/tests/http-financial-integrity.test.ts
