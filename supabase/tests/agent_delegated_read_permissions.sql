@@ -5,6 +5,21 @@ DO $test$
 DECLARE
   v_policy text;
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_index i
+    JOIN pg_class t ON t.oid = i.indrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(i.indkey)
+    WHERE n.nspname = 'public'
+      AND t.relname = 'booking_financial_allocations'
+      AND i.indisunique
+      AND i.indnkeyatts = 1
+      AND a.attname = 'booking_id'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: booking_financial_allocations must have a unique index on booking_id';
+  END IF;
+
   SELECT qual INTO v_policy FROM pg_policies
    WHERE schemaname='public' AND tablename='bookings'
      AND policyname='bookings_select_own_or_manager';
