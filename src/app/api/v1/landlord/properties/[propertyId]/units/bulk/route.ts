@@ -62,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
       if (error.code === "23505") return fail("conflict", error.message);
       if (error.code === "42501") return fail("missing_permission", "You no longer have permission to add rooms to this property.");
       if (error.code === "22023" || error.code === "22P02") return fail("validation_failed", error.message);
-      console.error("[landlord/units/bulk] inventory generation failed", { propertyId, code: error.code, message: error.message });
+      console.error("[landlord/units/bulk] inventory generation failed", { code: error.code ?? "unknown" });
       return fail("internal_error", "Rooms could not be created. No partial inventory was saved.");
     }
     await notify({
