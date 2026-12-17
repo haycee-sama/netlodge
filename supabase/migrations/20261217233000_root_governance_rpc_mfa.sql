@@ -35,7 +35,13 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Target user not found' USING ERRCODE = 'P0002';
   END IF;
-  IF NOT public.is_account_active(p_target_user) THEN
+  -- This is an authorized cross-user target check inside a root-governance
+  -- SECURITY DEFINER RPC. is_account_active() is actor-scoped for authenticated
+  -- callers, so resolve the target's account state directly here.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = p_target_user AND account_status = 'active'
+  ) THEN
     RAISE EXCEPTION 'Target account not active' USING ERRCODE = '42501';
   END IF;
   IF p_target_user = v_actor THEN
@@ -221,6 +227,10 @@ BEGIN
   IF position('aal2' IN lower(pg_get_functiondef('public.assign_role(uuid,text,text,text,uuid)'::regprocedure))) = 0
      OR position('aal2' IN lower(pg_get_functiondef('public.revoke_role(uuid,text,text)'::regprocedure))) = 0 THEN
     RAISE EXCEPTION 'Root governance RPCs must enforce AAL2';
+  END IF;
+  IF position('is_account_active(p_target_user)' IN pg_get_functiondef('public.assign_role(uuid,text,text,text,uuid)'::regprocedure)) > 0
+     OR position('account_status = ''active''' IN pg_get_functiondef('public.assign_role(uuid,text,text,text,uuid)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Root role assignment must check target account state without actor-scoped helper';
   END IF;
 END;
 $assert$;
