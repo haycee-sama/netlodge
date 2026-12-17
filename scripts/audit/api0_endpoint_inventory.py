@@ -99,7 +99,7 @@ def _strip_comments_and_strings(src: str) -> str:
     '"', hiding a later requirePermission() call from the route inventory.
     """
     token_re = re.compile(
-        r"""//[^\\n]*|/\\*[\\s\\S]*?\\*/|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`""",
+        r"""//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\`(?:\\.|[^\`\\])*\`""",
         re.DOTALL,
     )
 
@@ -107,7 +107,7 @@ def _strip_comments_and_strings(src: str) -> str:
         token = match.group(0)
         if token.startswith("//") or token.startswith("/*"):
             # Preserve line positions for useful diagnostics.
-            return "\\n" * token.count("\\n")
+            return "\n" * token.count("\n")
         return " "
 
     return token_re.sub(replace_token, src)
