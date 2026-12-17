@@ -73,6 +73,10 @@ def main():
     missing_rate = [r for r in protected if not r["rate"]]
     raw_leaks = [r for r in rows if r["raw_leak"]]
     mutation_missing_rate = [r for r in missing_rate if any(m in r["methods"].split(",") for m in ("POST", "PATCH", "PUT", "DELETE"))]
+    proxy_path = os.path.join(ROOT, "src", "proxy.ts")
+    with open(proxy_path, encoding="utf-8") as proxy_file:
+        proxy_source = proxy_file.read()
+    csrf_guard = all(token in proxy_source for token in ("sec-fetch-site", "request.nextUrl.origin", "machineEndpoint"))
 
     print(f"API ROUTE SECURITY INVENTORY: {len(rows)} handlers")
     print("BY DOMAIN: " + ", ".join(f"{k}={v}" for k, v in sorted(domains.items())))
@@ -82,6 +86,7 @@ def main():
     print(f"SERVICE-ROLE ROUTES: {sum(1 for r in rows if r['service'])}; unguarded service-role routes: {len(service_unguarded)}")
     print(f"ROUTES WITH AUDIT MARKERS: {sum(1 for r in rows if r['audit'])}")
     print(f"DIRECT RAW-ERROR RESPONSE LEAKS: {len(raw_leaks)}")
+    print(f"CENTRAL API CSRF ORIGIN GUARD: {'present' if csrf_guard else 'MISSING'}")
 
     for label, selected in (
         ("PROTECTED ROUTES WITHOUT RATE LIMITER", missing_rate),
@@ -93,7 +98,7 @@ def main():
         for row in selected:
             print(f"  {row['methods']:18} {row['route']}")
 
-    if raw_leaks or service_unguarded:
+    if raw_leaks or service_unguarded or not csrf_guard:
         sys.exit(1)
 
 if __name__ == "__main__":
