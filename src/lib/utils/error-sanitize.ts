@@ -140,13 +140,9 @@ export function sanitizeMessage(raw: string): string {
     return "Something went wrong. Please try again or contact support if the problem persists.";
   }
 
-  // If the message is short and looks user-friendly, pass it through
-  if (raw.length < 200 && !lower.includes("error:") && !lower.includes("detail:")) {
-    return raw;
-  }
-
-  // Default fallback
-  return "Something went wrong. Please try again.";
+  // Never reflect an unknown upstream/database message to the UI. Even a
+  // short message can contain a table, column, tenant identifier or PII.
+  return "Something went wrong. Please try again or contact support if the problem persists.";
 }
 
 /**
