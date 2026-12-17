@@ -75,7 +75,7 @@ export function PropertyDetailPage() {
         setProperty(null);
         setFloors([]);
         setRooms([]);
-        setError(cause instanceof Error ? cause.message : "Property details could not be loaded. Please try again.");
+        setError("Property details could not be loaded. Please try again.");
       } finally {
         if (active) setLoading(false);
       }
@@ -472,7 +472,7 @@ function ContactLandlordButton({ propertyId, propertySlug }: { landlordId: strin
     } catch (e) {
       const { toast } = await import("sonner");
       toast.error(t("propertyDetail.couldNotStartConversation"), {
-        description: e instanceof Error ? e.message : t("common.retry"),
+        description: t("common.retry"),
       });
     } finally {
       setLoading(false);
@@ -561,7 +561,7 @@ function SaveButton({ propertyId }: { propertyId: string }) {
         }
       }
     } catch (e) {
-      toast.error(t("propertyDetail.couldNotUpdateSaved"), { description: e instanceof Error ? e.message : "" });
+      toast.error(t("propertyDetail.couldNotUpdateSaved"), { description: t("common.retry") });
     } finally {
       setLoading(false);
     }
