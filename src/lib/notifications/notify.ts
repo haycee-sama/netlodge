@@ -77,7 +77,7 @@ export async function notify(params: NotifyParams): Promise<void> {
       });
       if (error) console.error("[notify] Could not enqueue notification:", error.code ?? "database_error");
     } catch (error) {
-      console.error("[notify] Notification enqueue failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown_error");
+      console.error("[notify] Notification enqueue failed:", error instanceof Error ? error.name : "unknown_error");
     }
   }
 }
@@ -102,7 +102,7 @@ export async function notifyVerificationOfficers(caseId: string, title: string, 
       category: "action_required", entityType: "verification_case", entityId: caseId,
     });
   } catch (error) {
-    console.error("[notifyVerificationOfficers] Recipient lookup failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown_error");
+    console.error("[notifyVerificationOfficers] Recipient lookup failed:", error instanceof Error ? error.name : "unknown_error");
   }
 }
 
@@ -115,7 +115,7 @@ export async function notifyAdmins(type: NotificationType, title: string, body: 
     if (error) throw error;
     await notify({ recipientIds: (data ?? []).map((row) => row.user_id), type, title, body, href, category, entityType: "admin" });
   } catch (error) {
-    console.error("[notifyAdmins] Recipient lookup failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown_error");
+    console.error("[notifyAdmins] Recipient lookup failed:", error instanceof Error ? error.name : "unknown_error");
   }
 }
 
@@ -142,7 +142,7 @@ export async function notifySupportStaff(ticketId: string, title: string, body: 
       category: "action_required", entityType: "support_ticket", entityId: ticketId,
     });
   } catch (error) {
-    console.error("[notifySupportStaff] Recipient lookup failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown_error");
+    console.error("[notifySupportStaff] Recipient lookup failed:", error instanceof Error ? error.name : "unknown_error");
   }
 }
 
@@ -169,6 +169,6 @@ export async function notifyPropertyOwners(
       entityId: propertyId,
     });
   } catch (error) {
-    console.error("[notifyPropertyOwners] Owner lookup failed:", error instanceof Error ? error.message.slice(0, 200) : "unknown_error");
+    console.error("[notifyPropertyOwners] Owner lookup failed:", error instanceof Error ? error.name : "unknown_error");
   }
 }
