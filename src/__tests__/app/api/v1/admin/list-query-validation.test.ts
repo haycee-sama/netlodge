@@ -9,6 +9,12 @@ import {
 } from "@/app/api/v1/admin/properties/route";
 import { querySchema as reportsQuerySchema } from "@/app/api/v1/admin/review-reports/route";
 import { querySchema as reviewsQueueQuerySchema } from "@/app/api/v1/admin/reviews/queue/route";
+import { querySchema as faqsQuerySchema } from "@/app/api/public/faqs/route";
+import { querySchema as agentCommissionsQuerySchema } from "@/app/api/v1/agent/commissions/route";
+import { querySchema as agentPayoutsQuerySchema } from "@/app/api/v1/agent/payouts/route";
+import { querySchema as landlordReviewsQuerySchema } from "@/app/api/v1/landlord/reviews/route";
+import { querySchema as notificationsQuerySchema } from "@/app/api/v1/notifications/route";
+import { querySchema as studentNotificationsQuerySchema } from "@/app/api/v1/student/notifications/route";
 
 describe("admin list query validation", () => {
   it("bounds booking filters and page size", () => {
@@ -58,5 +64,35 @@ describe("admin list query validation", () => {
     expect(reviewsQueueQuerySchema.safeParse({ page: "0" }).success).toBe(false);
     expect(reviewsQueueQuerySchema.safeParse({ per_page: "101" }).success).toBe(false);
     expect(reviewsQueueQuerySchema.safeParse({ status: "internal" }).success).toBe(false);
+  });
+
+  it("validates the public FAQ category", () => {
+    expect(faqsQuerySchema.safeParse({ category: "payments" }).success).toBe(true);
+    expect(faqsQuerySchema.safeParse({ category: "private" }).success).toBe(false);
+  });
+
+  it("bounds Agent commission and payout list filters", () => {
+    expect(agentCommissionsQuerySchema.parse({ limit: "50" }).limit).toBe(50);
+    expect(agentCommissionsQuerySchema.safeParse({ limit: "51" }).success).toBe(false);
+    expect(agentPayoutsQuerySchema.safeParse({ status: "executed", limit: "25" }).success).toBe(true);
+    expect(agentPayoutsQuerySchema.safeParse({ status: "pending_internal" }).success).toBe(false);
+    expect(agentPayoutsQuerySchema.safeParse({ limit: "-1" }).success).toBe(false);
+  });
+
+  it("validates landlord review status filters", () => {
+    expect(landlordReviewsQuerySchema.safeParse({ status: "published" }).success).toBe(true);
+    expect(landlordReviewsQuerySchema.safeParse({ status: "draft" }).success).toBe(false);
+  });
+
+  it("bounds both role-independent and Student notification pagination", () => {
+    expect(notificationsQuerySchema.parse({})).toEqual({ page: 1, per_page: 20, filter: "all" });
+    expect(studentNotificationsQuerySchema.parse({ filter: "unread", page: "2", per_page: "50" })).toEqual({
+      filter: "unread",
+      page: 2,
+      per_page: 50,
+    });
+    expect(notificationsQuerySchema.safeParse({ page: "NaN" }).success).toBe(false);
+    expect(studentNotificationsQuerySchema.safeParse({ per_page: "51" }).success).toBe(false);
+    expect(notificationsQuerySchema.safeParse({ filter: "secret" }).success).toBe(false);
   });
 });
