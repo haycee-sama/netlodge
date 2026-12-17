@@ -132,7 +132,7 @@ export async function fetchHomepageStatsServer(): Promise<{
     }
     return {
       data: null,
-      error: err instanceof Error ? err.message : "Failed to fetch homepage stats",
+      error: "Something went wrong. Please try again.",
     };
   }
 }
@@ -165,7 +165,7 @@ export async function fetchUniversitiesServer(): Promise<{
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err.message : "Failed to fetch universities",
+      error: "Something went wrong. Please try again.",
     };
   }
 }
@@ -215,7 +215,7 @@ export async function fetchNeighbourhoodsServer(
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err.message : "Failed to fetch neighbourhoods",
+      error: "Something went wrong. Please try again.",
     };
   }
 }
@@ -290,7 +290,7 @@ export async function fetchPropertiesServer(params: {
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err.message : "Failed to fetch properties",
+      error: "Something went wrong. Please try again.",
     };
   }
 }
@@ -333,7 +333,7 @@ export async function fetchPropertyBySlugServer(
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err.message : "Failed to fetch property",
+      error: "Something went wrong. Please try again.",
     };
   }
 }
