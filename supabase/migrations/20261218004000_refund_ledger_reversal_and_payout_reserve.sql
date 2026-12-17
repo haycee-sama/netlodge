@@ -262,7 +262,7 @@ BEGIN
   VALUES('finance.reconciliation_exception',p_actor_id,'refund',p_refund_id,'warning',jsonb_build_object('event','paystack_refund_submission_started','payment_reference',v_payment.reference,'amount_kobo',v_refund.amount_kobo),p_user_agent,p_correlation_id);
   RETURN QUERY SELECT p_refund_id,v_payment.reference,v_refund.amount_kobo,v_refund.currency,v_refund_reference;
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.record_paystack_refund_submission(p_refund_id uuid, p_provider_refund_id text, p_provider_refund_reference text, p_provider_status text, p_provider_response jsonb)
@@ -297,7 +297,7 @@ BEGIN
   END IF;
   RETURN p_refund_id;
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.record_paystack_refund_webhook(p_refund_id uuid, p_provider_status text, p_provider_refund_id text, p_provider_refund_reference text, p_amount_kobo bigint, p_currency text, p_provider_payload jsonb)
@@ -336,7 +336,7 @@ BEGIN
   END IF;
   RETURN p_refund_id;
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.get_user_balance(
@@ -473,7 +473,7 @@ BEGIN
   RETURN QUERY SELECT v_attempt_id, v_reference, v_recipient_code,
     v_payout.amount_kobo, v_payout.currency, 'initiating'::text;
 END;
-$function$
+$function$;
 
 
 DO $assert$
