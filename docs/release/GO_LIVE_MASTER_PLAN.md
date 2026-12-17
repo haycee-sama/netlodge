@@ -208,3 +208,29 @@ Gaps still being investigated before 2D certification: risk flag create/assign/s
 - PR #11 remains open, draft and unmerged.
 - TEST and disposable-local CI evidence remain separate from Production.
 - No Production migration, deployment, live Paystack credential activation or real-money transaction was performed.
+
+
+## Phase 2C/2D corrective implementation update — 2026-12-17
+
+### Phase 2C — Agent
+
+- Latest completed authenticated acceptance before the current run: Agent API **49/49**, property operations **18/18**, Support API **18/18** (run [#49979633583](https://github.com/haycee-sama/netlodge/actions/runs/49979633583)). The Agent revocation/prohibited-action assertions are included in the passing Agent suite.
+- Agent UI audit confirmed the Agent dashboard and assignment, maintenance, inspection, complaint and team-task entry points exist and use the single Agent route namespace. The role model remains property-scoped; no Manager role was introduced.
+- Phase 2C remains open pending current-head CI and the final attachment/notes and role-by-role UI acceptance review. Passing API suites alone are not treated as visual UAT.
+
+### Phase 2D — risk administration correction
+
+- TEST inspection found the risk-flag RPC allocated references using `MAX(sequence) + 1` without serialization. Concurrent requests could choose the same unique `NL-RISK-xxxxxx` reference and one transaction would fail. The exact failing CI request's Postgres error was not present in the available logs, so this is recorded as a confirmed race defect and likely source of the intermittent 500, not as a conclusively observed error for that individual request.
+- Added migration `20261217050000_serialize_risk_flag_reference_allocation.sql`. It uses a transaction-scoped advisory lock around reference allocation, preserves the unique constraint, validates caller permission and active account, keeps the existing audit/history/outbox behavior, pins the search path, and explicitly denies anon execution. Applied to TEST project `mmepornkpjfuvsmbzrlg` only.
+- TEST post-migration verification: advisory lock present; `authenticated` can execute; `anon` cannot execute; no risk-flag fixture rows were present before the new acceptance run.
+- Added a five-request concurrent-create regression assertion to `scripts/tests/http-admin-role-boundaries.test.ts`; it requires all five requests to succeed and return distinct IDs.
+- Added a complete risk-flag creation form to the Risk Flags page: category, severity, title, description and optional related-record UUID; success refreshes the queue and reports a clear outcome. This completes the missing UI entry point without granting new permissions or automatic punitive actions.
+- Latest exact-head CI run [#49980643214](https://github.com/haycee-sama/netlodge/actions/runs/49980643214) is in progress. The previous run [#49980521509](https://github.com/haycee-sama/netlodge/actions/runs/49980521509) was superseded/cancelled while the branch head moved and is not final evidence.
+- Phase 2D remains open until current-head CI proves the concurrent creation and full risk lifecycle, and support/finance/operations/verification/root/super-admin lifecycle and UI boundaries are all certified.
+
+### Current release safeguards
+
+- PR #11 remains open, draft and unmerged.
+- The risk serialization migration has been applied to TEST only; Production remains untouched.
+- No Production deployment, live Paystack credential activation or real-money movement has occurred.
+- Phase 1.8 ancestry reconciliation and later release gates remain separate from Phase 2C/2D.
