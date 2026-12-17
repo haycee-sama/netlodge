@@ -90,6 +90,32 @@ async function main() {
   check("create draft → 200", rDraft.status === 200, `got ${rDraft.status} ${JSON.stringify(rDraft.json)}`);
   const draftId = (rDraft.json as { data?: { version_id: string } }).data?.version_id;
 
+  // Direct PostgREST RPC calls must not bypass the permission checks in the
+  // SECURITY DEFINER functions, even though authenticated execution is granted.
+  const studentRpc = createClient(URL, ANON, { auth: { persistSession: false } });
+  await studentRpc.auth.signInWithPassword({ email: student.email, password: "Test1234!" });
+  const rpcProbeId = draftId ?? "00000000-0000-4000-8000-000000000000";
+  const directRpcChecks = await Promise.all([
+    studentRpc.rpc("submit_config_for_approval", { p_version_id: rpcProbeId }),
+    studentRpc.rpc("approve_config_version", { p_version_id: rpcProbeId }),
+    studentRpc.rpc("reject_config_version", { p_version_id: rpcProbeId, p_rejection_reason: "unauthorized direct RPC attempt" }),
+    studentRpc.rpc("activate_scheduled_config", { p_version_id: rpcProbeId }),
+    studentRpc.rpc("moderate_review", { p_review_id: rpcProbeId, p_new_status: "hidden", p_reason: "unauthorized direct RPC attempt" }),
+    studentRpc.rpc("resolve_review_report", { p_report_id: rpcProbeId, p_status: "dismissed", p_resolution_note: "unauthorized direct RPC attempt" }),
+  ]);
+  const directRpcNames = [
+    "submit_config_for_approval", "approve_config_version", "reject_config_version",
+    "activate_scheduled_config", "moderate_review", "resolve_review_report",
+  ];
+  for (let i = 0; i < directRpcChecks.length; i++) {
+    const error = directRpcChecks[i].error;
+    check(
+      `student direct RPC ${directRpcNames[i]} is denied by database permission checks`,
+      !!error && /not authorized|not authenticated|account not active/i.test(error.message),
+      error?.message ?? "RPC unexpectedly succeeded",
+    );
+  }
+
   // Invalid value (out of range) must be rejected before the RPC creates a draft.
   const rInvalid = await req("POST", "/api/v1/admin/config", cAdmin1, {
     config_key: "booking.hold_duration_minutes",
