@@ -532,16 +532,16 @@ def main() -> None:
             # Additional security-surface facts are kept separately from the
             # auth classifier so privileged handlers can be reviewed by route.
             "service_role": bool(re.search(
-                r'\\b(?:serviceClient|createServiceRoleClient|createAdminClient)\\s*\\(|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY',
+                r'\b(?:serviceClient|createServiceRoleClient|createAdminClient)\s*\(|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY',
                 src,
             )),
-            "rate_limit": bool(re.search(r'\\b(?:enforceRateLimit|rateLimit|withRateLimit)\\s*\\(', src)),
+            "rate_limit": bool(re.search(r'\b(?:enforceRateLimit|rateLimit|withRateLimit)\s*\(', src)),
             "mutation_rate_limit": bool(re.search(
-                r'enforceRateLimit\\s*\\([\\s\\S]{0,300}?,\\s*["']mutation["']',
+                r"enforceRateLimit\s*\([\s\S]{0,300}?,\s*['\"]mutation['\"]",
                 src,
             )),
             "audit_marker": bool(re.search(
-                r'\\b(?:log_audit_event|audit_logs|auditLog|writeAudit|auditEvent|recordAudit)\\b',
+                r'\b(?:log_audit_event|audit_logs|auditLog|writeAudit|auditEvent|recordAudit)\b',
                 src,
             )),
             "status": status,
