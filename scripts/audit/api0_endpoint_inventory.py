@@ -522,6 +522,7 @@ def assess_status(route: str, auth_tag: str, authz: str, validation: str,
             "requirePropertyOwnership", "requirePropertyManagement",
             "requireActiveAssignment", "requireAgentAssignmentPermission",
             "requireAgentBookingCoordination", "storage-upload-authz",
+            "ownership-scope", "explicit-guard",
         }
         for token in authz_tokens_for_scope
     )
@@ -642,7 +643,8 @@ def main() -> None:
         "routes_with_rate_limit": sum(1 for r in rows if r["rate_limit"]),
         "routes_with_mutation_rate_limit": sum(1 for r in rows if r["mutation_rate_limit"]),
         "routes_with_audit_markers": sum(1 for r in rows if r["audit_marker"]),
-        "routes_with_resource_scope": sum(1 for r in rows if "rls:" in r["authz"] or "rpc-delegated:" in r["authz"] or "ownership" in r["authz"]),
+        "routes_with_resource_scope": sum(1 for r in rows if "rls:" in r["authz"] or "rpc-delegated:" in r["authz"] or "ownership" in r["authz"] or "explicit-guard" in r["authz"]),
+        "unsafe_routes": sum(1 for r in rows if r["status"] == "unsafe"),
     }
 
     # Write JSON
