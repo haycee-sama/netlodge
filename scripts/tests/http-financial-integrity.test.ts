@@ -316,9 +316,9 @@ async function main() {
     }).select("id").single();
     check("approved failed-refund fixture created", !!failedRefundFixture.data, failedRefundFixture.error?.message ?? "");
     if (failedRefundFixture.data && allocationForFailedRefund.data) {
-      const failedRefundPayable =
-        Number(allocationForFailedRefund.data.rent_kobo) + Number(allocationForFailedRefund.data.legal_fee_kobo);
-      const failedRefundReserve = ownershipComponentShare(failedRefundPayable);
+      const failedRefundReserve =
+        ownershipComponentShare(Number(allocationForFailedRefund.data.rent_kobo)) +
+        ownershipComponentShare(Number(allocationForFailedRefund.data.legal_fee_kobo));
       const balanceDuringFailedRefund = await readLandlordBalance(landlord!.id);
       check("pending refund reserves landlord payable before provider failure",
         Number(balanceDuringFailedRefund?.available_kobo) === Number(balanceBeforeFailedRefund?.available_kobo) - failedRefundReserve);
