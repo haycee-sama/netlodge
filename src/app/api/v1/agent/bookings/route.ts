@@ -2,8 +2,9 @@
  * GET /api/v1/agent/bookings — read-only bookings for properties where the
  * agent has an active, approved assignment.
  * ===========================================================================
- * Phase 6 §9. RLS: bookings_select_own_or_manager — agent sees bookings for
- * assigned properties via has_active_assignment(). The agent CANNOT cancel,
+ * Phase 6 §9. RLS: bookings_select_own_or_manager — an Agent sees only
+ * assigned-property bookings with the explicit agent.bookings.read_assigned
+ * grant. Assignment existence alone does not grant booking visibility. The agent CANNOT cancel,
  * check in, check out, or modify any booking — no POST/PUT/PATCH/DELETE
  * handlers exist on this route.
  */
