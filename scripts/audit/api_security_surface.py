@@ -14,15 +14,15 @@ from collections import Counter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 API_DIR = os.path.join(ROOT, "src", "app", "api")
-METHOD_RE = re.compile(r"^export\\s+(?:async\\s+)?function\\s+(GET|POST|PATCH|PUT|DELETE|OPTIONS|HEAD)\\b", re.M)
-AUTH_RE = re.compile(r"\\b(requireAuth|requireAccountActive|requirePermission|requirePermissionAnyOf|requireRole|requireMfa|requireMfaForRootAdminTarget|requireActiveAssignment|requireAgentAssignmentPermission|requirePropertyOwnership|requirePropertyManagement|requireStorageUploadAuthorization|authenticateCronRequest|authenticateWorkerRequest|verifyWebhookSignature|getCurrentUser)\\s*\\(")
-RATE_RE = re.compile(r"\\b(enforceRateLimit|rateLimit|withRateLimit)\\s*\\(")
-SERVICE_RE = re.compile(r"\\b(serviceClient|createServiceRoleClient|createAdminClient)\\s*\\(|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY")
-AUDIT_RE = re.compile(r"\\b(log_audit_event|audit_logs|auditLog|writeAudit|auditEvent|recordAudit)\\b")
+METHOD_RE = re.compile(r"^export\s+(?:async\s+)?function\s+(GET|POST|PATCH|PUT|DELETE|OPTIONS|HEAD)\b", re.M)
+AUTH_RE = re.compile(r"\b(requireAuth|requireAccountActive|requirePermission|requirePermissionAnyOf|requireRole|requireMfa|requireMfaForRootAdminTarget|requireActiveAssignment|requireAgentAssignmentPermission|requirePropertyOwnership|requirePropertyManagement|requireStorageUploadAuthorization|authenticateCronRequest|authenticateWorkerRequest|verifyWebhookSignature|getCurrentUser)\s*\(")
+RATE_RE = re.compile(r"\b(enforceRateLimit|rateLimit|withRateLimit)\s*\(")
+SERVICE_RE = re.compile(r"\b(serviceClient|createServiceRoleClient|createAdminClient)\s*\(|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY")
+AUDIT_RE = re.compile(r"\b(log_audit_event|audit_logs|auditLog|writeAudit|auditEvent|recordAudit)\b")
 RAW_LEAK_PATTERNS = [
-    re.compile(r"\\b(?:error|err|e)\\.message\\b"),
-    re.compile(r"\\b(?:error|err|e)\\.stack\\b"),
-    re.compile(r"JSON\\.stringify\\s*\\(\\s*(?:error|err|e)\\s*\\)"),
+    re.compile(r"\b(?:error|err|e)\.message\b"),
+    re.compile(r"\b(?:error|err|e)\.stack\b"),
+    re.compile(r"JSON\.stringify\s*\(\s*(?:error|err|e)\s*\)"),
 ]
 
 def route_files():
@@ -44,7 +44,7 @@ def classify(path: str, src: str):
     # Only count a leak when the raw error value is used in a response or a
     # public return object. Internal logging is separately reviewed.
     response_context = bool(re.search(
-        r"(?:NextResponse|Response)\\.json\\s*\\([\\s\\S]{0,500}?(?:error|detail|message)\\s*:\\s*(?:error|err|e)\\.message",
+        r"(?:NextResponse|Response)\.json\s*\([\s\S]{0,500}?(?:error|detail|message)\s*:\s*(?:error|err|e)\.message",
         src,
     ))
     raw_leak = response_context
@@ -89,7 +89,7 @@ def main():
         ("SERVICE-ROLE ROUTES WITHOUT VISIBLE AUTH GATE", service_unguarded),
         ("RAW ERROR RESPONSE LEAKS", raw_leaks),
     ):
-        print(f"\\n{label}:")
+        print(f"\n{label}:")
         for row in selected:
             print(f"  {row['methods']:18} {row['route']}")
 
