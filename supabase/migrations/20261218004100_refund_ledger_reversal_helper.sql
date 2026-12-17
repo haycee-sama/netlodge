@@ -33,7 +33,7 @@ BEGIN
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Refund request not found' USING ERRCODE='P0002'; END IF;
   IF v_refund.status <> 'processed' OR v_refund.provider_status <> 'processed' THEN
-    RAISE EXCEPTION 'Only a provider-processed refund can reverse the ledger' USING ERRCODE='23514';
+    RAISE EXCEPTION 'Refund is not provider-processed' USING ERRCODE='23514';
   END IF;
 
   SELECT * INTO v_payment
@@ -59,12 +59,12 @@ BEGIN
   END IF;
   IF v_refund.amount_kobo <> v_provider_amount
      OR v_requested_amount <> v_payment.amount_kobo THEN
-    RAISE EXCEPTION 'Refund must match the full verified Paystack transaction and requested booking amount'
+    RAISE EXCEPTION 'Refund amount does not match verified payment'
       USING ERRCODE='23514';
   END IF;
   v_fee_amount := v_refund.amount_kobo - v_requested_amount;
   IF v_fee_amount < 0 OR v_fee_amount <> v_provider_fee THEN
-    RAISE EXCEPTION 'Paystack fee difference does not reconcile to the verified provider response'
+    RAISE EXCEPTION 'Provider fee does not reconcile'
       USING ERRCODE='23514';
   END IF;
 
@@ -74,7 +74,7 @@ BEGIN
 
   IF FOUND THEN
     IF v_allocation.total_kobo <> v_requested_amount THEN
-      RAISE EXCEPTION 'Refund requested amount does not match the immutable booking allocation'
+      RAISE EXCEPTION 'Refund amount does not match booking allocation'
         USING ERRCODE='23514';
     END IF;
     v_original_transaction := v_allocation.transaction_id;
@@ -97,7 +97,7 @@ BEGIN
 
     IF v_allocation.booking_id IS NOT NULL THEN
       IF v_allocation.total_kobo <> v_requested_amount THEN
-        RAISE EXCEPTION 'Refund requested amount does not match the immutable booking allocation'
+        RAISE EXCEPTION 'Refund amount does not match booking allocation'
           USING ERRCODE='23514';
       END IF;
       v_original_transaction := v_allocation.transaction_id;
@@ -107,7 +107,7 @@ BEGIN
       -- it, so the refund still has a complete, balanced audit trail.
       IF v_payment.reconciliation_status::text NOT IN ('late_payment','unit_unavailable')
          OR v_payment.currency <> 'NGN' THEN
-        RAISE EXCEPTION 'Payment has no allocation and is not an eligible late-payment refund'
+        RAISE EXCEPTION 'Payment is not eligible for late-payment refund'
           USING ERRCODE='23514';
       END IF;
       IF EXISTS (
@@ -115,7 +115,7 @@ BEGIN
         WHERE booking_id = v_refund.booking_id
           AND source_type <> 'late_payment_receipt'
       ) THEN
-        RAISE EXCEPTION 'Booking has ledger entries without an allocation snapshot; manual reconciliation is required'
+        RAISE EXCEPTION 'Booking ledger requires manual reconciliation'
           USING ERRCODE='23514';
       END IF;
 
@@ -144,7 +144,7 @@ BEGIN
           'late-payment-receipt:'||v_payment.id::text||':liability'
         );
       ELSIF v_original_count <> 2 THEN
-        RAISE EXCEPTION 'Late-payment receipt journal is incomplete; manual reconciliation is required'
+        RAISE EXCEPTION 'Late-payment journal is incomplete'
           USING ERRCODE='23514';
       END IF;
       v_original_transaction := v_late_receipt_transaction;
@@ -158,7 +158,7 @@ BEGIN
     AND reversal_of_id IS NULL;
 
   IF v_original_count = 0 OR v_original_debits <> v_original_credits THEN
-    RAISE EXCEPTION 'Original booking/payment ledger transaction is missing or unbalanced'
+    RAISE EXCEPTION 'Original ledger is missing or unbalanced'
       USING ERRCODE='23514';
   END IF;
 
@@ -181,7 +181,7 @@ BEGIN
          GROUP BY transaction_id
          HAVING sum(debit_kobo) <> sum(credit_kobo)
        ) THEN
-      RAISE EXCEPTION 'An incomplete or unbalanced refund journal already exists; manual reconciliation is required'
+      RAISE EXCEPTION 'Existing refund journal is incomplete or unbalanced'
         USING ERRCODE='23514';
     END IF;
     RETURN v_existing_transaction;
@@ -195,7 +195,7 @@ BEGIN
     WHERE original.transaction_id = v_original_transaction
       AND original.reversal_of_id IS NULL
   ) THEN
-    RAISE EXCEPTION 'A booking/payment allocation entry has already been reversed; manual reconciliation is required'
+    RAISE EXCEPTION 'Allocation was already reversed'
       USING ERRCODE='23514';
   END IF;
 
