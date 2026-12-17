@@ -217,8 +217,10 @@ async function main() {
   check("student GET student/bookings → 200", rStuList.status === 200, `got ${rStuList.status}`);
 
   // Agent booking list (read-only)
-  const rAgentList = await req("GET", "/api/v1/agent/bookings", cAgent);
+  const rAgentList = await req("GET", "/api/v1/agent/bookings?property_id=" + property.id, cAgent);
   check("agent GET agent/bookings → 200", rAgentList.status === 200, `got ${rAgentList.status}`);
+  const noDelegatedBookingRead = (rAgentList.json as { data?: unknown[] })?.data ?? [];
+  check("active assignment without agent.bookings.read_assigned grant exposes no bookings", noDelegatedBookingRead.length === 0, `got ${noDelegatedBookingRead.length}`);
 
   const rStuAgentList = await req("GET", "/api/v1/agent/bookings", cStu1);
   check("student GET agent/bookings → 403", rStuAgentList.status === 403, `got ${rStuAgentList.status}`);
@@ -275,6 +277,31 @@ async function main() {
   check("student creates valid booking → 200", rCreate.status === 200, `got ${rCreate.status} ${JSON.stringify(rCreate.json)}`);
   const bookingId = (rCreate.json as { data?: { booking_id: string } }).data?.booking_id;
   check("booking returns booking_id", !!bookingId);
+
+  // The assignment initially has unit-management only. Booking visibility
+  // remains denied until the landlord grants the explicit read capability.
+  const { data: bookingReadPermission, error: bookingReadPermissionError } = await admin
+    .from("permissions").select("id").eq("code", "agent.bookings.read_assigned").single();
+  if (bookingReadPermissionError || !bookingReadPermission || !bookingId) {
+    throw new Error("Agent booking-read permission fixture is incomplete");
+  }
+  const { error: bookingReadGrantError } = await admin
+    .from("property_agent_assignment_permissions")
+    .insert({
+      assignment_id: agentAssignment.id,
+      permission_id: bookingReadPermission.id,
+      granted_by: seedLandlord.id,
+    });
+  if (bookingReadGrantError) throw new Error("Could not create delegated booking-read fixture");
+
+  const rAgentAfterGrant = await req("GET", "/api/v1/agent/bookings?property_id=" + property.id, cAgent);
+  const agentBookings = (rAgentAfterGrant.json as { data?: Array<Record<string, unknown>> })?.data ?? [];
+  check("explicit booking-read grant exposes assigned-property booking → 200", rAgentAfterGrant.status === 200 && agentBookings.some((b) => b.id === bookingId), `got ${rAgentAfterGrant.status}, rows ${agentBookings.length}`);
+  check("Agent booking list omits student identity", agentBookings.every((b) => !("student_id" in b) && !("student" in b)));
+  const rAgentDetail = await req("GET", `/api/v1/agent/bookings/${bookingId}`, cAgent);
+  const agentBookingDetail = (rAgentDetail.json as { data?: Record<string, unknown> })?.data;
+  check("explicitly delegated Agent can read assigned booking detail", rAgentDetail.status === 200);
+  check("Agent booking detail omits tenant identity and financial breakdown", !!agentBookingDetail && !("student_id" in agentBookingDetail) && !("student" in agentBookingDetail) && !("booking_cost_breakdowns" in agentBookingDetail) && !("cancellation_reason" in agentBookingDetail));
 
   // Verify cost snapshot is correct: rent from unit, fees 5.5% + 10%.
   const { data: costRow } = await admin.from("booking_cost_breakdowns").select("*").eq("booking_id", bookingId).maybeSingle();
