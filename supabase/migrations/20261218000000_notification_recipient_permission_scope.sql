@@ -310,6 +310,16 @@ BEGIN
      OR position('public.has_permission(u.id' IN pg_get_functiondef('public.submit_config_for_approval(uuid)'::regprocedure)) > 0 THEN
     RAISE EXCEPTION 'Platform config approval notification scope is not hardened';
   END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prosrc ~* 'has_permission[[:space:]]*[(][[:space:]]*[a-z_][a-z0-9_]*[.]id'
+  ) THEN
+    RAISE EXCEPTION 'Cross-user has_permission calls remain in public functions; use the private notification recipient resolver';
+  END IF;
 END;
 $assert$;
 
