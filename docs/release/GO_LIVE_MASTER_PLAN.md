@@ -328,3 +328,44 @@ No Production database changes have been made.
 - **Important data limitation:** TEST currently has zero bookings, booking_items, payment_attempts, refunds and financial_ledger_entries. Therefore the zero-count booking and financial reconciliation views are structurally clean but data-vacuous; runtime lifecycle and ledger balancing still require disposable fixture-based acceptance.
 - Financial checks on current TEST: zero unbalanced journals, over-refunds, duplicate successful provider references, payment/booking amount mismatches, or successful payments missing a payment_received ledger entry. These are zero-row checks against an empty payment/ledger dataset, not proof of live transaction behavior.
 - No production database, production deployment, live Paystack credentials or real-money transaction was touched.
+
+
+## Phase 2 closure — 2026-12-17
+
+**Phase 2A–2D functional/API acceptance is CLOSED** on PR branch head `fa5d3179f21a51677250db4852b5bfa72bafe420`.
+
+Exact-head CI run [#49984425980](https://github.com/haycee-sama/netlodge/actions/runs/49984425980) completed successfully:
+- TypeScript, lint, unit tests and production build: passed.
+- Fresh local Supabase startup and replay of all 278 migrations: passed.
+- Disposable local authenticated role/API journeys: Student 46/46; Landlord 41/41; Verification 65/65; Booking 47/47; Inventory 7/7; Payments 36/36; Finance 57/57; Agent 49/49; Property Operations 18/18; Support 18/18; Admin role boundaries 28/28; Root Governance 8/8.
+- Risk lifecycle now passes end-to-end: create, investigation transition, note insertion, resolution with reason, and detail/history retrieval. Finance note authoring and resolution are correctly denied.
+- The latest migration adds the over-refund aggregation regression; it passed both TEST application and the fresh local migration replay.
+- Phase 2 closure is functional/API acceptance only. Manual visual/browser UAT, preview verification and accessibility/responsive checks remain in Phase 7.
+
+PR #11 remains draft, open and unmerged. No Production changes or deployments.
+
+## Phase 3 continuation — updated findings and remaining closure work
+
+### Closed / verified on TEST
+
+- Repository migration directory: **278 SQL migration files**; TEST ledger: **278 entries**. Fresh empty-database replay passed on the exact tested head.
+- Public tables: **101/101 RLS enabled**.
+- Public foreign keys: **239/239 covered by indexes**.
+- SECURITY DEFINER: **156 public functions**, all with pinned search_path; **0 PUBLIC-executable**, **0 anon-executable**, **70 authenticated-executable**. All 70 have an identity/permission guard marker; retain the Supabase generic warning for authenticated RPCs as an intentional-call-surface review item, not a reason for blanket revocation.
+- Storage: **10/10 Storage tables RLS-enabled**. Private evidence downloads through applicant and reviewer APIs use 60-second signed URLs. Message/ticket attachment policies rely on participant/metadata RLS. The verification helper accepts auth UID as well as profile ID, so the Storage policy's `has_permission(auth.uid(), ...)` call is valid.
+- `notification_delivery_logs`: no anon/authenticated SELECT/INSERT/UPDATE; service_role has the required SELECT/INSERT/UPDATE. The RLS-enabled/no-policy advisor finding is intentional service-only isolation.
+- Four financial views use `security_invoker=true`; anon has no SELECT, authenticated has SELECT.
+- Fixed a real reconciliation defect in `v_refunds_exceeding_captured`: independent capture/refund aggregation now avoids multi-row join fan-out and detects approved/processed refunds even when there is no successful capture. Migration `20261217110000_fix_over_refund_reconciliation_aggregation.sql` is applied to TEST and contains regression assertions for both cases.
+- Booking/inventory database protections verified: booking date and hold checks; one booking item per booking; property/unit FKs; GiST exclusion preventing overlapping active unit reservations; floor/property relationship; cost snapshot and allocation component-total checks; NGN currency checks; immutable ledger UPDATE/DELETE triggers; ledger idempotency and one-payment-received-per-transaction uniqueness.
+- TEST inventory: 12 units; zero deleted units, invalid values, missing properties, floor/property mismatches or duplicate active unit names.
+- Disposable CI fixtures exercised actual booking, inventory, payment, financial allocation, payout, transfer retry/reversal and ledger workflows successfully (see exact-head run above).
+
+### Remaining Phase 3 items — do not silently close
+
+1. **Storage orphan candidates:** 12/15 verification-evidence objects have no current verification-document metadata and span five case-folder prefixes, only one of which maps to a current verification case. One property-images object has no metadata or matching property folder. Preserve these objects; do not delete without historical/retention review and owner approval.
+2. **Supabase security advisor:** one account-level leaked-password-protection warning remains and requires project owner action. No setting was changed.
+3. **Performance advisor:** four multiple-permissive-policy warnings remain across property promotions and verification policies. Review/optimize only if semantics can be preserved. 122 unused-index notices are informational; do not drop indexes without production workload evidence.
+4. **Runtime ledger data:** shared TEST currently has no bookings, payment attempts, refunds or ledger entries, so read-only row-count views there are data-vacuous. The disposable local CI finance suite supplies lifecycle evidence; a populated, owner-approved TEST dataset and provider-backed Paystack TEST run remain separate acceptance work.
+5. **Backup/restore:** prepare and execute a TEST-only backup/restore drill with owner confirmation of the target and retention requirements. No Production backup or restore action is authorized.
+
+Phase 3 remains OPEN until the storage retention/orphan decision, advisor/owner items, and backup/restore evidence are resolved or explicitly accepted. Production remains untouched.
