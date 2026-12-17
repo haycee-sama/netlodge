@@ -32,9 +32,6 @@ export default function PublicError({
       <p className="mt-2 text-sm text-muted-foreground">
         We couldn&rsquo;t load this page. Please try again.
       </p>
-      {process.env.NODE_ENV !== "production" && (
-        <p className="mt-3 rounded-md bg-muted p-2 text-xs text-muted-foreground">{error.message}</p>
-      )}
       <div className="mt-6 flex justify-center gap-2">
         <Button onClick={reset}>
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden /> Try again
