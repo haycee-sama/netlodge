@@ -493,6 +493,14 @@ async function main() {
             `outcome=${staleOldReversal.data}, reversalLines=${afterStaleReversalCount}`);
         }
 
+        const { data: transferFeeChecks, error: transferFeeCheckError } = await admin.rpc("run_paystack_transfer_fee_reconciliation");
+        const transferFeeIssueCount = (transferFeeChecks ?? []).reduce(
+          (sum: number, row: any) => sum + Number(row.issue_count ?? 0), 0,
+        );
+        check("transfer fee reconciliation reports no unbalanced or missing fee journals",
+          !transferFeeCheckError && transferFeeIssueCount === 0,
+          transferFeeCheckError?.message ?? JSON.stringify(transferFeeChecks));
+
         const transferClaimRef = `NL-TRANSFER-WEBHOOK-${Date.now()}`;
         const transferClaims = await Promise.all([
           admin.rpc("claim_paystack_webhook", {
