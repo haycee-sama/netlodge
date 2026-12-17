@@ -50,7 +50,7 @@ export async function signInWithEmail(
 
     if (error) {
       recordAuthAttempt("login", false);
-      return { success: false, error: error.message };
+      return { success: false, error: "Unable to complete that authentication request. Please check your details and try again." };
     }
 
     if (!data.user) {
@@ -153,7 +153,7 @@ export async function signInWithEmail(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unknown error",
+      error: "Something went wrong. Please try again or contact support if the problem persists.",
     };
   }
 }
@@ -191,7 +191,7 @@ export async function signUpWithEmail(input: {
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      return { success: false, error: "Unable to complete that authentication request. Please check your details and try again." };
     }
 
     // The database auth-user trigger validates referral_code against the
@@ -202,7 +202,7 @@ export async function signUpWithEmail(input: {
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unknown error",
+      error: "Something went wrong. Please try again or contact support if the problem persists.",
     };
   }
 }
@@ -235,7 +235,7 @@ export async function signInWithGoogle(redirectPath?: string): Promise<{ success
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      return { success: false, error: "Unable to complete that authentication request. Please check your details and try again." };
     }
 
     // The browser redirects to Google — this return is never reached
@@ -244,7 +244,7 @@ export async function signInWithGoogle(redirectPath?: string): Promise<{ success
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Google sign-in failed",
+      error: "Unable to continue with Google sign-in. Please try again.",
     };
   }
 }
@@ -254,13 +254,13 @@ export async function signOut(): Promise<{ success: boolean; error?: string }> {
     const supabase = createClient();
     const { error } = await supabase.auth.signOut();
     if (error) {
-      return { success: false, error: error.message };
+      return { success: false, error: "Unable to complete that authentication request. Please check your details and try again." };
     }
     return { success: true };
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Sign-out failed",
+      error: "Unable to sign out right now. Please try again.",
     };
   }
 }
@@ -282,14 +282,14 @@ export async function resetPasswordForEmail(
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      return { success: false, error: "Unable to complete that authentication request. Please check your details and try again." };
     }
 
     return { success: true };
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unknown error",
+      error: "Something went wrong. Please try again or contact support if the problem persists.",
     };
   }
 }
@@ -304,14 +304,14 @@ export async function updatePassword(
     });
 
     if (error) {
-      return { success: false, error: error.message };
+      return { success: false, error: "Unable to complete that authentication request. Please check your details and try again." };
     }
 
     return { success: true };
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unknown error",
+      error: "Something went wrong. Please try again or contact support if the problem persists.",
     };
   }
 }
