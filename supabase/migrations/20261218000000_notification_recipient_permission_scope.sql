@@ -147,6 +147,18 @@ BEGIN
 END;
 $function$;
 
+-- These additional admin RPCs are also called with authenticated clients.
+-- Each SECURITY DEFINER function independently checks the actor's active
+-- account and permission before mutating its target resource.
+REVOKE ALL ON FUNCTION public.activate_scheduled_config(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.activate_scheduled_config(uuid) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.moderate_review(uuid, public.review_status, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.moderate_review(uuid, public.review_status, text) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.resolve_review_report(uuid, public.review_report_status, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.resolve_review_report(uuid, public.review_report_status, text) TO authenticated;
+
 -- These RPCs are called with the user's authenticated client. They perform
 -- their own actor permission checks (and maker-checker validation), so grant
 -- authenticated execution explicitly while keeping anonymous execution denied.
@@ -525,6 +537,15 @@ BEGIN
      OR has_function_privilege('anon', 'public.approve_config_version(uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.reject_config_version(uuid,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Platform config lifecycle RPCs must be authenticated-only with internal permission checks';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated', 'public.activate_scheduled_config(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.moderate_review(uuid,public.review_status,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.resolve_review_report(uuid,public.review_report_status,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.activate_scheduled_config(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.moderate_review(uuid,public.review_status,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.resolve_review_report(uuid,public.review_report_status,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Guarded admin lifecycle RPCs must be authenticated-only with internal permission checks';
   END IF;
   IF position('private.has_permission_for_other_user(p_reviewer_id, v_review_permission)' IN
       pg_get_functiondef('public.assign_verification_cases(uuid[],uuid,text)'::regprocedure)) = 0
