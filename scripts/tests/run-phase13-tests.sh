@@ -1,20 +1,41 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
 source scripts/tests/require-test-env.sh
-set -a; source .env.local; set +a
-setsid npx next dev -p 3001 > /tmp/next-dev-p13.log 2>&1 &
+set -a
+source .env.local
+set +a
+
+setsid ./node_modules/.bin/next dev -p 3001 > /tmp/next-dev-p13.log 2>&1 &
 NEXT_PID=$!
-trap "kill -- -$NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
-echo "waiting for server..."
+cleanup() {
+  kill -- "-$NEXT_PID" 2>/dev/null || true
+  wait "$NEXT_PID" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+echo "waiting for Phase 13 test server..."
+READY=false
 for i in $(seq 1 60); do
-  code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/api/v1/me 2>/dev/null || echo 000)
-  if [ "$code" != "000" ]; then echo "server ready (HTTP $code) after ${i}s"; break; fi
+  code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/api/v1/me 2>/dev/null || true)"
+  if [[ "$code" != "000" && -n "$code" ]]; then
+    echo "server ready (HTTP $code) after ${i}s"
+    READY=true
+    break
+  fi
   sleep 1
 done
-echo "=== running Phase 13 test ==="
+if [[ "$READY" != "true" ]]; then
+  echo "Next.js did not become ready; server log follows:" >&2
+  cat /tmp/next-dev-p13.log >&2 || true
+  exit 1
+fi
+
+echo "=== running Phase 13 tests ==="
+set +e
 npx tsx ./scripts/tests/http-phase13.test.ts
 TEST_EXIT=$?
+set -e
 echo "test exit=$TEST_EXIT"
-exit $TEST_EXIT
+exit "$TEST_EXIT"
