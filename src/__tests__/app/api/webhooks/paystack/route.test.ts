@@ -75,10 +75,13 @@ describe("Paystack webhook ingress guard", () => {
 
   it("accepts the modern Paystack-Signature header with its dedicated TEST signing secret", async () => {
     const body = JSON.stringify({ event: "subscription.create", data: { reference: "test-ref" } });
-    vi.stubEnv("PAYSTACK_WEBHOOK_SECRET", "test-signing-secret");
+    const signingSecret = "whsec_test_signing_secret";
+    const timestamp = Math.floor(Date.now() / 1000);
+    const digest = createHmac("sha512", signingSecret).update(`${timestamp}.${body}`).digest("hex");
+    vi.stubEnv("PAYSTACK_WEBHOOK_SECRET", signingSecret);
     const modernRequest = new Request("http://localhost/api/webhooks/paystack", {
       method: "POST",
-      headers: { "paystack-signature": signature(body, "test-signing-secret") },
+      headers: { "paystack-signature": `t=${timestamp},v1=whk_test_current:${digest}` },
       body,
     });
     const response = await POST(modernRequest);
