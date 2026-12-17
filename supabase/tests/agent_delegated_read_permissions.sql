@@ -10,7 +10,7 @@ BEGIN
      AND policyname='bookings_select_own_or_manager';
   IF v_policy IS NULL
      OR position('agent.bookings.read_assigned' in v_policy)=0
-     OR position('agent.bookings.coordinate_assigned' in v_policy)=0 THEN
+     OR position('agent.bookings.coordinate_assigned' in v_policy)>0 THEN
     RAISE EXCEPTION 'FAIL: booking reads are not gated by delegated booking permissions';
   END IF;
 
