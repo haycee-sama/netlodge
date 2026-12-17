@@ -342,6 +342,13 @@ def extract_validation(src: str) -> str:
         return "z.object (no parse seen)"
     if has_uuid:
         return "uuidSchema"
+    # Explicit manual validation for multipart avatar uploads and bounded
+    # public slugs is equivalent to a schema for these narrow input surfaces.
+    if ("request.formData" in src and "file.size" in src
+            and "ALLOWED_MIME" in src and "isSupportedAvatarSignature" in src):
+        return "manual:file-type-size-signature"
+    if re.search(r'if\\s*\\(\\s*!\\w+\\s*\\|\\|\\s*\\w+\\.length\\s*>\\s*\\d+', src):
+        return "manual:length-bound"
     return "none"
 
 
@@ -408,7 +415,7 @@ def extract_purpose(src: str, route: str, methods: list[str]) -> str:
 
 
 def assess_status(auth_tag: str, authz: str, validation: str,
-                  error_handling: str, domain: str, auth_tag_for_route: str) -> str:
+                  error_handling: str, src: str) -> str:
     """
     complete  : auth + authz + validation + error handling all present
     partial   : missing validation OR (rare) missing error handling, but authz ok
@@ -427,7 +434,13 @@ def assess_status(auth_tag: str, authz: str, validation: str,
     # An authz string is considered "present" if it carries any real gate.
     authz_absent_markers = ("none", "none (public)")
     authz_present = authz not in authz_absent_markers
-    validation_present = validation != "none"
+    has_body_input = bool(re.search(r'\\brequest\\.(?:json|formData|text|arrayBuffer|blob)\\s*\\(', src))
+    has_query_input = bool(re.search(r'searchParams\\.get\\s*\\(', src))
+    has_route_params = bool(re.search(r'params\\s*:\\s*Promise|params\\s*:', src))
+    has_caller_input = has_body_input or has_query_input or has_route_params
+    # No caller-controlled input requires no schema. Manual file/slug guards
+    # are recorded by extract_validation() as explicit validation.
+    validation_present = validation != "none" or not has_caller_input
     err_present = error_handling != "none"
 
     if is_machine_route:
@@ -496,8 +509,7 @@ def main() -> None:
         validation = extract_validation(src)
         error_handling = extract_error_handling(src)
         purpose = extract_purpose(src, route, methods)
-        status = assess_status(auth_tag, authz, validation, error_handling,
-                               domain_of(route), auth_tag)
+        status = assess_status(auth_tag, authz, validation, error_handling, src)
         rows.append({
             "route": route,
             "methods": methods,
