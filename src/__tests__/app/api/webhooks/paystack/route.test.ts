@@ -107,6 +107,23 @@ describe("Paystack webhook ingress guard", () => {
     expect(serviceClient).not.toHaveBeenCalled();
   });
 
+  it("falls back to a valid legacy HMAC when a configured modern signature does not validate", async () => {
+    const body = JSON.stringify({ event: "subscription.create", data: { reference: "test-ref" } });
+    vi.stubEnv("PAYSTACK_WEBHOOK_SECRET", "whsec_stale_or_misconfigured");
+    const modernAndLegacyRequest = new Request("http://localhost/api/webhooks/paystack", {
+      method: "POST",
+      headers: {
+        "paystack-signature": "t=1760270400,v1=whk_test_current:".concat("a".repeat(128)),
+        "x-paystack-signature": signature(body),
+      },
+      body,
+    });
+    const response = await POST(modernAndLegacyRequest);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "ignored", reason: "unsupported event" });
+    expect(serviceClient).not.toHaveBeenCalled();
+  });
+
   it("fails closed when only the modern header is present but no dashboard signing secret is configured", async () => {
     const body = JSON.stringify({ event: "charge.success", data: { reference: "test-ref" } });
     vi.stubEnv("PAYSTACK_WEBHOOK_SECRET", "");
