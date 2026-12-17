@@ -20,7 +20,7 @@ export default function PublicError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[public] route error:", error);
+    console.error("[public] route error", { digest: error.digest ?? "unavailable" });
   }, [error]);
 
   return (
