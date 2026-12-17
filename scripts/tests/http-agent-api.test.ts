@@ -190,6 +190,14 @@ async function main() {
   const cN = await signIn(nonAg.email, nonAg.pw);
   const cS = await signIn(susp.email, susp.pw);
 
+  const { data: assignmentAuditRows, error: assignmentAuditError } = await admin
+    .from("audit_logs")
+    .select("action, resource_type, resource_id")
+    .eq("resource_type", "property_agent_assignment")
+    .eq("resource_id", asgA?.id ?? "")
+    .in("action", ["permission.granted", "permission.revoked"]);
+  check("landlord delegated-permission changes create immutable audit events", !assignmentAuditError && (assignmentAuditRows ?? []).some((row) => row.action === "permission.granted"));
+
   console.log("\\n=== Delegated tenant coordination and cross-Agent IDOR ===");
   const bCannotStartConversation = await req("POST", "/api/v1/agent/conversations", cB, {
     property_id: propB?.id,
