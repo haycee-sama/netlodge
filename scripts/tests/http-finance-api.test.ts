@@ -155,11 +155,13 @@ async function main() {
   // then call allocate_booking_finances.
   const rBooking = await req("POST", "/api/v1/student/bookings", cStu, {
     unit_id: unit.id, property_id: property.id,
-    // Keep this fixture outside the booking API suite's reserved ranges
-    // on the shared seed unit (2027-02 through 2028-02 and 2029-03 onward).
-    check_in: "2028-03-01", check_out: "2029-02-28", rental_period: "annual",
+    // Keep this fixture outside both the booking and payment API suites'
+    // reservations on the shared seed unit. The payment suite reserves
+    // 2027-06 through 2032-05; use the first full annual window after it.
+    check_in: "2032-06-01", check_out: "2033-05-31", rental_period: "annual",
   });
-  check("student creates booking → 200", rBooking.status === 200, `got ${rBooking.status}`);
+  check("student creates booking → 200", rBooking.status === 200,
+    `got ${rBooking.status}: ${JSON.stringify(rBooking.json)}`);
   const bookingId = (rBooking.json as { data?: { booking_id: string } }).data?.booking_id;
 
   if (bookingId) {
