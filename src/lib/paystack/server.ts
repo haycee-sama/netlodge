@@ -98,7 +98,7 @@ export async function initializeTransaction(
     if (!response.ok || !data.status) {
       const message = data.message || "Paystack initialization failed";
       const duplicateReference = /reference.{0,40}(already|exist|duplicate)|(?:already|duplicate).{0,40}reference/i.test(message);
-      return { success: false, error: "The payment provider could not complete that request. Please try again or contact support." outcomeUnknown: duplicateReference };
+      return { success: false, error: "The payment provider could not complete that request. Please try again or contact support.", outcomeUnknown: duplicateReference };
     }
     if (!data.data?.authorization_url || !data.data?.access_code || data.data.reference !== params.reference) {
       // Paystack accepted the request but returned an unusable response. The
@@ -315,7 +315,7 @@ export async function refundTransaction(
       }
       return {
         success: false,
-        error: "The payment provider could not complete that request. Please try again or contact support."
+        error: "The payment provider could not complete that request. Please try again or contact support.",
         outcomeUnknown: mayAlreadyExist,
       };
     }
@@ -593,7 +593,7 @@ export async function initiateTransfer(params: {
     if (!res.ok || !json.status) {
       const message = json.message || "Failed to initiate transfer";
       const mayAlreadyExist = /already|duplicate|exists|pending/i.test(message);
-      return { data: null, error: "The payment provider could not complete that request. Please try again or contact support." outcomeUnknown: mayAlreadyExist };
+      return { data: null, error: "The payment provider could not complete that request. Please try again or contact support.", outcomeUnknown: mayAlreadyExist };
     }
     const transferCode = json.data?.transfer_code;
     const transferStatus = json.data?.status;
@@ -640,7 +640,7 @@ export async function verifyTransfer(reference: string): Promise<{
       const message = json.message || "Paystack transfer verification failed";
       return {
         success: false,
-        error: "The payment provider could not complete that request. Please try again or contact support."
+        error: "The payment provider could not complete that request. Please try again or contact support.",
         notFound: response.status === 404 || /transfer.{0,40}not found|reference.{0,40}not found/i.test(message),
       };
     }
