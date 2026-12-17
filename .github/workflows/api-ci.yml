@@ -195,6 +195,7 @@ jobs:
           # Database RLS regression: delegated Agent booking and messaging reads.
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/agent_delegated_read_permissions.sql
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/api_sensitive_action_audit_events.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/platform_config_rpc_validation.sql
           # Student journey: authenticated profile, favourites and cross-student isolation.
           bash scripts/tests/run-http-tests.sh
           # Landlord journey: ownership-scoped property/unit CRUD and mass-assignment boundaries.
