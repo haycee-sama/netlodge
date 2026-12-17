@@ -145,7 +145,7 @@ export async function fetchStudentPayments(): Promise<ServiceResult<PaymentWithB
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err.message : "Failed to fetch payments",
+      error: "We could not load payment information. Please try again.",
     };
   }
 }
@@ -218,7 +218,7 @@ export async function fetchLandlordPayments(): Promise<ServiceResult<LandlordPay
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err.message : "Failed to fetch landlord payments",
+      error: "We could not load payment information. Please try again.",
     };
   }
 }
