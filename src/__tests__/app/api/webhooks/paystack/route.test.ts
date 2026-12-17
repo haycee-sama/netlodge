@@ -280,7 +280,7 @@ describe("Paystack webhook ingress guard", () => {
       event: "refund.processed",
       data: {
         id: 12345,
-        refund_reference: "RF-12345",
+        refund_reference: "NLREF-0123456789abcdef0123456789abcdef",
         transaction_reference: "NL-PAY-2026-00000001",
         amount: "50000",
         currency: "NGN",
@@ -294,6 +294,7 @@ describe("Paystack webhook ingress guard", () => {
     expect(svc.rpc).toHaveBeenCalledWith("record_paystack_refund_webhook", expect.objectContaining({
       p_refund_id: "refund-1",
       p_provider_status: "processed",
+      p_provider_refund_reference: "NLREF-0123456789abcdef0123456789abcdef",
       p_amount_kobo: 50000,
       p_currency: "NGN",
     }));
