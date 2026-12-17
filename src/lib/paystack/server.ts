@@ -152,7 +152,7 @@ export async function verifyTransaction(
     if (!response.ok || !data.status) {
       const message = data.message || "Paystack verification failed";
       const notFound = response.status === 404 || /reference.{0,40}not found|no transaction.{0,40}reference/i.test(message);
-      return { success: false, error: "The payment provider could not complete that request. Please try again or contact support." notFound };
+      return { success: false, error: "The payment provider could not complete that request. Please try again or contact support.", notFound };
     }
     if (!data.data || data.data.reference !== reference) {
       return { success: false, error: "Paystack verification reference did not match the requested reference" };
