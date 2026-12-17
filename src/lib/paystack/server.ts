@@ -72,7 +72,7 @@ export async function initializeTransaction(
   }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+    return { success: false, error: "Payments are temporarily unavailable. Please contact support." };
   }
 
   try {
@@ -98,7 +98,7 @@ export async function initializeTransaction(
     if (!response.ok || !data.status) {
       const message = data.message || "Paystack initialization failed";
       const duplicateReference = /reference.{0,40}(already|exist|duplicate)|(?:already|duplicate).{0,40}reference/i.test(message);
-      return { success: false, error: message, outcomeUnknown: duplicateReference };
+      return { success: false, error: "The payment provider could not complete that request. Please try again or contact support." outcomeUnknown: duplicateReference };
     }
     if (!data.data?.authorization_url || !data.data?.access_code || data.data.reference !== params.reference) {
       // Paystack accepted the request but returned an unusable response. The
@@ -117,7 +117,7 @@ export async function initializeTransaction(
       // A transport failure can happen after Paystack accepted the request.
       // Keep this attempt alive and retry with the same reference.
       outcomeUnknown: true,
-      error: err instanceof Error ? err.message : "Network error during Paystack initialization",
+      error: "The payment service is temporarily unavailable. Please try again or contact support.",
     };
   }
 }
@@ -134,7 +134,7 @@ export async function verifyTransaction(
   }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+    return { success: false, error: "Payments are temporarily unavailable. Please contact support." };
   }
 
   try {
@@ -152,7 +152,7 @@ export async function verifyTransaction(
     if (!response.ok || !data.status) {
       const message = data.message || "Paystack verification failed";
       const notFound = response.status === 404 || /reference.{0,40}not found|no transaction.{0,40}reference/i.test(message);
-      return { success: false, error: message, notFound };
+      return { success: false, error: "The payment provider could not complete that request. Please try again or contact support." notFound };
     }
     if (!data.data || data.data.reference !== reference) {
       return { success: false, error: "Paystack verification reference did not match the requested reference" };
@@ -162,7 +162,7 @@ export async function verifyTransaction(
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Network error during Paystack verification",
+      error: "The payment verification service is temporarily unavailable. Please try again.",
     };
   }
 }
@@ -192,7 +192,7 @@ export async function getRefundByReference(
   }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+    return { success: false, error: "Payments are temporarily unavailable. Please contact support." };
   }
 
   // Paystack's Refunds API does not expose a dedicated idempotency-reference
@@ -200,7 +200,7 @@ export async function getRefundByReference(
   // verified original transaction and match that marker exactly.
   const verified = await verifyTransaction(paymentReference);
   if (!verified.success || !verified.data?.id) {
-    return { success: false, error: verified.error || "Could not verify original transaction for refund lookup" };
+    return { success: false, error: "The original payment could not be verified. Please try again or contact support." };
   }
 
   try {
@@ -214,7 +214,7 @@ export async function getRefundByReference(
     );
     const data = await response.json();
     if (!response.ok || !data.status) {
-      return { success: false, notFound: response.status === 404, error: data.message || "Could not retrieve Paystack refunds" };
+      return { success: false, notFound: response.status === 404, error: "Refund information is temporarily unavailable. Please try again." };
     }
 
     const rows = Array.isArray(data.data) ? data.data : [];
@@ -239,7 +239,7 @@ export async function getRefundByReference(
       currency: String(refund.currency ?? ""),
     };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : "Network error retrieving Paystack refund" };
+    return { success: false, error: "Refund information is temporarily unavailable. Please try again." };
   }
 }
 
@@ -279,7 +279,7 @@ export async function refundTransaction(
   }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+    return { success: false, error: "Payments are temporarily unavailable. Please contact support." };
   }
 
   try {
@@ -315,7 +315,7 @@ export async function refundTransaction(
       }
       return {
         success: false,
-        error: message,
+        error: "The payment provider could not complete that request. Please try again or contact support."
         outcomeUnknown: mayAlreadyExist,
       };
     }
@@ -355,7 +355,7 @@ export async function refundTransaction(
       // A timeout/connection reset can occur after Paystack accepted the
       // refund. Do not retry unless the merchant-note correlation marker is reconciled.
       outcomeUnknown: true,
-      error: err instanceof Error ? err.message : "Network error during Paystack refund",
+      error: "The refund service is temporarily unavailable. Please try again or contact support.",
     };
   }
 }
@@ -383,7 +383,7 @@ export async function retryRefundWithCustomerDetails(params: {
   }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, outcomeUnknown: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+    return { success: false, outcomeUnknown: false, error: "Payments are temporarily unavailable. Please contact support." };
   }
 
   try {
@@ -410,7 +410,7 @@ export async function retryRefundWithCustomerDetails(params: {
       return {
         success: false,
         outcomeUnknown: false,
-        error: data.message || "Paystack could not retry the refund",
+        error: "The refund could not be retried. Please try again or contact support.",
       };
     }
 
@@ -429,7 +429,7 @@ export async function retryRefundWithCustomerDetails(params: {
     return {
       success: false,
       outcomeUnknown: true,
-      error: err instanceof Error ? err.message : "Network error during Paystack refund retry",
+      error: "The refund retry service is temporarily unavailable. Please try again or contact support.",
     };
   }
 }
@@ -486,7 +486,7 @@ export interface BankListItem {
  */
 export async function listBanks(): Promise<{ data: BankListItem[] | null; error: string | null }> {
   const secretKey = getPaystackTestSecretKey();
-  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  if (!secretKey) return { data: null, error: "Payments are temporarily unavailable. Please contact support." };
 
   try {
     const res = await fetch(`${PAYSTACK_BASE_URL}/bank?country=nigeria&use_cursor=false`, {
@@ -494,10 +494,10 @@ export async function listBanks(): Promise<{ data: BankListItem[] | null; error:
       signal: AbortSignal.timeout(15_000),
     });
     const json = await res.json();
-    if (!json.status) return { data: null, error: json.message || "Failed to list banks" };
+    if (!json.status) return { data: null, error: "Bank information is temporarily unavailable. Please try again." };
     return { data: json.data as BankListItem[], error: null };
   } catch (e: any) {
-    return { data: null, error: e.message };
+    return { data: null, error: "The payment provider is temporarily unavailable. Please try again or contact support." };
   }
 }
 
@@ -521,7 +521,7 @@ export async function createTransferRecipient(params: {
     return { data: null, error: "Invalid transfer recipient details" };
   }
   const secretKey = getPaystackTestSecretKey();
-  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  if (!secretKey) return { data: null, error: "Payments are temporarily unavailable. Please contact support." };
 
   try {
     const res = await fetch(`${PAYSTACK_BASE_URL}/transferrecipient`, {
@@ -540,7 +540,7 @@ export async function createTransferRecipient(params: {
       }),
     });
     const json = await res.json();
-    if (!json.status) return { data: null, error: json.message || "Failed to create recipient" };
+    if (!json.status) return { data: null, error: "The bank account could not be saved. Please check the details and try again." };
     return {
       data: {
         recipientCode: json.data.recipient_code as string,
@@ -549,7 +549,7 @@ export async function createTransferRecipient(params: {
       error: null,
     };
   } catch (e: any) {
-    return { data: null, error: e.message };
+    return { data: null, error: "The payment provider is temporarily unavailable. Please try again or contact support." };
   }
 }
 
@@ -571,7 +571,7 @@ export async function initiateTransfer(params: {
     return { data: null, error: "Invalid Paystack transfer input" };
   }
   const secretKey = getPaystackTestSecretKey();
-  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  if (!secretKey) return { data: null, error: "Payments are temporarily unavailable. Please contact support." };
 
   try {
     const res = await fetch(`${PAYSTACK_BASE_URL}/transfer`, {
@@ -593,7 +593,7 @@ export async function initiateTransfer(params: {
     if (!res.ok || !json.status) {
       const message = json.message || "Failed to initiate transfer";
       const mayAlreadyExist = /already|duplicate|exists|pending/i.test(message);
-      return { data: null, error: message, outcomeUnknown: mayAlreadyExist };
+      return { data: null, error: "The payment provider could not complete that request. Please try again or contact support." outcomeUnknown: mayAlreadyExist };
     }
     const transferCode = json.data?.transfer_code;
     const transferStatus = json.data?.status;
@@ -608,7 +608,7 @@ export async function initiateTransfer(params: {
   } catch (e: any) {
     // A timeout or connection reset may occur after Paystack accepted the
     // transfer. The caller must verify this exact reference before retrying.
-    return { data: null, error: e.message || "Network error initiating transfer", outcomeUnknown: true };
+    return { data: null, error: "The transfer service is temporarily unavailable. Please try again or contact support.", outcomeUnknown: true };
   }
 }
 
@@ -624,7 +624,7 @@ export async function verifyTransfer(reference: string): Promise<{
   }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { success: false, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+    return { success: false, error: "Payments are temporarily unavailable. Please contact support." };
   }
   try {
     const response = await fetch(
@@ -640,7 +640,7 @@ export async function verifyTransfer(reference: string): Promise<{
       const message = json.message || "Paystack transfer verification failed";
       return {
         success: false,
-        error: message,
+        error: "The payment provider could not complete that request. Please try again or contact support."
         notFound: response.status === 404 || /transfer.{0,40}not found|reference.{0,40}not found/i.test(message),
       };
     }
@@ -656,7 +656,7 @@ export async function verifyTransfer(reference: string): Promise<{
       },
     };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Network error verifying transfer" };
+    return { success: false, error: "The transfer verification service is temporarily unavailable. Please try again." };
   }
 }
 
@@ -670,7 +670,7 @@ export async function finalizeTransfer(
   }
   const secretKey = getPaystackTestSecretKey();
   if (!secretKey) {
-    return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled.", outcomeUnknown: false };
+    return { data: null, error: "Payments are temporarily unavailable. Please contact support.", outcomeUnknown: false };
   }
   try {
     const response = await fetch(`${PAYSTACK_BASE_URL}/transfer/finalize_transfer`, {
@@ -684,7 +684,7 @@ export async function finalizeTransfer(
     });
     const json = await response.json();
     if (!response.ok || !json.status) {
-      return { data: null, error: json.message || "Paystack could not finalize the transfer.", outcomeUnknown: false };
+      return { data: null, error: "The transfer could not be finalized. Please try again or contact support.", outcomeUnknown: false };
     }
     return {
       data: {
@@ -698,7 +698,7 @@ export async function finalizeTransfer(
   } catch (error) {
     return {
       data: null,
-      error: error instanceof Error ? error.message : "Network error finalizing transfer",
+      error: "The transfer service is temporarily unavailable. Please try again or contact support.",
       outcomeUnknown: true,
     };
   }
@@ -719,7 +719,7 @@ export async function resolveBankAccount(params: {
   bankCode: string;
 }): Promise<{ data: ResolveAccountResult | null; error: string | null }> {
   const secretKey = getPaystackTestSecretKey();
-  if (!secretKey) return { data: null, error: "Paystack TEST secret key (sk_test_*) is required; live keys are disabled." };
+  if (!secretKey) return { data: null, error: "Payments are temporarily unavailable. Please contact support." };
   if (!/^\d{10}$/.test(params.accountNumber)) {
     return { data: null, error: "Account number must be exactly 10 digits" };
   }
@@ -735,7 +735,7 @@ export async function resolveBankAccount(params: {
     });
     const json = await res.json();
     if (!json.status || !json.data) {
-      return { data: null, error: json.message || "Paystack could not resolve this account" };
+      return { data: null, error: "We could not verify this bank account. Check the details and try again." };
     }
     return {
       data: {
@@ -746,7 +746,7 @@ export async function resolveBankAccount(params: {
       error: null,
     };
   } catch (e: any) {
-    return { data: null, error: e.message || "Network error resolving account" };
+    return { data: null, error: "The account verification service is temporarily unavailable. Please try again." };
   }
 }
 
