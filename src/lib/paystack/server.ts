@@ -268,6 +268,9 @@ export async function refundTransaction(
   refundId?: string;
   refundStatus?: string;
   refundReference?: string;
+  amountKobo?: number;
+  currency?: string;
+  transactionReference?: string;
   error?: string;
   outcomeUnknown?: boolean;
 }> {
@@ -309,7 +312,10 @@ export async function refundTransaction(
             success: true,
             refundId: recovered.refundId,
             refundStatus: recovered.refundStatus,
-            refundReference: recovered.refundReference ?? refundReference,
+            refundReference,
+            amountKobo: recovered.amountKobo,
+            currency: recovered.currency,
+            transactionReference: recovered.transactionReference,
           };
         }
       }
@@ -323,19 +329,29 @@ export async function refundTransaction(
     const refundId = data.data?.id;
     const refundStatus = String(data.data?.status ?? "");
     const returnedReference = String(data.data?.reference ?? "");
+    const returnedAmount = Number(data.data?.amount);
+    const returnedCurrency = String(data.data?.currency ?? "").toUpperCase();
     if (refundId === undefined || refundId === null ||
         !["pending", "processing", "needs-attention", "failed", "processed"].includes(refundStatus) ||
-        returnedReference !== refundReference) {
+        returnedReference !== refundReference ||
+        returnedAmount !== amountKobo ||
+        returnedCurrency !== "NGN") {
       // Paystack may have accepted the refund but returned an incomplete or
       // mismatched reference. Recover by the unique reference before marking
       // the outcome unknown; never issue a second refund.
       const recovered = await getRefundByReference(reference, refundReference);
-      if (recovered.success) {
+      if (recovered.success &&
+          recovered.amountKobo === amountKobo &&
+          recovered.currency?.toUpperCase() === "NGN" &&
+          recovered.transactionReference === reference) {
         return {
           success: true,
           refundId: recovered.refundId,
           refundStatus: recovered.refundStatus,
           refundReference,
+          amountKobo: recovered.amountKobo,
+          currency: recovered.currency,
+          transactionReference: recovered.transactionReference,
         };
       }
       return {
@@ -349,6 +365,9 @@ export async function refundTransaction(
       refundId: String(refundId),
       refundStatus,
       refundReference: returnedReference,
+      amountKobo: returnedAmount,
+      currency: returnedCurrency,
+      transactionReference: reference,
     };
   } catch (err) {
     if (refundReference) {
@@ -358,7 +377,10 @@ export async function refundTransaction(
           success: true,
           refundId: recovered.refundId,
           refundStatus: recovered.refundStatus,
-          refundReference: recovered.refundReference ?? refundReference,
+          refundReference,
+          amountKobo: recovered.amountKobo,
+          currency: recovered.currency,
+          transactionReference: recovered.transactionReference,
         };
       }
     }
