@@ -23,7 +23,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { User } from "@supabase/supabase-js";
-import type { AgentDelegatedPermission } from "@/lib/types";
+import type { AgentAssignmentPermission } from "@/lib/types";
 
 export type AuthErrorCode = 401 | 403 | 404 | 400 | 500;
 
@@ -212,7 +212,7 @@ export async function requireActiveAssignment(
  */
 export async function requireAgentAssignmentPermission(
   propertyId: string,
-  permissionCode: AgentDelegatedPermission,
+  permissionCode: AgentAssignmentPermission,
 ): Promise<AuthenticatedUser> {
   const { user, profileId } = await requireAccountActive();
   const supabase = await createClient();
