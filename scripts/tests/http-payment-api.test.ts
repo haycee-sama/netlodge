@@ -309,10 +309,20 @@ async function main() {
   });
   const booking2Id = (rBooking2.json as { data?: { booking_id: string } }).data?.booking_id;
   if (booking2Id) {
-    // Expire the hold by setting hold_expires_at to the past.
-    await admin.from("bookings").update({ hold_expires_at: "2020-01-01T00:00:00Z" }).eq("id", booking2Id);
-    const rExpiredInit = await req("POST", `/api/v1/student/bookings/${booking2Id}/payment`, cStuLifecycle);
-    check("POST payment on expired-hold booking → 409", rExpiredInit.status === 409, `got ${rExpiredInit.status}`);
+    // Backdate both fields while preserving the database invariant
+    // hold_expires_at > created_at. Setting only hold_expires_at to 2020
+    // violates bookings_hold_expires_after_created_check, so the fixture
+    // update would fail and the endpoint would reach the placeholder provider.
+    const { error: expireFixtureError } = await admin.from("bookings").update({
+      created_at: "2019-01-01T00:00:00Z",
+      hold_expires_at: "2020-01-01T00:00:00Z",
+    }).eq("id", booking2Id);
+    check("expired-hold fixture persists with creation before expiry", !expireFixtureError,
+      expireFixtureError?.message ?? "");
+    if (!expireFixtureError) {
+      const rExpiredInit = await req("POST", `/api/v1/student/bookings/${booking2Id}/payment`, cStuLifecycle);
+      check("POST payment on expired-hold booking → 409", rExpiredInit.status === 409, `got ${rExpiredInit.status}`);
+    }
   }
 
   // =========================================================================
