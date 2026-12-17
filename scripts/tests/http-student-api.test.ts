@@ -180,6 +180,7 @@ async function main() {
   const referralProfileA = await req("GET", "/api/v1/referrer/profile", cookieA);
   const referralAData = (referralProfileA.json as { data?: { referralCode?: string; referralLink?: string; referralCodeId?: string; stats?: { total_referrals?: number; first_booked?: number }; referrals?: Array<{ referred_user_short?: string }> } })?.data;
   let referralRowId: string | null = null;
+  const referralBookingIds: string[] = [];
   const referralCodeAId: string | null = referralAData?.referralCodeId ?? null;
   check("student receives referral code and absolute referral URL", referralProfileA.status === 200 && !!referralAData?.referralCode && !!referralAData?.referralLink && (() => { try { const u = new URL(referralAData.referralLink!); return u.pathname === "/register" && u.searchParams.get("ref") === referralAData.referralCode; } catch { return false; } })(), `got ${referralProfileA.status} ${JSON.stringify(referralProfileA.json).slice(0,220)}`);
   const referralProfileARepeat = await req("GET", "/api/v1/referrer/profile", cookieA);
@@ -195,9 +196,67 @@ async function main() {
     }).select("id").single();
     referralRowId = referralInsert.data?.id ?? null;
     check("referral attribution fixture created", !!referralRowId && !referralInsert.error, referralInsert.error?.message ?? "");
+    if (referralRowId) {
+      const { data: priorKyc, error: priorKycError } = await admin.from("student_profiles")
+        .select("verification_status,verified_at").eq("user_id", profiles["StudentB"]).maybeSingle();
+      if (priorKycError) throw new Error(`Referral KYC lookup failed: ${priorKycError.message}`);
+      const { error: referralKycError } = await admin.from("student_profiles").upsert({
+        user_id: profiles["StudentB"],
+        verification_status: "approved",
+        verified_at: new Date().toISOString(),
+      }, { onConflict: "user_id" });
+      if (referralKycError) throw new Error(`Referral KYC fixture failed: ${referralKycError.message}`);
+      const { data: referralUnit, error: referralUnitError } = await admin.from("units")
+        .select("id,property_id").limit(1).maybeSingle();
+      if (referralUnitError || !referralUnit) throw new Error(`Referral booking unit missing: ${referralUnitError?.message ?? "no seeded unit"}`);
+      const createSuccessfulReferralBooking = async (sequence: number, checkIn: string, checkOut: string) => {
+        const reference = `NL-REFERRAL-BOOK-${sequence}-${ts}`;
+        const { data: booking, error: bookingError } = await admin.from("bookings").insert({
+          reference,
+          student_id: profiles["StudentB"],
+          property_id: referralUnit.property_id,
+          status: "pending_payment",
+          check_in_date: checkIn,
+          check_out_date: checkOut,
+          rental_period: "annual",
+          hold_expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        }).select("id").single();
+        if (bookingError || !booking) throw new Error(`Referral booking fixture failed: ${bookingError?.message}`);
+        referralBookingIds.push(booking.id);
+        const { error: paymentError } = await admin.from("payment_attempts").insert({
+          booking_id: booking.id,
+          student_id: profiles["StudentB"],
+          reference: `NL-REFERRAL-PAY-${sequence}-${ts}`,
+          amount_kobo: 1000000,
+          currency: "NGN",
+          status: "success",
+          provider_verified_at: new Date().toISOString(),
+          reconciliation_status: "ok",
+        });
+        if (paymentError) throw new Error(`Referral payment fixture failed: ${paymentError.message}`);
+        const { error: confirmError } = await admin.from("bookings")
+          .update({ status: "confirmed", hold_expires_at: null }).eq("id", booking.id);
+        if (confirmError) throw new Error(`Referral booking confirmation failed: ${confirmError.message}`);
+        return booking.id;
+      };
+      const firstReferralBookingId = await createSuccessfulReferralBooking(1, "2042-12-01", "2043-11-30");
+      await createSuccessfulReferralBooking(2, "2044-12-01", "2045-11-30");
+      const { data: firstEvents, error: firstEventError } = await admin.from("referral_first_booking_events")
+        .select("booking_id").eq("referral_id", referralRowId);
+      check("only the referred student's first successful booking is recorded", !firstEventError && firstEvents?.length === 1 && firstEvents[0].booking_id === firstReferralBookingId, `events=${JSON.stringify(firstEvents)} error=${firstEventError?.message ?? ""}`);
+      const { data: lockedReferral } = await admin.from("referrals").select("status").eq("id", referralRowId).single();
+      check("first successful booking locks referral attribution", lockedReferral?.status === "locked");
+      if (priorKyc) {
+        const { error: restoreKycError } = await admin.from("student_profiles").update({
+          verification_status: priorKyc.verification_status,
+          verified_at: priorKyc.verified_at,
+        }).eq("user_id", profiles["StudentB"]);
+        if (restoreKycError) throw new Error(`Referral KYC restore failed: ${restoreKycError.message}`);
+      }
+    }
     const referralProfileAfter = await req("GET", "/api/v1/referrer/profile", cookieA);
-    const referralAfterData = (referralProfileAfter.json as { data?: { stats?: { total_referrals?: number; pending?: number }; referrals?: Array<{ referred_user_short?: string }> } })?.data;
-    check("referrer sees own referral and masked referred-user ID", referralProfileAfter.status === 200 && referralAfterData?.stats?.total_referrals === 1 && referralAfterData.referrals?.[0]?.referred_user_short === profiles["StudentB"].slice(0, 8) && referralAfterData.referrals[0].referred_user_short !== profiles["StudentB"], `got ${JSON.stringify(referralProfileAfter.json).slice(0,240)}`);
+    const referralAfterData = (referralProfileAfter.json as { data?: { stats?: { total_referrals?: number; first_booked?: number }; referrals?: Array<{ referred_user_short?: string; status?: string; first_booking_at?: string | null }> } })?.data;
+    check("referrer sees masked referral and first-booking timestamp", referralProfileAfter.status === 200 && referralAfterData?.stats?.total_referrals === 1 && referralAfterData.stats.first_booked === 1 && referralAfterData.referrals?.[0]?.referred_user_short === profiles["StudentB"].slice(0, 8) && referralAfterData.referrals[0].referred_user_short !== profiles["StudentB"] && referralAfterData.referrals[0].status === "locked" && !!referralAfterData.referrals[0].first_booking_at, `got ${JSON.stringify(referralProfileAfter.json).slice(0,260)}`);
     const referredUserProfile = await req("GET", "/api/v1/referrer/profile", cookieB);
     const referredUserData = (referredUserProfile.json as { data?: { referrals?: unknown[]; stats?: { total_referrals?: number } } })?.data;
     check("referred student cannot see another student's referral list", referredUserProfile.status === 200 && (referredUserData?.referrals ?? []).length === 0 && referredUserData?.stats?.total_referrals === 0);
@@ -377,6 +436,11 @@ async function main() {
   check("non-existent property → 404", r17.status === 404, `got ${r17.status}`);
 
   // 5. Cleanup synthetic referral/refund fixtures before deleting the test users.
+  if (referralRowId) await admin.from("referral_first_booking_events").delete().eq("referral_id", referralRowId);
+  if (referralBookingIds.length) {
+    await admin.from("payment_attempts").delete().in("booking_id", referralBookingIds);
+    await admin.from("bookings").delete().in("id", referralBookingIds);
+  }
   if (referralRowId) await admin.from("referrals").delete().eq("id", referralRowId);
   if (referralCodeAId) await admin.from("referral_codes").delete().eq("id", referralCodeAId);
   if (refundId) await admin.from("refunds").delete().eq("id", refundId);
