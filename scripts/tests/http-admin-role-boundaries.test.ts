@@ -139,15 +139,28 @@ async function main() {
 
     const studentProfileId = users.find((user) => user.role === "student")!.profileId;
     const riskFlagTitle = `TEST admin-role lifecycle ${timestamp}`;
-    const createdFlag = await mutate("POST", "/api/v1/admin/risk/flags", risk, {
-      category: "other",
-      severity: "low",
-      title: riskFlagTitle,
-      description: "Synthetic risk flag for administrative role lifecycle acceptance.",
-      subject_type: "user",
-      subject_id: studentProfileId,
-    });
-    const riskFlagId = (createdFlag.body as { data?: { flag_id?: string } } | null)?.data?.flag_id;
+    const concurrentCreates = await Promise.all(Array.from({ length: 5 }, (_, index) =>
+      mutate("POST", "/api/v1/admin/risk/flags", risk, {
+        category: "other",
+        severity: "low",
+        title: `${riskFlagTitle} ${index + 1}`,
+        description: "Synthetic risk flag for administrative role lifecycle acceptance.",
+        subject_type: "user",
+        subject_id: studentProfileId,
+      }),
+    ));
+    const concurrentIds = concurrentCreates.map((result) =>
+      (result.body as { data?: { flag_id?: string } } | null)?.data?.flag_id,
+    );
+    check(
+      "concurrent risk-flag creation returns unique references",
+      concurrentCreates.every((result) => result.status === 200) &&
+        concurrentIds.every((id): id is string => typeof id === "string") &&
+        new Set(concurrentIds).size === concurrentIds.length,
+      JSON.stringify(concurrentCreates.map((result) => ({ status: result.status, body: result.body }))),
+    );
+    const createdFlag = concurrentCreates[0];
+    const riskFlagId = concurrentIds[0];
     check("risk_admin can create a risk flag", createdFlag.status === 200 && !!riskFlagId, `got ${createdFlag.status}`);
     if (riskFlagId) {
       check(
