@@ -181,13 +181,17 @@ async function main() {
   const balanceBeforeRefund = await readLandlordBalance(landlord!.id);
   const { data: allOwnersForProperty } = await admin.from("property_ownerships")
     .select("landlord_user_id,ownership_share,is_primary_owner").eq("property_id", p!.id);
-  const refundPayable = Number(alloc1.data!.rent_kobo) + Number(alloc1.data!.legal_fee_kobo);
-  const nonPrimaryFloor = (allOwnersForProperty ?? [])
-    .filter((owner: any) => !owner.is_primary_owner)
-    .reduce((sum: number, owner: any) => sum + Math.floor(refundPayable * Number(owner.ownership_share) / 100), 0);
-  const expectedLandlordRefundShare = landlordOwnership!.is_primary_owner
-    ? refundPayable - nonPrimaryFloor
-    : Math.floor(refundPayable * Number(landlordOwnership!.ownership_share) / 100);
+  const ownershipComponentShare = (amount: number): number => {
+    const nonPrimaryFloor = (allOwnersForProperty ?? [])
+      .filter((owner: any) => !owner.is_primary_owner)
+      .reduce((sum: number, owner: any) => sum + Math.floor(amount * Number(owner.ownership_share) / 100), 0);
+    return landlordOwnership!.is_primary_owner
+      ? amount - nonPrimaryFloor
+      : Math.floor(amount * Number(landlordOwnership!.ownership_share) / 100);
+  };
+  const expectedLandlordRefundShare =
+    ownershipComponentShare(Number(alloc1.data!.rent_kobo)) +
+    ownershipComponentShare(Number(alloc1.data!.legal_fee_kobo));
 
   const refundFixture = await admin.from("refunds").insert({
     booking_id: bid1,
