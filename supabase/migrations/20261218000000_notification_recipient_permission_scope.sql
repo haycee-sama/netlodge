@@ -2,6 +2,71 @@
 -- Public has_permission() remains actor-scoped for request authorization.
 BEGIN;
 
+CREATE OR REPLACE FUNCTION private.has_permission_for_other_user(
+  p_user_id uuid,
+  p_permission_code text
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, private
+AS $function$
+  SELECT private.has_permission_for_notification_recipient(p_user_id, p_permission_code);
+$function$;
+
+REVOKE ALL ON FUNCTION private.has_permission_for_other_user(uuid, text)
+  FROM PUBLIC, anon, authenticated, service_role;
+
+COMMENT ON FUNCTION private.has_permission_for_other_user(uuid, text)
+IS 'Private cross-user permission resolver for trusted SECURITY DEFINER workflows such as reviewer candidate listing.';
+
+CREATE OR REPLACE FUNCTION public.list_verification_reviewers(
+  p_entity_type public.verification_entity_type
+)
+RETURNS TABLE(id uuid, first_name text, last_name text, email text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_actor uuid := public.self_profile_id();
+  v_permission text;
+  v_read_permission text;
+BEGIN
+  IF v_actor IS NULL OR NOT public.is_account_active(v_actor)
+     OR NOT public.has_permission(v_actor, 'verification.cases.assign') THEN
+    RAISE EXCEPTION 'Not authorized to list verification reviewers' USING ERRCODE = '42501';
+  END IF;
+
+  v_read_permission := CASE p_entity_type
+    WHEN 'student' THEN 'verification.students.read'
+    WHEN 'landlord' THEN 'verification.landlords.read'
+    WHEN 'agent' THEN 'verification.agents.read'
+    WHEN 'property' THEN 'verification.properties.read'
+  END;
+  IF NOT public.has_permission(v_actor, v_read_permission)
+     AND NOT public.has_permission(v_actor, 'admin.users.read_all') THEN
+    RAISE EXCEPTION 'Not authorized to view reviewers for this applicant type' USING ERRCODE = '42501';
+  END IF;
+
+  v_permission := CASE p_entity_type
+    WHEN 'student' THEN 'verification.students.review'
+    WHEN 'landlord' THEN 'verification.landlords.review'
+    WHEN 'agent' THEN 'verification.agents.review'
+    WHEN 'property' THEN 'verification.properties.review'
+  END;
+
+  RETURN QUERY
+  SELECT p.id, p.first_name::text, p.last_name::text, p.email::text
+  FROM public.profiles p
+  WHERE public.is_account_active(p.id)
+    AND private.has_permission_for_other_user(p.id, v_permission)
+  ORDER BY p.first_name, p.last_name, p.email;
+END;
+$function$;
+
 create or replace function public.report_review(
   p_review_id uuid,
   p_reason text
@@ -311,6 +376,16 @@ BEGIN
     RAISE EXCEPTION 'Platform config approval notification scope is not hardened';
   END IF;
 
+  IF position('private.has_permission_for_other_user' IN
+      pg_get_functiondef('public.list_verification_reviewers(public.verification_entity_type)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Verification reviewer lookup must use the private cross-user permission resolver';
+  END IF;
+  IF has_function_privilege('authenticated', 'private.has_permission_for_other_user(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.has_permission_for_other_user(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'private.has_permission_for_other_user(uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Private cross-user permission resolver must not be executable by API roles';
+  END IF;
+
   IF EXISTS (
     SELECT 1
     FROM pg_proc p
@@ -318,7 +393,7 @@ BEGIN
     WHERE n.nspname = 'public'
       AND p.prosrc ~* 'has_permission[[:space:]]*[(][[:space:]]*[a-z_][a-z0-9_]*[.]id'
   ) THEN
-    RAISE EXCEPTION 'Cross-user has_permission calls remain in public functions; use the private notification recipient resolver';
+    RAISE EXCEPTION 'Cross-user has_permission calls remain in public functions; use the private system permission resolver';
   END IF;
 END;
 $assert$;
