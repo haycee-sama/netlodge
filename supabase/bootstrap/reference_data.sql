@@ -302,13 +302,21 @@ where
     (r.name = 'risk_admin' and p.code in (
       'risk.flags.read', 'risk.flags.investigate', 'risk.flags.notes.create', 'risk.flags.resolve'
     ))
-    or (r.name in ('super_admin', 'root_admin', 'support_supervisor') and p.code in (
+    or (r.name in ('super_admin', 'root_admin') and p.code in (
       'risk.flags.read', 'risk.flags.investigate', 'risk.flags.notes.create', 'risk.flags.resolve', 'risk.flags.manage_all'
     ))
     or (r.name = 'finance_admin' and p.code in (
       'risk.flags.read', 'risk.flags.investigate'
     ))
   )
+on conflict do nothing;
+
+insert into public.role_permissions (role_id, permission_id)
+select r.id, p.id
+from public.roles r
+cross join public.permissions p
+where r.name = 'support_supervisor'
+  and p.code = 'risk.flags.notes.create'
 on conflict do nothing;
 
 insert into public.platform_config_definitions (key, category, value_type, description, default_value, validation_rules, requires_approval, requires_effective_date, unit, can_edit_in_production)
