@@ -41,9 +41,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       console.error("Agent property submission RPC failed", {
         propertyId: parsedId.data,
         code: submitError.code,
-        error: submitError.message,
-        details: submitError.details,
-        hint: submitError.hint,
+        // Keep SQL diagnostics out of logs; the stable code is enough for triage.
+        diagnostic: "property-verification-submit",
+
       });
       return fail("internal_error", "Property submission failed");
     }
