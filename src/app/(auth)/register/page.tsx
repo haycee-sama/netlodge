@@ -68,7 +68,7 @@ export default function RegisterPage() {
       const redirect = safeReturnTo(new URLSearchParams(window.location.search).get("redirect"), "/");
       router.push(`/login?redirect=${encodeURIComponent(redirect)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      setError("Something went wrong. Please try again.");
       setSubmitting(false);
     }
   }
