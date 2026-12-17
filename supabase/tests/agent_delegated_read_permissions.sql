@@ -15,8 +15,16 @@ BEGIN
   END IF;
 
   v_policy := pg_get_functiondef('public.replace_agent_assignment_permissions(uuid,text[])'::regprocedure);
-  IF position('agent.bookings.read_assigned' in v_policy)=0 THEN
-    RAISE EXCEPTION 'FAIL: landlord permission-replacement RPC does not allow explicit Agent booking-read grants';
+  IF position('agent.bookings.read_assigned' in v_policy)=0
+     OR position('agent.bookings.coordinate_assigned' in v_policy)>0 THEN
+    RAISE EXCEPTION 'FAIL: landlord permission-replacement RPC booking grant allowlist is incorrect';
+  END IF;
+  SELECT with_check INTO v_policy FROM pg_policies
+   WHERE schemaname='public' AND tablename='property_agent_assignment_permissions'
+     AND policyname='agent_assignment_permissions_insert_owner';
+  IF v_policy IS NULL OR position('agent.bookings.read_assigned' in v_policy)=0
+     OR position('agent.bookings.coordinate_assigned' in v_policy)>0 THEN
+    RAISE EXCEPTION 'FAIL: assignment grant INSERT policy booking allowlist is incorrect';
   END IF;
 
   v_policy := pg_get_functiondef('public.create_agent_conversation(uuid,uuid,text)'::regprocedure);
