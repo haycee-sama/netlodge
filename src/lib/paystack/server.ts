@@ -261,7 +261,7 @@ export async function getRefundByReference(
  */
 export async function refundTransaction(
   reference: string,
-  amountKobo?: number,
+  amountKobo: number,
   refundReference: string,
 ): Promise<{
   success: boolean;
@@ -275,7 +275,7 @@ export async function refundTransaction(
   outcomeUnknown?: boolean;
 }> {
   if (!reference || reference.length > 200 ||
-      (amountKobo !== undefined && (!Number.isSafeInteger(amountKobo) || amountKobo <= 0)) ||
+      !Number.isSafeInteger(amountKobo) || amountKobo <= 0 ||
       !/^[A-Za-z0-9_-]{8,64}$/.test(refundReference)) {
     return { success: false, error: "Invalid Paystack refund reference or amount" };
   }
@@ -286,7 +286,7 @@ export async function refundTransaction(
 
   try {
     const body: Record<string, unknown> = { transaction: reference };
-    if (amountKobo !== undefined) body.amount = amountKobo;
+    body.amount = amountKobo;
     body.reference = refundReference;
     body.merchant_note = "NetLodge refund";
 
@@ -307,7 +307,10 @@ export async function refundTransaction(
       const mayAlreadyExist = /already|duplicate|exists|pending/i.test(message);
       if (mayAlreadyExist && refundReference) {
         const recovered = await getRefundByReference(reference, refundReference);
-        if (recovered.success) {
+        if (recovered.success &&
+            recovered.amountKobo === amountKobo &&
+            recovered.currency?.toUpperCase() === "NGN" &&
+            recovered.transactionReference === reference) {
           return {
             success: true,
             refundId: recovered.refundId,
@@ -372,7 +375,10 @@ export async function refundTransaction(
   } catch (err) {
     if (refundReference) {
       const recovered = await getRefundByReference(reference, refundReference);
-      if (recovered.success) {
+      if (recovered.success &&
+          recovered.amountKobo === amountKobo &&
+          recovered.currency?.toUpperCase() === "NGN" &&
+          recovered.transactionReference === reference) {
         return {
           success: true,
           refundId: recovered.refundId,
