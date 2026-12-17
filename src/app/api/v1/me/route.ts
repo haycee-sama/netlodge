@@ -1,5 +1,6 @@
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/authorization";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,8 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return withErrorHandling(async () => {
     const { user, profileId } = await requireAuth();
+    const rateLimit = await enforceRateLimit(`${profileId}:me:read`, "read");
+    if (rateLimit) return rateLimit;
     const supabase = await createClient();
     const { data: profile, error } = await supabase
       .from("profiles")
