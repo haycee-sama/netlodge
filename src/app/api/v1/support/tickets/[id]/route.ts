@@ -1,7 +1,7 @@
 /** GET /api/v1/support/tickets/[id] — staff ticket detail with messages, history, assignments, attachments. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePermission } from "@/lib/auth/authorization";
+import { checkPermission, requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { serviceClient } from "@/lib/api/service-client";
 import { uuidSchema } from "@/lib/api/validation";
@@ -16,17 +16,21 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const { profileId } = await requirePermission("support.tickets.read");
     const rl = await enforceRateLimit(`${profileId}:support:detail`, "read"); if (rl) return rl;
 
+    const canManageAll = await checkPermission("support.tickets.manage_all");
     const supabase = await createTypedClient();
-    const { data: ticket, error } = await supabase
+    const baseTicketQuery = supabase
       .from("support_tickets")
       .select(`*, properties(id, name, slug)`)
-      .eq("id", parsed.data)
-      .maybeSingle();
+      .eq("id", parsed.data);
+    const scopedTicketQuery = canManageAll
+      ? baseTicketQuery
+      : baseTicketQuery.eq("assigned_to", profileId);
+    const { data: ticket, error } = await scopedTicketQuery.maybeSingle();
     if (error) return fail("internal_error", "Could not load support ticket");
     if (!ticket) return fail("not_found", "Ticket not available");
 
-    // Messages — staff sees ALL messages including internal notes (RLS allows
-    // support.tickets.read permission holders to see all messages).
+    // The parent ticket is scope-checked above. Related messages, attachments,
+    // history and assignments are returned only after that direct-ID check.
     const { data: messages, error: messagesError } = await supabase
       .from("ticket_messages")
       .select(`id, sender_id, body, visibility, created_at`)
