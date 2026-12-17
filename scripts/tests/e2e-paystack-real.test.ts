@@ -35,7 +35,7 @@ async function main() {
   if (!PAYSTACK_SECRET || !PAYSTACK_SECRET.startsWith("sk_test_")) {
     throw new Error("This integration test requires a Paystack TEST secret key (sk_test_*).");
   }
-  const supabaseHost = new URL(URL).hostname;
+  const supabaseHost = new globalThis.URL(URL).hostname;
   if (![
     "mmepornkpjfuvsmbzrlg.supabase.co",
     "127.0.0.1",
