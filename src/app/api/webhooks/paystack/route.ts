@@ -80,8 +80,11 @@ export async function POST(request: Request) {
   const modernSignature = request.headers.get("paystack-signature") || "";
   const legacySignature = request.headers.get("x-paystack-signature") || "";
   const signature = modernSignature || legacySignature;
-  const signatureSecret = modernSignature ? process.env.PAYSTACK_WEBHOOK_SECRET : secret;
-  if (modernSignature && !signatureSecret) {
+  const modernSecrets = [
+    process.env.PAYSTACK_WEBHOOK_SECRET,
+    process.env.PAYSTACK_WEBHOOK_SECRET_PREVIOUS,
+  ].filter((value): value is string => Boolean(value));
+  if (modernSignature && modernSecrets.length === 0) {
     return NextResponse.json({ status: "error", reason: "Webhook signing secret is not configured" }, { status: 500 });
   }
   if (!signature) {
@@ -90,8 +93,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "unauthorized", reason: "missing signature" }, { status: 401 });
   }
 
-  // 4. Verify the raw request body with the matching secret.
-  const signatureValid = verifyWebhookSignature(rawBody, signature, signatureSecret || secret);
+  // 4. Verify the exact raw body. Modern signatures include a timestamp and
+  // support overlapping secrets during Paystack key rotation; legacy
+  // X-Paystack-Signature remains supported until migration is complete.
+  const signatureSecrets = modernSignature ? modernSecrets : [secret];
+  const signatureValid = verifyWebhookSignature(rawBody, signature, signatureSecrets);
   if (!signatureValid) {
     return NextResponse.json({ status: "unauthorized", reason: "invalid signature" }, { status: 401 });
   }
