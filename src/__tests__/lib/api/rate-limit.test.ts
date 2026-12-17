@@ -142,3 +142,74 @@ describe("enforceRateLimit — security invariant", () => {
     expect(enforceRateLimit.length).toBe(1); // key (tier has a default) — no user/request param
   });
 });
+
+
+describe("enforceRateLimit — configured Redis limiter outcomes", () => {
+  beforeEach(() => {
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis-test.example");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "test-token-not-a-secret");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://test-project.supabase.co");
+    vi.stubEnv("NODE_ENV", "test");
+  });
+
+  afterEach(() => {
+    vi.doUnmock("@upstash/ratelimit");
+    vi.doUnmock("@upstash/redis");
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("returns 429 with Retry-After when Redis reports the mutation limit exceeded", async () => {
+    vi.doMock("@upstash/redis", () => ({
+      Redis: class { constructor(_options: unknown) {} },
+    }));
+    vi.doMock("@upstash/ratelimit", () => ({
+      Ratelimit: class {
+        static slidingWindow() { return {}; }
+        async limit() { return { success: false, reset: Date.now() + 5_000 }; }
+      },
+    }));
+
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("private-profile-id:admin:payout:execute", "mutation");
+    expect(res?.status).toBe(429);
+    expect(Number(res?.headers.get("retry-after"))).toBeGreaterThan(0);
+    const body = await res!.text();
+    expect(body).not.toContain("private-profile-id");
+    expect(body).not.toContain("admin:payout:execute");
+  });
+
+  it("returns 503 rather than allowing a sensitive mutation when Redis throws", async () => {
+    vi.doMock("@upstash/redis", () => ({
+      Redis: class { constructor(_options: unknown) {} },
+    }));
+    vi.doMock("@upstash/ratelimit", () => ({
+      Ratelimit: class {
+        static slidingWindow() { return {}; }
+        async limit() { throw new Error("redis connection diagnostic must not escape"); }
+      },
+    }));
+
+    const enforceRateLimit = await importFresh();
+    const res = await enforceRateLimit("private-profile-id:finance:refund:process", "mutation");
+    expect(res?.status).toBe(503);
+    const body = await res!.text();
+    expect(body).not.toContain("redis connection diagnostic");
+    expect(body).not.toContain("private-profile-id");
+  });
+
+  it("keeps the documented read-tier fail-open behavior when Redis throws", async () => {
+    vi.doMock("@upstash/redis", () => ({
+      Redis: class { constructor(_options: unknown) {} },
+    }));
+    vi.doMock("@upstash/ratelimit", () => ({
+      Ratelimit: class {
+        static slidingWindow() { return {}; }
+        async limit() { throw new Error("redis unavailable"); }
+      },
+    }));
+
+    const enforceRateLimit = await importFresh();
+    await expect(enforceRateLimit("private-profile-id:student:overview", "read")).resolves.toBeNull();
+  });
+});
