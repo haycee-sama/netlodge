@@ -69,7 +69,7 @@ export async function subscribeToPush(input: PushSubscriptionInput): Promise<{ s
       is_active: true,
     });
 
-  if (error) return { success: false, error: error.message };
+  if (error) return { success: false, error: "Could not update push notification settings. Please try again." };
   return { success: true };
 }
 
@@ -87,7 +87,7 @@ export async function unsubscribeFromPush(endpoint: string): Promise<{ success: 
     .eq("user_id", user.id)
     .eq("endpoint", endpoint);
 
-  if (error) return { success: false, error: error.message };
+  if (error) return { success: false, error: "Could not update push notification settings. Please try again." };
   return { success: true };
 }
 
