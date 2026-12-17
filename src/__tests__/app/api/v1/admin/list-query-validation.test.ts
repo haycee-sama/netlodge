@@ -91,6 +91,8 @@ describe("admin list query validation", () => {
       page: 2,
       per_page: 50,
     });
+    expect(studentNotificationsQuerySchema.parse({ limit: "25" }).per_page).toBe(25);
+    expect(studentNotificationsQuerySchema.safeParse({ limit: "20", per_page: "10" }).success).toBe(false);
     expect(notificationsQuerySchema.safeParse({ page: "NaN" }).success).toBe(false);
     expect(studentNotificationsQuerySchema.safeParse({ per_page: "51" }).success).toBe(false);
     expect(notificationsQuerySchema.safeParse({ filter: "secret" }).success).toBe(false);
