@@ -88,24 +88,30 @@ export async function POST(request: Request) {
     process.env.PAYSTACK_WEBHOOK_SECRET,
     process.env.PAYSTACK_WEBHOOK_SECRET_PREVIOUS,
   ].filter((value): value is string => Boolean(value));
-  const useModernSignature = Boolean(modernSignature && modernSecrets.length > 0);
-  const signature = useModernSignature ? modernSignature : legacySignature;
 
-  if (!signature) {
-    if (modernSignature && modernSecrets.length === 0) {
-      return NextResponse.json({ status: "error", reason: "Webhook signing secret is not configured for Paystack-Signature" }, { status: 500 });
-    }
-    // Return non-2xx so a legitimate delivery is not silently discarded if
-    // an intermediary strips the signature header.
+  if (!modernSignature && !legacySignature) {
     return NextResponse.json({ status: "unauthorized", reason: "missing signature" }, { status: 401 });
   }
 
-  // 4. Verify the exact raw body. Modern signatures include a timestamp and
-  // support overlapping signing secrets during rotation. Legacy signatures
-  // use the Paystack API secret key and remain fully supported.
-  const signatureSecrets = useModernSignature ? modernSecrets : [secret];
-  const signatureValid = verifyWebhookSignature(rawBody, signature, signatureSecrets);
+  // 4. Verify the exact raw body. Paystack may send both headers while the
+  // API secret key is active. Prefer the timestamped dashboard signature,
+  // but accept the independently valid legacy HMAC when the modern secret
+  // is stale/misconfigured during rotation. Both methods are timing-safe;
+  // neither header is trusted unless its own HMAC validates.
+  const modernSignatureValid = Boolean(
+    modernSignature &&
+    modernSecrets.length > 0 &&
+    verifyWebhookSignature(rawBody, modernSignature, modernSecrets),
+  );
+  const legacySignatureValid = Boolean(
+    legacySignature && verifyWebhookSignature(rawBody, legacySignature, secret),
+  );
+  const signatureValid = modernSignatureValid || legacySignatureValid;
+
   if (!signatureValid) {
+    if (modernSignature && !legacySignature && modernSecrets.length === 0) {
+      return NextResponse.json({ status: "error", reason: "Webhook signing secret is not configured for Paystack-Signature" }, { status: 500 });
+    }
     return NextResponse.json({ status: "unauthorized", reason: "invalid signature" }, { status: 401 });
   }
 
