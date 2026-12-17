@@ -466,7 +466,7 @@ describe("Paystack TEST-mode enforcement", () => {
       merchant_note: "NetLodge refund",
     });
     expect(String(fetchSpy.mock.calls[1][0])).toContain("/transaction/verify/NETLODGE-PAY-REF");
-    expect(String(fetchSpy.mock.calls[2][0])).toContain("/refund?transaction=98765");
+    expect(String(fetchSpy.mock.calls[2][0])).toContain(`/refund?transaction=98765&reference=${encodeURIComponent(refundReference)}`);
   });
 
   it("rejects invalid provider refund references", async () => {
