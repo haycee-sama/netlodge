@@ -1,8 +1,13 @@
 /** GET /api/public/faqs — public frequently asked questions. */
-import { withErrorHandling, ok } from "@/lib/api/response";
+import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+export const querySchema = z.object({
+  category: z.enum(["general", "payments", "verification", "booking", "property", "support"]).optional(),
+}).strict();
 
 const FAQS = [
   { id: 1, category: "general", question: "What is NetLodge?", answer: "NetLodge is a verified student accommodation platform that helps students find and book rooms around Nigerian universities." },
@@ -21,8 +26,9 @@ export function GET(request: Request) {
   return withErrorHandling(async () => {
     const rateLimit = await enforceRateLimit(`public:${getClientIp(request)}:faqs:list`, "read", { failClosed: true });
     if (rateLimit) return rateLimit;
-    const url = new URL(request.url);
-    const category = url.searchParams.get("category");
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid FAQ category");
+    const category = parsed.data.category;
     const faqs = category ? FAQS.filter(f => f.category === category) : FAQS;
     return ok(faqs);
   });
