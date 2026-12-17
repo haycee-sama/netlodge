@@ -55,7 +55,7 @@ def classify(path: str, src: str):
     # to fixed public messages and discards caller-supplied messages/details.
     # Record raw diagnostic arguments separately; main() verifies that contract.
     raw_fail_input = bool(re.search(
-        r"\\bfail\\s*\\([\\s\\S]{0,350}?(?:error|err|e)\\.(?:message|details|hint|stack)",
+        r"\bfail\s*\([\s\S]{0,350}?(?:error|err|e)\.(?:message|details|hint|stack)",
         src,
     ))
     raw_leak = response_context
