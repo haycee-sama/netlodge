@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
       setSent(true);
       toast.success("Password reset email sent");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      setError("Something went wrong. Please try again.");
       setSubmitting(false);
     }
   }
