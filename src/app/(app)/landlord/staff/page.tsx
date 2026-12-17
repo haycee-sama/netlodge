@@ -392,7 +392,6 @@ export default function LandlordStaffPage() {
                 ] },
                 { title: "Bookings", items: [
                   ["agent.bookings.read_assigned", "View bookings on this property"],
-                  ["agent.bookings.coordinate_assigned", "Check guests in and out"],
                 ] },
                 { title: "Team and reporting", items: [
                   ["agent.team.read_assigned", "View Agents assigned to this property"],
