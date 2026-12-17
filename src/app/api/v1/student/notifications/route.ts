@@ -19,17 +19,23 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+export const querySchema = z.object({
+  filter: z.enum(["all", "unread"]).default("all"),
+  page: z.coerce.number().int().min(1).max(10000).default(1),
+  per_page: z.coerce.number().int().min(1).max(50).default(20),
+}).strict();
 
 export async function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requirePermission("student.notifications.read_own");
     const rl = await enforceRateLimit(`${profileId}:student:notifications:list`, "read"); if (rl) return rl;
-    const url = new URL(request.url);
-    const filter = url.searchParams.get("filter");
-    const page = Math.max(1, parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
-    const limit = Math.min(Math.max(1, parseInt(url.searchParams.get("per_page") ?? "20", 10) || 20), 50);
+    const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!parsed.success) return fail("validation_failed", "Invalid notification filters");
+    const { filter, page, per_page: limit } = parsed.data;
     const offset = (page - 1) * limit;
 
     const supabase = await createTypedClient();
