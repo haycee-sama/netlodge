@@ -287,7 +287,8 @@ on conflict do nothing;
 insert into public.permissions (code, description, category)
 values
   ('risk.flags.read',         'Read risk flags', 'risk'),
-  ('risk.flags.investigate',  'Investigate risk flags, add notes, change status', 'risk'),
+  ('risk.flags.investigate',  'Investigate risk flags and change status', 'risk'),
+  ('risk.flags.notes.create', 'Add investigation notes to risk flags', 'risk'),
   ('risk.flags.resolve',      'Resolve or dismiss risk flags', 'risk'),
   ('risk.flags.manage_all',   'Supervisor: all risk queues, metrics, escalation', 'risk')
 on conflict do nothing;
@@ -299,10 +300,10 @@ cross join public.permissions p
 where
   (
     (r.name = 'risk_admin' and p.code in (
-      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.resolve'
+      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.notes.create', 'risk.flags.resolve'
     ))
-    or (r.name = 'super_admin' and p.code in (
-      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.resolve', 'risk.flags.manage_all'
+    or (r.name in ('super_admin', 'root_admin') and p.code in (
+      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.notes.create', 'risk.flags.resolve', 'risk.flags.manage_all'
     ))
     or (r.name = 'finance_admin' and p.code in (
       'risk.flags.read', 'risk.flags.investigate'
