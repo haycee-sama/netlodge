@@ -34,7 +34,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pr
       }
       console.error("Landlord property submission RPC failed", {
         propertyId: parsedId.data,
-        error: submitError.message,
+        code: submitError.code ?? "unknown",
       });
       return fail("internal_error", "Property submission failed");
     }
