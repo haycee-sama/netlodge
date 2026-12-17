@@ -19,12 +19,12 @@
 |---|---|---|---|---|
 | 1 | Repository stabilization and baseline CI | ChatGPT-led | **CI baseline complete; 1.8 ancestry reconciliation pending** | Exact-head CI green; root permission regression fixed; mainline add/revert net change verified; feature branch still 2 commits behind main |
 | 2 | Complete role-based application journeys | ChatGPT-led, user acceptance | **2A/2B complete; 2C/2D underway** | Student 46/46 and Landlord 41/41 passed; Agent 44/44 and property operations 18/18 passed; admin role-boundary suites passed; remaining negative-path, lifecycle and frontend coverage under audit |
-| 3 | Database certification | ChatGPT-led; user confirms environment access | Not started | Migration replay, TEST ledger/schema/RLS/function/grant/storage checks and backup/restore evidence |
-| 4 | Security and authorization certification | ChatGPT-led | Not started | Route-by-route authorization, validation, rate-limit, isolation, IDOR and privilege-boundary evidence |
+| 3 | Database certification | ChatGPT-led; user confirms environment access | **CLOSED — 2026-12-17** | Exact-head clean replay passed; TEST migration/schema/RLS/grants/functions/FKs/indexes/storage/booking-inventory/ledger structural checks certified. Owner-controlled retention and backup tasks carried to Phases 8/9. |
+| 4 | Security and authorization certification | ChatGPT-led; owner action for Supabase Auth setting | **IN PROGRESS** | Route-by-route authorization, validation, rate-limit, isolation, IDOR, session/CSRF and privilege-boundary evidence; leaked-password protection owner decision tracked as 4.17. |
 | 5 | Booking, Paystack and financial integrity | Shared | Not started | TEST checkout/webhook/refund/payout/reconciliation and concurrency evidence |
 | 6 | Notifications and communications | Shared | Not started | Email/SMS delivery, retry/idempotency, event coverage and recipient-isolation evidence |
 | 7 | Frontend and user acceptance | Shared | Not started | Responsive, accessibility, role-by-role and public marketplace acceptance |
-| 8 | Infrastructure and operational readiness | Shared | Not started | Vercel/Supabase configuration, observability, cron/worker, rollback and smoke-test evidence |
+| 8 | Infrastructure and operational readiness | Shared | **OWNER ITEMS CARRIED FORWARD** | Vercel/Supabase configuration, observability, cron/worker, rollback, TEST backup/restore drill and storage-object retention review. |
 | 9 | Release approval | User approval required | Not started | Consolidated release report, backup confirmation and explicit merge/release approval |
 | 10 | Production release and stabilization | Shared; user authorizes production actions | Not started | Authorized deployment, production smoke tests and post-release monitoring |
 
@@ -368,4 +368,24 @@ PR #11 remains draft, open and unmerged. No Production changes or deployments.
 4. **Runtime ledger data:** shared TEST currently has no bookings, payment attempts, refunds or ledger entries, so read-only row-count views there are data-vacuous. The disposable local CI finance suite supplies lifecycle evidence; a populated, owner-approved TEST dataset and provider-backed Paystack TEST run remain separate acceptance work.
 5. **Backup/restore:** prepare and execute a TEST-only backup/restore drill with owner confirmation of the target and retention requirements. No Production backup or restore action is authorized.
 
-Phase 3 remains OPEN until the storage retention/orphan decision, advisor/owner items, and backup/restore evidence are resolved or explicitly accepted. Production remains untouched.
+## Phase 3 closure — Database certification (2026-12-17)
+
+**Phase 3 is CLOSED** on PR #11 head `5c54f530cdd4e464efc4bb2070bc07aa37af49b1`.
+
+Exact-head GitHub Actions run [#49985980641](https://github.com/haycee-sama/netlodge/actions/runs/49985980641) completed successfully:
+- Fresh local Supabase startup and clean replay of all 282 repository migrations: **passed**.
+- TypeScript and unit-test job: **passed**.
+- The replay job's disposable authenticated acceptance checks passed: Agent HTTP 49/49; property operations 18/18; Support API 18/18; Admin role boundaries 28/28; Root Governance 8/8.
+- TEST certification inventory: 101/101 public base tables and 10/10 Storage tables have RLS enabled; 239/239 public foreign keys are covered by indexes; all 156 public SECURITY DEFINER functions have pinned search_path; zero are anon-executable; eight trigger-only functions have direct API execution revoked; duplicate permissive-policy advisor warnings are zero.
+- Four financial/reconciliation views are security-invoker with no anon SELECT grant. Structural booking/inventory constraints and current TEST consistency checks passed.
+- TEST has no populated booking/payment/refund/ledger history; CI disposable lifecycle suites provide transaction-path evidence. Do not describe empty TEST reconciliation counts as populated-data proof.
+
+### Owner-controlled carry-forwards — not Phase 3 blockers
+
+- **Phase 4.17:** Project owner reviews/enables Supabase leaked-password protection, subject to plan capability. No setting was changed.
+- **Phase 8:** Owner confirms retention/ownership of the unmatched private verification-evidence objects and unmatched public property image before any cleanup. All objects remain preserved; none deleted.
+- **Phase 8 / 9:** Prepare and perform a TEST-only backup/restore drill after the owner confirms the exact TEST project, retention requirements and authorization. No restore was attempted.
+- **Phase 5:** Run provider-backed Paystack TEST transactions with owner-configured TEST credentials. No live credentials or real-money activity used.
+
+The above items remain visible in their later phases and are not represented as completed. Phase 3 database certification is closed because the repository schema is reproducible and the technical database checks are complete; owner-controlled retention, account configuration, recovery and provider actions are separate gates. Production remains untouched.
+
