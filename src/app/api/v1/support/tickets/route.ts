@@ -35,7 +35,7 @@ export function GET(request: Request) {
     if (!parsed.success) return fail("validation_failed", "Invalid support queue filters", { details: parsed.error.issues });
     const { status, priority, category, assigned_only, unassigned_only, page, per_page: perPage } = parsed.data;
     if (!canManageAll && unassigned_only) {
-      return fail("forbidden", "You can only view tickets assigned to you");
+      return fail("unauthorized", "You can only view tickets assigned to you");
     }
 
     const supabase = await createTypedClient();
