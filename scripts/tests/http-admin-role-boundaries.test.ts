@@ -139,6 +139,19 @@ async function main() {
 
     const studentProfileId = users.find((user) => user.role === "student")!.profileId;
     const riskFlagTitle = `TEST admin-role lifecycle ${timestamp}`;
+    // Warm the POST route once before the concurrency assertion. In Next.js
+    // dev mode the first request can trigger on-demand compilation; running
+    // that cold compilation concurrently with DB mutations made the stress
+    // assertion intermittently report an unrelated HTTP 500.
+    const warmupCreate = await mutate("POST", "/api/v1/admin/risk/flags", risk, {
+      category: "other",
+      severity: "low",
+      title: `${riskFlagTitle} warmup`,
+      description: "Synthetic warm-up risk flag for the administrative role lifecycle test.",
+      subject_type: "user",
+      subject_id: studentProfileId,
+    });
+    check("risk flag create route warm-up succeeds", warmupCreate.status === 200, `got ${warmupCreate.status}: ${JSON.stringify(warmupCreate.body)}`);
     const concurrentCreates = await Promise.all(Array.from({ length: 5 }, (_, index) =>
       mutate("POST", "/api/v1/admin/risk/flags", risk, {
         category: "other",
