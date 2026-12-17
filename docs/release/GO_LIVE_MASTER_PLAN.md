@@ -10,7 +10,7 @@
 - Restored working branch to commit `6d40350e7745506b1f88e2bd670e42dd17f9e11f` (`Add recurring Christmas treatment to NetLodge logo`) on 2026-12-16.
 - The restoration used a force-with-lease check against the previously observed branch head `274318420daf765b42281011cec52c4ac5f4c1e0`.
 - Verified PR #11 now points to the restored commit, remains open and draft, and is not merged.
-- `main` was not changed. No Production deployment, Production database operation, live payment, or PR merge was performed.
+- During Phase 5, one migration-file commit briefly landed on `main` due to a repository file-creation action. It was immediately reverted; a GitHub compare confirms the current `main` tree has no net file changes versus the pre-incident commit. Vercel briefly promoted a build containing only that migration file; Production traffic was rolled back to the immediately preceding deployment and the accidental deployment now has no aliases. No Supabase migration was applied to Production or TEST, no live payment occurred, and PR #11 remains draft and unmerged.
 - Treat all database facts as environment-specific. Local CI replay, Supabase TEST, and Production are separate evidence sets.
 
 ## Phase tracker
@@ -21,7 +21,7 @@
 | 2 | Complete role-based application journeys | ChatGPT-led, user acceptance | **2A/2B complete; 2C/2D underway** | Student 46/46 and Landlord 41/41 passed; Agent 44/44 and property operations 18/18 passed; admin role-boundary suites passed; remaining negative-path, lifecycle and frontend coverage under audit |
 | 3 | Database certification | ChatGPT-led; user confirms environment access | **CLOSED — 2026-12-17** | Exact-head clean replay passed; TEST migration/schema/RLS/grants/functions/FKs/indexes/storage/booking-inventory/ledger structural checks certified. Owner-controlled retention and backup tasks carried to Phases 8/9. |
 | 4 | Security and authorization certification | ChatGPT-led; owner action for Supabase Auth setting | **IN PROGRESS** | Route-by-route authorization, validation, rate-limit, isolation, IDOR, session/CSRF and privilege-boundary evidence; leaked-password protection owner decision tracked as 4.17. |
-| 5 | Booking, Paystack and financial integrity | Shared | Not started | TEST checkout/webhook/refund/payout/reconciliation and concurrency evidence |
+| 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — code hardening; provider TEST blocked by missing secrets** | Exact-head CI, clean replay, populated TEST checkout/webhook/refund/payout/reconciliation and concurrency evidence |
 | 6 | Notifications and communications | Shared | Not started | Email/SMS delivery, retry/idempotency, event coverage and recipient-isolation evidence |
 | 7 | Frontend and user acceptance | Shared | Not started | Responsive, accessibility, role-by-role and public marketplace acceptance |
 | 8 | Infrastructure and operational readiness | Shared | **OWNER ITEMS CARRIED FORWARD** | Vercel/Supabase configuration, observability, cron/worker, rollback, TEST backup/restore drill and storage-object retention review. |
@@ -515,3 +515,64 @@ The shared TEST security advisor still reports **Supabase Auth leaked-password p
 ### Release boundary
 
 PR #11 remains draft, open and unmerged. No Production database, deployment, live payment credential or real-money action was touched. Phase 4 closes the technical API/security certification only; the owner-controlled Auth setting and all later release approvals remain separate gates.
+
+## Phase 5 — Payments and financial certification (started 2026-12-17)
+
+**Environment:** Supabase TEST project `netlodge-test` (`mmepornkpjfuvsmbzrlg`); Vercel Preview only for code validation. Production database remains untouched. PR #11 remains draft and unmerged.
+
+### Technical audit and remediation
+
+| Step | Status | Evidence / remaining condition |
+|---|---|---|
+| 5.1 Paystack integration | **Partial** | Server integration audited. Preview has a `pk_test_` public key, but `PAYSTACK_SECRET_KEY` and `PAYSTACK_WEBHOOK_SECRET` environment records are empty. Provider-level tests cannot run until owner configures TEST secrets. |
+| 5.2 Checkout initialization | **Code reviewed** | Amount is read from the immutable booking cost snapshot; existing attempt/reference is reused on retry; no client amount is trusted. Provider execution test pending. |
+| 5.3 Payment reference uniqueness | **Structurally verified** | Database unique reference constraint/index present. Populated duplicate-reference test pending. |
+| 5.4 Webhook signature validation | **Code corrected; unit tests passed on preceding CI head** | Modern timestamped `Paystack-Signature` verification, raw-body HMAC, ±300-second tolerance, multiple `v1` signatures, previous-secret overlap and legacy header compatibility. Current-head CI rerun pending. |
+| 5.5 Webhook idempotency | **Code reviewed** | Database-backed claim/lease and unique event/reference handling present. Populated duplicate-delivery test pending. |
+| 5.6 Duplicate webhook handling | **Regression coverage present** | Existing finance HTTP suite tests concurrent duplicate transfer webhook claims; current-head run pending. |
+| 5.7 Failed/abandoned payments | **Code reviewed** | Failure/abandonment verification and retry paths present. Actual provider failure/abandonment scenarios pending. |
+| 5.8 Late payment/cancellation races | **Code reviewed** | Booking hold and payment settlement guards preserve cancelled/expired booking state. Expired-hold test fixture corrected to preserve the DB invariant `hold_expires_at > created_at`; current-head regression pending. |
+| 5.9 Booking/payment atomicity | **Code reviewed** | Verified-payment settlement and booking financial allocation execute through database RPC/transaction boundaries. Populated TEST evidence pending. |
+| 5.10 Refund requests and processing | **Migration corrections committed; not applied** | `20261218005070_student_refund_full_provider_charge.sql` makes refund request use full provider-captured amount; `20261218005090_refund_ledger_full_provider_amount_consistency.sql` aligns ledger resolution with `total_charged`, requested booking amount and provider fee. `20261218005020_refund_ledger_reversal_no_double_fee.sql` prevents duplicate fee expense. Both new migrations passed rollback-only SQL syntax/assertion checks against TEST. Await clean replay and populated refund lifecycle tests. |
+| 5.11 Landlord payout calculations | **Code reviewed** | Balance calculation includes approved refund reserves and payout reservations; maker/checker and execution paths reviewed. Populated reconciliation pending. |
+| 5.12 Payout reversals and failed transfers | **Race correction committed; regression added** | `20261218005080_payout_reversal_out_of_order_guard.sql` persists a verified reversal arriving before local success and makes reversed attempts terminal. HTTP finance regression added for delayed success after reversal. Current-head CI pending. |
+| 5.13 Ledger reconciliation | **Structural check only** | Financial and transfer-fee reconciliation functions returned zero issue counts, but all inspected payment/refund/payout/webhook/ledger tables were empty. This is not populated-data certification. |
+| 5.14 Maker-checker approvals | **Code reviewed** | Refund and payout approval RPCs enforce separate reviewer/actor checks; transfer execution RPC remains service-role-only. End-to-end role test pending. |
+| 5.15 Payment certification report | **In progress** | Final report must include exact-head CI, populated TEST provider scenarios, balanced ledger evidence and unresolved owner actions. |
+
+### TEST database observations (read-only)
+
+- Supabase CLI migration ledger currently reports 308 applied rows; latest recorded version observed was `20261217150210`. The separate legacy `netlodge_internal._migrations` table is not the authoritative CLI ledger.
+- Inspected financial tables have RLS enabled and expected uniqueness indexes for payment references, one refund per payment, transfer references, webhook event/reference pairs and ledger idempotency.
+- Current records: 0 payment attempts, 0 refunds, 0 payout requests, 0 payout transfer attempts, 0 webhook events and 0 financial ledger entries.
+- Both reconciliation functions returned zero issue counts on this empty dataset.
+- The new refund and payout migrations were checked in rollback-only transactions. They have **not** been applied to TEST; existing migration-push gate remains in force until authenticated regression checks pass.
+- No Production Supabase query, migration, or data mutation was performed.
+
+### CI evidence
+
+- Run #2609 passed TypeScript, ESLint, static API audit, unit tests, production build, clean local Supabase migration replay and migration-ledger verification, but its HTTP role/API regression job failed on the expired-hold fixture.
+- Root cause: the test changed only `hold_expires_at` to a date before `created_at`, violating `bookings_hold_expires_after_created_check`; the fixture update error was ignored and the route reached the placeholder Paystack provider, producing a misleading 500.
+- Fixed the fixture in `scripts/tests/http-payment-api.test.ts` by backdating both fields and asserting the update succeeds.
+- Added an explicit out-of-order payout reversal regression in `scripts/tests/http-finance-api.test.ts`.
+- Current exact-head CI run #2613 is in progress for commit `6f1b06f8ebd531257b420666f15b8172ddfed338`. No final result is assumed.
+
+### Vercel and Paystack TEST readiness
+
+- A Preview deployment exists for the feature branch; exact-head Preview build for `6f1b06f8ebd531257b420666f15b8172ddfed338` is still building at the last check.
+- `PAYOUTS_ENABLED=false` is verified for both Preview and Production.
+- `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` is configured with a `pk_test_` prefix.
+- `PAYSTACK_SECRET_KEY` and `PAYSTACK_WEBHOOK_SECRET` have Vercel variable records but empty values. Their values were not exposed.
+- Paystack variables currently have Preview and Production targets together. Before live cutover, separate Preview TEST credentials from Production LIVE credentials. Do not set live values before Phase 9 authorization.
+
+### Owner-controlled Phase 5 actions
+
+- [ ] 5.16 Confirm Paystack business account activation and account ownership.
+- [ ] 5.17 Complete Paystack business/KYC requirements.
+- [ ] 5.18 Configure `PAYSTACK_SECRET_KEY` (`sk_test_`) and `PAYSTACK_WEBHOOK_SECRET` (TEST signing secret) directly in Vercel Preview environment settings. Keep Production values empty until explicitly authorized; never paste secrets into chat.
+- [ ] 5.19 Perform real Paystack TEST checkout transactions after Preview credentials are configured.
+- [ ] 5.20 Verify settlement, refund and webhook delivery in Paystack TEST dashboard.
+- [ ] 5.21 Approve cancellation/refund/payout policies and transaction limits.
+- [ ] 5.22 Authorize LIVE credentials only at the formal release gate; no live credentials are currently authorized.
+
+**Phase 5 exit gate:** exact-head CI green; clean migration replay green; all authenticated financial regressions green; populated Paystack TEST checkout/webhook/refund/transfer scenarios pass; no unbalanced or duplicate ledger entries; maker-checker and payout-reversal tests pass; owner-controlled account and policy actions evidenced. Keep PR #11 draft and Production unchanged until the user authorizes the later release phase.
