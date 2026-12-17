@@ -21,4 +21,11 @@ if [[ "$READY" != "true" ]]; then
   cat "/tmp/netlodge-admin-role-boundaries.log" >&2 || true
   exit 1
 fi
-npx tsx "scripts/tests/http-admin-role-boundaries.test.ts"
+if npx tsx "scripts/tests/http-admin-role-boundaries.test.ts"; then
+  exit 0
+else
+  status=$?
+  echo "Risk RPC diagnostics from the local Next.js server:" >&2
+  grep -E '\\[risk\\.flag\\.(status|note)\\.rpc\\]' /tmp/netlodge-admin-role-boundaries.log | tail -n 80 >&2 || true
+  exit "$status"
+fi
