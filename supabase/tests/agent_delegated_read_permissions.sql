@@ -14,6 +14,11 @@ BEGIN
     RAISE EXCEPTION 'FAIL: booking reads are not gated by delegated booking permissions';
   END IF;
 
+  v_policy := pg_get_functiondef('public.replace_agent_assignment_permissions(uuid,text[])'::regprocedure);
+  IF position('agent.bookings.read_assigned' in v_policy)=0 THEN
+    RAISE EXCEPTION 'FAIL: landlord permission-replacement RPC does not allow explicit Agent booking-read grants';
+  END IF;
+
   v_policy := pg_get_functiondef('public.create_agent_conversation(uuid,uuid,text)'::regprocedure);
   IF position('agent.tenants.coordinate_assigned' in v_policy)=0
      OR position('has_agent_assignment_permission' in v_policy)=0 THEN
