@@ -295,6 +295,11 @@ async function main() {
   const agentBookings = (rAgentAfterGrant.json as { data?: Array<Record<string, unknown>> })?.data ?? [];
   check("explicit booking-read grant exposes assigned-property booking → 200", rAgentAfterGrant.status === 200 && agentBookings.some((b) => b.id === bookingId), `got ${rAgentAfterGrant.status}, rows ${agentBookings.length}`);
   check("Agent booking list omits student identity", agentBookings.every((b) => !("student_id" in b) && !("student" in b)));
+  if (otherPropUnit?.property_id) {
+    const rAgentOtherProperty = await req("GET", "/api/v1/agent/bookings?property_id=" + otherPropUnit.property_id, cAgent);
+    const otherPropertyBookings = (rAgentOtherProperty.json as { data?: unknown[] })?.data ?? [];
+    check("Agent cannot enumerate bookings for an unassigned property", rAgentOtherProperty.status === 200 && otherPropertyBookings.length === 0, `got ${rAgentOtherProperty.status}, rows ${otherPropertyBookings.length}`);
+  }
   const rAgentDetail = await req("GET", `/api/v1/agent/bookings/${bookingId}`, cAgent);
   const agentBookingDetail = (rAgentDetail.json as { data?: Record<string, unknown> })?.data;
   check("explicitly delegated Agent can read assigned booking detail", rAgentDetail.status === 200);
