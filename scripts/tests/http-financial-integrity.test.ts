@@ -119,8 +119,8 @@ async function main() {
     const settled = await admin.rpc("process_verified_payment", {
       p_attempt_id: attempt.data.id,
       p_provider_data: {
-        amount: total, currency: "NGN", status: "success", reference,
-        fees: providerFeeKobo, total_charged: total + providerFeeKobo,
+        amount: total, requested_amount: total, currency: "NGN", status: "success", reference,
+        fees: providerFeeKobo,
       },
     });
     if (settled.error) throw new Error(`provider-verified settlement failed: ${settled.error.message}`);
@@ -142,6 +142,17 @@ async function main() {
 
   // Check first allocation — finding fee should go to NetLodge (no referrer in snapshot)
   const alloc1 = await admin.from("booking_financial_allocations").select("*").eq("booking_id", bid1).maybeSingle();
+  const paymentForFirstBooking = await admin.from("payment_attempts")
+    .select("id").eq("booking_id", bid1).maybeSingle();
+  const { data: initialFeeEntries } = await admin.from("financial_ledger_entries")
+    .select("transaction_id,account_code,debit_kobo,credit_kobo")
+    .eq("source_type", "paystack_fee_expense")
+    .eq("source_id", paymentForFirstBooking.data?.id ?? "00000000-0000-0000-0000-000000000000");
+  check("verified payment records merchant-borne Paystack fee in a separate balanced journal",
+    (initialFeeEntries?.length ?? 0) === 2 &&
+    new Set((initialFeeEntries ?? []).map((entry: any) => entry.transaction_id)).size === 1 &&
+    (initialFeeEntries ?? []).some((entry: any) => entry.account_code === "6100" && Number(entry.debit_kobo) === 1200) &&
+    (initialFeeEntries ?? []).some((entry: any) => entry.account_code === "1000" && Number(entry.credit_kobo) === 1200));
   check("first booking: referrer_attributed=false (no referrer)", alloc1.data?.referrer_attributed === false);
   check("first booking: attribution_reason contains 'no_referrer'", alloc1.data?.allocation_snapshot?.attribution_reason?.includes("no_referrer"));
 
@@ -196,7 +207,7 @@ async function main() {
   const refundFixture = await admin.from("refunds").insert({
     booking_id: bid1,
     payment_attempt_id: paymentForRefund!.id,
-    amount_kobo: Number(allocationForRefund!.total_kobo) + 1200,
+    amount_kobo: Number(allocationForRefund!.total_kobo),
     currency: "NGN",
     status: "approved",
     reason: "Automated TEST refund reversal regression",
@@ -218,13 +229,13 @@ async function main() {
       p_provider_status: "processed",
       p_provider_refund_id: "TEST-REFUND-123",
       p_provider_refund_reference: "NLREF-TEST-0123456789abcdef0123456789",
-      p_amount_kobo: Number(allocationForRefund.total_kobo) + 1200,
+      p_amount_kobo: Number(allocationForRefund.total_kobo),
       p_currency: "NGN",
       p_provider_payload: {
         event: "refund.processed",
         status: "processed",
         id: "TEST-REFUND-123",
-        amount: Number(allocationForRefund.total_kobo) + 1200,
+        amount: Number(allocationForRefund.total_kobo),
         currency: "NGN",
       },
     });
@@ -254,7 +265,7 @@ async function main() {
         .eq("transaction_id", reversalTransactionId);
       const debit = (refundJournal ?? []).reduce((sum: number, entry: any) => sum + Number(entry.debit_kobo), 0);
       const credit = (refundJournal ?? []).reduce((sum: number, entry: any) => sum + Number(entry.credit_kobo), 0);
-      check("full refund journal including non-refundable provider fee is balanced", debit === credit, `debit=${debit} credit=${credit}`);
+      check("refund reversal journal balances independently of the fee expense", debit === credit, `debit=${debit} credit=${credit}`);
       const { data: feeEntries } = await admin.from("financial_ledger_entries")
         .select("account_code,debit_kobo,credit_kobo")
         .eq("source_type", "refund_fee_expense").eq("source_id", refundFixture.data.id);
@@ -286,11 +297,14 @@ async function main() {
     const { data: afterDuplicate } = await admin.from("financial_ledger_entries")
       .select("id").eq("source_type", "refund_reversal").eq("source_id", refundFixture.data.id);
     const { data: feeEntriesAfterDuplicate } = await admin.from("financial_ledger_entries")
+      .select("id").eq("source_type", "paystack_fee_expense").eq("source_id", paymentForRefund!.id);
+    const { data: legacyFeeEntriesAfterDuplicate } = await admin.from("financial_ledger_entries")
       .select("id").eq("source_type", "refund_fee_expense").eq("source_id", refundFixture.data.id);
     check("duplicate processed-refund event is idempotent",
       !duplicate.error &&
       (afterDuplicate?.length ?? 0) === (reversalEntries?.length ?? 0) &&
-      (feeEntriesAfterDuplicate?.length ?? 0) === 2,
+      (feeEntriesAfterDuplicate?.length ?? 0) === 2 &&
+      (legacyFeeEntriesAfterDuplicate?.length ?? 0) === 0,
       duplicate.error?.message ?? "");
 
     // A failed provider refund returns the reserve to the landlord and must
