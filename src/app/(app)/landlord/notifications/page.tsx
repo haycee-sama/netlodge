@@ -67,7 +67,7 @@ export default function LandlordNotificationsPage() {
       if (queryErr) throw new Error(queryErr.message);
       setNotifications((data ?? []) as Notification[]);
     } catch (e) {
-      setError(String(e));
+      setError("Could not load notifications. Please try again.");
     }
     setLoading(false);
   }
@@ -85,7 +85,7 @@ export default function LandlordNotificationsPage() {
       if (updateErr) throw new Error(updateErr.message);
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, read_at: new Date().toISOString() } : n));
     } catch (e) {
-      toast.error("Could not mark as read", { description: String(e) });
+      toast.error("Could not mark the notification as read. Please try again.");
     }
   }
 
@@ -106,7 +106,7 @@ export default function LandlordNotificationsPage() {
       setNotifications(prev => prev.map(n => ({ ...n, read_at: n.read_at ?? now })));
       toast.success(`Marked ${unread.length} notification${unread.length > 1 ? "s" : ""} as read`);
     } catch (e) {
-      toast.error("Could not mark all as read", { description: String(e) });
+      toast.error("Could not mark notifications as read. Please try again.");
     }
     setMarkingAll(false);
   }
