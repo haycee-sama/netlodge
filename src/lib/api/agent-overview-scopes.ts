@@ -45,7 +45,6 @@ export function getAgentOverviewPropertyScopes(
     ),
     bookingPropertyIds: propertyIds.filter((propertyId) =>
       hasCapability(propertyId, "agent.bookings.read_assigned") ||
-      hasCapability(propertyId, "agent.bookings.coordinate_assigned") ||
       hasCapability(propertyId, "agent.operations.reports.read_assigned"),
     ),
     reportPropertyIds: propertyIds.filter((propertyId) =>
