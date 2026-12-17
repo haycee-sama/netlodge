@@ -285,6 +285,16 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
     if route == "/api/v1/student/bookings/pricing":
         auth_tag = "public"
 
+    # This route reads profiles through service-role and MUST remain guarded
+    # by the landlord invitation permission. Keep a route-level contract so
+    # the inventory cannot silently misclassify it as anonymous.
+    if route == "/api/v1/landlord/agents/search":
+        if not permission_called or "landlord.agents.invite" not in authz_tokens:
+            raise SystemExit(
+                "Landlord agent search lost its required landlord.agents.invite gate"
+            )
+        auth_tag = "permission"
+
     # A machine-only namespace must never silently fall back to anonymous
     # access when its authentication helper is missing or unrecognized.
     if route.startswith(("/api/cron/", "/api/internal/")) and auth_tag == "public":
