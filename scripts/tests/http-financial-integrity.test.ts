@@ -151,8 +151,8 @@ async function main() {
     const settled = await admin.rpc("process_verified_payment", {
       p_attempt_id: attempt.data.id,
       p_provider_data: {
-        amount: total, requested_amount: total, currency: "NGN", status: "success", reference,
-        fees: providerFeeKobo,
+        amount: total, requested_amount: total, total_charged: total + providerFeeKobo,
+        currency: "NGN", status: "success", reference, fees: providerFeeKobo,
       },
     });
     if (settled.error) throw new Error(`provider-verified settlement failed: ${settled.error.message}`);
@@ -220,7 +220,9 @@ async function main() {
   // =========================================================================
   console.log("\n=== §2C: Processed refund reverses the immutable allocation ===");
   const { data: paymentForRefund } = await admin.from("payment_attempts")
-    .select("id,status").eq("booking_id", bid1).maybeSingle();
+    .select("id,status,provider_response").eq("booking_id", bid1).maybeSingle();
+  const providerChargeForRefund = Number(paymentForRefund?.provider_response?.total_charged);
+  const providerFeeForRefund = Number(paymentForRefund?.provider_response?.fees ?? 0);
   const { data: allocationForRefund } = await admin.from("booking_financial_allocations")
     .select("transaction_id,total_kobo").eq("booking_id", bid1).maybeSingle();
   const { data: originalRefundEntries } = await admin.from("financial_ledger_entries")
@@ -241,10 +243,14 @@ async function main() {
     ownershipComponentShare(Number(alloc1.data!.rent_kobo)) +
     ownershipComponentShare(Number(alloc1.data!.legal_fee_kobo));
 
+  check("refund provider charge equals booking amount plus captured fee",
+    providerChargeForRefund === Number(allocationForRefund!.total_kobo) + providerFeeForRefund &&
+    providerFeeForRefund === 1200,
+    "provider=" + providerChargeForRefund + ", booking=" + allocationForRefund!.total_kobo + ", fee=" + providerFeeForRefund);
   const refundFixture = await admin.from("refunds").insert({
     booking_id: bid1,
     payment_attempt_id: paymentForRefund!.id,
-    amount_kobo: Number(allocationForRefund!.total_kobo),
+    amount_kobo: providerChargeForRefund,
     currency: "NGN",
     status: "approved",
     reason: "Automated TEST refund reversal regression",
@@ -266,13 +272,13 @@ async function main() {
       p_provider_status: "processed",
       p_provider_refund_id: "TEST-REFUND-123",
       p_provider_refund_reference: "NLREF-TEST-0123456789abcdef0123456789",
-      p_amount_kobo: Number(allocationForRefund.total_kobo),
+      p_amount_kobo: providerChargeForRefund,
       p_currency: "NGN",
       p_provider_payload: {
         event: "refund.processed",
         status: "processed",
         id: "TEST-REFUND-123",
-        amount: Number(allocationForRefund.total_kobo),
+        amount: providerChargeForRefund,
         currency: "NGN",
       },
     });
@@ -331,9 +337,9 @@ async function main() {
       p_provider_status: "processed",
       p_provider_refund_id: "TEST-REFUND-123",
       p_provider_refund_reference: "NLREF-TEST-0123456789abcdef0123456789",
-      p_amount_kobo: Number(allocationForRefund.total_kobo),
+      p_amount_kobo: providerChargeForRefund,
       p_currency: "NGN",
-      p_provider_payload: { event: "refund.processed", status: "processed", amount: Number(allocationForRefund.total_kobo), currency: "NGN" },
+      p_provider_payload: { event: "refund.processed", status: "processed", amount: providerChargeForRefund, currency: "NGN" },
     });
     const { data: afterDuplicate } = await admin.from("financial_ledger_entries")
       .select("id").eq("source_type", "refund_reversal").eq("source_id", refundFixture.data.id);
@@ -471,9 +477,15 @@ async function main() {
   // =========================================================================
   console.log("\n=== §4: Outbox lifecycle ===");
   // Verify outbox entries were created for the allocations
-  const { data: outbox1 } = await admin.from("notification_outbox").select("*").eq("resource_id", bid1).maybeSingle();
-  check("outbox entry for first booking", !!outbox1);
-  check("outbox status=pending", outbox1?.status === "pending");
+  const { data: outbox1, error: outboxReadError } = await admin.from("notification_outbox")
+    .select("id,status,event_type,recipient_id")
+    .eq("resource_type", "booking")
+    .eq("resource_id", bid1)
+    .eq("event_type", "booking_confirmation");
+  const studentBookingOutbox = (outbox1 ?? []).find((row: any) => row.recipient_id === profile.id);
+  check("outbox entry for first booking", !outboxReadError && !!studentBookingOutbox,
+    outboxReadError?.message ?? "rows=" + (outbox1?.length ?? 0));
+  check("outbox status=pending", studentBookingOutbox?.status === "pending");
 
   // Claim events
   const { data: claimed, error: claimErr } = await admin.rpc("claim_outbox_events", { p_limit: 5, p_lease_seconds: 60 }).select();
