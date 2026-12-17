@@ -5,6 +5,8 @@
  * reach server logs. Query strings, fragments, report bodies and user data
  * are deliberately not retained.
  */
+import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
+
 export const dynamic = "force-dynamic";
 
 const MAX_REPORT_BYTES = 16 * 1024;
@@ -31,6 +33,11 @@ function safeOrigin(value: unknown): string | null {
 }
 
 export async function POST(request: Request) {
+  // CSP reports are anonymous and externally triggerable. Bound log volume
+  // per client IP and fail closed if the distributed limiter is unavailable.
+  const limited = await enforceRateLimit(`csp-report:${getClientIp(request)}`, "read", { failClosed: true });
+  if (limited) return limited;
+
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > MAX_REPORT_BYTES) {
     return new Response(null, { status: 413 });
