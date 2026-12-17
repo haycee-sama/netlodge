@@ -21,7 +21,7 @@
 | 2 | Complete role-based application journeys | ChatGPT-led, user acceptance | **2A/2B complete; 2C/2D underway** | Student 46/46 and Landlord 41/41 passed; Agent 44/44 and property operations 18/18 passed; admin role-boundary suites passed; remaining negative-path, lifecycle and frontend coverage under audit |
 | 3 | Database certification | ChatGPT-led; user confirms environment access | **CLOSED — 2026-12-17** | Exact-head clean replay passed; TEST migration/schema/RLS/grants/functions/FKs/indexes/storage/booking-inventory/ledger structural checks certified. Owner-controlled retention and backup tasks carried to Phases 8/9. |
 | 4 | Security and authorization certification | ChatGPT-led; owner action for Supabase Auth setting | **IN PROGRESS** | Route-by-route authorization, validation, rate-limit, isolation, IDOR, session/CSRF and privilege-boundary evidence; leaked-password protection owner decision tracked as 4.17. |
-| 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — code/regression certification green; provider-backed TEST execution pending** | Exact-head CI, clean replay, populated TEST checkout/webhook/refund/payout/reconciliation and concurrency evidence |
+| 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — hosted TEST migrations applied; provider-backed populated TEST evidence pending** | Exact-head CI, clean replay, successful TEST checkout/webhook/refund, populated reconciliation/reserve and concurrency evidence |
 | 6 | Notifications and communications | Shared | Not started | Email/SMS delivery, retry/idempotency, event coverage and recipient-isolation evidence |
 | 7 | Frontend and user acceptance | Shared | Not started | Responsive, accessibility, role-by-role and public marketplace acceptance |
 | 8 | Infrastructure and operational readiness | Shared | **OWNER ITEMS CARRIED FORWARD** | Vercel/Supabase configuration, observability, cron/worker, rollback, TEST backup/restore drill and storage-object retention review. |
@@ -627,3 +627,37 @@ The TEST database also has no synthetic approved UNILAG/ESUT student fixture yet
 9. Publish the evidence report. Phase 5 remains open until all gates above pass.
 
 No Production migrations, live Paystack payments, payout transfers, PR merge, or Production deployment are authorized by this continuation.
+
+
+## Phase 5 execution update — 2026-12-17
+
+### Hosted TEST database migration and structural verification
+
+- The owner confirmed `mmepornkpjfuvsmbzrlg` (`netlodge-test`, `eu-west-2`) is the dedicated TEST database. No additional Supabase project was created.
+- Compared the feature branch migration directory with the hosted TEST migration ledger. Twenty branch migrations were missing from the hosted ledger; all twenty were applied successfully to `netlodge-test`. The hosted ledger now contains 328 rows, with latest recorded version `20261217210852`.
+- Two missing migrations encountered policy definitions that already existed in the hosted database without matching ledger entries. The feature-branch migrations were made safe to replay by dropping and transactionally recreating the exact intended policies:
+  - `20261217120000_consolidate_permissive_rls_policies`
+  - `20261217140000_scope_verification_evidence_uploads_to_case_owner`
+  Both migrations then applied successfully. The final verification-evidence upload policy uses Storage `owner_id` and scopes uploads to the case subject or property owner.
+- Hosted TEST currently reports 101/101 public base tables with RLS enabled.
+- Critical financial provider mutation RPCs (`process_verified_payment`, refund initiation/submission/webhook recorders, and payout transfer result recording) are not executable by `anon` or `authenticated`; they remain service-role-only. Student/finance workflow RPCs retain their intended authenticated entry points and internal permission checks.
+- Hosted TEST reconciliation views currently report zero unbalanced journals and zero refunds exceeding captured charges. **These are empty-state results, not populated financial reconciliation evidence.**
+- Current hosted TEST financial tables are empty: bookings 0, payment attempts 0, refunds 0, booking financial allocations 0, ledger entries 0, payout requests 0, payout transfer attempts 0. There are 6 published properties and 10 available units, so suitable inventory exists for the provider-backed test.
+- Owner-confirmed `PAYOUTS_ENABLED=false` remains unchanged. No transfer, payout, Production database migration, live Paystack transaction, PR merge, or Production deployment action was performed.
+
+### CI correction and exact-head status
+
+- Run #2627 failed at local Supabase startup because the unused Mailpit container could not bind host port 54324. No migration or application regression failed in that run.
+- Updated the feature-branch CI workflow to start the disposable local stack with `supabase start --exclude mailpit`; repository searches found no Mailpit dependency in the API/DB regression suites.
+- Run [#2628](https://github.com/haycee-sama/netlodge/actions/runs/50158537421), head `7a6c6b423b3ced7043d619f6b542b01cd679307e`: typecheck, lint, static API security audit, per-route authorization matrix, unit tests, production build, local Supabase startup, full empty-database migration replay, and migration-ledger verification have passed. The final local role/API regression stage was still running at the time of this update; do not mark the run green until it completes.
+- Run #2625 on the earlier exact head `610c809c34d0a801dc0606f57a71063d93b59f43` completed successfully, including the local role/API regression stage.
+
+### Remaining Phase 5 closure gates
+
+1. Run a successful Paystack TEST checkout against the hosted TEST project and verify the amount against the immutable booking-cost snapshot.
+2. Confirm a real Paystack `charge.success` event reaches the deployed TEST webhook endpoint, validates its signature, independently verifies the provider transaction, and settles the booking exactly once. The current automated E2E script covers initialization, provider verification, and rejection of an unpaid forged-success webhook; it does not complete a successful checkout.
+3. Execute a provider-backed TEST refund and observe the actual refund lifecycle/webhook, full captured-amount reversal, provider-fee journal, idempotency, and reconciliation.
+4. Run populated hosted TEST ledger reconciliation, payout-reserve calculations, and concurrency checks. Keep actual payout transfers disabled; reserve logic can be tested without transferring funds.
+5. Record the resulting provider references, webhook delivery evidence, ledger/reconciliation results, and exact-head CI status in the Phase 5 evidence report.
+
+Phase 5 remains open until these populated provider-backed checks are evidenced. The TEST migrations and code/CI work do not authorize Production changes or live payments.
