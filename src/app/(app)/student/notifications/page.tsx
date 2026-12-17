@@ -59,7 +59,7 @@ export default function StudentNotificationsPage() {
       setHasMore(Boolean(json?.meta?.pagination?.hasMore));
       setUnreadTotal(Number.isFinite(Number(json?.meta?.unread_count)) ? Number(json?.meta?.unread_count) : 0);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load notifications");
+      setError("Could not load notifications. Please try again.");
     } finally { setLoading(false); }
   }, [filter]);
 
@@ -82,7 +82,7 @@ export default function StudentNotificationsPage() {
       setPage(nextPage);
       setHasMore(Boolean(json?.meta?.pagination?.hasMore));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Could not load more notifications");
+      toast.error("Could not load more notifications. Please try again.");
     } finally { setLoadingMore(false); }
   }
 
@@ -100,7 +100,7 @@ export default function StudentNotificationsPage() {
       setNotifs(current => current.map(item => item.id === id ? { ...item, read_at: item.read_at ?? now } : item));
       setUnreadTotal(current => Math.max(0, current - 1));
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Could not mark as read");
+      toast.error("Could not mark the notification as read. Please try again.");
     } finally {
       setBusyId(null);
     }
@@ -120,7 +120,7 @@ export default function StudentNotificationsPage() {
       setUnreadTotal(0);
       toast.success("Notifications marked as read");
     } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : "Could not mark notifications as read");
+      toast.error("Could not mark notifications as read. Please try again.");
     } finally {
       setMarkingAll(false);
     }
