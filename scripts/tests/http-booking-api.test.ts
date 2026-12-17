@@ -224,6 +224,8 @@ async function main() {
 
   const rStuAgentList = await req("GET", "/api/v1/agent/bookings", cStu1);
   check("student GET agent/bookings → 403", rStuAgentList.status === 403, `got ${rStuAgentList.status}`);
+  const forbiddenBody = JSON.stringify(rStuAgentList.json ?? {});
+  check("cross-role denial omits database and schema diagnostics", !/(public\\.|auth\\.|storage\\.|schema|postgres|permission denied for table)/i.test(forbiddenBody));
 
   // Landlord booking list
   const rLandlordOwnList = await req("GET", "/api/v1/landlord/bookings", cLandlord);
