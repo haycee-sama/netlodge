@@ -23,6 +23,28 @@ check("root_admin cannot read general role catalogue",(await request("GET","/api
 check("root_admin cannot browse general user directory",(await request("GET","/api/v1/admin/users",rootCookie)).status===403);
 check("root assignment without verified MFA is denied",(await request("POST","/api/v1/admin/root-governance",rootCookie,{email:superAdmin.email,reason:"TEST MFA boundary"})).status===403);
 check("root revocation without verified MFA is denied",(await request("DELETE","/api/v1/admin/root-governance",rootCookie,{user_id:superAdmin.profileId,reason:"TEST MFA boundary"})).status===403);
+
+// The authenticated RPC grants are intentionally present so the API route can
+// invoke them, but a caller must not bypass requireMfa() by invoking PostgREST
+// directly with an AAL1 session.
+const directRootClient=createClient(URL,ANON,{auth:{persistSession:false}});
+const {error:directSignInError}=await directRootClient.auth.signInWithPassword({email:root.email,password:"Test1234!"});
+if(directSignInError) throw directSignInError;
+const directAssign=await directRootClient.rpc("assign_role",{
+  p_target_user:superAdmin.profileId,
+  p_role_name:"root_admin",
+  p_reason:"TEST direct RPC AAL1 boundary",
+  p_user_agent:null,
+  p_correlation_id:null,
+});
+check("direct authenticated assign_role RPC rejects AAL1 session",!!directAssign.error&&/AAL2|MFA/i.test(directAssign.error.message),directAssign.error?.message??"unexpected success");
+const directRevoke=await directRootClient.rpc("revoke_role",{
+  p_target_user:superAdmin.profileId,
+  p_role_name:"root_admin",
+  p_reason:"TEST direct RPC AAL1 boundary",
+});
+check("direct authenticated revoke_role RPC rejects AAL1 session",!!directRevoke.error&&/AAL2|MFA/i.test(directRevoke.error.message),directRevoke.error?.message??"unexpected success");
+await directRootClient.auth.signOut();
 check("root governance page is available to authenticated root_admin",(await request("GET","/admin/root-governance",rootCookie)).status===200);
 
 }finally{for(const id of created){await admin.auth.admin.deleteUser(id).catch(()=>undefined);}}console.log(` ROOT GOVERNANCE RESULT: ${passed} passed, ${failed} failed`);return failed===0;}
