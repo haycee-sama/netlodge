@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       p_visibility: p.data.visibility,
     });
     if (error) {
-      console.error("[risk.flag.note.rpc]", { code: error.code, message: error.message, details: error.details, hint: error.hint });
+      console.error("[risk.flag.note.rpc] failed", { code: error.code ?? "unknown" });
       const m = error.message || "";
       if (/not authorized to add internal/i.test(m)) return fail("unauthorized", "Not authorized to add internal notes");
       if (/not authorized/i.test(m)) return fail("unauthorized", "Not authorized to add notes to this flag");
