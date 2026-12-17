@@ -2,9 +2,10 @@
  * GET /api/v1/agent/bookings/[id] — read-only booking detail for an agent
  * with an active assignment to the booking's property.
  * ===========================================================================
- * Phase 6 §9. RLS filters to bookings on assigned properties only. If the
- * agent's assignment has expired or been revoked, RLS hides the booking
- * (returns 404 — concealed, no leak).
+ * Phase 6 §9. RLS filters to bookings on properties where the Agent has the
+ * explicit agent.bookings.read_assigned grant on a current assignment. If the
+ * assignment expires, is revoked, or lacks that grant, RLS conceals the booking
+ * (404 — no existence leak).
  *
  * This GET route is read-only. Separate check-in/check-out POST endpoints are
  * available only when agent.bookings.coordinate_assigned is delegated for
