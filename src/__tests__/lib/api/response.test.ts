@@ -95,13 +95,18 @@ describe("fail() — error response contract", () => {
     );
   });
 
-  it("includes optional details when provided", async () => {
-    const res = fail(API_ERROR_CODES.VALIDATION_FAILED, "bad input", {
-      details: { field: "email", issue: "required" },
+  it("never reflects caller messages or validation details", async () => {
+    const secret = "public.private_customer_table access_token=super-secret";
+    const res = fail(API_ERROR_CODES.VALIDATION_FAILED, secret, {
+      details: { field: "private_customer_table.email", input: "person@example.com", message: secret },
     });
     const text = await res.text();
     const body = JSON.parse(text);
-    expect(body.error.details).toEqual({ field: "email", issue: "required" });
+    expect(text).not.toContain("private_customer_table");
+    expect(text).not.toContain("super-secret");
+    expect(text).not.toContain("person@example.com");
+    expect(body.error.message).toBe("Please check your request and try again.");
+    expect(body.error).not.toHaveProperty("details");
   });
 
   it("allows a custom correlationId override", async () => {
@@ -178,8 +183,8 @@ describe("withErrorHandling() — error mapping", () => {
     await assertError(wrapped, "internal_error", 500);
   });
 
-  it("maps a ZodError-like (has .issues) → validation_failed 400 with details", async () => {
-    const zodLike = { issues: [{ path: ["email"], message: "required" }] };
+  it("maps a ZodError-like (has .issues) → validation_failed 400 without reflecting input", async () => {
+    const zodLike = { issues: [{ path: ["private_table", "email"], message: "required", input: "private@example.com" }] };
     const wrapped = await withErrorHandling(async () => {
       throw zodLike;
     });
@@ -187,7 +192,9 @@ describe("withErrorHandling() — error mapping", () => {
     const body = JSON.parse(text);
     expect(wrapped.status).toBe(400);
     expect(body.error.code).toBe("validation_failed");
-    expect(body.error.details).toEqual(zodLike.issues);
+    expect(text).not.toContain("private_table");
+    expect(text).not.toContain("private@example.com");
+    expect(body.error).not.toHaveProperty("details");
   });
 
   it("maps an unknown error → internal_error 500 (no stack leak)", async () => {
@@ -202,6 +209,8 @@ describe("withErrorHandling() — error mapping", () => {
     expect(text).not.toContain("db.internal");
     expect(text).not.toContain("5432");
     expect(text).not.toContain("stack");
+    expect(text).not.toContain("DB failure");
+    expect(text).not.toContain("db.internal");
   });
 
   it("preserves a correlationId on mapped errors", async () => {
