@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - rebuild/fresh-supabase-foundation
-      - feature/agent-delegated-operations
   pull_request:
     branches:
       - main
@@ -13,8 +12,8 @@ permissions:
   contents: read
 
 concurrency:
-  # Serialize runs within each event type. Push and pull_request events
-  # must not cancel one another for the same commit/branch.
+  # The feature branch is validated by its PR workflow only. Keep push and
+  # pull_request events separate for branches that intentionally use both.
   group: netlodge-ci-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: true
 
