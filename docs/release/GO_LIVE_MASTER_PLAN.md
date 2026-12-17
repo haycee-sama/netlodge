@@ -559,17 +559,20 @@ PR #11 remains draft, open and unmerged. No Production database, deployment, liv
 
 ### Vercel and Paystack TEST readiness
 
+Paystack webhook modes are distinct: the legacy `X-Paystack-Signature` is HMAC-SHA512 of the raw body using the API secret key; the newer optional `Paystack-Signature` uses a separately generated dashboard signing secret and a timestamped signature. NetLodge supports both. For an account that has not enabled the newer signing-secret feature, configure only the TEST API secret key; the handler verifies the legacy header. See [Paystack webhook documentation](https://paystack.com/docs/payments/webhooks/).
+
 - A Preview deployment exists for the feature branch; exact-head Preview build for `6f1b06f8ebd531257b420666f15b8172ddfed338` is still building at the last check.
 - `PAYOUTS_ENABLED=false` is verified for both Preview and Production.
 - `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` is configured with a `pk_test_` prefix.
-- `PAYSTACK_SECRET_KEY` and `PAYSTACK_WEBHOOK_SECRET` have Vercel variable records but empty values. Their values were not exposed.
+- `PAYSTACK_SECRET_KEY` has a Vercel variable record but its value is empty. Its value was not exposed.
+- `PAYSTACK_WEBHOOK_SECRET` is optional for the newer timestamped `Paystack-Signature` mode; it is not required for the legacy `X-Paystack-Signature` mode, which Paystack signs with `PAYSTACK_SECRET_KEY`. The webhook handler now falls back to the legacy header when the optional signing secret is not configured and both headers are delivered.
 - Paystack variables currently have Preview and Production targets together. Before live cutover, separate Preview TEST credentials from Production LIVE credentials. Do not set live values before Phase 9 authorization.
 
 ### Owner-controlled Phase 5 actions
 
 - [ ] 5.16 Confirm Paystack business account activation and account ownership.
 - [ ] 5.17 Complete Paystack business/KYC requirements.
-- [ ] 5.18 Configure `PAYSTACK_SECRET_KEY` (`sk_test_`) and `PAYSTACK_WEBHOOK_SECRET` (TEST signing secret) directly in Vercel Preview environment settings. Keep Production values empty until explicitly authorized; never paste secrets into chat.
+- [ ] 5.18 Configure `PAYSTACK_SECRET_KEY` (`sk_test_`) directly in Vercel Preview environment settings. Do not create or configure a separate webhook secret unless the Paystack dashboard actually exposes its optional Webhook Signing Secrets feature and the modern `Paystack-Signature` header is enabled. Keep Production values empty until explicitly authorized; never paste secrets into chat.
 - [ ] 5.19 Perform real Paystack TEST checkout transactions after Preview credentials are configured.
 - [ ] 5.20 Verify settlement, refund and webhook delivery in Paystack TEST dashboard.
 - [ ] 5.21 Approve cancellation/refund/payout policies and transaction limits.
