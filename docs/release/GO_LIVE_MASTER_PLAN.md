@@ -423,3 +423,38 @@ Current implementation head: `e7c30834fdbafa0e91b16d1ba3af63ca5d41e59a`. PR #11 
 - [ ] Project owner reviews/enables Supabase leaked-password protection if supported by the current plan (owner-controlled item 4.17).
 
 No Production changes, Production database access, live credentials or real-money operations were performed.
+
+
+## Phase 4 continuation — API inventory and error confidentiality (2026-12-17)
+
+Current feature-branch implementation head at this record: `aa8cac2cdb1e6eb9f423b24ab490dff2e9d77f99`. PR #11 remains draft/open/unmerged. CI for this head is pending after a TypeScript syntax issue in the first Paystack error-redaction patch was corrected. Do not mark these changes certified until exact-head CI passes.
+
+### API inventory
+
+- Enumerated all **253** App Router API route handlers under `src/app/api/**/route.ts`, including public, cron, internal worker, webhook, student, landlord, Agent, Support, Finance, Risk, Operations, Verification, Super Admin and Root Admin surfaces.
+- Performed an initial static pass across the route-handler sources for method exports, shared error wrappers, authentication/permission helpers, validation, rate limiting, service-role usage, ownership/assignment markers, audit-event markers and raw error references.
+- This inventory is complete; the deeper per-method authorization/IDOR review and the route-to-permission matrix are **still in progress**. Static markers alone are not proof of correct resource authorization or audit coverage.
+- Public discovery endpoints are intentionally anonymous and use bounded query validation/rate limiting; cron endpoints require the cron secret; the internal notification worker uses its separate worker secret; Paystack webhook ingress verifies its HMAC signature and independently verifies provider transactions.
+- Agent booking check-in/out routes resolve the booking under Agent-visible RLS and then require the exact `agent.bookings.coordinate_assigned` capability for that booking's property; the transactional RPC rechecks it. Agent property/unit reads are scoped to the requested property and assignment. Property verification submission is additionally checked by its transactional RPC against current ownership or an active listing-agent assignment.
+
+### Error confidentiality hardening
+
+- Central API `fail()` now emits fixed, code-based public messages and a correlation ID. It never reflects caller-supplied message text or `details` (including Zod issue paths/input values).
+- `withErrorHandling()` no longer returns or logs exception messages/stacks; Zod issues are not returned to clients.
+- Frontend `sanitizeMessage()` no longer passes unknown short backend messages through. Unknown errors fall back to generic safe wording.
+- Authentication/session services, auth forms, global/public error boundaries, property/payment service fallbacks and Paystack provider error returns now use safe public messages.
+- Removed raw SQL error message/details/hint from the Agent property-verification submission log. The cron risk-scan API no longer returns the database error detail.
+- Added regression assertions that table/schema names, user email input, tokens, SQL details, and Zod input values are absent from public error responses.
+- Added read throttles to `/api/v1/me` and `/api/v1/me/permissions`, and mutation throttles to the retired case-wide verification endpoints.
+
+### Phase 4 remaining
+
+- [ ] Exact-head TypeScript, unit-test and fresh migration replay must pass after the redaction changes.
+- [ ] Complete per-method review of all 253 handlers: authn/authz, resource ownership, delegated assignment capability, input validation, rate limits, service-role guard, IDOR behavior, error behavior and audit evidence.
+- [ ] Build and maintain the route-to-permission matrix; verify service-role routes against the exact owner/role/resource scope before each privileged operation.
+- [ ] Add targeted automated tests for cross-student, cross-landlord, cross-Agent, revoked/expired assignment, Support internal-note visibility, Finance maker-checker and Verification reviewer boundaries.
+- [ ] Audit remaining direct API responses and every client-facing error path for accidental raw provider, database, auth or storage diagnostics.
+- [ ] Complete sensitive-action audit-event verification for roles, account status, verification decisions, payouts, refunds, risk transitions and platform configuration.
+- [ ] Project owner reviews leaked-password protection capability under 4.17.
+
+Phase 4 remains **IN PROGRESS**. No Production deployment, Production DB change, live payment credential or real-money action occurred.
