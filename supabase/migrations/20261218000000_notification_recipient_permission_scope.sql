@@ -21,6 +21,132 @@ REVOKE ALL ON FUNCTION private.has_permission_for_other_user(uuid, text)
 COMMENT ON FUNCTION private.has_permission_for_other_user(uuid, text)
 IS 'Private cross-user permission resolver for trusted SECURITY DEFINER workflows such as reviewer candidate listing.';
 
+CREATE OR REPLACE FUNCTION public.assign_verification_cases(
+  p_case_ids uuid[],
+  p_reviewer_id uuid,
+  p_note text DEFAULT NULL::text
+)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, auth
+AS $function$
+DECLARE
+  v_actor uuid := public.self_profile_id();
+  v_case public.verification_cases;
+  v_previous uuid;
+  v_count integer := 0;
+  v_requested integer;
+  v_distinct_types integer;
+  v_read_permission text;
+  v_review_permission text;
+BEGIN
+  IF v_actor IS NULL OR NOT public.is_account_active(v_actor)
+     OR NOT public.has_permission(v_actor, 'verification.cases.assign') THEN
+    RAISE EXCEPTION 'Not authorized to assign verification cases' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_case_ids IS NULL OR cardinality(p_case_ids) < 1 OR cardinality(p_case_ids) > 50 THEN
+    RAISE EXCEPTION 'Select between 1 and 50 cases' USING ERRCODE = '22023';
+  END IF;
+  SELECT count(DISTINCT case_id) INTO v_requested FROM unnest(p_case_ids) AS ids(case_id);
+  IF v_requested <> cardinality(p_case_ids) THEN
+    RAISE EXCEPTION 'Duplicate case IDs are not allowed' USING ERRCODE = '22023';
+  END IF;
+  IF p_note IS NOT NULL AND length(btrim(p_note)) > 500 THEN
+    RAISE EXCEPTION 'Assignment note is too long' USING ERRCODE = '22023';
+  END IF;
+
+  IF (SELECT count(*) FROM public.verification_cases WHERE id = ANY(p_case_ids)) <> cardinality(p_case_ids) THEN
+    RAISE EXCEPTION 'One or more selected cases are unavailable' USING ERRCODE = 'P0002';
+  END IF;
+
+  SELECT count(DISTINCT entity_type) INTO v_distinct_types
+  FROM public.verification_cases
+  WHERE id = ANY(p_case_ids);
+  IF v_distinct_types <> 1 THEN
+    RAISE EXCEPTION 'Bulk assignment must contain cases of one applicant type' USING ERRCODE = '22023';
+  END IF;
+
+  FOR v_case IN
+    SELECT *
+    FROM public.verification_cases
+    WHERE id = ANY(p_case_ids)
+    ORDER BY id
+    FOR UPDATE
+  LOOP
+    IF v_case.status NOT IN ('pending', 'under_review') THEN
+      RAISE EXCEPTION 'Only pending or in-review cases can be assigned' USING ERRCODE = '55006';
+    END IF;
+
+    v_read_permission := CASE v_case.entity_type
+      WHEN 'student' THEN 'verification.students.read'
+      WHEN 'landlord' THEN 'verification.landlords.read'
+      WHEN 'agent' THEN 'verification.agents.read'
+      WHEN 'property' THEN 'verification.properties.read'
+    END;
+    IF NOT public.has_permission(v_actor, v_read_permission)
+       AND NOT public.has_permission(v_actor, 'admin.users.read_all') THEN
+      RAISE EXCEPTION 'Not authorized to access every selected case' USING ERRCODE = '42501';
+    END IF;
+
+    IF p_reviewer_id IS NOT NULL THEN
+      v_review_permission := CASE v_case.entity_type
+        WHEN 'student' THEN 'verification.students.review'
+        WHEN 'landlord' THEN 'verification.landlords.review'
+        WHEN 'agent' THEN 'verification.agents.review'
+        WHEN 'property' THEN 'verification.properties.review'
+      END;
+      IF NOT private.has_permission_for_other_user(p_reviewer_id, v_review_permission)
+         OR v_case.entity_user_id = p_reviewer_id THEN
+        RAISE EXCEPTION 'Selected reviewer is not eligible for every selected case' USING ERRCODE = '42501';
+      END IF;
+    END IF;
+
+    SELECT reviewer_id INTO v_previous
+    FROM public.verification_case_assignments
+    WHERE verification_case_id = v_case.id
+    FOR UPDATE;
+
+    IF v_previous IS NOT DISTINCT FROM p_reviewer_id THEN
+      CONTINUE;
+    END IF;
+
+    IF p_reviewer_id IS NULL THEN
+      DELETE FROM public.verification_case_assignments
+      WHERE verification_case_id = v_case.id;
+    ELSE
+      INSERT INTO public.verification_case_assignments
+        (verification_case_id, reviewer_id, assigned_by, assigned_at, updated_at)
+      VALUES (v_case.id, p_reviewer_id, v_actor, now(), now())
+      ON CONFLICT (verification_case_id) DO UPDATE
+        SET reviewer_id = EXCLUDED.reviewer_id,
+            assigned_by = EXCLUDED.assigned_by,
+            assigned_at = now(),
+            updated_at = now();
+    END IF;
+
+    INSERT INTO public.verification_case_assignment_history
+      (verification_case_id, previous_reviewer_id, new_reviewer_id, changed_by, action, note)
+    VALUES (
+      v_case.id,
+      v_previous,
+      p_reviewer_id,
+      v_actor,
+      CASE
+        WHEN p_reviewer_id IS NULL THEN 'unassigned'
+        WHEN v_previous IS NULL THEN 'assigned'
+        ELSE 'reassigned'
+      END,
+      NULLIF(btrim(p_note), '')
+    );
+    v_count := v_count + 1;
+  END LOOP;
+
+  RETURN v_count;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.list_verification_reviewers(
   p_entity_type public.verification_entity_type
 )
@@ -61,8 +187,7 @@ BEGIN
   RETURN QUERY
   SELECT p.id, p.first_name::text, p.last_name::text, p.email::text
   FROM public.profiles p
-  WHERE public.is_account_active(p.id)
-    AND private.has_permission_for_other_user(p.id, v_permission)
+  WHERE private.has_permission_for_other_user(p.id, v_permission)
   ORDER BY p.first_name, p.last_name, p.email;
 END;
 $function$;
@@ -380,6 +505,14 @@ BEGIN
       pg_get_functiondef('public.list_verification_reviewers(public.verification_entity_type)'::regprocedure)) = 0 THEN
     RAISE EXCEPTION 'Verification reviewer lookup must use the private cross-user permission resolver';
   END IF;
+  IF position('private.has_permission_for_other_user(p_reviewer_id, v_review_permission)' IN
+      pg_get_functiondef('public.assign_verification_cases(uuid[],uuid,text)'::regprocedure)) = 0
+     OR position('public.has_permission(p_reviewer_id' IN
+      pg_get_functiondef('public.assign_verification_cases(uuid[],uuid,text)'::regprocedure)) > 0
+     OR position('public.is_account_active(p_reviewer_id' IN
+      pg_get_functiondef('public.assign_verification_cases(uuid[],uuid,text)'::regprocedure)) > 0 THEN
+    RAISE EXCEPTION 'Verification case assignment must validate reviewer eligibility through the private cross-user resolver';
+  END IF;
   IF has_function_privilege('authenticated', 'private.has_permission_for_other_user(uuid,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'private.has_permission_for_other_user(uuid,text)', 'EXECUTE')
      OR has_function_privilege('service_role', 'private.has_permission_for_other_user(uuid,text)', 'EXECUTE') THEN
@@ -391,9 +524,12 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public'
-      AND p.prosrc ~* 'has_permission[[:space:]]*[(][[:space:]]*[a-z_][a-z0-9_]*[.]id'
+      AND (
+        p.prosrc ~* 'has_permission[[:space:]]*[(][[:space:]]*[a-z_][a-z0-9_]*[.]id'
+        OR p.prosrc ~* 'is_account_active[[:space:]]*[(][[:space:]]*[a-z_][a-z0-9_]*[.]id'
+      )
   ) THEN
-    RAISE EXCEPTION 'Cross-user has_permission calls remain in public functions; use the private system permission resolver';
+    RAISE EXCEPTION 'Cross-user permission/account checks remain in public functions; use a private system-scoped resolver';
   END IF;
 END;
 $assert$;
