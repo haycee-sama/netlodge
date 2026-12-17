@@ -493,7 +493,7 @@ export function verifyWebhookSignature(
   try {
     const secrets = (Array.isArray(secret) ? secret : [secret])
       .filter((value): value is string => typeof value === "string" && value.length > 0);
-    if (!rawBody || !signature || secrets.length === 0) return false;
+    if (typeof rawBody !== "string" || !signature || secrets.length === 0) return false;
 
     // Modern, timestamped signing-secret header.
     if (signature.trimStart().startsWith("t=")) {
