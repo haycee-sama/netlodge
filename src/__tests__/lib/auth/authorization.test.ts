@@ -448,7 +448,7 @@ describe("authErrorResponse — structured error mapping", () => {
     const res = authErrorResponse(new AuthError(401, "Authentication required"));
     expect(res.status).toBe(401);
     const body = await res.json();
-    expect(body.error).toBe("Authentication required");
+    expect(body.error).toBe("Your session could not be verified. Please sign in again.");
   });
 
   it("maps AuthError(404) → 404 with GENERIC message (concealment)", async () => {
