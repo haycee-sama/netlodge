@@ -14,6 +14,17 @@ BEGIN
     RAISE EXCEPTION 'FAIL: booking reads are not gated by delegated booking permissions';
   END IF;
 
+  v_policy := pg_get_functiondef('public.create_agent_conversation(uuid,uuid,text)'::regprocedure);
+  IF position('agent.tenants.coordinate_assigned' in v_policy)=0
+     OR position('has_agent_assignment_permission' in v_policy)=0 THEN
+    RAISE EXCEPTION 'FAIL: Agent conversation creation bypasses delegated tenant coordination';
+  END IF;
+  v_policy := pg_get_functiondef('public.send_message(uuid,text)'::regprocedure);
+  IF position('agent.tenants.coordinate_assigned' in v_policy)=0
+     OR position('has_agent_assignment_permission' in v_policy)=0 THEN
+    RAISE EXCEPTION 'FAIL: Agent message sending bypasses delegated tenant coordination';
+  END IF;
+
   FOREACH v_policy IN ARRAY ARRAY[
     (SELECT qual FROM pg_policies WHERE schemaname='public' AND tablename='conversations' AND policyname='conversations_select_participant'),
     (SELECT qual FROM pg_policies WHERE schemaname='public' AND tablename='messages' AND policyname='messages_select_participant'),
