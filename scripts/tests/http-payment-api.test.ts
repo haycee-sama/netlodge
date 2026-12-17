@@ -136,12 +136,20 @@ async function main() {
   const { data: seedLandlord } = await admin.from("profiles")
     .select("id, email").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
   const { data: seedProps } = await admin.from("properties")
-    .select("id, slug").eq("status", "published").limit(1);
-  const property = (seedProps ?? [])[0];
-  const { data: seedUnits } = await admin.from("units")
-    .select("id, property_id, rent_kobo, caution_fee_kobo, legal_fee_kobo")
-    .eq("property_id", property.id).limit(1);
-  const unit = (seedUnits ?? [])[0];
+    .select("id, slug").eq("status", "published");
+  let property: any = null;
+  let unit: any = null;
+  for (const candidate of seedProps ?? []) {
+    const { data: availableUnits } = await admin.from("units")
+      .select("id, property_id, rent_kobo, caution_fee_kobo, legal_fee_kobo, status")
+      .eq("property_id", candidate.id).eq("status", "available").limit(1);
+    if (availableUnits?.[0]) {
+      property = candidate;
+      unit = availableUnits[0];
+      break;
+    }
+  }
+  if (!property || !unit) throw new Error("No published property with an available unit exists in TEST.");
 
   // Provision a fresh student.
   const student = await provisionUser("stu_pay_p7", "student");
@@ -297,7 +305,7 @@ async function main() {
   // Create a new booking, then expire its hold, then try to init payment.
   const rBooking2 = await req("POST", "/api/v1/student/bookings", cStuLifecycle, {
     unit_id: unit.id, property_id: property.id,
-    check_in: "2027-07-01", check_out: "2028-06-30", rental_period: "annual",
+    check_in: "2028-06-01", check_out: "2029-05-31", rental_period: "annual",
   });
   const booking2Id = (rBooking2.json as { data?: { booking_id: string } }).data?.booking_id;
   if (booking2Id) {
@@ -311,7 +319,7 @@ async function main() {
   console.log("\n=== H. Concurrent payment retry idempotency ===");
   const rRetryBooking = await req("POST", "/api/v1/student/bookings", cStuLifecycle, {
     unit_id: unit.id, property_id: property.id,
-    check_in: "2032-01-01", check_out: "2032-12-31", rental_period: "annual",
+    check_in: "2031-06-01", check_out: "2032-05-31", rental_period: "annual",
   });
   const retryBookingId = (rRetryBooking.json as { data?: { booking_id?: string } }).data?.booking_id;
   if (retryBookingId) {
@@ -356,7 +364,7 @@ async function main() {
   const cStuRace = await signIn(student.email, student.password);
   const rRaceBooking = await req("POST", "/api/v1/student/bookings", cStuRace, {
     unit_id: unit.id, property_id: property.id,
-    check_in: "2029-01-01", check_out: "2029-12-31", rental_period: "annual",
+    check_in: "2029-06-01", check_out: "2030-05-31", rental_period: "annual",
   });
   const raceBookingId = (rRaceBooking.json as { data?: { booking_id?: string } }).data?.booking_id;
   check("race fixture booking created", rRaceBooking.status === 200 && !!raceBookingId, `status=${rRaceBooking.status}, body=${JSON.stringify(rRaceBooking.json)}`);
@@ -435,7 +443,7 @@ async function main() {
   const cStuLate = await signIn(student.email, student.password);
   const rLateBooking = await req("POST", "/api/v1/student/bookings", cStuLate, {
     unit_id: unit.id, property_id: property.id,
-    check_in: "2031-01-01", check_out: "2031-12-31", rental_period: "annual",
+    check_in: "2030-06-01", check_out: "2031-05-31", rental_period: "annual",
   });
   const lateBookingId = (rLateBooking.json as { data?: { booking_id?: string } }).data?.booking_id;
   if (lateBookingId) {
@@ -467,6 +475,63 @@ async function main() {
       `cancel=${lateCancel.status}, settlementError=${lateSettlement.error?.message}, booking=${lateBookingAfter?.status}, attempt=${JSON.stringify(lateAttemptAfter)}`);
   } else {
     check("late payment fixture booking created", false, `status=${rLateBooking.status}, body=${JSON.stringify(rLateBooking.json)}`);
+  }
+
+  // A provider-verified capture with an amount mismatch must not enter the
+  // normal student refund flow; Finance must reconcile it first.
+  if (booking2Id) {
+    const { data: mismatchCost } = await admin.from("booking_cost_breakdowns")
+      .select("total_kobo").eq("booking_id", booking2Id).single();
+    const mismatchReference = `NL-PAY-MISMATCH-${Date.now()}`;
+    const { data: mismatchAttempt, error: mismatchInsertError } = await admin.from("payment_attempts").insert({
+      booking_id: booking2Id,
+      student_id: student.profileId,
+      reference: mismatchReference,
+      amount_kobo: Number(mismatchCost?.total_kobo ?? 0),
+      currency: "NGN",
+      status: "initialized",
+      reconciliation_status: "ok",
+    }).select("id").single();
+    const mismatchSettlement = mismatchAttempt && mismatchCost ? await admin.rpc("process_verified_payment", {
+      p_attempt_id: mismatchAttempt.id,
+      p_provider_data: {
+        reference: mismatchReference,
+        amount: Number(mismatchCost.total_kobo) + 1,
+        requested_amount: Number(mismatchCost.total_kobo),
+        currency: "NGN",
+        status: "success",
+        fees: 0,
+      },
+    }) : { error: mismatchInsertError ?? new Error("mismatch payment fixture missing") };
+    const { data: mismatchAfter } = await admin.from("payment_attempts")
+      .select("status,reconciliation_status,provider_verified_at")
+      .eq("id", mismatchAttempt?.id ?? "").maybeSingle();
+    const refundRpcClient = createClient(URL, ANON, { auth: { persistSession: false } });
+    const { error: refundRpcSignInError } = await refundRpcClient.auth.signInWithPassword({
+      email: student.email, password: student.password,
+    });
+    const { data: rejectedRefund, error: rejectedRefundError } = await refundRpcClient.rpc("request_student_refund", {
+      p_booking_id: booking2Id,
+      p_payment_attempt_id: mismatchAttempt?.id,
+      p_reason: "Payment amount mismatch",
+      p_details: "The verified provider amount differs from the booking amount and requires finance reconciliation.",
+    });
+    const { count: mismatchRefundCount } = await admin.from("refunds")
+      .select("id", { count: "exact", head: true })
+      .eq("payment_attempt_id", mismatchAttempt?.id ?? "");
+    check("unreconciled amount-mismatch capture is recorded for Finance",
+      !mismatchInsertError && !mismatchSettlement.error &&
+      mismatchAfter?.status === "success" && mismatchAfter.reconciliation_status === "amount_mismatch" &&
+      !!mismatchAfter.provider_verified_at,
+      mismatchInsertError?.message ?? mismatchSettlement.error?.message ?? JSON.stringify(mismatchAfter));
+    check("student self-service refund rejects unreconciled amount-mismatch capture",
+      !refundRpcSignInError && !!rejectedRefundError &&
+      /reconciled provider-verified successful payment/i.test(rejectedRefundError.message) &&
+      !rejectedRefund && mismatchRefundCount === 0,
+      refundRpcSignInError?.message ?? rejectedRefundError?.message ?? JSON.stringify({ rejectedRefund, mismatchRefundCount }));
+    await refundRpcClient.auth.signOut();
+  } else {
+    check("refund mismatch fixture booking created", false, "expired-hold booking was unavailable");
   }
 
   // Concurrent webhook claims must produce exactly one owner for a new
