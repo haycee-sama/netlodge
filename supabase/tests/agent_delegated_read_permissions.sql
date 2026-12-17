@@ -1,0 +1,27 @@
+-- Regression assertions for Agent delegated read access.
+-- Run after migrations; confirms RLS policy predicates use explicit grants,
+-- not assignment existence alone.
+DO $test$
+DECLARE
+  v_policy text;
+BEGIN
+  SELECT qual INTO v_policy FROM pg_policies
+   WHERE schemaname='public' AND tablename='bookings'
+     AND policyname='bookings_select_own_or_manager';
+  IF v_policy IS NULL
+     OR position('agent.bookings.read_assigned' in v_policy)=0
+     OR position('agent.bookings.coordinate_assigned' in v_policy)=0 THEN
+    RAISE EXCEPTION 'FAIL: booking reads are not gated by delegated booking permissions';
+  END IF;
+
+  FOREACH v_policy IN ARRAY ARRAY[
+    (SELECT qual FROM pg_policies WHERE schemaname='public' AND tablename='conversations' AND policyname='conversations_select_participant'),
+    (SELECT qual FROM pg_policies WHERE schemaname='public' AND tablename='messages' AND policyname='messages_select_participant'),
+    (SELECT qual FROM pg_policies WHERE schemaname='public' AND tablename='message_attachments' AND policyname='message_attachments_select_participant')
+  ] LOOP
+    IF v_policy IS NULL OR position('agent.tenants.read_assigned' in v_policy)=0 THEN
+      RAISE EXCEPTION 'FAIL: tenant messaging read is not gated by delegated tenant permission';
+    END IF;
+  END LOOP;
+END;
+$test$;
