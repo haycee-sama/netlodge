@@ -219,7 +219,7 @@ async function main() {
       }
       check("refund offsets all booking allocations and records the fee loss",
         Array.from(netByAccount.entries()).every(([account, value]) =>
-          account === "1000" || account === "6100" ? value === -1200 : value === 0),
+          account === "1000" ? value === 1200 : account === "6100" ? value === -1200 : value === 0),
         JSON.stringify(Array.from(netByAccount.entries())));
     }
 
@@ -235,8 +235,12 @@ async function main() {
     });
     const { data: afterDuplicate } = await admin.from("financial_ledger_entries")
       .select("id").eq("source_type", "refund_reversal").eq("source_id", refundFixture.data.id);
+    const { data: feeEntriesAfterDuplicate } = await admin.from("financial_ledger_entries")
+      .select("id").eq("source_type", "refund_fee_expense").eq("source_id", refundFixture.data.id);
     check("duplicate processed-refund event is idempotent",
-      !duplicate.error && (afterDuplicate?.length ?? 0) === (reversalEntries?.length ?? 0),
+      !duplicate.error &&
+      (afterDuplicate?.length ?? 0) === (reversalEntries?.length ?? 0) &&
+      (feeEntriesAfterDuplicate?.length ?? 0) === 2,
       duplicate.error?.message ?? "");
   }
 
