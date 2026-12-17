@@ -82,6 +82,19 @@ jobs:
       - name: Static API security surface audit
         run: python3 scripts/audit/api_security_surface.py
 
+      - name: Generate per-route API authorization matrix
+        run: python3 scripts/audit/api0_endpoint_inventory.py
+
+      - name: Upload API security review artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: netlodge-api-security-review
+          path: |
+            scripts/audit/api0_endpoint_inventory.json
+            scripts/audit/api0_endpoint_inventory.md
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Unit tests
         run: bun run test:unit
 
