@@ -429,6 +429,10 @@ async function main() {
   }).select().single();
   if (propInvite?.id && llProf?.id) {
     await admin.from("property_ownerships").insert({ property_id: propInvite.id, landlord_user_id: llProf.id });
+    const { data: revokedUnit, error: revokedUnitError } = await admin.from("units").insert({
+      property_id: propInvite.id, name: "RevocationScopeUnit", unit_type: "single_room", rent_kobo: 10000000,
+    }).select("id").single();
+    if (revokedUnitError || !revokedUnit?.id) throw new Error(`Revocation unit fixture failed: ${revokedUnitError?.message ?? "missing unit"}`);
     const invite = await fetch(`${BASE}/api/v1/landlord/agents`, {
       method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
       body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email] }),
@@ -456,7 +460,10 @@ async function main() {
       check("revocation transitions assignment to revoked", revokedRow?.status === "revoked");
       const revokedPropertyAccess = await req("GET", `/api/v1/agent/properties/${propInvite.id}`, cA);
       check("revoked Agent immediately loses property access → 403/404", [403, 404].includes(revokedPropertyAccess.status), `got ${revokedPropertyAccess.status}`);
+      const revokedUnitAccess = await req("GET", `/api/v1/agent/properties/${propInvite.id}/units/${revokedUnit.id}`, cA);
+      check("revoked Agent cannot access a known unit ID after assignment revocation → 403/404", [403, 404].includes(revokedUnitAccess.status), `got ${revokedUnitAccess.status}`);
     }
+    await admin.from("units").delete().eq("id", revokedUnit.id);
     await admin.from("properties").delete().eq("id", propInvite.id);
   } else {
     check("landlord invitation property fixture created", false);
