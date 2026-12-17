@@ -40,8 +40,8 @@ async function signIn(email: string, pw: string): Promise<string> {
   return Array.from(jar.entries()).map(([k,v]) => `${k}=${v}`).join("; ");
 }
 
-async function req(method: string, path: string, cookie: string | null, body?: unknown) {
-  const h: Record<string, string> = {};
+async function req(method: string, path: string, cookie: string | null, body?: unknown, extraHeaders: Record<string, string> = {}) {
+  const h: Record<string, string> = { ...extraHeaders };
   if (cookie) h["cookie"] = cookie;
   if (body) h["content-type"] = "application/json";
   const r = await fetch(`${BASE}${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
@@ -143,6 +143,23 @@ async function main() {
     const cValid = await signIn(student.email, student.password);
     const rValid = await req("GET", "/api/v1/me", cValid);
     check("valid session → 200", rValid.status === 200, `got ${rValid.status}`);
+
+    const rCrossOriginMutation = await req(
+      "POST",
+      "/api/v1/student/notifications/read-all",
+      cValid,
+      {},
+      { origin: "https://attacker.example", "sec-fetch-site": "cross-site" },
+    );
+    check("cross-origin cookie-authenticated API mutation is rejected → 403", rCrossOriginMutation.status === 403, `got ${rCrossOriginMutation.status}`);
+    const rSameOriginMutation = await req(
+      "POST",
+      "/api/v1/student/notifications/read-all",
+      cValid,
+      {},
+      { origin: BASE, "sec-fetch-site": "same-origin" },
+    );
+    check("same-origin API mutation continues to the authenticated handler", rSameOriginMutation.status === 200, `got ${rSameOriginMutation.status}`);
 
     // Tampered cookie (modify the access token)
     const tamperedCookie = cValid.replace(/sb-[a-z0-9]+-auth-token=[^;]+/, "sb-tampered-auth-token=invalid.invalid.invalid");
