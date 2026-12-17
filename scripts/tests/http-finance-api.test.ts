@@ -93,10 +93,21 @@ async function main() {
 
   // Get seed landlord + property + unit
   const { data: seedLandlord } = await admin.from("profiles").select("id, email").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
-  const { data: seedProps } = await admin.from("properties").select("id, slug").eq("status", "published").limit(1);
-  const property = (seedProps ?? [])[0];
-  const { data: seedUnits } = await admin.from("units").select("id, property_id").eq("property_id", property.id).limit(1);
-  const unit = (seedUnits ?? [])[0];
+  const { data: seedProps } = await admin.from("properties").select("id, slug").eq("status", "published");
+  let property: any = null;
+  let unit: any = null;
+  for (const candidate of seedProps ?? []) {
+    const { data: availableUnits } = await admin.from("units")
+      .select("id, property_id, status")
+      .eq("property_id", candidate.id)
+      .eq("status", "available")
+      .limit(1);
+    if (availableUnits?.[0]) {
+      property = candidate;
+      unit = availableUnits[0];
+      break;
+    }
+  }
   if (!seedLandlord || !property || !unit) throw new Error("Seed landlord, property or unit fixture is missing");
   // Explicitly enable payouts for this isolated finance acceptance fixture.
   // The discovery seed intentionally does not enable real payout eligibility.
