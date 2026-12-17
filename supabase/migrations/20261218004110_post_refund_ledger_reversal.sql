@@ -37,7 +37,7 @@ BEGIN
     SELECT count(*) INTO v_fee_entry_count FROM public.financial_ledger_entries
     WHERE source_type='refund_fee_expense' AND source_id=p_refund_id;
     IF v_existing_count<>v_original_count
-       OR v_fee_entry_count<>CASE WHEN v_fee_amount>0 THEN 2 ELSE 0 END
+       OR ((v_fee_amount>0 AND v_fee_entry_count<>2) OR (v_fee_amount=0 AND v_fee_entry_count<>0))
        OR EXISTS(
          SELECT 1 FROM public.financial_ledger_entries
          WHERE transaction_id=v_existing_transaction
@@ -95,7 +95,7 @@ BEGIN
   WHERE source_type='refund_reversal' AND source_id=p_refund_id;
   SELECT count(*) INTO v_fee_entry_count FROM public.financial_ledger_entries
   WHERE source_type='refund_fee_expense' AND source_id=p_refund_id;
-  IF v_reversal_count<>v_original_count OR v_fee_entry_count<>CASE WHEN v_fee_amount>0 THEN 2 ELSE 0 END THEN
+  IF v_reversal_count<>v_original_count OR ((v_fee_amount>0 AND v_fee_entry_count<>2) OR (v_fee_amount=0 AND v_fee_entry_count<>0)) THEN
     RAISE EXCEPTION 'Refund journal incomplete' USING ERRCODE='23514';
   END IF;
 
