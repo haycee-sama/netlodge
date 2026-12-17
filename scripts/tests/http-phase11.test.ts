@@ -61,13 +61,14 @@ async function main() {
     execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } });
   } catch {}
 
-  const [student, otherStudent, landlord, agent, supportStaff, supervisor] = await Promise.all([
+  const [student, otherStudent, landlord, agent, supportStaff, supervisor, supportSupervisor] = await Promise.all([
     provisionUser("p11_stu", "student"),
     provisionUser("p11_stu2", "student"),
     provisionUser("p11_ll", "landlord"),
     provisionUser("p11_ag", "agent"),
     provisionUser("p11_ssup", "support_admin"),
     provisionUser("p11_sup", "super_admin"),
+    provisionUser("p11_ssuper", "support_supervisor"),
   ]);
 
   const cStu = await signIn(student.email, student.password);
@@ -76,6 +77,7 @@ async function main() {
   const cAgent = await signIn(agent.email, agent.password);
   const cStaff = await signIn(supportStaff.email, supportStaff.password);
   const cSuper = await signIn(supervisor.email, supervisor.password);
+  const cSupportSupervisor = await signIn(supportSupervisor.email, supportSupervisor.password);
 
   // =========================================================================
   console.log("=== A. Requester — Create and view own ticket ===");
@@ -162,8 +164,10 @@ async function main() {
 
   // =========================================================================
   console.log("\n=== E. Assignment and status transitions ===");
+  const rAssignNonStaff = await req("POST", `/api/v1/support/tickets/${ticketId}/assign`, cStaff, { assigned_to: student.profileId, reason: "Must not route to requester" });
+  check("staff cannot assign ticket to a requester/non-staff user → 400", rAssignNonStaff.status === 400, `got ${rAssignNonStaff.status}`);
   const rAssign = await req("POST", `/api/v1/support/tickets/${ticketId}/assign`, cStaff, { assigned_to: supportStaff.profileId, reason: "Phase 11 test assignment" });
-  check("staff assigns ticket → 200", rAssign.status === 200, `got ${rAssign.status}`);
+  check("staff assigns ticket to active support staff → 200", rAssign.status === 200, `got ${rAssign.status}`);
 
   const rStatusInProgress = await req("POST", `/api/v1/support/tickets/${ticketId}/status`, cStaff, { new_status: "in_progress", reason: "Working on it" });
   check("staff sets in_progress → 200", rStatusInProgress.status === 200, `got ${rStatusInProgress.status}`);
@@ -187,10 +191,12 @@ async function main() {
   check("staff escalates → 200", rEscalate.status === 200, `got ${rEscalate.status}`);
 
   const rSuperQueue = await req("GET", "/api/v1/support/operations/queue", cSuper);
-  check("supervisor GET ops queue → 200", rSuperQueue.status === 200, `got ${rSuperQueue.status}`);
+  check("super_admin GET ops queue → 200", rSuperQueue.status === 200, `got ${rSuperQueue.status}`);
+  const rSupportSupervisorQueue = await req("GET", "/api/v1/support/operations/queue", cSupportSupervisor);
+  check("support_supervisor GET ops queue → 200", rSupportSupervisorQueue.status === 200, `got ${rSupportSupervisorQueue.status}`);
 
   const rStaffOpsQueue = await req("GET", "/api/v1/support/operations/queue", cStaff);
-  check("regular staff cannot access ops queue → 403", rStaffOpsQueue.status === 403, `got ${rStaffOpsQueue.status}`);
+  check("support_admin staff cannot access supervisor ops queue → 403", rStaffOpsQueue.status === 403, `got ${rStaffOpsQueue.status}`);
 
   const rSuperWorkload = await req("GET", "/api/v1/support/operations/workload", cSuper);
   check("supervisor GET workload → 200", rSuperWorkload.status === 200, `got ${rSuperWorkload.status}`);
@@ -250,7 +256,7 @@ async function main() {
     await admin.from("notifications").delete().in("user_id", [student.profileId, landlord.profileId, agent.profileId, supportStaff.profileId, supervisor.profileId]);
     await admin.from("notification_outbox").delete().in("recipient_id", [student.profileId, landlord.profileId, agent.profileId, supportStaff.profileId, supervisor.profileId]);
     // audit_logs is append-only — can't delete. Leave test audit rows.
-    for (const u of [student, otherStudent, landlord, agent, supportStaff, supervisor]) {
+    for (const u of [student, otherStudent, landlord, agent, supportStaff, supervisor, supportSupervisor]) {
       await admin.from("user_roles").delete().eq("user_id", u.profileId);
       await admin.from("profiles").delete().eq("id", u.profileId);
       await admin.auth.admin.deleteUser(u.userId);
