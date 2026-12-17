@@ -90,7 +90,7 @@ export async function fetchStudentPayments(): Promise<ServiceResult<PaymentWithB
       .order("created_at", { ascending: false });
 
     if (error) {
-      return { data: null, error: error.message };
+      return { data: null, error: "We could not load payment information. Please try again." };
     }
 
     const mapped: PaymentWithBooking[] = (data ?? []).map((row: any) => {
@@ -171,7 +171,7 @@ export async function fetchLandlordPayments(): Promise<ServiceResult<LandlordPay
       .order("created_at", { ascending: false });
 
     if (error) {
-      return { data: null, error: error.message };
+      return { data: null, error: "We could not load payment information. Please try again." };
     }
 
     const mapped: LandlordPaymentWithRelations[] = (data ?? []).map((row: any) => {
