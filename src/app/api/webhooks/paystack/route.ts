@@ -351,8 +351,11 @@ export async function POST(request: Request) {
       p_refund_id: refund.id,
       p_provider_status: providerStatus,
       p_provider_refund_id: payload?.data?.id == null ? null : String(payload.data.id),
-      // Keep the internal merchant-note correlation token unchanged.
-      p_provider_refund_reference: null,
+      // Paystack may omit the refund reference on early lifecycle events.
+      // When present, the database verifies it against our claimed unique reference.
+      p_provider_refund_reference: typeof payload?.data?.refund_reference === "string"
+        ? payload.data.refund_reference
+        : null,
       p_amount_kobo: providerAmount,
       p_currency: providerCurrency,
       p_provider_payload: {
