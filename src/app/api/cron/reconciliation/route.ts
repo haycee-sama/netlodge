@@ -11,12 +11,18 @@ export async function GET(request: Request) {
   }
 
   const svc = serviceClient();
-  const { data: reconciliation, error: reconciliationError } =
-    await svc.rpc("run_financial_reconciliation");
+  const [paymentReconciliation, transferFeeReconciliation] = await Promise.all([
+    svc.rpc("run_financial_reconciliation"),
+    (svc as any).rpc("run_paystack_transfer_fee_reconciliation"),
+  ]);
 
-  if (reconciliationError) {
+  if (paymentReconciliation.error || transferFeeReconciliation.error) {
     return NextResponse.json({ error: "Financial reconciliation failed" }, { status: 500 });
   }
+  const reconciliation = [
+    ...(paymentReconciliation.data ?? []),
+    ...(transferFeeReconciliation.data ?? []),
+  ];
 
   const { count: pendingPayouts, error: payoutError } = await svc
     .from("payout_requests")
