@@ -35,6 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const m = error.message || "";
       if (/not authorized/i.test(m)) return fail("unauthorized", "Not authorized to assign tickets");
       if (/already assigned to this user/i.test(m)) return fail("conflict", "Ticket already assigned to this user");
+      if (/not authorized to reassign/i.test(m)) return fail("unauthorized", "Not authorized on this ticket");
       if (/assignee must be an active support staff member/i.test(m)) return fail("validation_failed", "Assignee must be an active support staff member");
       if (/ticket not found/i.test(m)) return fail("not_found", "Ticket not available");
       if (/too long/i.test(m)) return fail("validation_failed", "Reason too long");
