@@ -43,8 +43,8 @@ async function main() {
       .eq("id", owned.property_id).eq("status", "published").maybeSingle();
     if (!candidate) continue;
     const { data: candidateUnit } = await admin.from("units")
-      .select("id,property_id,rent_kobo,caution_fee_kobo,legal_fee_kobo")
-      .eq("property_id", candidate.id).limit(1).maybeSingle();
+      .select("id,property_id,rent_kobo,caution_fee_kobo,legal_fee_kobo,status")
+      .eq("property_id", candidate.id).eq("status", "available").limit(1).maybeSingle();
     if (candidateUnit) { p = candidate; u = candidateUnit; landlordOwnership = owned; break; }
   }
   if (!p || !u || !landlord || !landlordOwnership) {
