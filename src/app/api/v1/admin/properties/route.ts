@@ -45,7 +45,7 @@ export async function GET(request: Request) {
     const { status, verification_status: verificationStatus, limit } = parsed.data;
     // Strip PostgREST filter grammar and wildcard characters before building
     // the OR expression; the search term remains bounded and literal.
-    const search = parsed.data.search?.replace(/[^\\p{L}\\p{N}\\s'-]/gu, " ").trim().replace(/\\s+/g, " ");
+    const search = parsed.data.search?.replace(/[^\p{L}\p{N}\s'-]/gu, " ").trim().replace(/\s+/g, " ");
 
     const supabase = await createTypedClient();
     let query = supabase
