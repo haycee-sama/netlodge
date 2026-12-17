@@ -70,7 +70,7 @@ export async function proxy(request: NextRequest) {
     // Reject cross-origin browser mutations here as a CSRF defense-in-depth
     // layer. Cron, internal-worker and Paystack webhook endpoints use their
     // own secret/signature authentication and are intentionally excluded.
-    const machineEndpoint = /^\\/api\\/(?:cron|internal|webhooks)\\//.test(pathname);
+    const machineEndpoint = /^\/api\/(?:cron|internal|webhooks)\//.test(pathname);
     const unsafeMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method.toUpperCase());
     if (unsafeMethod && !machineEndpoint) {
       const origin = request.headers.get("origin");
@@ -88,7 +88,7 @@ export async function proxy(request: NextRequest) {
   if (
     pathname.startsWith("/_next/") ||
     pathname === "/favicon.ico" ||
-    pathname.match(/\\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$/)
+    pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$/)
   ) {
     // Static assets use the next.config.ts CSP fallback.
     return NextResponse.next();
