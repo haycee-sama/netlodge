@@ -53,7 +53,7 @@ export default function LoginPage() {
       router.replace(dest);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      setError("Something went wrong. Please try again.");
       setSubmitting(false);
     }
   }
