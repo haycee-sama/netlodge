@@ -312,10 +312,6 @@ async function main() {
       throw new Error(`Property verification case fixture failed: ${caseError?.message ?? "missing case"}`);
     }
     check(
-      "Agent cannot approve a property verification case",
-      (await req("POST", `/api/v1/admin/verification/cases/${propertyCase.id}/approve`, cA, { reason: "Agent approval must be prohibited" })).status === 403,
-    );
-    check(
       "Agent cannot approve financial payouts",
       (await req("POST", `/api/v1/admin/finance/payouts/${randomUUID()}/approve`, cA, { reason: "Agent payout approval must be prohibited" })).status === 403,
     );
@@ -377,6 +373,10 @@ async function main() {
         && caseRow?.entity_property_id === propDraft.id
         && caseRow?.entity_user_id == null
         && caseId === propertyCase.id,
+    );
+    check(
+      "Agent cannot approve a reviewable property verification case → 403",
+      (await req("POST", `/api/v1/admin/verification/cases/${propertyCase.id}/approve`, cA, { reason: "Agent approval must be prohibited" })).status === 403,
     );
     const duplicate = await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA);
     check("duplicate property submission rejected → 409", duplicate.status === 409, `got ${duplicate.status}`);
