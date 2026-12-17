@@ -311,6 +311,22 @@ async function main() {
     if (caseError || !propertyCase?.id) {
       throw new Error(`Property verification case fixture failed: ${caseError?.message ?? "missing case"}`);
     }
+    check(
+      "Agent cannot approve a property verification case",
+      (await req("POST", `/api/v1/admin/verification/cases/${propertyCase.id}/approve`, cA, { reason: "Agent approval must be prohibited" })).status === 403,
+    );
+    check(
+      "Agent cannot approve financial payouts",
+      (await req("POST", `/api/v1/admin/finance/payouts/${randomUUID()}/approve`, cA, { reason: "Agent payout approval must be prohibited" })).status === 403,
+    );
+    check(
+      "Agent cannot approve refunds",
+      (await req("POST", `/api/v1/admin/finance/refunds/${randomUUID()}/approve`, cA, { reason: "Agent refund approval must be prohibited" })).status === 403,
+    );
+    check(
+      "Agent cannot browse the administrative user directory",
+      (await req("GET", "/api/v1/admin/users", cA)).status === 403,
+    );
 
     const evidencePaths: string[] = [];
     for (const evidenceType of ["address", "ownership"] as const) {
@@ -403,6 +419,8 @@ async function main() {
       check("landlord revokes approved assignment → 200", revoked.status === 200, `got ${revoked.status}`);
       const { data: revokedRow } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
       check("revocation transitions assignment to revoked", revokedRow?.status === "revoked");
+      const revokedPropertyAccess = await req("GET", `/api/v1/agent/properties/${propInvite.id}`, cA);
+      check("revoked Agent immediately loses property access → 403/404", [403, 404].includes(revokedPropertyAccess.status), `got ${revokedPropertyAccess.status}`);
     }
     await admin.from("properties").delete().eq("id", propInvite.id);
   } else {
