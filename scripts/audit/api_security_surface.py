@@ -69,7 +69,9 @@ def main():
 
     domains = Counter(row["route"].split("/")[2] if row["route"].split("/")[2] != "v1" else row["route"].split("/")[3] for row in rows)
     protected = [r for r in rows if not r["machine"] and not r["public"]]
-    service_unguarded = [r for r in rows if r["service"] and not (r["auth"] or r["machine"] or (r["public"] and r["rate"]))]
+    auth_unguarded = [r for r in protected if not r["auth"]]
+    machine_unguarded = [r for r in rows if r["machine"] and not r["auth"]]
+    service_unguarded = [r for r in rows if r["service"] and not (r["auth"] or (r["public"] and r["rate"]))]
     missing_rate = [r for r in protected if not r["rate"]]
     raw_leaks = [r for r in rows if r["raw_leak"]]
     mutation_missing_rate = [r for r in missing_rate if any(m in r["methods"].split(",") for m in ("POST", "PATCH", "PUT", "DELETE"))]
@@ -80,7 +82,8 @@ def main():
 
     print(f"API ROUTE SECURITY INVENTORY: {len(rows)} handlers")
     print("BY DOMAIN: " + ", ".join(f"{k}={v}" for k, v in sorted(domains.items())))
-    print(f"PROTECTED ROUTES: {len(protected)}; with visible auth helper: {sum(1 for r in protected if r['auth'])}")
+    print(f"PROTECTED ROUTES: {len(protected)}; with visible auth helper: {sum(1 for r in protected if r['auth'])}; missing visible auth: {len(auth_unguarded)}")
+    print(f"MACHINE ROUTES WITHOUT SECRET/SIGNATURE AUTH: {len(machine_unguarded)}")
     print(f"RATE LIMIT: {sum(1 for r in rows if r['rate'])} routes; protected without visible rate limiter: {len(missing_rate)}")
     print(f"PROTECTED MUTATIONS WITHOUT VISIBLE RATE LIMITER: {len(mutation_missing_rate)}")
     print(f"SERVICE-ROLE ROUTES: {sum(1 for r in rows if r['service'])}; unguarded service-role routes: {len(service_unguarded)}")
@@ -89,6 +92,8 @@ def main():
     print(f"CENTRAL API CSRF ORIGIN GUARD: {'present' if csrf_guard else 'MISSING'}")
 
     for label, selected in (
+        ("PROTECTED ROUTES WITHOUT VISIBLE AUTH", auth_unguarded),
+        ("MACHINE ROUTES WITHOUT SECRET/SIGNATURE AUTH", machine_unguarded),
         ("PROTECTED ROUTES WITHOUT RATE LIMITER", missing_rate),
         ("PROTECTED MUTATIONS WITHOUT RATE LIMITER", mutation_missing_rate),
         ("SERVICE-ROLE ROUTES WITHOUT VISIBLE AUTH GATE", service_unguarded),
@@ -98,7 +103,7 @@ def main():
         for row in selected:
             print(f"  {row['methods']:18} {row['route']}")
 
-    if raw_leaks or service_unguarded or not csrf_guard:
+    if raw_leaks or service_unguarded or auth_unguarded or machine_unguarded or not csrf_guard:
         sys.exit(1)
 
 if __name__ == "__main__":
