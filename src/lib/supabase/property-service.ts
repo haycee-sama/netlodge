@@ -275,7 +275,7 @@ export async function fetchProperties(params: {
     // a much more complex query).
     return { data: { items, total: count ?? items.length }, error: null };
   } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch properties" };
+    return { data: null, error: "Something went wrong. Please try again." };
   }
 }
 
@@ -310,7 +310,7 @@ export async function fetchPropertyBySlug(slug: string): Promise<ServiceResult<P
     ]);
     return { data: adaptProperty({ ...data, total_floors: floorRows?.length ?? 0 }, unitsRows ?? []), error: null };
   } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch property" };
+    return { data: null, error: "Something went wrong. Please try again." };
   }
 }
 
@@ -342,7 +342,7 @@ export async function fetchFloors(propertyId: string): Promise<ServiceResult<Flo
       error: null,
     };
   } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch floors" };
+    return { data: null, error: "Something went wrong. Please try again." };
   }
 }
 
@@ -378,7 +378,7 @@ export async function fetchRentableUnits(params: {
 
     return { data: (data ?? []).map((u: any) => adaptUnit(u)), error: null };
   } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch rooms" };
+    return { data: null, error: "Something went wrong. Please try again." };
   }
 }
 
@@ -405,7 +405,7 @@ export async function fetchRentableUnitById(id: string): Promise<ServiceResult<R
     if (!data) return { data: null, error: "Unit not found" };
     return { data: adaptUnit(data), error: null };
   } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch room" };
+    return { data: null, error: "Something went wrong. Please try again." };
   }
 }
 
@@ -431,7 +431,7 @@ export async function fetchUniversities(): Promise<ServiceResult<{ id: string; n
     }));
     return { data: out, error: null };
   } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch universities" };
+    return { data: null, error: "Something went wrong. Please try again." };
   }
 }
 
@@ -471,7 +471,7 @@ export async function fetchNeighbourhoods(universityId?: string): Promise<Servic
     }));
     return { data: out, error: null };
   } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch neighbourhoods" };
+    return { data: null, error: "Something went wrong. Please try again." };
   }
 }
 
@@ -517,7 +517,7 @@ export async function getBookingPricing(params: {
     }
     return { data: json.data, error: null };
   } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to fetch pricing" };
+    return { data: null, error: "Something went wrong. Please try again." };
   }
 }
 
@@ -564,7 +564,7 @@ export async function createBooking(params: {
       if (code === "missing_permission") {
         return { data: null, error: "Only students can book accommodation." };
       }
-      return { data: null, error: msg };
+      return { data: null, error: "We could not complete the booking. Please refresh and try again." };
     }
     // The API's canonical response field is booking_id. Refuse to report
     // success if the response is malformed; the UI must never navigate away
@@ -575,7 +575,7 @@ export async function createBooking(params: {
     }
     return { data: { bookingId }, error: null };
   } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Failed to create booking" };
+    return { data: null, error: "We could not complete the booking. Please refresh and try again." };
   }
 }
 
