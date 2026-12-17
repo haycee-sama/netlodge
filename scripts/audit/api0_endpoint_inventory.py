@@ -529,6 +529,21 @@ def main() -> None:
             "db_access": db_access,
             "validation": validation,
             "error_handling": error_handling,
+            # Additional security-surface facts are kept separately from the
+            # auth classifier so privileged handlers can be reviewed by route.
+            "service_role": bool(re.search(
+                r'\\b(?:serviceClient|createServiceRoleClient|createAdminClient)\\s*\\(|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY',
+                src,
+            )),
+            "rate_limit": bool(re.search(r'\\b(?:enforceRateLimit|rateLimit|withRateLimit)\\s*\\(', src)),
+            "mutation_rate_limit": bool(re.search(
+                r'enforceRateLimit\\s*\\([\\s\\S]{0,300}?,\\s*["']mutation["']',
+                src,
+            )),
+            "audit_marker": bool(re.search(
+                r'\\b(?:log_audit_event|audit_logs|auditLog|writeAudit|auditEvent|recordAudit)\\b',
+                src,
+            )),
             "status": status,
         })
 
@@ -547,6 +562,10 @@ def main() -> None:
             "unsafe": by_status.get("unsafe", 0),
         },
         "by_auth": dict(sorted(by_auth.items())),
+        "service_role_routes": sum(1 for r in rows if r["service_role"]),
+        "routes_with_rate_limit": sum(1 for r in rows if r["rate_limit"]),
+        "routes_with_mutation_rate_limit": sum(1 for r in rows if r["mutation_rate_limit"]),
+        "routes_with_audit_markers": sum(1 for r in rows if r["audit_marker"]),
     }
 
     # Write JSON
