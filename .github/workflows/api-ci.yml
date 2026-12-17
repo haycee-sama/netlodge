@@ -175,6 +175,8 @@ jobs:
           set +a
           export NETLODGE_ALLOW_LOCAL_TEST_DB=true
           python3 scripts/db/seed_public_discovery.py
+          # Database RLS regression: delegated Agent booking and messaging reads.
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/agent_delegated_read_permissions.sql
           # Student journey: authenticated profile, favourites and cross-student isolation.
           bash scripts/tests/run-http-tests.sh
           # Landlord journey: ownership-scoped property/unit CRUD and mass-assignment boundaries.
@@ -193,3 +195,5 @@ jobs:
           bash scripts/tests/run-support-api-tests.sh
           bash scripts/tests/run-admin-role-boundary-tests.sh
           bash scripts/tests/run-root-governance-tests.sh
+          # Explicit Phase 14 cross-role, session, realtime and pagination security regressions.
+          bash scripts/tests/run-phase14-tests.sh
