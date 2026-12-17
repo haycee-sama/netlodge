@@ -263,8 +263,8 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'Ticket not found'; END IF;
 
   v_can_manage_all := public.has_permission(v_actor, 'support.tickets.manage_all');
-  v_is_staff := v_ticket.requester_id <> v_actor
-    AND (v_ticket.assigned_to = v_actor OR v_can_manage_all);
+  v_is_staff := v_ticket.requester_id IS DISTINCT FROM v_actor
+    AND (v_ticket.assigned_to IS NOT DISTINCT FROM v_actor OR v_can_manage_all);
 
   -- Requesters can write only to their own ticket. Staff must be assigned to
   -- the ticket or hold the supervisor-wide manage_all permission.
@@ -338,6 +338,10 @@ BEGIN
   IF position('private.has_permission_for_notification_recipient' IN
       pg_get_functiondef('public.add_ticket_message(uuid,text,public.ticket_message_visibility)'::regprocedure)) = 0 THEN
     RAISE EXCEPTION 'Support message notifications must use the private recipient resolver';
+  END IF;
+  IF position('IS NOT DISTINCT FROM v_actor' IN
+      pg_get_functiondef('public.add_ticket_message(uuid,text,public.ticket_message_visibility)'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Support message authorization must handle unassigned tickets without NULL bypass';
   END IF;
   IF has_function_privilege('anon', 'public.add_ticket_message(uuid,text,public.ticket_message_visibility)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.add_ticket_message(uuid,text,public.ticket_message_visibility)', 'EXECUTE') THEN
