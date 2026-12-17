@@ -462,7 +462,7 @@ Phase 4 remains **IN PROGRESS**. No Production deployment, Production DB change,
 
 ## Phase 4 closure — Security and access-control certification (2026-12-17)
 
-<badge>Phase 4 technical certification: CLOSED</badge>
+**Phase 4 technical certification: CLOSED**
 
 This closure record supersedes the earlier Phase 4 **IN PROGRESS** notes above. The technical acceptance gate passed on the unchanged feature-branch head `717ac522c9c502798625dea783c0873a1daee50a`.
 
