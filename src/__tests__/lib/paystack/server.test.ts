@@ -306,7 +306,8 @@ describe("Paystack TEST-mode enforcement", () => {
       callbackUrl: "https://example.invalid/callback",
     });
     expect(result.success).toBe(false);
-    expect(result.error).toContain("TEST secret key");
+    expect(result.error).toBe("Payments are temporarily unavailable. Please contact support.");
+    expect(result.error).not.toContain("secret key");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
