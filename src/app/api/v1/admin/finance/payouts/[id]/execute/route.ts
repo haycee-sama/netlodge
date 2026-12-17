@@ -149,6 +149,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         status: provider.status,
         transfer_code: provider.transfer_code ?? null,
         id: provider.id ?? null,
+        fee_charged: provider.fee_charged ?? null,
+        fees_breakdown: provider.fees_breakdown ?? null,
       },
       p_actor_user_id: profileId,
     });
