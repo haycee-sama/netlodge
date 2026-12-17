@@ -60,10 +60,10 @@ $function$;
 
 DO $assert$
 BEGIN
-  IF NOT position(
+  IF position(
     'agent.bookings.read_assigned'
     IN pg_get_functiondef('public.has_agent_assignment_permission(uuid,uuid,text)'::regprocedure)
-  ) > 0 THEN
+  ) = 0 THEN
     RAISE EXCEPTION 'Agent booking-read permission is not allowlisted';
   END IF;
 END;
