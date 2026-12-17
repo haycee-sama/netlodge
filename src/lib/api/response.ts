@@ -37,8 +37,9 @@ function publicMessageFor(code: ApiErrorCode): string {
     case API_ERROR_CODES.EMAIL_NOT_VERIFIED:
       return "Please verify your email address before continuing.";
     case API_ERROR_CODES.STUDENT_VERIFICATION_REQUIRED:
+      return "Complete your student verification before continuing.";
     case API_ERROR_CODES.LANDLORD_VERIFICATION_REQUIRED:
-      return "Complete the required verification before continuing.";
+      return "Complete your identity verification before listing a property.";
     case API_ERROR_CODES.NOT_FOUND:
       return "Resource not available";
     case API_ERROR_CODES.CONFLICT:
