@@ -163,25 +163,17 @@ async function main() {
     const riskFlagId = concurrentIds[0];
     check("risk_admin can create a risk flag", createdFlag.status === 200 && !!riskFlagId, `got ${createdFlag.status}`);
     if (riskFlagId) {
-      check(
-        "risk_admin can move a risk flag into investigation",
-        (await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, risk, { new_status: "investigating", reason: "TEST investigation started" })).status === 200,
-      );
-      check(
-        "risk_admin can add an investigation note",
-        (await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/notes`, risk, { body: "TEST investigation note", visibility: "public" })).status === 200,
-      );
-      check(
-        "finance_admin cannot resolve risk flags without risk.flags.resolve",
-        (await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, finance, { new_status: "resolved", reason: "Finance role must not resolve risk cases" })).status === 403,
-      );
-      check(
-        "risk_admin can resolve a risk flag with a reason",
-        (await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, risk, { new_status: "resolved", reason: "TEST resolution completed" })).status === 200,
-      );
+      const investigating = await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, risk, { new_status: "investigating", reason: "TEST investigation started" });
+      check("risk_admin can move a risk flag into investigation", investigating.status === 200, `HTTP ${investigating.status}: ${JSON.stringify(investigating.body)}`);
+      const note = await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/notes`, risk, { body: "TEST investigation note", visibility: "public" });
+      check("risk_admin can add an investigation note", note.status === 200, `HTTP ${note.status}: ${JSON.stringify(note.body)}`);
+      const financeResolve = await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, finance, { new_status: "resolved", reason: "Finance role must not resolve risk cases" });
+      check("finance_admin cannot resolve risk flags without risk.flags.resolve", financeResolve.status === 403, `HTTP ${financeResolve.status}: ${JSON.stringify(financeResolve.body)}`);
+      const resolved = await mutate("POST", `/api/v1/admin/risk/flags/${riskFlagId}/status`, risk, { new_status: "resolved", reason: "TEST resolution completed" });
+      check("risk_admin can resolve a risk flag with a reason", resolved.status === 200, `HTTP ${resolved.status}: ${JSON.stringify(resolved.body)}`);
       const riskDetail = await get(`/api/v1/admin/risk/flags/${riskFlagId}`, risk);
       const riskData = (riskDetail.body as { data?: { status_history?: unknown[]; notes?: unknown[]; audit_history?: unknown[] } } | null)?.data;
-      check("risk detail returns transition, note and audit history", riskDetail.status === 200 && (riskData?.status_history?.length ?? 0) >= 2 && (riskData?.notes?.length ?? 0) >= 1 && (riskData?.audit_history?.length ?? 0) >= 3);
+      check("risk detail returns transition, note and audit history", riskDetail.status === 200 && (riskData?.status_history?.length ?? 0) >= 2 && (riskData?.notes?.length ?? 0) >= 1 && (riskData?.audit_history?.length ?? 0) >= 3, `HTTP ${riskDetail.status}: ${JSON.stringify(riskDetail.body)}`);
     } else {
       check("risk flag lifecycle fixture created", false, JSON.stringify(createdFlag.body));
     }
