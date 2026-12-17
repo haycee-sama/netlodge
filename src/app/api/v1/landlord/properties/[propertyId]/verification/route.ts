@@ -44,7 +44,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pr
       if (error.code === "42501") return fail("missing_permission", "Only the verified property owner can prepare this verification case.");
       if (error.code === "55000") return fail("conflict", error.message);
       if (error.code === "P0002") return fail("not_found", "Property not found.");
-      console.error("[landlord/property-verification] prepare failed", { propertyId: parsed.data, code: error.code, message: error.message });
+      console.error("[landlord/property-verification] prepare failed", { code: error.code ?? "unknown" });
       return fail("internal_error", "Could not prepare property verification.");
     }
     const svc = serviceClient();
