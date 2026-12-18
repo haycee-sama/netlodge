@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { resendDeliveryOutcome, termiiDeliveryOutcome, verifyTermiiWebhookSignature } from "./provider-webhooks";
+import { resendDeliveryOutcome, termiiDeliveryOutcome, verifyTermiiWebhookSignature, verifyNineBitsWebhookBasicAuth, nineBitsDeliveryOutcome } from "./provider-webhooks";
 
 describe("Termii delivery webhook signature verification", () => {
   const body = JSON.stringify({ message_id: "termii-123", status: "Delivered" });
@@ -40,5 +40,23 @@ describe("provider delivery outcome mapping", () => {
     expect(termiiDeliveryOutcome("Rejected")).toBe("failed");
     expect(termiiDeliveryOutcome("Expired")).toBe("failed");
     expect(termiiDeliveryOutcome("Message Sent")).toBeNull();
+  });
+});
+
+
+describe("9bits delivery webhook authentication and outcomes", () => {
+  const credentials = `Basic ${Buffer.from("netlodge-user:long-random-password").toString("base64")}`;
+  it("accepts only the configured HTTP Basic credentials", () => {
+    expect(verifyNineBitsWebhookBasicAuth(credentials, "netlodge-user", "long-random-password")).toBe(true);
+    expect(verifyNineBitsWebhookBasicAuth(credentials, "netlodge-user", "wrong-password")).toBe(false);
+    expect(verifyNineBitsWebhookBasicAuth("Bearer token", "netlodge-user", "long-random-password")).toBe(false);
+    expect(verifyNineBitsWebhookBasicAuth(credentials, "", "long-random-password")).toBe(false);
+  });
+  it("maps only final 9bits delivery states", () => {
+    expect(nineBitsDeliveryOutcome("delivered")).toBe("delivered");
+    expect(nineBitsDeliveryOutcome("failed")).toBe("failed");
+    expect(nineBitsDeliveryOutcome("expired")).toBe("failed");
+    expect(nineBitsDeliveryOutcome("submitted")).toBeNull();
+    expect(nineBitsDeliveryOutcome("pending")).toBeNull();
   });
 });
