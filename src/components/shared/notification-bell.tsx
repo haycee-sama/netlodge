@@ -121,14 +121,20 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
     (async () => {
       try {
         const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError || !user) return;
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("auth_user_id", user.id)
+          .maybeSingle();
+        if (profileError || !profile) return;
 
-        // Subscribe to INSERT events on the user's notifications
+        // Realtime filters must use profiles.id, matching notifications.user_id.
         channel = supabase
-          .channel(`notifications:${user.id}`)
+          .channel(`notifications:${profile.id}`)
           .on("postgres_changes",
-            { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
+            { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${profile.id}` },
             () => {
               // Re-fetch the first page and exact unread count. This also
               // deduplicates reconnect/replay events from Supabase Realtime.
