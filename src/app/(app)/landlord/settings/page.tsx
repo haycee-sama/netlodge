@@ -25,7 +25,7 @@ export default function LandlordSettingsPage() {
   async function loadPrefs() {
     setLoading(true); setError(null);
     try {
-      const res = await fetch("/api/v1/landlord/notification-preferences", { credentials: "include", headers: { Accept: "application/json" } });
+      const res = await fetch("/api/v1/notification-preferences", { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: Prefs; error?: { message?: string } } | null;
       if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
       else setPrefs(json?.data ?? { email_enabled: true, sms_enabled: false, push_enabled: true });
@@ -40,7 +40,7 @@ export default function LandlordSettingsPage() {
     setPrefs({ ...prefs, [key]: value }); // optimistic update
     setSaving(true);
     try {
-      const res = await fetch("/api/v1/landlord/notification-preferences", {
+      const res = await fetch("/api/v1/notification-preferences", {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
