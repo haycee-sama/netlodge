@@ -199,7 +199,7 @@ export function PropertyDetailPage() {
             <DialogTitle className="sr-only">{heroMedia?.alt_text ?? property.name}</DialogTitle>
             <DialogDescription className="sr-only">Full-screen property photo preview</DialogDescription>
             <div className="flex h-full min-h-0 items-center justify-center">
-              {heroMediaType === "video" && heroVideoUrl ? <video src={heroVideoUrl} poster={heroImage} controls className="max-h-full max-w-full" /> : heroImage && <img src={heroImage} alt={heroMedia?.alt_text ?? property.name} className="max-h-full max-w-full object-contain" />}
+              {heroMediaType === "video" && heroVideoUrl ? <video src={heroVideoUrl} poster={heroImage ?? undefined} controls className="max-h-full max-w-full" /> : heroImage && <img src={heroImage} alt={heroMedia?.alt_text ?? property.name} className="max-h-full max-w-full object-contain" />}
             </div>
           </DialogContent>
         </Dialog>
