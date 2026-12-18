@@ -481,7 +481,7 @@ async function main() {
     .select("id,status,event_type,recipient_id")
     .eq("resource_type", "booking")
     .eq("resource_id", bid1)
-    .eq("event_type", "booking_confirmation");
+    .eq("event_type", "booking.created");
   const studentBookingOutbox = (outbox1 ?? []).find((row: any) => row.recipient_id === profile.id);
   check("outbox entry for first booking", !outboxReadError && !!studentBookingOutbox,
     outboxReadError?.message ?? "rows=" + (outbox1?.length ?? 0));
