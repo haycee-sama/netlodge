@@ -23,7 +23,7 @@
 | 4 | Security and authorization certification | ChatGPT-led; owner action for Supabase Auth setting | **IN PROGRESS** | Route-by-route authorization, validation, rate-limit, isolation, IDOR, session/CSRF and privilege-boundary evidence; leaked-password protection owner decision tracked as 4.17. |
 | 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — hosted TEST migrations applied; provider-backed populated TEST evidence pending** | Exact-head CI, clean replay, successful TEST checkout/webhook/refund, populated reconciliation/reserve and concurrency evidence |
 | 6 | Notifications and communications | Shared | **TECHNICAL IMPLEMENTATION AND CI GREEN; provider-backed delivery pending owner credentials** | Worker, recipient authorization, event/template mapping, signed delivery callbacks, retry/idempotency and self-scoped inbox/preferences implemented; TEST provider receipt and scheduler configuration remain owner-controlled |
-| 7 | Frontend and user acceptance | Shared | **IN PROGRESS — public discovery, shared navigation and responsive workspace audit started** | Public marketplace, auth/onboarding, role dashboards, accessibility, theme and mobile/browser evidence; owner device UAT remains separate |
+| 7 | Frontend and user acceptance | Shared | **TECHNICAL SOURCE/CI WORK COMPLETE; OWNER UAT OPEN** | Exact-head CI green; search/navigation/localization hardening and source-level audit recorded. Visual/device acceptance, account journeys and owner design review remain open |
 | 8 | Infrastructure and operational readiness | Shared | **OWNER ITEMS CARRIED FORWARD** | Vercel/Supabase configuration, observability, cron/worker, rollback, TEST backup/restore drill and storage-object retention review. |
 | 9 | Release approval | User approval required | Not started | Consolidated release report, backup confirmation and explicit merge/release approval |
 | 10 | Production release and stabilization | Shared; user authorizes production actions | Not started | Authorized deployment, production smoke tests and post-release monitoring |
@@ -877,10 +877,33 @@ Production remains untouched; PR #11 remains draft and unmerged.
 - Public language infrastructure includes English, Igbo, Yoruba and Hausa dictionaries. The provider intentionally forces authenticated dashboards and auth flows to English; language acceptance is scoped to public routes.
 - Authenticated role navigation has a single shared sidebar renderer and a separate mobile drawer implementation. The mobile drawer trigger and content were incorrectly placed in two distinct controlled Sheet roots. This has been corrected so the trigger and drawer content share one Sheet root in commit `5a1e0858f11b684aaac442baa8ee6f7ac3a76086`. Exact-head CI for this new commit is not yet available; the Vercel check remains blocked by the deployment build-rate limit.
 
-### Outstanding Phase 7 work
-- Run typecheck, lint, unit tests and production build for the navigation fix on its exact head.
-- Add/execute focused component and browser tests for the mobile drawer, role navigation uniqueness, keyboard focus, and theme switching.
-- Complete source and route audits for property/room detail, auth/recovery, onboarding/KYC, each role dashboard and administrative workspaces.
-- Verify all public translation keys have meaningful Yoruba, Igbo and Hausa coverage; fallback-to-English must not be mistaken for a completed translation.
-- Complete desktop/mobile viewport and accessibility checks. Current-head visual browser inspection is blocked until a fresh Vercel Preview is available; owner-operated Windows/Android/iPhone checks remain open.
-- No Production changes, merge, external payment, or real provider communication was performed for Phase 7.
+### Phase 7 technical closeout — 2026-12-18
+
+**Exact code head:** `670873cf85a52fbcee210315d2c7b52b4d53dbfd`  
+**Exact-head GitHub Actions:** [run #50256088884](https://github.com/haycee-sama/netlodge/actions/runs/50256088884) — both jobs completed successfully:
+- TypeScript, ESLint, unit tests and production build.
+- Fresh local Supabase startup, full empty-database migration replay, migration-ledger verification, and disposable-local role-journey/API regressions.
+
+**Implemented and covered in this Phase 7 continuation:**
+- Fixed the duplicate `root_admin` switch branch and expanded role-navigation regression tests across all 11 supported roles.
+- Reworked public property search so facility filters are applied before pagination with AND semantics, result counts reflect the filtered result set, and price sorting is not truncated to an arbitrary 100-property candidate set. Added focused in-memory Supabase tests including a 125-property price-sort regression.
+- Preserved search page state in the URL, validated URL sort values, prevented stale university/neighbourhood results, cleared stale neighbourhood options on university changes, and removed inert filter UI.
+- Replaced raw search/property/room-detail backend error output with generic localized messages and localized visible search, loading, media and accessibility labels.
+- Expanded English, Igbo, Yoruba and Hausa dictionaries to 948 keys each, with no missing keys across those dictionaries. This is key-coverage parity, not a claim that every borrowed real-estate term has a native-language equivalent.
+- Localized theme and language selector accessibility labels and the featured-property view action.
+- Added regression coverage for all 11 role navigation configurations.
+
+**Vercel Preview:** a deployment was created from the exact code head using the linked GitHub source and the default Preview target (no Production target). Deployment ID: `dpl_7yMe7BxWFBRDdaakwYyuRu4NWicw`; URL: https://netlodge-cmd9ceel8-haycees-projects-7d7cac6f.vercel.app. At the time of this record it was still building; do not treat it as READY or visually accepted until its final state is checked.
+
+### Remaining Phase 7 owner acceptance — not completed by CI
+
+- [ ] Wait for the exact-head Vercel Preview to reach READY; if it fails, inspect build logs and resolve the deployment issue without targeting Production.
+- [ ] Inspect public homepage, search/filter/pagination, property detail and room detail in a real browser at desktop and mobile widths.
+- [ ] Exercise login, registration, password recovery, onboarding and KYC using a fresh Student account.
+- [ ] Exercise Landlord onboarding/property verification and Agent assignment-scoped property operations using the appropriate test accounts.
+- [ ] Inspect every role dashboard and administrative workspace for missing/broken routes, duplicate navigation, empty/error/loading states, and unauthorized action visibility.
+- [ ] Verify light/dark/system theme, keyboard-only navigation, visible focus, labels, contrast and screen-reader semantics.
+- [ ] Complete actual Android device acceptance; iPhone acceptance if available.
+- [ ] User performs UX/design review and reports confusing or broken flows for remediation.
+
+**Phase boundary:** the code/CI work above is complete for this checkpoint, but Phase 7 is **not closed** while visual browser and owner-operated device/account acceptance remain outstanding. CI migration replay was disposable local Supabase; this phase did not apply migrations to `netlodge-test` or Production. No Production deployment, merge, live payment, payout or external provider communication was performed. PR #11 remains draft and unmerged.
