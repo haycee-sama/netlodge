@@ -3,6 +3,7 @@ import "server-only";
 import { serviceClient } from "@/lib/api/service-client";
 import { getSiteUrl } from "@/lib/config/site";
 import { normalizeNigerianPhone, sendResendEmail, sendTermiiSms } from "./providers";
+import { renderNotificationTemplate, templateCodeForEvent, type NotificationTemplate } from "./templates";
 
 type Channel = "in_app" | "email" | "sms";
 type Payload = Record<string, unknown>;
@@ -226,12 +227,28 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
     if (delivery.channel === "email") {
       if (prefs?.email_enabled === false) return await finishSkipped(svc, delivery.id, "user_preference_disabled");
       if (!profile.email) return await finishSkipped(svc, delivery.id, "email_address_missing");
+      const templateCode = templateCodeForEvent(outbox.event_type);
+      let emailSubject = title;
+      let emailBody = body;
+      if (templateCode) {
+        const { data: template, error: templateError } = await svc.from("notification_templates")
+          .select("code,channel,subject,body_template,is_active")
+          .eq("code", templateCode).eq("channel", "email").eq("is_active", true)
+          .maybeSingle();
+        if (templateError) throw templateError;
+        if (template) {
+          const values = { ...payload, ...asObject(payload.metadata) };
+          const rendered = renderNotificationTemplate(template as NotificationTemplate, values);
+          emailSubject = rendered.subject || title;
+          emailBody = rendered.body || body;
+        }
+      }
       const result = await sendResendEmail({
         apiKey: process.env.RESEND_API_KEY,
         from: process.env.RESEND_FROM_EMAIL,
         to: profile.email,
-        subject: title.replace(/[\r\n]/g, " "),
-        html: `<div>${escapeHtml(body).replace(/\n/g, "<br>")}</div>${href ? `<p><a href="${escapeHtml(new URL(href, getSiteUrl()).toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
+        subject: emailSubject,
+        html: `<div>${escapeHtml(emailBody).replace(/\\n/g, "<br>")}</div>${href ? `<p><a href="${escapeHtml(new URL(href, getSiteUrl()).toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
         idempotencyKey: `${delivery.outbox_event_id}-email`,
       });
       if (result.status === "skipped") return await finishSkipped(svc, delivery.id, result.reason);
