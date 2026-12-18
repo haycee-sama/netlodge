@@ -778,3 +778,25 @@ At the start of Phase 6, the linked TEST project showed 2 in-app notifications, 
 - [ ] Publish Phase 6 evidence and close only after all technical and owner-controlled gates have evidence.
 
 PR #11 remains draft and unmerged. No Production provider credentials, Production database changes, live SMS/email sends, Production deployment or real-money movement were authorized by this Phase 6 work.
+
+
+### Phase 6 continued — inbox and recipient-scope hardening
+
+Additional feature-branch commits after the initial audit:
+
+- `7b5f2de9b97026b59677e2d69b1201612092f783` and `baee8a7b0fd98289a741de927eca59e7c02ca0e9`: corrected the shared notification bell's profile/auth identity mismatch in both inbox queries and Supabase Realtime subscriptions. `notifications.user_id` stores `profiles.id`, not `auth.users.id`.
+- `3ac53aca81b7790309279ba2a274bd577d4dda5c`: Agent inbox now surfaces load failures and checks database update errors instead of silently ignoring them.
+- `2e6fe4f81f76443ee84881d62c5d9753f1fe6502` and `780f30936ac84141f7207cc117e188ad3302c76d`: Landlord and Agent inboxes now use the role-neutral, authenticated `GET /api/v1/notifications` API plus the self-scoped mark-read endpoints, rather than direct browser table mutations.
+- `2ce75266b35f4b6b2a1d6312d0589d7aaf8fd09f`: co-owners are no longer excluded by primary-owner-only filters in property, review and property-verification notification scope checks.
+- `5a06e99829c88f3540ee3221b42a82f9b0c68fbc`: broad `payment_update` and `verification_update` categories were removed from the SMS allowlist. SMS is now limited to specific critical outcomes.
+- `54b235e3dbf9cfae8cad8c49ff1a50577ce0fe53`: Admin inbox now uses the same authenticated, self-scoped list/read APIs.
+- `f1eac43a37ef0e288c0a5b3dff51dac701851531`: corrected RoleShell documentation for profile-scoped notification identity.
+- `62d7d9b95fb94d4dc93352fa24988798548ac7d3`: runbook updated with role-neutral inbox and co-owner scope behavior.
+
+### Current verification boundary
+
+The changes above have been committed to `feature/agent-delegated-operations`, but GitHub Actions has not returned a workflow run for the latest feature-branch head. The provider unit tests and UI/API changes are therefore **not yet CI-certified**. Do not infer a passing TypeScript/lint/build result from the successful file commits.
+
+The current TEST database still has only two historical outbox events and no populated delivery-log evidence. No provider credentials were used, no notification worker was manually run against those existing events, and no email/SMS was sent. This avoids accidentally sending stale TEST notifications to real phone numbers or email addresses.
+
+The remaining owner actions remain: verify the Resend domain and sender, configure TEST-only Resend/Termii credentials in Vercel Preview, verify Termii sender ID and funding, and choose an acceptable worker scheduler frequency given the Vercel Hobby daily-cron limit.
