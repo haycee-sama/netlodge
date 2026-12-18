@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import { NextResponse } from "next/server";
 import { serviceClient } from "@/lib/api/service-client";
-import { resendDeliveryOutcome, termiiDeliveryOutcome, verifyTermiiWebhookSignature } from "@/lib/notifications/provider-webhooks";
+import { resendDeliveryOutcome, termiiDeliveryOutcome, verifyTermiiWebhookSignature, nineBitsDeliveryOutcome, verifyNineBitsWebhookBasicAuth } from "@/lib/notifications/provider-webhooks";
 
 export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = 128 * 1024;
@@ -63,6 +63,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "invalid_payload" }, { status: 400 });
     }
     eventId = createHash("sha256").update(rawBody).digest("hex");
+  } else if (provider === "9bits") {
+    if (!verifyNineBitsWebhookBasicAuth(request.headers.get("authorization") || "", process.env.NINEBITS_WEBHOOK_USERNAME || "", process.env.NINEBITS_WEBHOOK_PASSWORD || "")) return NextResponse.json({ status: "invalid_authentication" }, { status: 401 });
+    try { event = JSON.parse(rawBody); } catch { return NextResponse.json({ status: "invalid_payload" }, { status: 400 }); }
+    eventId = createHash("sha256").update(rawBody).digest("hex");
   } else {
     return NextResponse.json({ status: "unsupported_provider" }, { status: 400 });
   }
@@ -75,14 +79,17 @@ export async function POST(request: Request) {
     messageId = typeof event?.data?.email_id === "string" ? event.data.email_id : "";
     deliveryStatus = resendDeliveryOutcome(eventType);
     if (!deliveryStatus) return NextResponse.json({ status: "ignored" }, { status: 200 });
-  } else {
+  } else if (provider === "termii") {
     eventType = typeof event?.status === "string" ? event.status : (typeof event?.type === "string" ? event.type : "");
     messageId = typeof event?.message_id === "string" ? event.message_id : "";
     deliveryStatus = termiiDeliveryOutcome(eventType);
-    if (!deliveryStatus && eventType.trim().toLowerCase() === "message sent") {
-      return NextResponse.json({ status: "accepted_pending_receipt" }, { status: 200 });
-    }
+    if (!deliveryStatus && eventType.trim().toLowerCase() === "message sent") return NextResponse.json({ status: "accepted_pending_receipt" }, { status: 200 });
     if (!deliveryStatus) return NextResponse.json({ status: "ignored" }, { status: 200 });
+  } else {
+    eventType = typeof event?.status === "string" ? event.status : "";
+    messageId = typeof event?.reference_id === "string" ? event.reference_id : "";
+    deliveryStatus = nineBitsDeliveryOutcome(eventType);
+    if (!deliveryStatus) return NextResponse.json({ status: "accepted_pending_receipt" }, { status: 200 });
   }
 
   if (!eventId || !messageId || !deliveryStatus) {

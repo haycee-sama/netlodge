@@ -3,6 +3,8 @@ import {
   normalizeNigerianPhone,
   sendResendEmail,
   sendTermiiSms,
+  sendMailjetEmail,
+  sendNineBitsSms,
 } from "./providers";
 
 function jsonResponse(body: unknown, status = 200) {
@@ -90,6 +92,17 @@ describe("notification provider adapters", () => {
     });
   });
 
+  it("sends Mailjet with Basic auth and treats ambiguous responses as unknown", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ Messages: [{ Status: "success", To: [{ MessageID: 123 }] }] }));
+    await expect(sendMailjetEmail({ apiKey: "pub", secretKey: "priv", from: "sender@example.test", to: "to@example.test", subject: "Update", html: "<p>Hi</p>", idempotencyKey: "event", fetcher })).resolves.toEqual({ status: "sent", messageId: "123" });
+    expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("Authorization")).toBe(`Basic ${Buffer.from("pub:priv").toString("base64")}`);
+    await expect(sendMailjetEmail({ apiKey: "k", secretKey: "s", from: "f@example.test", to: "t@example.test", subject: "U", html: "U", idempotencyKey: "e", fetcher: vi.fn<typeof fetch>().mockRejectedValue(new Error("timeout")) })).resolves.toEqual({ status: "unknown", errorCode: "mailjet_outcome_unknown" });
+  });
+  it("sends 9bits with a stable idempotency key and batch reference", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ reference_id: "batch-123", status: "accepted" }));
+    await expect(sendNineBitsSms({ token: "token", senderId: "NetLodge", to: "2348031234567", message: "Update", idempotencyKey: "event-sms", fetcher })).resolves.toEqual({ status: "sent", messageId: "batch-123" });
+    expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("Idempotency-Key")).toBe("event-sms");
+  });
   describe("Termii", () => {
     it("normalizes supported Nigerian phone formats", () => {
       expect(normalizeNigerianPhone("0803 123 4567")).toBe("2348031234567");

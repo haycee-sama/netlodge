@@ -2,7 +2,7 @@ import "server-only";
 
 import { serviceClient } from "@/lib/api/service-client";
 import { getSiteUrl } from "@/lib/config/site";
-import { normalizeNigerianPhone, sendResendEmail, sendTermiiSms } from "./providers";
+import { normalizeNigerianPhone, sendResendEmail, sendTermiiSms, sendMailjetEmail, sendNineBitsSms } from "./providers";
 import { renderEmailBody, renderNotificationTemplate, templateCodeForEvent, type NotificationTemplate } from "./templates";
 
 type Channel = "in_app" | "email" | "sms";
@@ -17,6 +17,8 @@ type ClaimedDelivery = {
 };
 
 const MAX_ATTEMPTS = 5;
+const selectedEmailProvider = () => process.env.EMAIL_PROVIDER === "resend" ? "resend" : "mailjet";
+const selectedSmsProvider = () => process.env.SMS_PROVIDER === "termii" ? "termii" : "9bits";
 
 class DeliveryError extends Error {
   constructor(message: string, readonly retryable: boolean, readonly outcomeUnknown = false) { super(message); }
@@ -141,8 +143,8 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
   if (!authorization.allowed) {
     const skipped = [
       { channel: "in_app", provider: "netlodge" },
-      { channel: "email", provider: "resend" },
-      { channel: "sms", provider: "termii" },
+      { channel: "email", provider: selectedEmailProvider() },
+      { channel: "sms", provider: selectedSmsProvider() },
     ].map((entry) => ({
       outbox_event_id: event.id,
       recipient_id: event.recipient_id,
@@ -176,13 +178,13 @@ async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
     {
       channel: "email",
       status: prefs?.email_enabled === false || !EMAIL_EVENTS.has(event.event_type) ? "skipped" : "pending",
-      provider: "resend",
+      provider: selectedEmailProvider(),
       reason: prefs?.email_enabled === false ? "user_preference_disabled" : !EMAIL_EVENTS.has(event.event_type) ? "event_not_eligible" : undefined,
     },
     {
       channel: "sms",
       status: prefs?.sms_enabled !== true || !prefs?.sms_consent_at || category !== "critical" || !SMS_EVENTS.has(event.event_type) ? "skipped" : "pending",
-      provider: "termii",
+      provider: selectedSmsProvider(),
       reason: prefs?.sms_enabled !== true || !prefs?.sms_consent_at ? "explicit_sms_opt_in_required" : category !== "critical" || !SMS_EVENTS.has(event.event_type) ? "event_not_eligible" : undefined,
     },
   ];
@@ -256,20 +258,17 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
           emailBody = rendered.body || body;
         }
       }
-      const result = await sendResendEmail({
-        apiKey: process.env.RESEND_API_KEY,
-        from: process.env.RESEND_FROM_EMAIL,
-        to: profile.email,
-        subject: emailSubject,
-        html: `<div>${renderEmailBody(emailBody)}</div>${href ? `<p><a href="${escapeHtml(new URL(href, getSiteUrl()).toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
-        idempotencyKey: `${delivery.outbox_event_id}-email`,
-      });
+      const html = `<div>${renderEmailBody(emailBody)}</div>${href ? `<p><a href="${escapeHtml(new URL(href, getSiteUrl()).toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`;
+      const emailProvider = delivery.provider === "resend" ? "resend" : selectedEmailProvider();
+      const result = emailProvider === "resend"
+        ? await sendResendEmail({ apiKey: process.env.RESEND_API_KEY, from: process.env.RESEND_FROM_EMAIL, to: profile.email, subject: emailSubject, html, idempotencyKey: `${delivery.outbox_event_id}-email` })
+        : await sendMailjetEmail({ apiKey: process.env.MAILJET_API_KEY, secretKey: process.env.MAILJET_SECRET_KEY, from: process.env.MAILJET_FROM_EMAIL, to: profile.email, subject: emailSubject, html, idempotencyKey: `${delivery.outbox_event_id}-email` });
       if (result.status === "skipped") return await finishSkipped(svc, delivery.id, result.reason);
       if (result.status === "retry") throw new DeliveryError(result.errorCode, true);
       if (result.status === "failed") throw new DeliveryError(result.errorCode, false);
       if (result.status === "unknown") throw new DeliveryError(result.errorCode, false, true);
       providerAccepted = true;
-      await markSent(svc, delivery.id, "resend", result.messageId);
+      await markSent(svc, delivery.id, emailProvider, result.messageId);
       return "sent";
     }
 
@@ -280,18 +279,18 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
       }
       const phone = normalizeNigerianPhone(profile.phone);
       if (!phone || !profile.phone_verified_at) return await finishSkipped(svc, delivery.id, "verified_nigerian_phone_required");
-      const result = await sendTermiiSms({
-        apiKey: process.env.TERMII_API_KEY,
-        senderId: process.env.TERMII_SENDER_ID,
-        to: phone,
-        message: `NetLodge: ${title}. ${body}`,
-      });
+      const smsProvider = delivery.provider === "termii" ? "termii" : selectedSmsProvider();
+      if (smsProvider === "9bits" && process.env.NINEBITS_SMS_ENABLED !== "true") return await finishSkipped(svc, delivery.id, "ninebits_sms_not_enabled");
+      const message = `NetLodge: ${title}. ${body}`;
+      const result = smsProvider === "termii"
+        ? await sendTermiiSms({ apiKey: process.env.TERMII_API_KEY, senderId: process.env.TERMII_SENDER_ID, to: phone, message })
+        : await sendNineBitsSms({ token: process.env.NINEBITS_TOKEN, senderId: process.env.NINEBITS_SMS_SENDER_ID, to: phone, message, idempotencyKey: `${delivery.outbox_event_id}-sms` });
       if (result.status === "skipped") return await finishSkipped(svc, delivery.id, result.reason);
       if (result.status === "retry") throw new DeliveryError(result.errorCode, true);
       if (result.status === "failed") throw new DeliveryError(result.errorCode, false);
       if (result.status === "unknown") throw new DeliveryError(result.errorCode, false, true);
       providerAccepted = true;
-      await markSent(svc, delivery.id, "termii", result.messageId);
+      await markSent(svc, delivery.id, smsProvider, result.messageId);
       return "sent";
     }
 

@@ -3,7 +3,7 @@
 **Phase:** 6 — Notifications and Communications  
 **Environment:** TEST first; Production remains gated  
 **Worker implementation:** `src/lib/notifications/worker.ts`  
-**Providers:** Resend (email), Termii (SMS)
+**Providers:** Mailjet (email default), 9bits (SMS trial-gated), with Resend and Termii as optional fallbacks
 
 ## 1. Architecture
 
@@ -26,22 +26,21 @@ The worker uses the service client only on the server. Neither service credentia
 - A worker retry after an inbox insert but before outbox completion will not create a second visible inbox row.
 - `notification_delivery_logs_event_channel_key` uniquely constrains `(outbox_event_id, channel)`.
 
-### Email — Resend
+### Email — Mailjet (default) and Resend (optional fallback)
 
-- Every email request uses the stable provider idempotency key `<outbox-event-uuid>-email`.
-- HTTP 429 and 5xx responses and transport errors are retryable using the same key.
-- Permanent 4xx provider rejection is terminal.
-- Email retry schedule is exponential, beginning at 30 seconds and capped at one hour; maximum five attempts.
-- A `sent` status means Resend accepted the API request and returned a provider message ID. It does not prove mailbox delivery. Signed Resend callbacks now update matching records to `delivered` or `failed`.
+- Mailjet is the default; Resend remains selectable with `EMAIL_PROVIDER=resend`.
+- Mailjet requires API key, secret key and an individually validated sender address. Custom domain validation is not required for an individual sender, though free-mail sender addresses can have poorer deliverability.
+- Mailjet has no documented idempotency key in this adapter. HTTP 429 is retryable; server/transport/ambiguous outcomes are marked unknown and never automatically resent.
+- Resend retains its event idempotency key and signed callbacks. A `sent` status means provider acceptance, not inbox delivery.
 
-### SMS — Termii
+### SMS — 9bits (optional trial) and Termii (optional fallback)
 
-- Termii's send API does not expose a documented idempotency-key facility in this integration.
-- HTTP 429 is retryable.
-- A timeout, network failure, missing provider message ID, or 5xx response has an uncertain outcome and is **not blindly retried**. The delivery is marked failed with `provider_outcome_unknown`; an operator must reconcile with Termii before any manual retry.
-- Permanent provider rejection is terminal.
-- A `sent` status means Termii accepted the API request and returned a provider message ID. It does not prove handset delivery. Signed Termii delivery callbacks now update matching records to `delivered` or `failed`.
-- SMS requires all of: `sms_enabled=true`, non-null `sms_consent_at`, a valid verified Nigerian phone number, and a critical allowlisted event.
+- 9bits is the default adapter but hard-disabled unless `NINEBITS_SMS_ENABLED=true`, preventing accidental spend after trial credit expires. Select Termii with `SMS_PROVIDER=termii`.
+- 9bits requires a token and approved sender ID. Requests use a stable event-based `Idempotency-Key`; network retries cannot duplicate a logical send.
+- A 9bits `reference_id` means accepted/queued, not handset-delivered. Final delivered/failed/expired receipts are asynchronous.
+- 9bits does not currently sign webhooks. Configure HTTP Basic credentials in its dashboard; the HTTPS receiver checks them in constant time. Do not use receipts for financial actions.
+- Termii retains its existing no-blind-retry behavior for uncertain outcomes.
+- SMS remains explicit opt-in, verified Nigerian number and critical-event only.
 
 ### Outbox and delivery leases
 
@@ -164,3 +163,12 @@ The counts are a point-in-time TEST observation, not production metrics or proof
 - [ ] Event-to-template mappings, safe HTML rendering, and placeholder contracts are covered by tests.
 
 No live provider credentials, Production notifications, Production database changes or real-money actions are authorized by this Phase 6 work.
+
+
+## Zero-recurring-cost provider setup
+
+- Email default: Mailjet. Validate an individual sender address in the Mailjet account; no custom domain is required for this sender-validation path. Domain authentication is recommended for deliverability.
+- SMS default: 9bits adapter, but `NINEBITS_SMS_ENABLED=false` is the safe default. Enable only after checking the account's free trial credit, approved sender ID and current pricing; disable when the trial balance is exhausted.
+- Provider credentials must be entered in Preview/TEST secret stores, never in source control. In-app notifications remain available when an external provider is unconfigured or disabled.
+- A Mailjet ambiguous timeout/server outcome is not automatically resent because the adapter does not assume idempotency. 9bits retries use the documented idempotency header.
+- 9bits webhook URL: `/api/webhooks/notifications?provider=9bits`; configure HTTP Basic credentials at the provider and matching Preview secrets. 9bits callbacks are not cryptographically signed.

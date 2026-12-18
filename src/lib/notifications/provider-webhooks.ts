@@ -29,3 +29,18 @@ export function termiiDeliveryOutcome(status: string): "delivered" | "failed" | 
   if (["dnd active on phone number", "message failed", "rejected", "expired"].includes(normalized)) return "failed";
   return null;
 }
+
+
+/** 9bits currently supports HTTP Basic webhook authentication, not signatures. */
+export function verifyNineBitsWebhookBasicAuth(authorization: string, username: string, password: string): boolean {
+  if (!authorization.startsWith("Basic ") || !username || !password) return false;
+  let supplied = ""; try { supplied = Buffer.from(authorization.slice(6).trim(), "base64").toString("utf8"); } catch { return false; }
+  const a = Buffer.from(supplied), b = Buffer.from(`${username}:${password}`);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+export function nineBitsDeliveryOutcome(status: string): "delivered" | "failed" | null {
+  const value = status.trim().toLowerCase();
+  if (value === "delivered") return "delivered";
+  if (value === "failed" || value === "expired") return "failed";
+  return null;
+}
