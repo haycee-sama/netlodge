@@ -73,8 +73,8 @@ export async function POST(request: Request) {
   if (provider === "resend") {
     eventType = typeof event?.type === "string" ? event.type : "";
     messageId = typeof event?.data?.email_id === "string" ? event.data.email_id : "";
-    if (eventType === "email.delivered") deliveryStatus = "delivered";
-    else if (["email.bounced", "email.complained", "email.failed", "email.suppressed"].includes(eventType)) deliveryStatus = "failed";
+    if (["email.delivered", "email.complained"].includes(eventType)) deliveryStatus = "delivered";
+    else if (["email.bounced", "email.failed", "email.suppressed"].includes(eventType)) deliveryStatus = "failed";
     else return NextResponse.json({ status: "ignored" }, { status: 200 });
   } else {
     eventType = typeof event?.status === "string" ? event.status : (typeof event?.type === "string" ? event.type : "");
