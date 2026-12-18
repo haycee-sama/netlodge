@@ -343,16 +343,19 @@ async function validateRecipientScope(
       .select("assigned_to").eq("id", resourceId).maybeSingle();
     if (error) throw error;
     if (!flag) return { allowed: false, reason: "risk_flag_missing" };
-    if (flag.assigned_to === recipientId) return { allowed: true, reason: "assigned_risk_investigator" };
     const { data: canRead, error: readError } = await svc.rpc("has_permission", {
       p_user: recipientId, p_permission: "risk.flags.read",
     });
     if (readError) throw readError;
+    if (canRead !== true) return { allowed: false, reason: "risk_permission_inactive" };
+    if (flag.assigned_to === recipientId) {
+      return { allowed: true, reason: "assigned_risk_investigator" };
+    }
     const { data: canManageAll, error: manageError } = await svc.rpc("has_permission", {
       p_user: recipientId, p_permission: "risk.flags.manage_all",
     });
     if (manageError) throw manageError;
-    return canRead === true && canManageAll === true
+    return canManageAll === true
       ? { allowed: true, reason: "risk_supervisor" }
       : { allowed: false, reason: "risk_flag_assignment_or_supervisor_required" };
   }
