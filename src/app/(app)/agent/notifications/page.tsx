@@ -35,12 +35,12 @@ export default function AgentNotificationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
-      const { data, error: queryError } = await supabase
-        .from("notifications").select("*").order("created_at", { ascending: false }).limit(50);
-      if (queryError) throw queryError;
-      setNotifications((data ?? []) as Notification[]);
+      const response = await fetch("/api/v1/notifications?page=1&per_page=50", {
+        credentials: "include", headers: { Accept: "application/json" }, cache: "no-store",
+      });
+      const json = await response.json().catch(() => null) as { data?: Notification[]; error?: { message?: string } } | null;
+      if (!response.ok || !Array.isArray(json?.data)) throw new Error(json?.error?.message ?? "Could not load notifications");
+      setNotifications(json.data);
     } catch {
       setError("Could not load notifications. Please try again.");
     } finally {
@@ -52,11 +52,10 @@ export default function AgentNotificationsPage() {
 
   async function markAsRead(id: string) {
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
-      const { error } = await supabase.from("notifications")
-        .update({ read_at: new Date().toISOString() }).eq("id", id);
-      if (error) throw error;
+      const response = await fetch(`/api/v1/notifications/${id}/read`, {
+        method: "POST", credentials: "include", headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("Could not mark notification as read");
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, read_at: new Date().toISOString() } : n));
     } catch { toast.error("Could not mark as read"); }
   }
@@ -66,12 +65,11 @@ export default function AgentNotificationsPage() {
     if (unread.length === 0) return;
     setMarkingAll(true);
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
+      const response = await fetch("/api/v1/notifications/read-all", {
+        method: "POST", credentials: "include", headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("Could not mark notifications as read");
       const now = new Date().toISOString();
-      const { error } = await supabase.from("notifications")
-        .update({ read_at: now }).in("id", unread.map(n => n.id)).is("read_at", null);
-      if (error) throw error;
       setNotifications(prev => prev.map(n => ({ ...n, read_at: n.read_at ?? now })));
       toast.success(`Marked ${unread.length} as read`);
     } catch { toast.error("Could not mark all as read"); }
