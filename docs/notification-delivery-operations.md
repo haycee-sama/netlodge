@@ -32,6 +32,7 @@ The worker uses the service client only on the server. Neither service credentia
 - HTTP 429 and 5xx responses and transport errors are retryable using the same key.
 - Permanent 4xx provider rejection is terminal.
 - Email retry schedule is exponential, beginning at 30 seconds and capped at one hour; maximum five attempts.
+- A `sent` status means Resend accepted the API request and returned a provider message ID. It does not prove mailbox delivery. Resend delivery/bounce webhook ingestion is not yet implemented.
 
 ### SMS — Termii
 
@@ -39,6 +40,7 @@ The worker uses the service client only on the server. Neither service credentia
 - HTTP 429 is retryable.
 - A timeout, network failure, missing provider message ID, or 5xx response has an uncertain outcome and is **not blindly retried**. The delivery is marked failed with `provider_outcome_unknown`; an operator must reconcile with Termii before any manual retry.
 - Permanent provider rejection is terminal.
+- A `sent` status means Termii accepted the API request and returned a provider message ID. It does not prove handset delivery. Termii delivery-status callback ingestion is not yet implemented.
 - SMS requires all of: `sms_enabled=true`, non-null `sms_consent_at`, a valid verified Nigerian phone number, and a critical allowlisted event.
 
 ### Outbox and delivery leases
@@ -113,7 +115,10 @@ The database contains `notifications` and per-user `notification_preferences`. P
 - Student also retains the permission-gated student inbox endpoint.
 - Student, Landlord, Agent and administrative inbox pages now use authenticated inbox APIs rather than relying on client-supplied user IDs.
 - The shared notification bell and Realtime filter must use `profiles.id`, because `notifications.user_id` references the profile, not `auth.users.id`.
+- Role-neutral `GET/PATCH /api/v1/notification-preferences` is available to any active authenticated account and derives the recipient from the session. Student retains its compatible student endpoint.
+- Student, Landlord, Agent and administrative settings now expose email/SMS preferences; the shared API is self-scoped.
 - SMS preference changes record `sms_consent_at`; the worker additionally requires a verified Nigerian phone.
+- `push_enabled` remains in the schema for future use, but the worker has no web-push channel implementation. Its UI toggle is disabled and clearly marked unavailable; do not count browser push as delivered.
 
 SMS opt-in must be explicit and auditable. Disabling email/SMS must not disable essential in-app security or booking records.
 
@@ -137,8 +142,8 @@ The counts are a point-in-time TEST observation, not production metrics or proof
 - [ ] Worker tests cover leases, retry limits, duplicate outbox delivery, channel preferences and recipient-scope denial.
 - [ ] Event inventory maps booking, payment, refund, payout, verification, support, risk, operations, agent, maintenance, inspection, complaint, review and security events to the correct recipients.
 - [ ] Role inbox/preferences APIs are available and self-scoped for Student, Landlord, Agent and administrative roles.
-- [ ] Resend TEST delivery is received and its provider message ID/status is recorded.
-- [ ] Termii TEST SMS is received only after explicit opt-in and verified phone consent; sender ID is approved.
+- [ ] Resend TEST delivery is received and its provider message ID/status is recorded; add and verify signed Resend delivery/bounce webhook updates.
+- [ ] Termii TEST SMS is received only after explicit opt-in and verified phone consent; sender ID is approved; add and verify authenticated Termii delivery-status callbacks.
 - [ ] Duplicate-event, retry and uncertain-SMS outcomes are verified without duplicate external sends.
 - [ ] Scheduling is proven at the approved delivery frequency.
 - [ ] Delivery failure monitoring and operator recovery runbook are verified.
