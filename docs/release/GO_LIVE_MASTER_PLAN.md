@@ -835,3 +835,20 @@ Additional implementation commits:
 - Current Vercel Hobby native cron remains daily. The existing GitHub Actions five-minute worker workflow can be used after it is present on the default branch, provided its repository URL variable targets a current TEST Preview and its `CRON_SECRET` matches the Preview environment. Review included GitHub Actions minutes for the private repository before leaving a five-minute schedule enabled.
 
 PR #11 remains draft and unmerged. No Production provider credentials, Production database changes, real email/SMS delivery, Production deployment or real-money movement were authorized.
+
+
+### Phase 6 continued — signed provider delivery receipts (18 December 2026)
+
+Implemented the delivery-receipt layer on `feature/agent-delegated-operations`:
+
+- Added `POST /api/webhooks/notifications?provider=resend`. It verifies the raw request body with Resend's Svix headers and the dedicated `RESEND_WEBHOOK_SECRET`; final delivered/bounced/complained/failed/suppressed events are mapped to delivery outcomes.
+- Added `POST /api/webhooks/notifications?provider=termii`. It validates Termii's `X-Termii-Signature` as HMAC-SHA512 over the exact raw request body using `TERMII_WEBHOOK_SECRET` (or the Termii API key fallback).
+- Added a provider webhook event ledger keyed by provider/event ID, with no raw callback payload or recipient PII stored. The database RPC matches provider message IDs to email/SMS delivery rows and updates them to `delivered` or `failed`.
+- Duplicate callbacks retry correlation safely if the callback races the sender's provider-message-ID write. Unmatched callbacks return retryable HTTP 503. A delivered state is terminal and cannot be downgraded by a later failure callback.
+- Added migration `20261218010000_notification_provider_delivery_webhooks.sql` and follow-up `20261218010100_notification_delivery_terminal_state_guard.sql`; both were applied to `netlodge-test` only.
+- TEST database audit confirms the provider-event ledger has RLS enabled and no client policies; its security-definer RPC has a pinned search path, is executable by `service_role` only, and has zero webhook event rows. No delivery was fabricated and no pending outbox item was processed.
+- Added Termii signature-verification unit tests and documented both webhook registrations and secrets in `.env.example` and `docs/notification-delivery-operations.md`.
+
+**Not yet certified:** Resend/Termii callback URLs have not been registered in provider dashboards; no actual provider sends or callback deliveries have been performed; exact-head CI run #2667 is in progress; the Vercel Preview status remains blocked by the Hobby build-rate limit. Owner must configure TEST-only webhook secrets and register the endpoints after an exact-head Preview is available. Do not treat implementation or the TEST schema migration as proof of real email/SMS delivery.
+
+Production remains untouched; PR #11 remains draft and unmerged.
