@@ -660,6 +660,7 @@ export type TranslationKey =
   | "search.activeCount"
   | "search.searching"
   | "search.resultsCount"
+  | "search.pagination"
   | "search.resultSingular"
   | "search.clearFilters"
   | "search.listView"
@@ -1110,6 +1111,7 @@ const en: Translations = {
   "search.activeCount": "{n} active",
   "search.searching": "Searching…",
   "search.resultsCount": "{n} results",
+  "search.pagination": "Search result pages",
   "search.resultSingular": "{n} result",
   "search.clearFilters": "Clear filters",
   "search.listView": "List view",
@@ -2038,6 +2040,7 @@ const ig: Translations = {
   "search.activeCount": "Nhọrọ {n} dị ugbu a",
   "search.searching": "A na-achọ…",
   "search.resultsCount": "Ahụrụ ebe obibi {n}",
+  "search.pagination": "Ibe nsonaazụ ọchụchọ",
   "search.resultSingular": "Ahụrụ ebe obibi {n}",
   "search.clearFilters": "Kpochapụ ihe nzacha",
   "search.listView": "Ndepụta",
@@ -2965,6 +2968,7 @@ const yo: Translations = {
   "search.activeCount": "Àṣàyàn {n} ló ṣiṣẹ́",
   "search.searching": "A ń wá…",
   "search.resultsCount": "A rí ibùgbé {n}",
+  "search.pagination": "Àwọn ojú ìwé àbájáde ìwárí",
   "search.resultSingular": "A rí ibùgbé {n}",
   "search.clearFilters": "Pa àwọn àlẹ̀mọ́ rẹ́",
   "search.listView": "Àkójọpọ̀",
@@ -3892,6 +3896,7 @@ const ha: Translations = {
   "search.activeCount": "Zaɓuɓɓuka {n} suna aiki",
   "search.searching": "Ana nema…",
   "search.resultsCount": "An samu masauki {n}",
+  "search.pagination": "Shafukan sakamakon bincike",
   "search.resultSingular": "An samu masauki {n}",
   "search.clearFilters": "Share matatun nema",
   "search.listView": "Jeri",
