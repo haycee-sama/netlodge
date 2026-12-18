@@ -18,7 +18,7 @@ export default function AgentSettingsPage() {
   React.useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("/api/v1/landlord/notification-preferences", { credentials: "include", headers: { Accept: "application/json" } });
+        const res = await fetch("/api/v1/notification-preferences", { credentials: "include", headers: { Accept: "application/json" } });
         const json = (await res.json().catch(() => null)) as { data?: { email_enabled: boolean; sms_enabled: boolean; push_enabled: boolean } } | null;
         if (res.ok && json?.data) setPrefs(json.data);
       } catch { /* ignore */ }
@@ -30,7 +30,7 @@ export default function AgentSettingsPage() {
     setPrefs({ ...prefs, [key]: value });
     setSaving(true);
     try {
-      const res = await fetch("/api/v1/landlord/notification-preferences", {
+      const res = await fetch("/api/v1/notification-preferences", {
         method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [key]: value }),
       });
