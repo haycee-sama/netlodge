@@ -79,11 +79,25 @@ export function NotificationBell({ notificationsHref }: { notificationsHref: str
   const fetchNotifications = React.useCallback(async () => {
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) {
+        setItems([]);
+        setUnreadCount(0);
+        return;
+      }
+
+      // notifications.user_id stores profiles.id, not auth.users.id.
+      // Resolve the caller's own profile before querying the inbox.
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("auth_user_id", user.id)
+        .maybeSingle();
+      if (profileError || !profile) throw new Error("Could not resolve notification recipient");
+
       const [listResult, unreadResult] = await Promise.all([
-        supabase.from("notifications").select("id,type,title,body,data,read_at,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(8),
-        supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null),
+        supabase.from("notifications").select("id,type,title,body,data,read_at,created_at").eq("user_id", profile.id).order("created_at", { ascending: false }).limit(8),
+        supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", profile.id).is("read_at", null),
       ]);
       if (listResult.error || unreadResult.error) throw listResult.error ?? unreadResult.error;
       const notifs = (listResult.data ?? []).map((row) => ({ ...row, href: typeof (row.data as any)?.href === "string" ? (row.data as any).href : null })) as NotificationItem[];
