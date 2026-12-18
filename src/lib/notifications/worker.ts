@@ -32,7 +32,7 @@ const EMAIL_EVENTS = new Set([
   "support.ticket.reopened", "maintenance_update", "complaint_update", "inspection_update", "team_task_update",
   "assignment.created", "assignment.approved", "assignment.revoked", "verification.case.assigned",
   "verification.case.reassigned", "message.sent", "review.submitted", "review.responded", "review.moderated",
-  "finance.allocated", "risk.flag.created", "risk.flag.investigated", "risk.flag.escalated",
+  "review.reported", "finance.allocated", "risk.flag.created", "risk.flag.investigated", "risk.flag.escalated",
   "risk.flag.resolved", "risk.flag.dismissed", "config.submitted", "payout.requested",
   "payout.approved", "payout.failed",
 ]);
@@ -368,6 +368,20 @@ async function validateRecipientScope(
     return canManage === true
       ? { allowed: true, reason: "platform_configuration_admin" }
       : { allowed: false, reason: "platform_configuration_permission_required" };
+  }
+
+  if (resourceType === "review_report") {
+    const { data: report, error } = await svc.from("review_reports")
+      .select("id").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    if (!report) return { allowed: false, reason: "review_report_missing" };
+    const { data: canModerate, error: permissionError } = await svc.rpc("has_permission", {
+      p_user: recipientId, p_permission: "admin.reviews.moderate",
+    });
+    if (permissionError) throw permissionError;
+    return canModerate === true
+      ? { allowed: true, reason: "review_moderation_permission" }
+      : { allowed: false, reason: "review_moderation_permission_required" };
   }
 
   if (resourceType === "notification") {
