@@ -13,7 +13,7 @@ The worker then claims due channel records and sends eligible email/SMS through 
 
 - `POST /api/internal/notification-worker`: operator/test trigger; requires the dedicated `WORKER_SECRET` in `x-worker-secret`.
 - `GET /api/internal/notification-worker`: sanitized queue/provider configuration metrics; same worker authentication.
-- `GET /api/cron/notification-worker`: scheduled entry point; requires `CRON_SECRET`.
+- `GET /api/cron/notification-worker`: scheduled entry point; requires `CRON_SECRET`. It returns HTTP 503 when the current batch has terminal outbox/channel failures so the scheduler records a failed run; retryable deliveries remain visible in queue metrics.
 - `runNotificationWorker()`: shared implementation used by both routes.
 
 The worker uses the service client only on the server. Neither service credentials nor worker secrets may be exposed to the browser or committed to Git.
