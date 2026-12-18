@@ -2,11 +2,9 @@ export type NotificationTemplate = { code: string; channel: string; subject: str
 
 const TEMPLATE_ALIASES: Record<string, string> = {
   "booking_confirmation": "booking.created",
-  "booking_update": "booking.created",
   "booking_cancellation": "booking.cancelled",
   "payment_success": "payment.confirmed",
   "payment_late_success": "payment.confirmed",
-  "payment_update": "payment.confirmed",
   "payment_failure": "payment.failed",
   "verification.approved": "verification.approved",
   "verification.rejected": "verification.rejected",
