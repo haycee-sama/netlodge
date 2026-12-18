@@ -1,6 +1,7 @@
 import "server-only";
 
 import { serviceClient } from "@/lib/api/service-client";
+import { getSiteUrl } from "@/lib/config/site";
 import { normalizeNigerianPhone, sendResendEmail, sendTermiiSms } from "./providers";
 
 type Channel = "in_app" | "email" | "sms";
@@ -228,7 +229,7 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
         from: process.env.RESEND_FROM_EMAIL,
         to: profile.email,
         subject: title.replace(/[\r\n]/g, " "),
-        html: `<div>${escapeHtml(body).replace(/\n/g, "<br>")}</div>${href ? `<p><a href="${escapeHtml(new URL(href, process.env.NEXT_PUBLIC_APP_URL ?? "https://netlodge.ng").toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
+        html: `<div>${escapeHtml(body).replace(/\n/g, "<br>")}</div>${href ? `<p><a href="${escapeHtml(new URL(href, getSiteUrl()).toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
         idempotencyKey: `${delivery.outbox_event_id}-email`,
       });
       if (result.status === "skipped") return await finishSkipped(svc, delivery.id, result.reason);
