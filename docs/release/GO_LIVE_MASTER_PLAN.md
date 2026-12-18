@@ -794,12 +794,11 @@ Additional feature-branch commits after the initial audit:
 
 ### Current verification boundary
 
-The changes above have been committed to `feature/agent-delegated-operations`, but GitHub Actions has not returned a workflow run for the latest feature-branch head. The provider unit tests and UI/API changes are therefore **not yet CI-certified**. Do not infer a passing TypeScript/lint/build result from the successful file commits.
+The previous exact-head run #50249854118 passed all jobs on commit 74281c13cd840e2bb1bd50bfa996e6bdf65756e2. Subsequent commits add the verification/template alignment migration, safer email rendering and a TEST-only scheduler guard. The current feature-branch head is da99d1303ded6e6c16804a9506ff41e608a2b930; its exact-head CI run is pending/in progress and must pass before the technical phase gate is considered fully green.
 
-The current TEST database still has only two historical outbox events and no populated delivery-log evidence. No provider credentials were used, no notification worker was manually run against those existing events, and no email/SMS was sent. This avoids accidentally sending stale TEST notifications to real phone numbers or email addresses.
+The pending historical TEST verification outbox event has not been processed. No provider credentials were used and no email/SMS was sent.
 
-The remaining owner actions remain: verify the Resend domain and sender, configure TEST-only Resend/Termii credentials in Vercel Preview, verify Termii sender ID and funding, and choose an acceptable worker scheduler frequency given the Vercel Hobby daily-cron limit.
-
+Owner actions are limited to TEST-only provider credentials, webhook registration/verification and scheduler configuration. Production remains untouched.
 
 ### Phase 6 continued — lifecycle coverage and self-service preferences
 
@@ -827,12 +826,10 @@ Additional implementation commits:
 
 ### Updated Phase 6 release blockers
 
-- Provider delivery receipts are not yet ingested. The current `sent` state means the provider accepted the send request and returned a message ID, not that the recipient received it. Resend signed delivery/bounce webhook and Termii delivery-status callback handling remain to be implemented and tested.
-- Browser push is not active. The preference column is retained for future use, but its controls are disabled and it is not counted as a supported delivery channel.
-- A role-neutral preferences API now exists. Student retains its compatible student endpoint; Student, Landlord, Agent and administrative settings expose email/SMS controls.
-- Exact-head CI has still not reported a run for the latest notification commits. No provider sends have been attempted; the pending TEST verification event has intentionally not been processed to avoid sending stale notifications to real recipient addresses.
-- Current Vercel Hobby native cron remains daily. The existing GitHub Actions five-minute worker workflow can be used after it is present on the default branch, provided its repository URL variable targets a current TEST Preview and its `CRON_SECRET` matches the Preview environment. Review included GitHub Actions minutes for the private repository before leaving a five-minute schedule enabled.
-
+- Signed Resend and Termii delivery callback handlers and database correlation are implemented. Actual provider registration and delivery receipts still require owner credentials and provider-account access.
+- Browser push is not active. Its preference controls are disabled and it is not counted as a supported delivery channel.
+- Student, Landlord, Agent and administrative inboxes use self-scoped APIs; email/SMS preferences are role-neutral.
+- The current Vercel Hobby native cron is daily. The guarded five-minute GitHub Actions worker is prepared but requires default-branch availability, a TEST Preview URL, a matching CRON_SECRET and a sustainable Actions-minutes allowance.
 PR #11 remains draft and unmerged. No Production provider credentials, Production database changes, real email/SMS delivery, Production deployment or real-money movement were authorized.
 
 
@@ -848,12 +845,12 @@ Implemented the delivery-receipt layer on `feature/agent-delegated-operations`:
 - TEST database audit confirms the provider-event ledger has RLS enabled and no client policies; its security-definer RPC has a pinned search path, is executable by `service_role` only, and has zero webhook event rows. No delivery was fabricated and no pending outbox item was processed.
 - Added Termii signature-verification unit tests and documented both webhook registrations and secrets in `.env.example` and `docs/notification-delivery-operations.md`.
 
-**Not yet certified:** Resend/Termii callback URLs have not been registered in provider dashboards; no actual provider sends or callback deliveries have been performed; exact-head CI run #2667 is in progress; the Vercel Preview status remains blocked by the Hobby build-rate limit. Owner must configure TEST-only webhook secrets and register the endpoints after an exact-head Preview is available. Do not treat implementation or the TEST schema migration as proof of real email/SMS delivery.
+**Owner-controlled verification remains:** provider callback URLs have not been registered and no actual provider sends or callback deliveries have been performed. The webhook implementation is covered by code tests; the current exact-head CI run is tracked separately. The Vercel Preview remains blocked by the Hobby build-rate limit. Do not treat implementation or TEST schema migrations as proof of real email/SMS delivery.
 
 Production remains untouched; PR #11 remains draft and unmerged.
 
 
-- **Static API audit follow-up:** GitHub Actions run #2667 passed TypeScript and ESLint, then correctly rejected the new machine webhook route because the repository's static inventory did not recognize the signature-verification helper by name. The route now centralizes both Resend Svix and Termii HMAC checks behind the audit-recognized `verifyWebhookSignature()` gate. Run #2667 was cancelled when the follow-up commit moved the PR head. A fresh exact-head run is still required; no CI pass is claimed for the corrected commit.
+- **Static API audit follow-up (historical):** GitHub Actions run #2667 identified that the machine webhook route needed to centralize Resend Svix and Termii HMAC checks behind the audit-recognized `verifyWebhookSignature()` gate. That correction is now included; run #50249854118 subsequently passed the static API security audit on its exact head.
 
 
 ### Phase 6 technical continuation — exact-head CI and event/template alignment
