@@ -66,6 +66,8 @@ export function SearchPageContent() {
   const [refreshToken, setRefreshToken] = React.useState(0);
   const [results, setResults] = React.useState<PropertyWithRelations[]>([]);
   const [total, setTotal] = React.useState(0);
+  const [page, setPage] = React.useState(1);
+  const pageSize = 24;
   const [facets, setFacets] = React.useState<{
     unitTypes: { value: RentableUnitType; count: number }[];
     facilities: { value: Facility; count: number }[];
@@ -116,7 +118,14 @@ export function SearchPageContent() {
     }).catch(() => undefined);
   }, [universityId]);
 
-  // Re-run search when filters change (debounced via effect).
+  // Filter changes return the result list to its first page.
+  React.useEffect(() => {
+    setPage(1);
+    setResults([]);
+    setTotal(0);
+  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy]);
+
+  // Re-run search when filters or page change (debounced via effect).
   React.useEffect(() => {
     const filters: SearchFilters = {
       q: q || undefined,
@@ -127,8 +136,8 @@ export function SearchPageContent() {
       unitTypes: unitTypes.length ? unitTypes : undefined,
       facilities: facilities.length ? facilities : undefined,
       sortBy,
-      page: 1,
-      pageSize: 24,
+      page,
+      pageSize,
     };
     // Sync URL (replace, not push, to keep history tidy on filter changes)
     const params = new URLSearchParams();
@@ -156,8 +165,8 @@ export function SearchPageContent() {
         unitTypes: unitTypes.length ? unitTypes : undefined,
         facilities: facilities.length ? facilities : undefined,
         sortBy,
-        page: 1,
-        pageSize: 50,
+        page,
+        pageSize,
       }).then((res) => {
         if (!active) return;
         if (res.error) throw new Error(res.error);
@@ -170,7 +179,7 @@ export function SearchPageContent() {
       }).finally(() => { if (active) setLoading(false); });
     }, 180);
     return () => { active = false; clearTimeout(t); };
-  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy, refreshToken]);
+  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy, page, pageSize, refreshToken]);
 
   function toggleArray<T>(arr: T[], v: T): T[] {
     return arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
@@ -491,6 +500,33 @@ export function SearchPageContent() {
               ))}
               </div>
             </>
+          )}
+
+          {total > pageSize && (
+            <nav
+              className="mt-8 flex flex-wrap items-center justify-center gap-3"
+              aria-label={t("search.pagination")}
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading || page <= 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+              >
+                {t("properties.previous")}
+              </Button>
+              <span className="text-sm text-muted-foreground" aria-live="polite">
+                {t("properties.pageOf", { x: page, y: Math.max(1, Math.ceil(total / pageSize)) })}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading || page * pageSize >= total}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                {t("properties.next")}
+              </Button>
+            </nav>
           )}
         </section>
       </div>
