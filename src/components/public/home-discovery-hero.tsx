@@ -14,8 +14,9 @@ const imageA = "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?aut
 const imageB = "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=85";
 const imageC = "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=900&q=85";
 
-export function HomeDiscoveryHero({ stats }: { stats: HomepageStats }) {
+export function HomeDiscoveryHero({ stats, featuredImage }: { stats: HomepageStats; featuredImage?: string | null }) {
   const { t } = useI18n();
+  const primaryImage = featuredImage || imageA;
 
   return (
     <section className="relative overflow-hidden bg-[#f4f0e7] text-[#18382e] dark:bg-[#10231d] dark:text-[#f5f1e8]">
@@ -61,7 +62,7 @@ export function HomeDiscoveryHero({ stats }: { stats: HomepageStats }) {
           <div className="relative min-w-0">
             <div className="grid h-[390px] grid-cols-[1.12fr_0.88fr] grid-rows-2 gap-3 sm:h-[510px] sm:gap-4">
               <div className="relative row-span-2 overflow-hidden rounded-[1.8rem] bg-[#d7d0c2] shadow-[0_30px_80px_-40px_rgba(20,45,34,.6)] sm:rounded-[2.2rem]">
-                <div className="absolute inset-0 bg-cover bg-center transition-transform duration-700 hover:scale-[1.03]" style={{ backgroundImage: `url("${imageA}")` }} />
+                <div className="absolute inset-0 bg-cover bg-center transition-transform duration-700 hover:scale-[1.03]" style={{ backgroundImage: `url("${primaryImage}")` }} />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#14271f]/65 via-transparent to-transparent" />
                 <div className="absolute bottom-5 left-5 right-5 text-white sm:bottom-7 sm:left-7">
                   <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/75">Find your next chapter</p>
