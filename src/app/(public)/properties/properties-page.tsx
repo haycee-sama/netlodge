@@ -69,7 +69,7 @@ export function PropertiesPage() {
       }
     })();
     return () => { active = false; };
-  }, [debouncedQ, universityId, page, pageSize, reloadKey]);
+  }, [debouncedQ, universityId, page, pageSize, reloadKey, t]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
