@@ -357,7 +357,7 @@ export function SearchPageContent() {
       />
 
       {/* Search bar */}
-      <div role="search" className="mt-6 rounded-[1.5rem] border border-border/80 bg-card p-3 shadow-[0_18px_55px_-38px_rgba(8,38,31,.42)] sm:flex-row sm:items-center sm:p-4">
+      <div role="search" className="mt-6 flex flex-col gap-3 rounded-[1.5rem] border border-border/80 bg-card p-3 shadow-[0_18px_55px_-38px_rgba(8,38,31,.42)] sm:flex-row sm:items-center sm:p-4">
         <div className="relative flex-1">
           <SearchIcon
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
