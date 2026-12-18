@@ -22,7 +22,7 @@
 | 3 | Database certification | ChatGPT-led; user confirms environment access | **CLOSED — 2026-12-17** | Exact-head clean replay passed; TEST migration/schema/RLS/grants/functions/FKs/indexes/storage/booking-inventory/ledger structural checks certified. Owner-controlled retention and backup tasks carried to Phases 8/9. |
 | 4 | Security and authorization certification | ChatGPT-led; owner action for Supabase Auth setting | **IN PROGRESS** | Route-by-route authorization, validation, rate-limit, isolation, IDOR, session/CSRF and privilege-boundary evidence; leaked-password protection owner decision tracked as 4.17. |
 | 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — hosted TEST migrations applied; provider-backed populated TEST evidence pending** | Exact-head CI, clean replay, successful TEST checkout/webhook/refund, populated reconciliation/reserve and concurrency evidence |
-| 6 | Notifications and communications | Shared | Not started | Email/SMS delivery, retry/idempotency, event coverage and recipient-isolation evidence |
+| 6 | Notifications and communications | Shared | **IN PROGRESS — provider/worker audit and first hardening commits** | Resend/Termii provider tests, exact event/recipient mapping, delivery retry/idempotency, all-role inbox/preferences and verified scheduling/provider delivery |
 | 7 | Frontend and user acceptance | Shared | Not started | Responsive, accessibility, role-by-role and public marketplace acceptance |
 | 8 | Infrastructure and operational readiness | Shared | **OWNER ITEMS CARRIED FORWARD** | Vercel/Supabase configuration, observability, cron/worker, rollback, TEST backup/restore drill and storage-object retention review. |
 | 9 | Release approval | User approval required | Not started | Consolidated release report, backup confirmation and explicit merge/release approval |
@@ -721,3 +721,60 @@ The current TEST permission catalogue grants Verification Officers property read
 - [ ] Publish the Phase 5 evidence report and obtain owner confirmation of policy limits.
 
 PR #11 remains draft and unmerged. No Production database change, deployment, live Paystack transaction or real-money movement is authorized by this update.
+
+
+## Phase 6 — Notifications and communications (started 2026-12-18)
+
+### Existing implementation found
+
+The feature branch already contains:
+- Durable `notification_outbox` events and leased worker claims.
+- In-app inbox persistence with unique outbox-event deduplication.
+- `notification_delivery_logs` with a unique (outbox event, channel) key.
+- Resend and Termii provider adapters.
+- Per-user email/SMS preferences and explicit SMS consent timestamp.
+- Nigerian phone normalization and verified-phone requirement for SMS.
+- Resend idempotency key per outbox event.
+- Conservative Termii handling: uncertain outcomes are not automatically retried because the provider path has no documented idempotency key.
+- A protected internal worker endpoint and a cron endpoint.
+
+The prior `docs/notification-delivery-operations.md` incorrectly described email/SMS as not integrated and retry/idempotency as future work. It has been rewritten to describe the current implementation and remaining evidence gates.
+
+### TEST database snapshot (read-only)
+
+At the start of Phase 6, the linked TEST project showed 2 in-app notifications, 2 outbox events (1 delivered, 1 pending), 3 notification preference rows, and 21 notification templates. No delivery-log rows/provider-backed delivery evidence were present in that snapshot. These are TEST-only counts, not Production metrics.
+
+### Initial code hardening committed to the feature branch
+
+- `c787e2345d819535a95b42437429e8e5e99eceac`: expanded email event allowlist; removed general maintenance/complaint updates from the critical-only SMS allowlist; corrected assignment-event recognition; added explicit risk-flag and platform-config authorization; changed unknown notification resource types from fail-open to fail-closed.
+- `392606710c31cfaf3a96c638f527769869e42c5c`: include the actual `support_supervisor` role in unassigned support-ticket notification recipients; remove the obsolete `support_staff` role name from that recipient query.
+- `7726824dcb9b4e496de0096270269697113eb717`: email deep links now use the canonical `getSiteUrl()` resolver instead of an undeclared environment variable and hard-coded fallback.
+- `1f5d5fe3767762ed4a6528668a51e56575c8d39f`: added Resend/Termii provider adapter unit tests covering success, missing credentials, rejection, rate limits, transport failures, Nigerian phone normalization and uncertain Termii outcomes.
+- `11b24b83dc19be983f0baa86fd5cb569c1ef03fa`: documented the provider and worker secret variable names in `.env.example` without adding values.
+- `6a12d6ea3f7d8737c6f71c709925509250f926cc`: rewrote the notification delivery runbook to match the current worker, retry, authorization and scheduling behavior.
+
+### Confirmed gaps and owner-controlled items
+
+- Current `vercel.json` runs the notification worker daily at 09:00 UTC. The current Vercel Hobby plan cannot supply a five-minute cron frequency. This is not timely enough for booking/payment notifications; select an approved scheduler supported by the current plan or authorize a hosting-plan change before release.
+- Actual Resend domain verification, API key, sender address and receipt of a TEST email are not yet evidenced.
+- Actual Termii account credentials, approved sender ID, funding and received TEST SMS are not yet evidenced.
+- The database has 21 templates, but the current worker sends the outbox title/body directly and does not render `notification_templates`.
+- Neither profiles nor notification templates currently have a locale field. Yoruba/Igbo/Hausa email/SMS localization is not implemented.
+- Role-specific inbox and preference API coverage still needs a full role-by-role audit. The student inbox APIs and landlord preference API exist; Agent and administrative inbox access must be confirmed.
+- The worker/provider changes have not yet been certified by an exact-head CI run or populated TEST provider delivery.
+
+### Remaining Phase 6 gates
+
+- [ ] Exact-head TypeScript, lint, unit tests and production build pass after these commits.
+- [ ] Add/execute worker integration tests for duplicate event delivery, retry leases, preferences, scope denial, unknown resource types and support-supervisor recipients.
+- [ ] Audit every outbox producer across booking, payment, refund, payout, verification, support, risk, operations, agent, maintenance, inspection, complaint, review and security workflows.
+- [ ] Verify inbox and preference endpoints for Student, Landlord, Agent and administrative roles with cross-user isolation.
+- [ ] Owner verifies Resend sender domain and enters TEST credentials directly in Vercel Preview.
+- [ ] Owner verifies Termii account/sender ID and enters TEST credentials directly in Vercel Preview; SMS balance/funding as required.
+- [ ] Execute and receive provider-backed TEST email and consented TEST SMS; confirm delivery records and provider message IDs.
+- [ ] Prove duplicate, retry, terminal-failure and uncertain-SMS recovery behavior.
+- [ ] Resolve the Vercel Hobby scheduling limitation and verify the actual invocation cadence.
+- [ ] Wire the existing template catalogue and implement the agreed locale/fallback model, or obtain explicit owner scope approval to defer localization.
+- [ ] Publish Phase 6 evidence and close only after all technical and owner-controlled gates have evidence.
+
+PR #11 remains draft and unmerged. No Production provider credentials, Production database changes, live SMS/email sends, Production deployment or real-money movement were authorized by this Phase 6 work.
