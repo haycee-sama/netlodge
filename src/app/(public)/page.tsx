@@ -32,10 +32,13 @@ export default async function HomePage() {
 
   return (
     <>
-      <HomeDiscoveryHero stats={{
-        publishedProperties: stats?.publishedProperties ?? 0,
-        universities: stats?.universities ?? 0,
-      }} />
+      <HomeDiscoveryHero
+        stats={{
+          publishedProperties: stats?.publishedProperties ?? 0,
+          universities: stats?.universities ?? 0,
+        }}
+        featuredImage={featured[0]?.property_images?.[0]?.public_url ?? null}
+      />
 
       <div className="bg-background">
         <HomeWhereWeAreSection universities={(liveUniversities ?? []).map((u) => ({
