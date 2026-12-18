@@ -800,3 +800,38 @@ The changes above have been committed to `feature/agent-delegated-operations`, b
 The current TEST database still has only two historical outbox events and no populated delivery-log evidence. No provider credentials were used, no notification worker was manually run against those existing events, and no email/SMS was sent. This avoids accidentally sending stale TEST notifications to real phone numbers or email addresses.
 
 The remaining owner actions remain: verify the Resend domain and sender, configure TEST-only Resend/Termii credentials in Vercel Preview, verify Termii sender ID and funding, and choose an acceptable worker scheduler frequency given the Vercel Hobby daily-cron limit.
+
+
+### Phase 6 continued — lifecycle coverage and self-service preferences
+
+Further TEST-schema inspection confirmed that database triggers already enqueue lifecycle notifications for booking creation/status changes, payment failures, payout status/settlement, refund status, verification decisions and Agent assignments. The worker event allowlists were aligned with those actual event names:
+
+- Booking: `booking_update`, `booking_confirmation`, `booking_cancellation`.
+- Payment: `payment_failure` and related explicit outcomes.
+- Payout: `payout_update` and `payout_settlement`; the worker only sends SMS for `payout_update` when the trigger explicitly marks the outcome critical.
+- Refund: `refund.requested`, `refund.approved`, `refund.rejected`, `refund.processed`, `refund.failed`, and non-critical `refund_update`.
+- Verification: `verification_update`; the worker only sends SMS when the trigger explicitly marks an approval, rejection or resubmission-required outcome critical.
+- Agent assignments, reviews/reports/moderation, messaging, support tickets, risk flags and platform configuration are included in the recipient-scope audit.
+- `review.reported` uses resource type `review_report`; added an explicit `admin.reviews.moderate` authorization check so authorized Operations/Super/Root Admin recipients are not rejected by the new fail-closed unknown-resource rule.
+
+Additional implementation commits:
+
+- `f7677dac88870867ae43e5817a26b358b319fee1`: authorize review-report alerts only for active review moderators and include the event in the email allowlist.
+- `175c90d27936a916516edd1a95f3232c5517022f`: assigned risk investigators must still hold the active risk-read permission; stale assignments alone no longer authorize an alert.
+- `e7cca28d144ca1e1e36e00ced754e1562c5b05d3`: allow explicitly critical payout/verification lifecycle events through the SMS allowlist while defaulting generic updates to non-critical.
+- `fb2f0a861f48e38877f26dea6c26d9351bd75e1c`: added role-neutral `GET/PATCH /api/v1/notification-preferences`, deriving the account from the authenticated session.
+- `8737a8e1e024d86666ebc32a056dd17ba49b6678` and `4e4d3ff6c8cf92d757a65f27c5a684a3c2ff8a8d`: Landlord and Agent settings use the role-neutral preferences API.
+- `4d484b44a6c946d22aed79712604c1754e0584a3`: added self-service email/SMS preferences to administrative account settings.
+- `035fb85749b39ef065ee02c4820f062d69781dbd`, `ce542abebc51f25cf716af89f3cc8874f1ccff05`, `3bb12bfd3fe0ff2838059a9f568eaea47351104e`, `66edd49cfe75b325a89e7165416c905f442be419`, `74e5cb4eb3ea3df578a6984ee384f8f89deed1c5`, `3fb4131b800c16d1af8608bc8c0cc95ad0bbe197`: browser-push preference controls are disabled and marked unavailable because the worker does not currently dispatch web-push messages.
+- `1abc81aa629141688128a4ba89475c9066217ee2`: runbook now documents the existing external five-minute scheduler workflow and the TEST-only secret/URL configuration required to use it.
+- `4cc40564bd3c6b6dedb1a1d1d8b279f520d2713b`: runbook clarifies that provider API acceptance (`sent`) is not proof of mailbox/handset delivery; Resend and Termii delivery-status callbacks remain outstanding.
+
+### Updated Phase 6 release blockers
+
+- Provider delivery receipts are not yet ingested. The current `sent` state means the provider accepted the send request and returned a message ID, not that the recipient received it. Resend signed delivery/bounce webhook and Termii delivery-status callback handling remain to be implemented and tested.
+- Browser push is not active. The preference column is retained for future use, but its controls are disabled and it is not counted as a supported delivery channel.
+- A role-neutral preferences API now exists. Student retains its compatible student endpoint; Student, Landlord, Agent and administrative settings expose email/SMS controls.
+- Exact-head CI has still not reported a run for the latest notification commits. No provider sends have been attempted; the pending TEST verification event has intentionally not been processed to avoid sending stale notifications to real recipient addresses.
+- Current Vercel Hobby native cron remains daily. The existing GitHub Actions five-minute worker workflow can be used after it is present on the default branch, provided its repository URL variable targets a current TEST Preview and its `CRON_SECRET` matches the Preview environment. Review included GitHub Actions minutes for the private repository before leaving a five-minute schedule enabled.
+
+PR #11 remains draft and unmerged. No Production provider credentials, Production database changes, real email/SMS delivery, Production deployment or real-money movement were authorized.
