@@ -6,25 +6,21 @@ import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
 import {
   MapPin, Building2, DoorOpen, Layers, Home, ChevronRight, Loader2,
-  CheckCircle2, Info, Heart, MessageSquare, ShieldCheck, ArrowUpRight,
+  CheckCircle2, Heart, MessageSquare, ShieldCheck, ArrowUpRight,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PageHeader, EmptyState, StatCard } from "@/components/shared/page-components";
+import { EmptyState } from "@/components/shared/page-components";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { ReviewSection } from "@/components/shared/review-section";
 import { VerificationBadge, PropertyStatusBadge, RoomStatusBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
 import { fetchPropertyBySlug, fetchFloors, fetchRentableUnits, type PropertyWithRelations, type FloorWithCounts, type RentableUnitWithRelations } from "@/lib/supabase/property-service";
-import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS, FACILITY_LABELS } from "@/lib/types";
+import { UNIT_TYPE_LABELS, FACILITY_LABELS } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatNgn } from "@/lib/utils/format";
 import { useAuth } from "@/lib/auth/auth-context";
 import { authHref } from "@/lib/auth/return-to";
-import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -160,7 +156,7 @@ export function PropertyDetailPage() {
           {allImages.length > 0 ? (
             <div className="grid h-[280px] grid-cols-1 gap-2 overflow-hidden rounded-2xl sm:h-[390px] sm:grid-cols-[1.7fr_1fr] lg:h-[470px]">
               <button type="button" onClick={() => { setActiveImageIdx(0); setImageOpen(true); }} className="group relative min-h-0 overflow-hidden bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                {allImages[0]?.public_url && <SafeImage src={allImages[0].public_url} alt={allImages[0].alt_text ?? property.name} fill priority sizes="(max-width: 640px) 100vw, 65vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.025]" />}
+                {(allImages[0] as any)?.media_type === "video" && (allImages[0] as any)?.video_url ? <video src={(allImages[0] as any).video_url} poster={allImages[0].public_url ?? undefined} controls muted className="h-full w-full object-cover" aria-label={allImages[0].alt_text ?? property.name} /> : allImages[0]?.public_url && <SafeImage src={allImages[0].public_url} alt={allImages[0].alt_text ?? property.name} fill priority sizes="(max-width: 640px) 100vw, 65vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.025]" />}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
                 <span className="absolute bottom-4 left-4 rounded-full border border-white/30 bg-black/35 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">Explore property photos</span>
               </button>
