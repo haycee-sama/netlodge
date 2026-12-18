@@ -38,16 +38,17 @@ export default async function HomePage() {
   return (
     <>
       {/* ----------------------------------------------------------- Hero */}
-      <section className="relative isolate overflow-hidden border-b border-border/70 bg-[radial-gradient(ellipse_at_82%_16%,rgba(212,170,92,.17),transparent_28%),linear-gradient(180deg,#f5f4eb_0%,var(--background)_78%)] dark:bg-[radial-gradient(ellipse_at_82%_16%,rgba(212,170,92,.08),transparent_28%),linear-gradient(180deg,#152b26_0%,var(--background)_78%)]">
-        <div className="absolute inset-0 bg-grid-pattern opacity-50" aria-hidden />
-        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+      <section className="relative isolate overflow-hidden border-b border-emerald-950/10 bg-[#f5f3eb] dark:bg-[#14251f]">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_12%_8%,rgba(14,92,67,.10),transparent_36%),radial-gradient(ellipse_at_88%_22%,rgba(193,151,79,.15),transparent_32%)]" aria-hidden />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent" aria-hidden />
+        <div className="relative mx-auto max-w-[88rem] px-4 pb-20 pt-12 sm:px-6 sm:pb-24 sm:pt-16 lg:px-10 lg:pb-28 lg:pt-20">
           <div className={featured[0] ? "grid items-center gap-10 lg:grid-cols-2" : "grid items-center gap-10 lg:grid-cols-1"}>
             <HeroIntro stats={{
               publishedProperties: stats?.publishedProperties ?? 0,
               universities: stats?.universities ?? 0,
             }} />
             <div className={featured[0] ? "relative" : "hidden"}>
-              <div className="relative aspect-[4/3] overflow-hidden rounded-[1.75rem] border border-emerald-950/10 bg-gradient-to-br from-primary/10 via-card to-muted shadow-[0_28px_80px_-34px_rgba(8,38,31,.55)]">
+              <div className="group relative aspect-[4/3] overflow-hidden rounded-[2rem] border border-emerald-950/10 bg-[#e9e5d9] shadow-[0_34px_90px_-42px_rgba(8,38,31,.6)]">
                 {/* Featured property image or clean gradient — no generic icon */}
                 {featured[0]?.property_images?.[0]?.public_url ? (
                   <SafeImage
@@ -55,7 +56,7 @@ export default async function HomePage() {
                     alt={featured[0].name}
                     fill
                     sizes="(max-width: 1024px) 100vw, 50vw"
-                    className="object-cover"
+                    className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]"
                     priority
                   />
                 ) : (
@@ -81,7 +82,7 @@ export default async function HomePage() {
           </div>
 
           {/* Search bar */}
-          <div className="relative z-10 -mb-12 mt-12">
+          <div className="relative z-10 -mb-12 mt-10 sm:mt-14">
             <HeroSearch />
           </div>
         </div>
