@@ -1,28 +1,11 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import { NextResponse } from "next/server";
 import { serviceClient } from "@/lib/api/service-client";
+import { verifyTermiiWebhookSignature } from "@/lib/notifications/provider-webhooks";
 
 export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = 128 * 1024;
-
-function safeEqualHexOrBase64(expected: Buffer, supplied: string): boolean {
-  const candidates: Buffer[] = [];
-  try {
-    if (/^[a-f0-9]{128}$/i.test(supplied)) candidates.push(Buffer.from(supplied, "hex"));
-    const decoded = Buffer.from(supplied, "base64");
-    if (decoded.length === expected.length) candidates.push(decoded);
-  } catch { /* invalid encoding */ }
-  return candidates.some((candidate) =>
-    candidate.length === expected.length && timingSafeEqual(expected, candidate),
-  );
-}
-
-function verifyTermiiSignature(rawBody: string, signature: string, secret: string): boolean {
-  if (!signature || !secret) return false;
-  const expected = createHmac("sha512", secret).update(rawBody, "utf8").digest();
-  return safeEqualHexOrBase64(expected, signature.trim());
-}
 
 export async function POST(request: Request) {
   const length = Number(request.headers.get("content-length") || 0);
@@ -34,7 +17,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "payload_too_large" }, { status: 413 });
   }
 
-  const provider = request.nextUrl?.searchParams?.get("provider") ?? new URL(request.url).searchParams.get("provider");
+  const provider = new URL(request.url).searchParams.get("provider");
   let event: any;
   let eventId = "";
   if (provider === "resend") {
@@ -58,7 +41,7 @@ export async function POST(request: Request) {
   } else if (provider === "termii") {
     const signature = request.headers.get("x-termii-signature") || "";
     const secret = process.env.TERMII_WEBHOOK_SECRET || process.env.TERMII_API_KEY || "";
-    if (!verifyTermiiSignature(rawBody, signature, secret)) {
+    if (!verifyTermiiWebhookSignature(rawBody, signature, secret)) {
       return NextResponse.json({ status: "invalid_signature" }, { status: 401 });
     }
     try { event = JSON.parse(rawBody); } catch {
