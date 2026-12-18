@@ -213,7 +213,7 @@ export function SearchPageContent() {
           {t("search.university")}
         </Label>
         <Select value={universityId} onValueChange={setUniversityId}>
-          <SelectTrigger aria-label="Filter by university" className="w-full">
+          <SelectTrigger aria-label={t("search.filterByUniversity")} className="w-full">
             <SelectValue placeholder={t("search.anyUniversity")} />
           </SelectTrigger>
           <SelectContent>
@@ -235,7 +235,7 @@ export function SearchPageContent() {
           {t("search.neighbourhood")}
         </Label>
         <Select value={neighbourhoodId} onValueChange={setNeighbourhoodId}>
-          <SelectTrigger aria-label="Filter by neighbourhood" className="w-full">
+          <SelectTrigger aria-label={t("search.filterByNeighbourhood")} className="w-full">
             <SelectValue placeholder={t("search.anyNeighbourhood")} />
           </SelectTrigger>
           <SelectContent>
@@ -256,7 +256,7 @@ export function SearchPageContent() {
           {t("search.annualRent")}
         </Label>
         <div className="grid grid-cols-2 gap-2">
-          <Input aria-label="Minimum annual rent"
+          <Input aria-label={t("search.minAnnualRent")}
             type="number"
             min={0}
             step={50000}
@@ -264,7 +264,7 @@ export function SearchPageContent() {
             value={minRentNgn}
             onChange={(e) => setMinRentNgn(e.target.value)}
           />
-          <Input aria-label="Maximum annual rent"
+          <Input aria-label={t("search.maxAnnualRent")}
             type="number"
             min={0}
             step={50000}
@@ -358,7 +358,7 @@ export function SearchPageContent() {
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden
           />
-          <Input aria-label="Search properties"
+          <Input aria-label={t("search.searchProperties")}
             type="search"
             placeholder={t("search.placeholder")}
             className="h-11 pl-9"
@@ -367,7 +367,7 @@ export function SearchPageContent() {
           />
         </div>
         <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
-          <SelectTrigger aria-label="Sort properties" className="h-11 sm:w-56">
+          <SelectTrigger aria-label={t("search.sortProperties")} className="h-11 sm:w-56">
             <SelectValue placeholder={t("search.sortBy")} />
           </SelectTrigger>
           <SelectContent>
@@ -469,9 +469,9 @@ export function SearchPageContent() {
           ) : searchError && results.length === 0 ? (
             <EmptyState
               icon={<Building2 className="h-5 w-5" aria-hidden />}
-              title="Search is temporarily unavailable"
-              description={searchError}
-              action={<Button variant="outline" onClick={() => setRefreshToken((value) => value + 1)}>Try again</Button>}
+              title={t("search.unavailable.title")}
+              description={t("search.unavailable.description")}
+              action={<Button variant="outline" onClick={() => setRefreshToken((value) => value + 1)}>{t("search.retry")}</Button>}
             />
           ) : results.length === 0 ? (
             <EmptyState
@@ -486,14 +486,14 @@ export function SearchPageContent() {
             />
           ) : viewMode === "map" ? (
             <>
-              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">Showing previous results because the latest search failed: {searchError} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>Try again</Button></div> : null}
+              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">{t("search.previousResults")} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>{t("search.retry")}</Button></div> : null}
               <React.Suspense fallback={<div className="h-[400px] animate-pulse rounded-xl bg-muted/40" />}>
               <DynamicPropertyMap properties={results} />
               </React.Suspense>
             </>
           ) : (
             <>
-              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">Showing previous results because the latest search failed: {searchError} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>Try again</Button></div> : null}
+              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">{t("search.previousResults")} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>{t("search.retry")}</Button></div> : null}
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {results.map((p) => (
                 <PropertyCardAdapter key={p.id} property={p} />
