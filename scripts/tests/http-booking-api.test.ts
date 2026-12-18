@@ -82,7 +82,20 @@ async function provisionUser(suffix: string, roleName: string) {
     });
   }
   if (roleName === "student") {
-    await admin.from("student_profiles").upsert({ user_id: profileId });
+    // Booking integration cases exercise the post-KYC booking lifecycle.
+    // Keep KYC approval explicit in this disposable fixture.
+    const { error: studentProfileError } = await admin.from("student_profiles").update({
+      verification_status: "approved",
+      verified_at: "2026-01-01T00:00:00Z",
+    }).eq("user_id", profileId);
+    if (studentProfileError) throw new Error(`student KYC fixture failed: ${studentProfileError.message}`);
+    const { data: isStudentVerified, error: verificationCheckError } = await (admin as any).rpc("is_verified", {
+      p_user: profileId,
+      p_type: "student",
+    });
+    if (verificationCheckError || isStudentVerified !== true) {
+      throw new Error(`student KYC fixture is not approved: ${verificationCheckError?.message ?? String(isStudentVerified)}`);
+    }
   }
   if (roleName === "agent") {
     await admin.from("agent_profiles").upsert({ user_id: profileId, verification_status: "approved", verified_at: "2026-01-01T00:00:00Z" });
@@ -96,15 +109,16 @@ async function main() {
   // Seed reference data + a landlord with a published property + units, if not already present.
   // Reuse the Phase 5.7 seed (idempotent).
   console.log("seeding reference data...");
-  const { execSync } = await import("node:child_process");
-  try { execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } }); } catch {}
+  if (process.env.NETLODGE_SKIP_TEST_SEED !== "true") {
+    const { execSync } = await import("node:child_process");
+    execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "inherit", env: { ...process.env } });
+  }
 
   // Fetch the seed landlord + first published property + its units.
   const { data: seedLandlord } = await admin.from("profiles")
     .select("id, email").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
   if (!seedLandlord) throw new Error("seed landlord not found — run seed_public_discovery.py first");
   // Sign in as the seed landlord (we know the password).
-  const cLandlord = await signIn("seed_landlord_phase57@test.netlodge", "Test1234!");
 
   const { data: seedProps } = await admin.from("properties")
     .select("id, slug, name").eq("status", "published").order("created_at").limit(2);
@@ -132,16 +146,64 @@ async function main() {
   const cAgent = await signIn(agentUser.email, agentUser.password);
 
   // Assign the agent to the seed property.
-  await admin.from("property_agent_assignments").insert({
-    property_id: property.id,
-    landlord_user_id: seedLandlord.id,
-    agent_user_id: agentUser.profileId,
-    scope: "property_manager",
-    status: "approved",
-    approved_by: seedLandlord.id,
-    approved_at: new Date().toISOString(),
-    starts_at: new Date().toISOString().slice(0, 10),
+  const { data: agentAssignment, error: agentAssignmentError } = await admin
+    .from("property_agent_assignments")
+    .insert({
+      property_id: property.id,
+      landlord_user_id: seedLandlord.id,
+      agent_user_id: agentUser.profileId,
+      scope: "property_manager",
+      status: "approved",
+      approved_by: seedLandlord.id,
+      approved_at: new Date().toISOString(),
+      starts_at: new Date().toISOString().slice(0, 10),
+    })
+    .select("id, property_id, agent_user_id, status, starts_at, expires_at")
+    .single();
+  if (agentAssignmentError || !agentAssignment) {
+    throw new Error(`agent assignment fixture failed: ${agentAssignmentError?.message ?? "no row returned"}`);
+  }
+  const { data: readPermission, error: readPermissionError } = await admin
+    .from("permissions")
+    .select("id")
+    .eq("code", "agent.units.manage_assigned")
+    .single();
+  if (readPermissionError || !readPermission) {
+    throw new Error(`agent assignment permission fixture missing: ${readPermissionError?.message ?? "no permission row"}`);
+  }
+  const assignmentOwnerClient = createClient(URL, ANON, { auth: { persistSession: false } });
+  const { error: assignmentOwnerSignInError } = await assignmentOwnerClient.auth.signInWithPassword({
+    email: "seed_landlord_phase57@test.netlodge",
+    password: "Test1234!",
   });
+  if (assignmentOwnerSignInError) {
+    throw new Error(`assignment owner sign-in failed: ${assignmentOwnerSignInError.message}`);
+  }
+  const { error: assignmentGrantError } = await assignmentOwnerClient
+    .from("property_agent_assignment_permissions")
+    .insert({
+      assignment_id: agentAssignment.id,
+      permission_id: readPermission.id,
+      granted_by: seedLandlord.id,
+    });
+  await assignmentOwnerClient.auth.signOut();
+  if (assignmentGrantError) {
+    throw new Error(`agent assignment current-owner grant fixture failed: ${assignmentGrantError.message}`);
+  }
+  // Sign in for HTTP-cookie tests after the grant client has completed its
+  // separate Auth session, avoiding refresh-token rotation of this cookie jar.
+  const cLandlord = await signIn("seed_landlord_phase57@test.netlodge", "Test1234!");
+  const { data: assignmentIsActive, error: assignmentCheckError } = await admin
+    .from("property_agent_assignments")
+    .select("id,status,starts_at,expires_at")
+    .eq("id", agentAssignment.id)
+    .eq("status", "approved")
+    .lte("starts_at", new Date().toISOString().slice(0, 10))
+    .or(`expires_at.is.null,expires_at.gte.${new Date().toISOString().slice(0, 10)}`)
+    .maybeSingle();
+  if (assignmentCheckError || !assignmentIsActive) {
+    throw new Error(`agent assignment fixture is not active: ${assignmentCheckError?.message ?? "assignment not found or outside effective dates"}`);
+  }
 
   // =========================================================================
   console.log("=== A. Authentication & authorization ===");
@@ -155,11 +217,15 @@ async function main() {
   check("student GET student/bookings → 200", rStuList.status === 200, `got ${rStuList.status}`);
 
   // Agent booking list (read-only)
-  const rAgentList = await req("GET", "/api/v1/agent/bookings", cAgent);
+  const rAgentList = await req("GET", "/api/v1/agent/bookings?property_id=" + property.id, cAgent);
   check("agent GET agent/bookings → 200", rAgentList.status === 200, `got ${rAgentList.status}`);
+  const noDelegatedBookingRead = (rAgentList.json as { data?: unknown[] })?.data ?? [];
+  check("active assignment without agent.bookings.read_assigned grant exposes no bookings", noDelegatedBookingRead.length === 0, `got ${noDelegatedBookingRead.length}`);
 
   const rStuAgentList = await req("GET", "/api/v1/agent/bookings", cStu1);
   check("student GET agent/bookings → 403", rStuAgentList.status === 403, `got ${rStuAgentList.status}`);
+  const forbiddenBody = JSON.stringify(rStuAgentList.json ?? {});
+  check("cross-role denial omits database and schema diagnostics", !/(public\\.|auth\\.|storage\\.|schema|postgres|permission denied for table)/i.test(forbiddenBody));
 
   // Landlord booking list
   const rLandlordOwnList = await req("GET", "/api/v1/landlord/bookings", cLandlord);
@@ -214,6 +280,63 @@ async function main() {
   const bookingId = (rCreate.json as { data?: { booking_id: string } }).data?.booking_id;
   check("booking returns booking_id", !!bookingId);
 
+  if (bookingId) {
+    const { data: studentBookingNotice, error: studentNoticeError } = await admin.from("notification_outbox")
+      .select("event_type,recipient_id,payload")
+      .eq("resource_type", "booking").eq("resource_id", bookingId)
+      .eq("event_type", "booking.created").eq("recipient_id", student1.profileId).maybeSingle();
+    check("booking creation enqueues a student-owned notification", !studentNoticeError && !!studentBookingNotice, studentNoticeError?.message ?? "student outbox event missing");
+    check("student booking notice uses student-facing copy and destination",
+      !!studentBookingNotice
+      && (studentBookingNotice.payload as Record<string, unknown>).message === "Your booking request has been submitted."
+      && (studentBookingNotice.payload as Record<string, unknown>).href === "/student/bookings");
+
+    const { data: landlordBookingNotice, error: landlordNoticeError } = await admin.from("notification_outbox")
+      .select("event_type,recipient_id,payload")
+      .eq("resource_type", "booking").eq("resource_id", bookingId)
+      .eq("event_type", "booking_update").eq("recipient_id", seedLandlord.id).maybeSingle();
+    check("booking creation still notifies the property owner", !landlordNoticeError && !!landlordBookingNotice, landlordNoticeError?.message ?? "landlord outbox event missing");
+    check("property owner booking notice retains action-required copy",
+      !!landlordBookingNotice
+      && (landlordBookingNotice.payload as Record<string, unknown>).category === "action_required");
+  }
+
+  // The assignment initially has unit-management only. Booking visibility
+  // remains denied until the landlord grants the explicit read capability.
+  if (!bookingId) throw new Error("Booking fixture was not created");
+  const bookingReadGrant = await req(
+    "PUT",
+    `/api/v1/landlord/agents/${agentAssignment.id}/permissions`,
+    cLandlord,
+    { permissions: ["agent.units.manage_assigned", "agent.bookings.read_assigned"] },
+  );
+  check("landlord explicitly delegates Agent booking reads → 200", bookingReadGrant.status === 200, `got ${bookingReadGrant.status}`);
+
+  const rAgentAfterGrant = await req("GET", "/api/v1/agent/bookings?property_id=" + property.id, cAgent);
+  const agentBookings = (rAgentAfterGrant.json as { data?: Array<Record<string, unknown>> })?.data ?? [];
+  check("explicit booking-read grant exposes assigned-property booking → 200", rAgentAfterGrant.status === 200 && agentBookings.some((b) => b.id === bookingId), `got ${rAgentAfterGrant.status}, rows ${agentBookings.length}`);
+  check("Agent booking list omits student identity", agentBookings.every((b) => !("student_id" in b) && !("student" in b)));
+  if (otherPropUnit?.property_id) {
+    const rAgentOtherProperty = await req("GET", "/api/v1/agent/bookings?property_id=" + otherPropUnit.property_id, cAgent);
+    const otherPropertyBookings = (rAgentOtherProperty.json as { data?: unknown[] })?.data ?? [];
+    check("Agent cannot enumerate bookings for an unassigned property", rAgentOtherProperty.status === 200 && otherPropertyBookings.length === 0, `got ${rAgentOtherProperty.status}, rows ${otherPropertyBookings.length}`);
+  }
+  const rAgentDetail = await req("GET", `/api/v1/agent/bookings/${bookingId}`, cAgent);
+  const agentBookingDetail = (rAgentDetail.json as { data?: Record<string, unknown> })?.data;
+  check("explicitly delegated Agent can read assigned booking detail", rAgentDetail.status === 200);
+  check("Agent booking detail omits tenant identity and financial breakdown", !!agentBookingDetail && !("student_id" in agentBookingDetail) && !("student" in agentBookingDetail) && !("booking_cost_breakdowns" in agentBookingDetail) && !("cancellation_reason" in agentBookingDetail));
+  const agentCheckInWithoutCoordination = await req("POST", `/api/v1/agent/bookings/${bookingId}/check-in`, cAgent, {});
+  const agentCheckOutWithoutCoordination = await req("POST", `/api/v1/agent/bookings/${bookingId}/check-out`, cAgent, {});
+  check("booking-read grant does not permit Agent check-in mutation → 403", agentCheckInWithoutCoordination.status === 403, `got ${agentCheckInWithoutCoordination.status}`);
+  check("booking-read grant does not permit Agent check-out mutation → 403", agentCheckOutWithoutCoordination.status === 403, `got ${agentCheckOutWithoutCoordination.status}`);
+  const prohibitedCoordinationGrant = await req(
+    "PUT",
+    `/api/v1/landlord/agents/${agentAssignment.id}/permissions`,
+    cLandlord,
+    { permissions: ["agent.units.manage_assigned", "agent.bookings.read_assigned", "agent.bookings.coordinate_assigned"] },
+  );
+  check("landlord cannot delegate prohibited Agent booking coordination → 400/403", prohibitedCoordinationGrant.status === 400 || prohibitedCoordinationGrant.status === 403, `got ${prohibitedCoordinationGrant.status}`);
+
   // Verify cost snapshot is correct: rent from unit, fees 5.5% + 10%.
   const { data: costRow } = await admin.from("booking_cost_breakdowns").select("*").eq("booking_id", bookingId).maybeSingle();
   if (costRow && unit1) {
@@ -258,7 +381,7 @@ async function main() {
 
   // Agent fetches the booking (assigned to the property)
   const rAgentGet = await req("GET", `/api/v1/agent/bookings/${bookingId}`, cAgent);
-  check("agent fetches booking for assigned property → 200", rAgentGet.status === 200, `got ${rAgentGet.status}`);
+  check("agent fetches booking for assigned property → 200", rAgentGet.status === 200, `got ${rAgentGet.status} ${JSON.stringify(rAgentGet.json)}`);
 
   // =========================================================================
   console.log("\n=== D. Idempotency ===");
@@ -286,6 +409,35 @@ async function main() {
     check_in: checkIn, check_out: checkOut, rental_period: "quarterly",
   }, { "idempotency-key": idempKey });
   check("different payload with same idempotency key → 409 conflict", rIdempConflict.status === 409, `got ${rIdempConflict.status}`);
+
+  // Concurrent first-use replay: two requests with the same new key must
+  // serialize in the database and return the same committed booking.
+  const concurrentKey = `test-idemp-concurrent-${Date.now()}`;
+  const concurrentPayload = {
+    unit_id: unit1.id, property_id: property.id,
+    check_in: "2029-03-01", check_out: "2030-02-28", rental_period: "annual",
+  };
+  const concurrentIdempotentResults = await Promise.all([
+    req("POST", "/api/v1/student/bookings", cStu1, concurrentPayload, { "idempotency-key": concurrentKey }),
+    req("POST", "/api/v1/student/bookings", cStu1, concurrentPayload, { "idempotency-key": concurrentKey }),
+  ]);
+  const concurrentIds = concurrentIdempotentResults.map(r =>
+    (r.json as { data?: { booking_id?: string } })?.data?.booking_id,
+  );
+  check(
+    "simultaneous first-use idempotency requests both succeed",
+    concurrentIdempotentResults.every(r => r.status === 200),
+    concurrentIdempotentResults.map(r => `${r.status} ${JSON.stringify(r.json)}`).join(" | "),
+  );
+  check(
+    "simultaneous first-use idempotency requests return one booking id",
+    !!concurrentIds[0] && concurrentIds[0] === concurrentIds[1],
+    JSON.stringify(concurrentIds),
+  );
+  const { count: concurrentKeyRows } = await admin.from("booking_idempotency_keys")
+    .select("key", { count: "exact", head: true })
+    .eq("user_id", student1.profileId).eq("key", concurrentKey).eq("operation", "create_booking");
+  check("simultaneous first-use requests persist exactly one idempotency row", concurrentKeyRows === 1, `got ${concurrentKeyRows}`);
 
   // =========================================================================
   console.log("\n=== E. Cancellation ===");
@@ -323,7 +475,7 @@ async function main() {
 
   // Agent tries to check in → no endpoint
   const rAgentCheckIn = await req("POST", `/api/v1/agent/bookings/${bookingId}/check-in`, cAgent);
-  check("agent check-in attempt → 404 (no endpoint)", rAgentCheckIn.status === 404, `got ${rAgentCheckIn.status}`);
+  check("agent check-in without delegated booking permission → 403", rAgentCheckIn.status === 403, `got ${rAgentCheckIn.status}`);
 
   // =========================================================================
   console.log("\n=== G. Concurrency — overlapping dates on same unit ===");

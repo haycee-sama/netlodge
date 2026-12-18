@@ -120,7 +120,10 @@ export function GET() {
     if (landlordProfileError) return fail("internal_error", "Could not load landlord verification profile");
 
     // Finance: available balance
-    const { data: balanceData, error: balanceError } = await svc.rpc("get_user_balance", { p_user_id: profileId, p_party_type: "landlord" });
+    // get_user_balance derives the caller from auth.uid() and rejects
+    // service-role calls without a user session. Use the authenticated client
+    // so the RPC's self-access guard is evaluated against this landlord.
+    const { data: balanceData, error: balanceError } = await supabase.rpc("get_user_balance", { p_user_id: profileId, p_party_type: "landlord" });
     if (balanceError) return fail("internal_error", "Could not load landlord balance");
 
     return ok({

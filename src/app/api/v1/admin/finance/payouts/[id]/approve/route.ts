@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid payout id");
-    const { profileId } = await requirePermission("finance.payout.review");
+    const { profileId } = await requirePermission("finance.payouts.approve");
     const rl = await enforceRateLimit(`${profileId}:admin:payout:approve`, "mutation"); if (rl) return rl;
     const ctx = getRequestContext(request);
     const supabase = await createTypedClient();

@@ -31,6 +31,9 @@ export interface MockSupabaseClient {
   auth: {
     getUser: ReturnType<typeof vi.fn>;
     signOut: ReturnType<typeof vi.fn>;
+    mfa: {
+      getAuthenticatorAssuranceLevel: ReturnType<typeof vi.fn>;
+    };
   };
   rpc: ReturnType<typeof vi.fn>;
   from: ReturnType<typeof vi.fn>;
@@ -40,7 +43,8 @@ export interface MockSupabaseClient {
 
 /**
  * Build a mock Supabase client. Defaults to an authenticated user with a
- * resolved profile id; tests override via `config` and `user`.
+ * resolved profile id and an MFA-verified (aal2) session. MFA tests can
+ * override the assurance result to verify that enrollment alone is not enough.
  */
 export function makeMockSupabaseClient(opts: {
   user?: MockUser | null;
@@ -111,6 +115,12 @@ export function makeMockSupabaseClient(opts: {
     auth: {
       getUser: vi.fn(async () => ({ data: { user }, error: null })),
       signOut: vi.fn(async () => ({ error: null })),
+      mfa: {
+        getAuthenticatorAssuranceLevel: vi.fn(async () => ({
+          data: { currentLevel: "aal2", nextLevel: "aal2" },
+          error: null,
+        })),
+      },
     },
     rpc,
     from,

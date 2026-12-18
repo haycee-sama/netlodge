@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { enforceRateLimit } from "@/lib/api/rate-limit";
+import { enforceRateLimit, getClientIp } from "@/lib/api/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,13 +39,10 @@ function supportFallback() {
 }
 
 export async function POST(request: Request) {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  const clientIp =
-    forwardedFor?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-
-  const limited = await enforceRateLimit(`chat:${clientIp}`, "read");
+  const clientIp = getClientIp(request);
+  // This endpoint invokes a paid upstream model. Fail closed if distributed
+  // throttling is unavailable rather than allowing unmetered anonymous spend.
+  const limited = await enforceRateLimit(`chat:${clientIp}`, "read", { failClosed: true });
   if (limited) return limited;
 
   const contentLength = Number(request.headers.get("content-length") ?? "0");
@@ -55,7 +52,31 @@ export async function POST(request: Request) {
 
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
+    // Enforce the limit on bytes actually received, not only Content-Length:
+    // clients may omit or misstate that header.
+    const reader = request.body?.getReader();
+    if (!reader) {
+      return NextResponse.json({ response: "Please send a valid chat message." }, { status: 400 });
+    }
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > 16_384) {
+        await reader.cancel();
+        return NextResponse.json({ response: "Your message is too large. Please shorten it." }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    rawBody = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return NextResponse.json({ response: "Please send a valid chat message." }, { status: 400 });
   }

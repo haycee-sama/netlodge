@@ -16,7 +16,7 @@ interface ReferralData {
   stats: { total: number; qualified: number; pending: number; disqualified: number };
   referred_users: {
     id: string; status: string; attributed_at: string | null; created_at: string;
-    name: string; email: string | null; joined_at: string | null;
+    name: string; email: string | null; joined_at: string | null; first_booking_at?: string | null;
   }[];
 }
 
@@ -29,7 +29,7 @@ function statusBadge(s: string) {
   const map: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
     qualified: "default", locked: "default", pending: "outline", disqualified: "destructive",
   };
-  return <Badge variant={map[s] ?? "secondary"}>{s}</Badge>;
+  return <Badge variant={map[s] ?? "secondary"}>{s === "locked" ? "First booking completed" : s === "pending" ? "Awaiting first booking" : s}</Badge>;
 }
 
 export default function LandlordReferralsPage() {
@@ -75,7 +75,7 @@ export default function LandlordReferralsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader eyebrow="Referrals" title="Refer & earn" description="Earn 10% commission on your referred students' first qualifying bookings." />
+      <PageHeader eyebrow="Referrals" title="Referral links" description="Share your link and track referred students. Their first successful booking is counted once; reward rules are still being finalised." />
 
       {error ? (
         <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
@@ -95,7 +95,7 @@ export default function LandlordReferralsPage() {
                     <Share2 className="h-4 w-4" aria-hidden /> Share
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">Share this code with students. When they register with it and book their first qualifying property, you earn 10% of the rent.</p>
+                <p className="text-xs text-muted-foreground">Share this code with students. You can track sign-ups and their first successful booking. Reward terms have not been finalised.</p>
               </CardContent>
             </Card>
           ) : null}
@@ -103,7 +103,7 @@ export default function LandlordReferralsPage() {
           {/* Stats */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard label="Total referred" value={String(data.stats.total)} icon={<Users className="h-4 w-4" aria-hidden />} />
-            <StatCard label="Qualified" value={String(data.stats.qualified)} icon={<TrendingUp className="h-4 w-4" aria-hidden />} />
+            <StatCard label="First bookings" value={String(data.stats.qualified)} icon={<TrendingUp className="h-4 w-4" aria-hidden />} />
             <StatCard label="Pending" value={String(data.stats.pending)} icon={<Loader2 className="h-4 w-4" aria-hidden />} />
             <StatCard label="Disqualified" value={String(data.stats.disqualified)} icon={<AlertCircle className="h-4 w-4" aria-hidden />} />
           </div>
@@ -118,7 +118,7 @@ export default function LandlordReferralsPage() {
                     <div className="space-y-0.5">
                       <p className="text-sm font-medium">{u.name}</p>
                       {u.email && <p className="text-xs text-muted-foreground">{u.email}</p>}
-                      <p className="text-xs text-muted-foreground">Joined {fmtDate(u.joined_at)}</p>
+                      <p className="text-xs text-muted-foreground">Joined {fmtDate(u.joined_at)}</p><p className="text-xs text-muted-foreground">{u.first_booking_at ? `First successful booking: ${fmtDate(u.first_booking_at)}` : "No successful booking yet"}</p>
                     </div>
                     {statusBadge(u.status)}
                   </div>
@@ -129,27 +129,16 @@ export default function LandlordReferralsPage() {
             <EmptyState
               icon={<Share2 className="h-5 w-5" aria-hidden />}
               title="No referrals yet"
-              description="Share your referral code with students looking for accommodation. When they register and book, you'll earn commission."
+              description="Share your referral code to track sign-ups and first successful bookings. Reward terms are still being finalised."
             />
           )}
 
-          {/* Commission rules */}
+          {/* Referral tracking rules */}
           <Card>
-            <CardHeader><CardTitle className="text-lg">How commissions work</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between border-b pb-2">
-                <span className="text-muted-foreground">First qualifying booking by a referred student</span>
-                <span className="font-medium">10% to you</span>
-              </div>
-              <div className="flex justify-between border-b pb-2">
-                <span className="text-muted-foreground">Same-property renewal</span>
-                <span className="font-medium">No 10% fee</span>
-              </div>
-              <div className="flex justify-between border-b pb-2">
-                <span className="text-muted-foreground">Subsequent booking after qualifying year</span>
-                <span className="font-medium">No 10% fee</span>
-              </div>
-              <p className="pt-2 text-xs text-muted-foreground">The 5.5% NetLodge service fee applies to every booking regardless of referral status. Commissions are credited to your available balance and withdrawable via payout.</p>
+            <CardHeader><CardTitle className="text-lg">Referral tracking</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm text-muted-foreground">
+              <p>Each referred student is linked to your account once. When their first successful paid booking is confirmed, it appears here with its date.</p>
+              <p>Later bookings by the same student are not counted as additional referral conversions. The reward model and claim rules are not final, so no percentage or payout is promised at this stage.</p>
             </CardContent>
           </Card>
         </>

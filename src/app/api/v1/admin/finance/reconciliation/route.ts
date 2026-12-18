@@ -71,6 +71,10 @@ export function GET() {
         unallocated_bookings: unallocatedBookings.length,
         payment_exceptions: exceptions?.length ?? 0,
         pending_payout_reviews: pendingPayouts?.length ?? 0,
+        total_exceptions:
+          unallocatedBookings.length +
+          (exceptions?.length ?? 0) +
+          (pendingPayouts?.length ?? 0),
       },
       scan_limits: {
         confirmed_bookings: SCAN_LIMIT,

@@ -35,7 +35,6 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
     id: property.id,
     slug: property.slug,
     landlordId: property.landlord_id ?? "",
-    managerIds: [],
     agentIds: [],
     name: property.name,
     description: property.description,
@@ -69,12 +68,12 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
   const universityName = property.universities?.name;
 
   return (
-    <Card className="group overflow-hidden p-0 transition-all hover:shadow-lg hover:-translate-y-0.5">
+    <Card className="group overflow-hidden rounded-[1.35rem] border-border/70 bg-card p-0 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-[0_20px_48px_-28px_rgba(8,38,31,.55)]">
       <Link
         href={detailHref}
         className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <div className="relative aspect-[4/3] overflow-hidden bg-muted">
+        <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-primary/10 via-muted to-accent/30">
           {coverImage?.public_url ? (
             <SafeImage
               src={coverImage.public_url}
@@ -102,7 +101,7 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
           </div>
         </div>
       </Link>
-      <CardContent className="space-y-2 p-4">
+      <CardContent className="space-y-3 p-5">
         <div className="flex items-start justify-between gap-2">
           <Link
             href={detailHref}
@@ -140,7 +139,7 @@ export function PropertyCardAdapter({ property }: { property: PropertyWithRelati
           </div>
         )}
       </CardContent>
-      <CardFooter className="border-t border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
+      <CardFooter className="border-t border-border/70 bg-muted/20 px-5 py-3 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <DoorOpen className="h-3.5 w-3.5" aria-hidden />
           {property.total_units} {property.total_units === 1 ? "unit" : "units"}

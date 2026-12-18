@@ -48,10 +48,10 @@ export default function AgentCommissionsPage() {
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Percent className="h-4 w-4" aria-hidden /> How commissions work</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">First qualifying booking by a referred student</span><span className="font-medium">10% of rent</span></div>
-              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Same-property renewal</span><span className="font-medium">No 10% fee</span></div>
-              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Subsequent booking after qualifying year</span><span className="font-medium">No 10% fee</span></div>
-              <p className="pt-2 text-xs text-muted-foreground">Commissions are credited to your available balance when the booking is confirmed. Withdraw via the Payouts page.</p>
+              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">First-ever qualifying booking by a referred student</span><span className="font-medium">Finding fee (10% of rent)</span></div>
+              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Repeat booking at the same property</span><span className="font-medium">Finding fee waived</span></div>
+              <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Later booking at a different property</span><span className="font-medium">No referral reward</span></div>
+              <p className="pt-2 text-xs text-muted-foreground">The referral reward applies only to the referred student's first-ever qualifying booking, while the referral remains eligible. The finding fee is allocated to you for that booking; later bookings do not earn another referral reward.</p>
             </CardContent>
           </Card>
         </>

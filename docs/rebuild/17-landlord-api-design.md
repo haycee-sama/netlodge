@@ -25,19 +25,19 @@
 | GET | `/api/v1/landlord/overview` | requirePermission(landlord.properties.read_own) |
 | GET | `/api/v1/landlord/properties` | requirePermission(landlord.properties.read_own) |
 | POST | `/api/v1/landlord/properties` | requirePermission(landlord.properties.create) + service-role INSERT |
-| GET | `/api/v1/landlord/properties/[propertyId]` | requirePropertyManagement(propertyId) |
-| PATCH | `/api/v1/landlord/properties/[propertyId]` | requirePropertyManagement(propertyId) |
-| GET | `/api/v1/landlord/properties/[propertyId]/units` | requirePropertyManagement(propertyId) |
-| POST | `/api/v1/landlord/properties/[propertyId]/units` | requirePropertyManagement(propertyId) |
-| GET/PATCH | `/api/v1/landlord/properties/[propertyId]/units/[unitId]` | requirePropertyManagement(propertyId) |
+| GET | `/api/v1/landlord/properties/[propertyId]` | requirePropertyOwnership(propertyId) |
+| PATCH | `/api/v1/landlord/properties/[propertyId]` | requirePropertyOwnership(propertyId) |
+| GET | `/api/v1/landlord/properties/[propertyId]/units` | requirePropertyOwnership(propertyId) |
+| POST | `/api/v1/landlord/properties/[propertyId]/units` | requirePropertyOwnership(propertyId) |
+| GET/PATCH | `/api/v1/landlord/properties/[propertyId]/units/[unitId]` | requirePropertyOwnership(propertyId) |
 | GET | `/api/v1/landlord/verification-status` | requireAccountActive |
 
 ## 3. Authorization model
 
 - Identity from session → `self_profile_id()`. Never trusts body-supplied IDs.
-- Property CRUD: `requirePropertyManagement(propertyId)` → `can_manage_property(profileId, propertyId)` (owns OR has active assignment).
+- Property CRUD: `requirePropertyOwnership(propertyId)` → `owns_property(profileId, propertyId)` (owns property (owner-only landlord route)).
 - Cross-landlord: `can_manage_property` returns false for another landlord's property → 404 (concealed).
-- Unit CRUD: `requirePropertyManagement(propertyId)` checks the PARENT property ownership. Unit queries also filter by `property_id` (belt-and-braces).
+- Unit CRUD: `requirePropertyOwnership(propertyId)` checks the PARENT property ownership. Unit queries also filter by `property_id` (belt-and-braces).
 - Mass-assignment: Zod `.strict()` allowlist on PATCH; `status` field excluded (properties can't be published directly; units `status` is in the allowlist for availability management).
 - Rate limiting: all endpoints wired with `enforceRateLimit` (mutations fail-closed 10/min, reads fail-open 60/min).
 

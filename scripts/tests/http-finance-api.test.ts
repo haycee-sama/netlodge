@@ -65,7 +65,19 @@ async function provisionUser(suffix: string, roleName: string) {
     await admin.from("landlord_profiles").upsert({ user_id: profileId, verification_status: "approved", verified_at: "2026-01-01T00:00:00Z" });
   }
   if (roleName === "student") {
-    await admin.from("student_profiles").upsert({ user_id: profileId });
+    const { error: studentProfileError } = await admin.from("student_profiles").upsert({
+      user_id: profileId,
+      verification_status: "approved",
+      verified_at: "2026-01-01T00:00:00Z",
+    }, { onConflict: "user_id" });
+    if (studentProfileError) throw new Error(`student KYC fixture failed: ${studentProfileError.message}`);
+    const { data: isStudentVerified, error: verificationCheckError } = await (admin as any).rpc("is_verified", {
+      p_user: profileId,
+      p_type: "student",
+    });
+    if (verificationCheckError || isStudentVerified !== true) {
+      throw new Error(`student KYC fixture is not approved: ${verificationCheckError?.message ?? String(isStudentVerified)}`);
+    }
   }
   return { email, password: "Test1234!", profileId, userId };
 }
@@ -75,24 +87,73 @@ async function main() {
 
   // Seed data
   const { execSync } = await import("node:child_process");
-  try { execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } }); } catch {}
+  if (process.env.NETLODGE_SKIP_TEST_SEED !== "true") {
+    // Do not hide seed failures: a stale booking fixture can otherwise surface
+    // later as a misleading 409 in the finance allocation regression.
+    execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "inherit", env: { ...process.env } });
+  }
 
-  // Get seed landlord + property + unit
-  const { data: seedLandlord } = await admin.from("profiles").select("id, email").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
-  const { data: seedProps } = await admin.from("properties").select("id, slug").eq("status", "published").limit(1);
-  const property = (seedProps ?? [])[0];
-  const { data: seedUnits } = await admin.from("units").select("id, property_id").eq("property_id", property.id).limit(1);
-  const unit = (seedUnits ?? [])[0];
+  // Get a seed landlord and a genuinely free published unit for the finance
+  // booking window. "available" is an inventory status, not a guarantee that
+  // the unit has no overlapping booking_items.
+  const { data: seedLandlord, error: seedLandlordError } = await admin.from("profiles")
+    .select("id, email").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
+  if (seedLandlordError) throw new Error(`seed landlord lookup failed: ${seedLandlordError.message}`);
+
+  const financeCheckIn = "2027-06-01";
+  const financeCheckOut = "2028-05-31";
+  const { data: seedProps, error: seedPropsError } = await admin.from("properties")
+    .select("id, slug").eq("status", "published").order("slug");
+  if (seedPropsError) throw new Error(`published property lookup failed: ${seedPropsError.message}`);
+  const propertyIds = (seedProps ?? []).map((candidate) => candidate.id);
+
+  const { data: candidateUnits, error: candidateUnitsError } = await admin.from("units")
+    .select("id, property_id, status, name")
+    .in("property_id", propertyIds).eq("status", "available").order("name");
+  if (candidateUnitsError) throw new Error(`available unit lookup failed: ${candidateUnitsError.message}`);
+
+  const { data: overlappingBookings, error: overlappingBookingsError } = await admin.from("bookings")
+    .select("id, status, hold_expires_at")
+    .in("status", ["pending_payment", "payment_processing", "confirmed", "checked_in", "occupied"])
+    .lt("check_in_date", financeCheckOut)
+    .gt("check_out_date", financeCheckIn);
+  if (overlappingBookingsError) throw new Error(`booking conflict lookup failed: ${overlappingBookingsError.message}`);
+
+  const now = Date.now();
+  const blockingBookingIds = (overlappingBookings ?? [])
+    .filter((booking) => booking.status !== "pending_payment" ||
+      !booking.hold_expires_at || new Date(booking.hold_expires_at).getTime() > now)
+    .map((booking) => booking.id);
+  const { data: blockingItems, error: blockingItemsError } = blockingBookingIds.length
+    ? await admin.from("booking_items").select("unit_id").in("booking_id", blockingBookingIds)
+    : { data: [], error: null };
+  if (blockingItemsError) throw new Error(`booking item conflict lookup failed: ${blockingItemsError.message}`);
+
+  const blockedUnitIds = new Set((blockingItems ?? []).map((item) => item.unit_id));
+  const freeUnit = (candidateUnits ?? []).find((candidate) => !blockedUnitIds.has(candidate.id));
+  const property = (seedProps ?? []).find((candidate) => candidate.id === freeUnit?.property_id) ?? null;
+  const unit = freeUnit ?? null;
+  if (!seedLandlord || !property || !unit) {
+    throw new Error("Finance fixture requires a seed landlord and a published available unit with no overlapping booking for 2027-06-01 through 2028-05-31.");
+  }
+  // Explicitly enable payouts for this isolated finance acceptance fixture.
+  // The discovery seed intentionally does not enable real payout eligibility.
+  const { error: payoutEnableError } = await admin.from("landlord_profiles")
+    .update({ payouts_enabled: true })
+    .eq("user_id", seedLandlord.id);
+  if (payoutEnableError) throw new Error(`could not enable payout test fixture: ${payoutEnableError.message}`);
   const cLandlord = await signIn("seed_landlord_phase57@test.netlodge", "Test1234!");
 
   // Provision users
-  const [student, financeAdm, otherLandlord] = await Promise.all([
+  const [student, financeAdm, payoutChecker, otherLandlord] = await Promise.all([
     provisionUser("stu_fin_p8", "student"),
     provisionUser("fin_adm_p8", "finance_admin"),
+    provisionUser("payout_checker_p8", "super_admin"),
     provisionUser("landlord2_fin_p8", "landlord"),
   ]);
   const cStu = await signIn(student.email, student.password);
   const cFin = await signIn(financeAdm.email, financeAdm.password);
+  const cChecker = await signIn(payoutChecker.email, payoutChecker.password);
   const cOtherLandlord = await signIn(otherLandlord.email, otherLandlord.password);
 
   // =========================================================================
@@ -121,9 +182,12 @@ async function main() {
   // then call allocate_booking_finances.
   const rBooking = await req("POST", "/api/v1/student/bookings", cStu, {
     unit_id: unit.id, property_id: property.id,
-    check_in: "2027-10-01", check_out: "2028-09-30", rental_period: "annual",
+    // The unit was selected above only after checking all active overlapping
+    // booking_items for this exact annual window.
+    check_in: financeCheckIn, check_out: financeCheckOut, rental_period: "annual",
   });
-  check("student creates booking → 200", rBooking.status === 200, `got ${rBooking.status}`);
+  check("student creates booking → 200", rBooking.status === 200,
+    `got ${rBooking.status}: ${JSON.stringify(rBooking.json)}`);
   const bookingId = (rBooking.json as { data?: { booking_id: string } }).data?.booking_id;
 
   if (bookingId) {
@@ -189,7 +253,20 @@ async function main() {
     }
 
     // =========================================================================
-    console.log("\n=== D. Landlord balance + payout request ===");
+    const bankAccountNumber = String(Date.now()).slice(-10).padStart(10, "0");
+  const { data: payoutBank, error: payoutBankError } = await admin.from("bank_accounts").insert({
+    user_id: seedLandlord.id,
+    account_name: "Seed Landlord Test",
+    account_number: bankAccountNumber,
+    bank_code: "058",
+    bank_name: "Guaranty Trust Bank",
+    is_verified: true,
+    verification_reference: `RCP_TEST_${Date.now()}`,
+    is_default: true,
+  }).select("id").single();
+  check("verified payout bank fixture created", !!payoutBank && !payoutBankError, payoutBankError?.message ?? "");
+
+  console.log("\n=== D. Landlord balance + payout request ===");
     // The seed landlord should have some balance from the allocation.
     const rBalance = await req("GET", "/api/v1/landlord/finance/overview", cLandlord);
     check("landlord GET finance/overview → 200", rBalance.status === 200);
@@ -197,13 +274,13 @@ async function main() {
     check("landlord has gross_allocated > 0", (balance?.gross_allocated_kobo ?? 0) > 0, `got ${balance?.gross_allocated_kobo}`);
 
     // Request a payout
-    const rPayout = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 1000 });
-    check("landlord POST payout request → 200", rPayout.status === 200, `got ${rPayout.status}`);
+    const rPayout = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 100000, bank_account_ref: payoutBank?.id });
+    check("landlord POST payout request → 200", rPayout.status === 200, `got ${rPayout.status}: ${JSON.stringify(rPayout.json)}`);
     const payoutId = (rPayout.json as { data?: { payout_id: string } }).data?.payout_id;
 
     // Request exceeding balance → 409
-    const rExcess = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 99999999999 });
-    check("payout exceeding balance → 409", rExcess.status === 409, `got ${rExcess.status}`);
+    const rExcess = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 99999999999, bank_account_ref: payoutBank?.id });
+    check("payout exceeding balance → 409", rExcess.status === 409, `got ${rExcess.status}: ${JSON.stringify(rExcess.json)}`);
 
     // =========================================================================
     console.log("\n=== E. Maker-checker approval ===");
@@ -212,36 +289,457 @@ async function main() {
       const rSelfApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cLandlord, {});
       check("requester cannot approve own payout → 403", rSelfApprove.status === 403, `got ${rSelfApprove.status}`);
 
-      // Finance admin approves
-      const rApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cFin, {});
-      check("finance_admin approves payout → 200", rApprove.status === 200, `got ${rApprove.status}`);
+      // finance_admin is deliberately read-only for payout approval.
+      const rFinanceAdminApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cFin, {});
+      check("finance_admin cannot approve payouts without the checker grant → 403", rFinanceAdminApprove.status === 403, `got ${rFinanceAdminApprove.status}`);
+
+      // A separately assigned super_admin acts as checker.
+      const rApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cChecker, {});
+      check("authorized checker approves payout → 200", rApprove.status === 200, `got ${rApprove.status}`);
 
       // Double-approve → conflict
-      const rDoubleApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cFin, {});
+      const rDoubleApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cChecker, {});
       check("double-approve → conflict", rDoubleApprove.status === 409, `got ${rDoubleApprove.status}`);
+
+      // Exercise the same service-only DB path used by the gated execution API.
+      const { data: preparedRows, error: prepareError } = await admin.rpc("prepare_payout_transfer", {
+        p_payout_id: payoutId,
+        p_actor_user_id: payoutChecker.profileId,
+      });
+      const prepared = Array.isArray(preparedRows) ? preparedRows[0] : preparedRows;
+      check("approved payout prepares one transfer attempt", !prepareError && !!prepared?.attempt_id,
+        prepareError?.message ?? JSON.stringify(prepared));
+      if (prepared?.attempt_id) {
+        const { data: executedOutcome, error: executionError } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: prepared.attempt_id,
+          p_provider_status: "success",
+          p_provider_data: {
+            reference: prepared.transfer_reference,
+            amount: Number(prepared.amount_kobo),
+            currency: prepared.currency,
+            status: "success",
+            transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        check("verified transfer success executes the payout", !executionError && executedOutcome === "executed",
+          executionError?.message ?? String(executedOutcome));
+        const { data: executedPayout } = await admin.from("payout_requests")
+          .select("status,transfer_status,executed_at,executed_by,ledger_transaction_id")
+          .eq("id", payoutId).single();
+        check("executed payout has reviewer, executor and ledger transaction",
+          executedPayout?.status === "executed" && executedPayout.transfer_status === "success" &&
+          !!executedPayout.executed_at && !!executedPayout.executed_by && !!executedPayout.ledger_transaction_id,
+          JSON.stringify(executedPayout));
+        const { data: payoutLedger } = await admin.from("financial_ledger_entries")
+          .select("account_code,debit_kobo,credit_kobo,transaction_id")
+          .eq("source_type", "payout_execution").eq("source_id", payoutId);
+        const debit = (payoutLedger ?? []).reduce((sum, entry) => sum + Number(entry.debit_kobo), 0);
+        const credit = (payoutLedger ?? []).reduce((sum, entry) => sum + Number(entry.credit_kobo), 0);
+        check("payout execution writes two balanced ledger lines",
+          payoutLedger?.length === 2 && debit === credit && debit === 100000,
+          JSON.stringify({ entries: payoutLedger, debit, credit }));
+        const { data: transferFeeJournal } = await admin.from("financial_ledger_entries")
+          .select("transaction_id,account_code,debit_kobo,credit_kobo")
+          .eq("source_type", "paystack_transfer_fee_expense").eq("source_id", prepared.attempt_id);
+        check("Paystack transfer fee is expensed separately from landlord payout",
+          transferFeeJournal?.length === 2 &&
+          new Set((transferFeeJournal ?? []).map((entry: any) => entry.transaction_id)).size === 1 &&
+          (transferFeeJournal ?? []).some((entry: any) => entry.account_code === "6100" && Number(entry.debit_kobo) === 250) &&
+          (transferFeeJournal ?? []).some((entry: any) => entry.account_code === "1000" && Number(entry.credit_kobo) === 250),
+          JSON.stringify(transferFeeJournal));
+        const { data: duplicateOutcome } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: prepared.attempt_id,
+          p_provider_status: "success",
+          p_provider_data: {
+            reference: prepared.transfer_reference,
+            amount: Number(prepared.amount_kobo),
+            currency: prepared.currency,
+            status: "success",
+            transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const { count: duplicateLedgerCount } = await admin.from("financial_ledger_entries")
+          .select("id", { count: "exact", head: true })
+          .eq("source_type", "payout_execution").eq("source_id", payoutId);
+        const { count: duplicateTransferFeeCount } = await admin.from("financial_ledger_entries")
+          .select("id", { count: "exact", head: true })
+          .eq("source_type", "paystack_transfer_fee_expense").eq("source_id", prepared.attempt_id);
+        check("duplicate success webhook does not duplicate payout or fee journal lines",
+          duplicateOutcome === "already_executed" && duplicateLedgerCount === 2 && duplicateTransferFeeCount === 2,
+          `outcome=${duplicateOutcome}, payoutLines=${duplicateLedgerCount}, feeLines=${duplicateTransferFeeCount}`);
+
+        const { data: reversalOutcome, error: reversalError } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: prepared.attempt_id,
+          p_provider_status: "reversed",
+          p_provider_data: {
+            reference: prepared.transfer_reference,
+            amount: Number(prepared.amount_kobo),
+            currency: prepared.currency,
+            status: "reversed",
+            transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const { data: reversedPayout } = await admin.from("payout_requests")
+          .select("status,transfer_status,executed_at,executed_by,ledger_transaction_id")
+          .eq("id", payoutId).single();
+        check("Paystack reversal restores approved payout reservation",
+          !reversalError && reversalOutcome === "reversed" &&
+          reversedPayout?.status === "approved" && reversedPayout.transfer_status === "reversed" &&
+          !reversedPayout.executed_at && !reversedPayout.executed_by,
+          `outcome=${reversalOutcome}, payout=${JSON.stringify(reversedPayout)}`);
+        const { data: reversalLedger } = await admin.from("financial_ledger_entries")
+          .select("account_code,debit_kobo,credit_kobo,reversal_of_id")
+          .eq("source_type", "payout_execution_reversal").eq("source_id", payoutId);
+        const reversalDebit = (reversalLedger ?? []).reduce((sum, entry) => sum + Number(entry.debit_kobo), 0);
+        const reversalCredit = (reversalLedger ?? []).reduce((sum, entry) => sum + Number(entry.credit_kobo), 0);
+        check("transfer reversal posts a balanced immutable reversal pair",
+          reversalLedger?.length === 2 && reversalDebit === 100000 && reversalCredit === 100000 &&
+          reversalLedger.every(entry => !!entry.reversal_of_id),
+          JSON.stringify({ entries: reversalLedger, reversalDebit, reversalCredit }));
+
+        const { data: duplicateReversal } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: prepared.attempt_id,
+          p_provider_status: "reversed",
+          p_provider_data: {
+            reference: prepared.transfer_reference,
+            amount: Number(prepared.amount_kobo),
+            currency: prepared.currency,
+            status: "reversed",
+            transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const { count: reversalCount } = await admin.from("financial_ledger_entries")
+          .select("id", { count: "exact", head: true })
+          .eq("source_type", "payout_execution_reversal").eq("source_id", payoutId);
+        check("duplicate reversal webhook does not duplicate reversal entries",
+          duplicateReversal === "already_reversed" && reversalCount === 2,
+          `outcome=${duplicateReversal}, reversalLines=${reversalCount}`);
+
+        const { data: retryAfterReversal, error: retryAfterReversalError } = await admin.rpc("prepare_payout_transfer", {
+          p_payout_id: payoutId,
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const reversedRetry = Array.isArray(retryAfterReversal) ? retryAfterReversal[0] : retryAfterReversal;
+        check("reversed payout can be retried with a new reference",
+          !retryAfterReversalError && !!reversedRetry?.attempt_id &&
+          reversedRetry.transfer_reference !== prepared.transfer_reference,
+          retryAfterReversalError?.message ?? JSON.stringify(reversedRetry));
+        if (reversedRetry?.attempt_id) {
+          const { data: finalOutcome, error: finalError } = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: reversedRetry.attempt_id,
+            p_provider_status: "success",
+            p_provider_data: {
+              reference: reversedRetry.transfer_reference,
+              amount: Number(reversedRetry.amount_kobo),
+              currency: reversedRetry.currency,
+              status: "success",
+              transfer_code: "TRF_TEST_PAYOUT_RETRY_AFTER_REVERSAL",
+            fee_charged: 250,
+            fees_breakdown: null,
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          check("retry after reversal executes payout again", !finalError && finalOutcome === "executed",
+            finalError?.message ?? String(finalOutcome));
+          const { data: retryTransferFeeJournal } = await admin.from("financial_ledger_entries")
+            .select("transaction_id,account_code,debit_kobo,credit_kobo")
+            .eq("source_type", "paystack_transfer_fee_expense").eq("source_id", reversedRetry.attempt_id);
+          check("new transfer attempt records its own provider fee exactly once",
+            retryTransferFeeJournal?.length === 2 &&
+            new Set((retryTransferFeeJournal ?? []).map((entry: any) => entry.transaction_id)).size === 1 &&
+            (retryTransferFeeJournal ?? []).reduce((sum: number, entry: any) => sum + Number(entry.debit_kobo), 0) === 250 &&
+            (retryTransferFeeJournal ?? []).reduce((sum: number, entry: any) => sum + Number(entry.credit_kobo), 0) === 250,
+            JSON.stringify(retryTransferFeeJournal));
+          const { data: retriedPayout } = await admin.from("payout_requests")
+            .select("status,transfer_status,ledger_transaction_id").eq("id", payoutId).single();
+          const { data: retriedJournal } = await admin.from("financial_ledger_entries")
+            .select("id,transaction_id,debit_kobo,credit_kobo")
+            .eq("source_type", "payout_execution").eq("source_id", payoutId)
+            .eq("transaction_id", retriedPayout?.ledger_transaction_id);
+          check("successful retry points payout to the new execution journal",
+            retriedPayout?.status === "executed" && retriedPayout.transfer_status === "success" &&
+            retriedJournal?.length === 2 &&
+            retriedJournal.reduce((sum, entry) => sum + Number(entry.debit_kobo), 0) === 100000 &&
+            retriedJournal.reduce((sum, entry) => sum + Number(entry.credit_kobo), 0) === 100000,
+            JSON.stringify({ payout: retriedPayout, journal: retriedJournal }));
+
+          const retryReversal = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: reversedRetry.attempt_id,
+            p_provider_status: "reversed",
+            p_provider_data: {
+              reference: reversedRetry.transfer_reference,
+              amount: Number(reversedRetry.amount_kobo),
+              currency: reversedRetry.currency,
+              status: "reversed",
+              transfer_code: "TRF_TEST_PAYOUT_RETRY_AFTER_REVERSAL",
+            fee_charged: 250,
+            fees_breakdown: null,
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          const { data: secondReversalLedger } = await admin.from("financial_ledger_entries")
+            .select("debit_kobo,credit_kobo,reversal_of_id")
+            .eq("source_type", "payout_execution_reversal").eq("source_id", payoutId);
+          check("a retried successful transfer can itself be reversed",
+            !retryReversal.error && retryReversal.data === "reversed" &&
+            secondReversalLedger?.length === 4 &&
+            secondReversalLedger.reduce((sum, entry) => sum + Number(entry.debit_kobo), 0) === 200000 &&
+            secondReversalLedger.reduce((sum, entry) => sum + Number(entry.credit_kobo), 0) === 200000 &&
+            secondReversalLedger.every(entry => !!entry.reversal_of_id),
+            JSON.stringify({ outcome: retryReversal.data, error: retryReversal.error?.message, entries: secondReversalLedger }));
+
+          const staleOldReversal = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: prepared.attempt_id,
+            p_provider_status: "reversed",
+            p_provider_data: {
+              reference: prepared.transfer_reference,
+              amount: Number(prepared.amount_kobo),
+              currency: prepared.currency,
+              status: "reversed",
+              transfer_code: "TRF_TEST_PAYOUT_1",
+            fee_charged: 250,
+            fees_breakdown: null,
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          const { count: afterStaleReversalCount } = await admin.from("financial_ledger_entries")
+            .select("id", { count: "exact", head: true })
+            .eq("source_type", "payout_execution_reversal").eq("source_id", payoutId);
+          check("late duplicate reversal from an older attempt is harmless",
+            !staleOldReversal.error && staleOldReversal.data === "already_reversed" &&
+            afterStaleReversalCount === 4,
+            `outcome=${staleOldReversal.data}, reversalLines=${afterStaleReversalCount}`);
+        }
+
+        const { data: transferFeeChecks, error: transferFeeCheckError } = await admin.rpc("run_paystack_transfer_fee_reconciliation");
+        const transferFeeIssueCount = (transferFeeChecks ?? []).reduce(
+          (sum: number, row: any) => sum + Number(row.issue_count ?? 0), 0,
+        );
+        check("transfer fee reconciliation reports no unbalanced or missing fee journals",
+          !transferFeeCheckError && transferFeeIssueCount === 0,
+          transferFeeCheckError?.message ?? JSON.stringify(transferFeeChecks));
+
+        const transferClaimRef = `NL-TRANSFER-WEBHOOK-${Date.now()}`;
+        const transferClaims = await Promise.all([
+          admin.rpc("claim_paystack_webhook", {
+            p_event_type: "transfer.reversed",
+            p_reference: transferClaimRef,
+            p_raw_payload: { event: "transfer.reversed", data: { reference: transferClaimRef } },
+          }),
+          admin.rpc("claim_paystack_webhook", {
+            p_event_type: "transfer.reversed",
+            p_reference: transferClaimRef,
+            p_raw_payload: { event: "transfer.reversed", data: { reference: transferClaimRef } },
+          }),
+        ]);
+        const claimedRows = transferClaims.map(result => {
+          const rows = Array.isArray(result.data) ? result.data : result.data ? [result.data] : [];
+          return rows[0];
+        });
+        check("transfer webhook claim serializes concurrent duplicate deliveries",
+          transferClaims.every(result => !result.error) && claimedRows.filter(row => row?.claimed === true).length === 1,
+          JSON.stringify({ errors: transferClaims.map(result => result.error?.message), claims: claimedRows }));
+      }
     }
 
     // =========================================================================
     console.log("\n=== F. Rejection releases reservation ===");
     // Create another payout + reject it
-    const rPayout2 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 500 });
+    const rPayout2 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, { amount_kobo: 50000, bank_account_ref: payoutBank?.id });
     const payout2Id = (rPayout2.json as { data?: { payout_id: string } }).data?.payout_id;
     if (payout2Id) {
-      const rReject = await req("POST", `/api/v1/admin/finance/payouts/${payout2Id}/reject`, cFin, { reason: "Insufficient documentation" });
-      check("finance_admin rejects payout → 200", rReject.status === 200, `got ${rReject.status}`);
+      const rReject = await req("POST", `/api/v1/admin/finance/payouts/${payout2Id}/reject`, cChecker, { reason: "Insufficient documentation" });
+      check("authorized checker rejects payout → 200", rReject.status === 200, `got ${rReject.status}`);
 
       // Verify balance is restored (available increases)
       const rBalanceAfter = await req("GET", "/api/v1/landlord/finance/overview", cLandlord);
       const balanceAfter = (rBalanceAfter.json as { data?: { available_kobo: number } }).data;
-      check("available balance restored after rejection", (balanceAfter?.available_kobo ?? 0) >= (balance?.available_kobo ?? 0) - 1000, `before=${balance?.available_kobo} after=${balanceAfter?.available_kobo}`);
+      check("available balance restored after rejection", (balanceAfter?.available_kobo ?? 0) >= (balance?.available_kobo ?? 0) - 100000, `before=${balance?.available_kobo} after=${balanceAfter?.available_kobo}`);
     }
 
     // =========================================================================
+    // =========================================================================
+    console.log("\n=== G. Failed transfer retry and ledger reconciliation ===");
+    const rPayout3 = await req("POST", "/api/v1/landlord/finance/payouts", cLandlord, {
+      amount_kobo: 50000,
+      bank_account_ref: payoutBank?.id,
+      notes: "Transfer retry regression",
+    });
+    const payout3Id = (rPayout3.json as { data?: { payout_id?: string } }).data?.payout_id;
+    check("third payout fixture requested", rPayout3.status === 200 && !!payout3Id, `status=${rPayout3.status}, body=${JSON.stringify(rPayout3.json)}`);
+    if (payout3Id) {
+      const approve3 = await req("POST", `/api/v1/admin/finance/payouts/${payout3Id}/approve`, cChecker, {});
+      check("checker approves retry fixture", approve3.status === 200, `status=${approve3.status}`);
+      const { data: prepared1, error: prepare1Error } = await admin.rpc("prepare_payout_transfer", {
+        p_payout_id: payout3Id, p_actor_user_id: payoutChecker.profileId,
+      });
+      const attempt1 = Array.isArray(prepared1) ? prepared1[0] : prepared1;
+      check("first transfer attempt is prepared", !prepare1Error && !!attempt1?.attempt_id, prepare1Error?.message ?? "");
+      if (attempt1?.attempt_id) {
+        const { data: failedOutcome, error: failedError } = await admin.rpc("record_payout_transfer_result", {
+          p_attempt_id: attempt1.attempt_id,
+          p_provider_status: "failed",
+          p_provider_data: {
+            reference: attempt1.transfer_reference, amount: Number(attempt1.amount_kobo),
+            currency: attempt1.currency, status: "failed", failure_reason: "Insufficient Paystack test balance",
+          },
+          p_actor_user_id: payoutChecker.profileId,
+        });
+        const { data: afterFailed } = await admin.from("payout_requests")
+          .select("status,transfer_status").eq("id", payout3Id).single();
+        check("failed transfer keeps payout approved and reserved",
+          !failedError && failedOutcome === "failed" &&
+          afterFailed?.status === "approved" && afterFailed.transfer_status === "failed",
+          `outcome=${failedOutcome}, error=${failedError?.message ?? "none"}, state=${JSON.stringify(afterFailed)}`);
+
+        const { data: prepared2, error: prepare2Error } = await admin.rpc("prepare_payout_transfer", {
+          p_payout_id: payout3Id, p_actor_user_id: payoutChecker.profileId,
+        });
+        const attempt2 = Array.isArray(prepared2) ? prepared2[0] : prepared2;
+        check("retry creates a new transfer reference after definitive failure",
+          !prepare2Error && !!attempt2?.attempt_id && attempt2.transfer_reference !== attempt1.transfer_reference,
+          prepare2Error?.message ?? JSON.stringify({ first: attempt1.transfer_reference, second: attempt2?.transfer_reference }));
+        if (attempt2?.attempt_id) {
+          const { data: retryOutcome, error: retryError } = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: attempt2.attempt_id,
+            p_provider_status: "success",
+            p_provider_data: {
+              reference: attempt2.transfer_reference, amount: Number(attempt2.amount_kobo),
+              currency: attempt2.currency, status: "success", transfer_code: "TRF_TEST_PAYOUT_RETRY",
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          check("retry success executes payout", !retryError && retryOutcome === "executed",
+            retryError?.message ?? String(retryOutcome));
+          const { data: retryLedger } = await admin.from("financial_ledger_entries")
+            .select("debit_kobo,credit_kobo").eq("source_type", "payout_execution").eq("source_id", payout3Id);
+          check("retry execution records one balanced double-entry pair",
+            retryLedger?.length === 2 &&
+            retryLedger.reduce((sum, entry) => sum + Number(entry.debit_kobo), 0) === 50000 &&
+            retryLedger.reduce((sum, entry) => sum + Number(entry.credit_kobo), 0) === 50000,
+            JSON.stringify(retryLedger));
+
+          const staleFailedAttemptReversal = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: attempt1.attempt_id,
+            p_provider_status: "reversed",
+            p_provider_data: {
+              reference: attempt1.transfer_reference,
+              amount: Number(attempt1.amount_kobo),
+              currency: attempt1.currency,
+              status: "reversed",
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          const { data: payoutAfterStaleEvent } = await admin.from("payout_requests")
+            .select("status,transfer_status,ledger_transaction_id").eq("id", payout3Id).single();
+          const { count: payout3ReversalLines } = await admin.from("financial_ledger_entries")
+            .select("id", { count: "exact", head: true })
+            .eq("source_type", "payout_execution_reversal").eq("source_id", payout3Id);
+          check("late reversal for a definitively failed attempt cannot reverse the successful retry",
+            !staleFailedAttemptReversal.error &&
+            staleFailedAttemptReversal.data === "stale_reversal_ignored" &&
+            payoutAfterStaleEvent?.status === "executed" &&
+            payoutAfterStaleEvent.transfer_status === "success" &&
+            payout3ReversalLines === 0,
+            JSON.stringify({ outcome: staleFailedAttemptReversal.data, error: staleFailedAttemptReversal.error?.message, payout: payoutAfterStaleEvent, reversalLines: payout3ReversalLines }));
+          // Re-open after a verified success, then deliver the provider's
+          // reversal before the local success callback has committed for the
+          // new attempt. A delayed success callback must not resurrect it.
+          const reopenAfterRetry = await admin.rpc("record_payout_transfer_result", {
+            p_attempt_id: attempt2.attempt_id,
+            p_provider_status: "reversed",
+            p_provider_data: {
+              reference: attempt2.transfer_reference,
+              amount: Number(attempt2.amount_kobo),
+              currency: attempt2.currency,
+              status: "reversed",
+              transfer_code: "TRF_TEST_PAYOUT_RETRY",
+              fee_charged: 250,
+              fees_breakdown: null,
+            },
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          check("verified retry reversal reopens payout before race fixture",
+            !reopenAfterRetry.error && reopenAfterRetry.data === "reversed",
+            reopenAfterRetry.error?.message ?? String(reopenAfterRetry.data));
+
+          const { data: prepared3, error: prepare3Error } = await admin.rpc("prepare_payout_transfer", {
+            p_payout_id: payout3Id,
+            p_actor_user_id: payoutChecker.profileId,
+          });
+          const attempt3 = Array.isArray(prepared3) ? prepared3[0] : prepared3;
+          check("new attempt prepared for reversal-before-success race",
+            !prepare3Error && !!attempt3?.attempt_id,
+            prepare3Error?.message ?? JSON.stringify(attempt3));
+          if (attempt3?.attempt_id) {
+            const { data: earlyReversal, error: earlyReversalError } = await admin.rpc("record_payout_transfer_result", {
+              p_attempt_id: attempt3.attempt_id,
+              p_provider_status: "reversed",
+              p_provider_data: {
+                reference: attempt3.transfer_reference,
+                amount: Number(attempt3.amount_kobo),
+                currency: attempt3.currency,
+                status: "reversed",
+                transfer_code: "TRF_TEST_PAYOUT_REVERSED_BEFORE_SUCCESS",
+                fee_charged: 250,
+                fees_breakdown: null,
+              },
+              p_actor_user_id: payoutChecker.profileId,
+            });
+            check("provider reversal before local success is persisted without an execution journal",
+              !earlyReversalError && earlyReversal === "reversed_before_local_success",
+              earlyReversalError?.message ?? String(earlyReversal));
+
+            const { data: lateSuccess, error: lateSuccessError } = await admin.rpc("record_payout_transfer_result", {
+              p_attempt_id: attempt3.attempt_id,
+              p_provider_status: "success",
+              p_provider_data: {
+                reference: attempt3.transfer_reference,
+                amount: Number(attempt3.amount_kobo),
+                currency: attempt3.currency,
+                status: "success",
+                transfer_code: "TRF_TEST_PAYOUT_REVERSED_BEFORE_SUCCESS",
+                fee_charged: 250,
+                fees_breakdown: null,
+              },
+              p_actor_user_id: payoutChecker.profileId,
+            });
+            const { data: racePayout } = await admin.from("payout_requests")
+              .select("status,transfer_status").eq("id", payout3Id).single();
+            const { count: raceExecutionLines } = await admin.from("financial_ledger_entries")
+              .select("id", { count: "exact", head: true })
+              .eq("source_type", "payout_execution").eq("source_id", payout3Id);
+            const { data: raceAttempt } = await admin.from("payout_transfer_attempts")
+              .select("status").eq("id", attempt3.attempt_id).single();
+            check("delayed success cannot resurrect a reversed attempt",
+              !lateSuccessError && lateSuccess === "stale_event_ignored" &&
+              racePayout?.status === "approved" && racePayout.transfer_status === "reversed" &&
+              raceAttempt?.status === "reversed" && raceExecutionLines === 2,
+              JSON.stringify({ outcome: lateSuccess, error: lateSuccessError?.message,
+                payout: racePayout, attempt: raceAttempt, executionLines: raceExecutionLines }));
+          }
+
+        }
+      }
+    }
+
     console.log("\n=== G. Reconciliation ===");
     const rRecon = await req("GET", "/api/v1/admin/finance/reconciliation", cFin);
     check("finance_admin GET reconciliation → 200", rRecon.status === 200);
-    const reconData = (rRecon.json as { data?: { total_exceptions: number } }).data;
-    check("reconciliation returns exception count", typeof reconData?.total_exceptions === "number");
+    const reconData = (rRecon.json as { data?: { counts?: { total_exceptions: number } } }).data;
+    check("reconciliation returns aggregate exception count", typeof reconData?.counts?.total_exceptions === "number");
 
     // =========================================================================
     console.log("\n=== H. Security — anon + cross-user ===");
@@ -257,25 +755,10 @@ async function main() {
     const otherPayouts = (rOtherPayouts.json as { data?: unknown[] }).data ?? [];
     check("other landlord sees 0 payouts (not seed landlord's)", otherPayouts.length === 0, `got ${otherPayouts.length}`);
 
-    // Cleanup
-    await admin.from("payout_requests").delete().eq("request_user_id", student.profileId);
-    await admin.from("booking_financial_allocations").delete().eq("booking_id", bookingId);
-    await admin.from("referral_attribution_snapshots").delete().eq("booking_id", bookingId);
-    await admin.from("financial_ledger_entries").delete().eq("booking_id", bookingId);
-    await admin.from("payment_attempts").delete().eq("booking_id", bookingId);
-    await admin.from("bookings").delete().eq("id", bookingId);
-    // Also clean up seed landlord's payouts
-    await admin.from("payout_requests").delete().eq("request_user_id", seedLandlord?.id ?? "");
-    // Clean up allocations for seed landlord's bookings
-    await admin.from("booking_financial_allocations").delete().neq("id", "00000000-0000-1000-8000-000000000000");
-    await admin.from("financial_ledger_entries").delete().neq("id", "00000000-0000-1000-8000-000000000000");
-    await admin.from("referral_attribution_snapshots").delete().neq("id", "00000000-0000-1000-8000-000000000000");
-    for (const u of [student, financeAdm, otherLandlord]) {
-      await admin.from("user_roles").delete().eq("user_id", u.profileId);
-      await admin.from("audit_logs").delete().eq("actor_user_id", u.profileId);
-      await admin.from("profiles").delete().eq("id", u.profileId);
-      await admin.auth.admin.deleteUser(u.userId);
-    }
+    // These fixtures deliberately remain in this disposable local database:
+    // immutable ledger entries must never be deleted to make an integration test
+    // look clean. The whole local Supabase instance is discarded after CI.
+
   }
 
   console.log(`\n==== PHASE 8 FINANCIAL RESULT: ${P} passed, ${F} failed ====`);

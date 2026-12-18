@@ -19,7 +19,7 @@
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requirePermissionAnyOf } from "@/lib/auth/authorization";
+import { requirePermissionAnyOf, requireMfaForRootAdminTarget } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 import { z } from "zod";
@@ -76,6 +76,16 @@ export async function DELETE(
       .eq("id", parsedRole.data)
       .maybeSingle();
     if (!role) return fail("not_found", "Role not found");
+
+    // Root-admin revocation is break-glass access. Require MFA on the acting
+    // session before reaching the database RPC, regardless of which UI/API
+    // initiated the change. The RPC still enforces role and last-root rules.
+    try {
+      await requireMfaForRootAdminTarget(role.name);
+    } catch (e: any) {
+      if (e?.status === 403) return fail("unauthorized", e.message || "MFA verification required to revoke root_admin");
+      throw e;
+    }
 
     // Call the atomic SECURITY DEFINER RPC.
     const { data, error } = await supabase.rpc("revoke_role", {

@@ -1,12 +1,13 @@
 /**
  * GET  /api/v1/agent/properties/[id]/images — list property images.
  * POST /api/v1/agent/properties/[id]/images — request upload authorization (Cloudinary signed params).
- *   Requires at least listing_agent scope.
+ *   POST requires agent.properties.media.manage_assigned on this property.
  */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireActiveAssignment } from "@/lib/auth/authorization";
+import { requireAgentAssignmentPermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
+import { uuidSchema } from "@/lib/api/validation";
 import { generateSignedUploadParams } from "@/lib/cloudinary/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -24,8 +25,11 @@ const uploadAuthSchema = z.object({
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
-    const { id: propertyId } = await params;
-    const { profileId } = await requireActiveAssignment(propertyId);
+    const { id } = await params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) return fail("invalid_uuid", "Invalid property id");
+    const propertyId = parsedId.data;
+    const { profileId } = await requireAgentAssignmentPermission(propertyId, "agent.properties.media.manage_assigned");
     const rl = await enforceRateLimit(`${profileId}:agent:images:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
     const { data } = await supabase
@@ -39,8 +43,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withErrorHandling(async () => {
-    const { id: propertyId } = await params;
-    const { profileId } = await requireActiveAssignment(propertyId, "listing_agent");
+    const { id } = await params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) return fail("invalid_uuid", "Invalid property id");
+    const propertyId = parsedId.data;
+    const { profileId } = await requireAgentAssignmentPermission(propertyId, "agent.properties.media.manage_assigned");
     const rl = await enforceRateLimit(`${profileId}:agent:images:post`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");

@@ -205,7 +205,7 @@ export default function AgentPropertyDetailPage() {
         <TabsContent value="units">
           <Card>
             <CardHeader><CardTitle className="text-lg">Units ({units.length})</CardTitle></CardHeader>
-            <CardContent>{units.length === 0 ? <p className="text-sm text-muted-foreground py-4 text-center">No units in this property. Units are managed by the landlord or property manager.</p> : (
+            <CardContent>{units.length === 0 ? <p className="text-sm text-muted-foreground py-4 text-center">No units have been added to this property yet. Ask the landlord to add its bookable rooms or apartments.</p> : (
               <div className="space-y-2">{units.map(u => (
                 <div key={u.id} className="flex items-center justify-between rounded-lg border p-3">
                   <div className="space-y-0.5"><p className="text-sm font-medium">{u.name}</p><p className="text-xs text-muted-foreground">{UNIT_TYPE_LABELS[u.unit_type] ?? u.unit_type} &middot; Cap {u.capacity} &middot; {koboToNaira(u.rent_kobo)}/yr</p></div>

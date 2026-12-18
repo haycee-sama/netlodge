@@ -1,8 +1,8 @@
 /**
  * GET /api/public/properties/[slug]/units — public units for a property.
  * ===========================================================================
- * Returns public unit information for the specified PUBLISHED property.
- * If the property does not exist or is not published, returns 404 (concealed).
+ * Returns public unit information only for a PUBLISHED, APPROVED property.
+ * If the property does not exist, is unpublished or is not approved, returns 404 (concealed).
  *
  * Each returned unit belongs to the requested property — never another.
  * Unit status (available / held / occupied / maintenance / off_market) is
@@ -35,8 +35,8 @@ export async function GET(
       return fail("invalid_uuid", "Invalid slug");
     }
 
-    // RLS hides unpublished properties from anon readers — both "not found"
-    // and "not published" surface as 404.
+    // The shared public lookup requires both published status and approved
+    // verification. Unverified properties are concealed as 404.
     const property = await getPublicPropertyBySlug(slug);
     if (!property) {
       return fail("not_found", "Resource not available");

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export function GET() {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("operations.properties.read_all");
+    const { profileId } = await requirePermission("operations.reports.read");
     const rl = await enforceRateLimit(`${profileId}:ops:overview`, "read"); if (rl) return rl;
     const svc = serviceClient();
 

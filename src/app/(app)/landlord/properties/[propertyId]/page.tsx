@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   Loader2, AlertCircle, Save, Plus, Trash2, Star, Upload, ArrowLeft,
-  Building2, Home, DoorOpen, Send,
+  Building2, Home, DoorOpen, Send, Layers3, BadgeCheck, RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { BulkInventoryDialog } from "@/components/landlord/bulk-inventory-dialog";
+import { PropertyVerificationPanel } from "@/components/landlord/property-verification-panel";
 
 // ───────────────────────────────────────────────────────────────────────────────
 // Types
@@ -27,6 +29,7 @@ interface PropertyDetail {
   description: string | null;
   property_type: string;
   status: string;
+  verification_status: string;
   address: string | null;
   house_rules: string | null;
   contact_phone: string | null;
@@ -59,6 +62,7 @@ interface UnitRow {
   legal_fee_kobo: number;
   available_from: string | null;
   created_at: string;
+  floors?: { id: string; label: string; level: number } | null;
 }
 
 // ───────────────────────────────────────────────────────────────────────────────
@@ -122,9 +126,11 @@ export default function PropertyEditPage() {
   const [unitsCount, setUnitsCount] = React.useState(0);
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const [publishing, setPublishing] = React.useState(false);
 
   async function loadProperty() {
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`/api/v1/landlord/properties/${propertyId}`, { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: PropertyDetail; error?: { message?: string } } | null;
@@ -156,9 +162,27 @@ export default function PropertyEditPage() {
     setSubmitting(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  async function publishProperty() {
+    setPublishing(true);
+    try {
+      const res = await fetch("/api/v1/landlord/properties/" + propertyId + "/publish", {
+        method: "POST", credentials: "include", headers: { Accept: "application/json" },
+      });
+      const json = await res.json().catch(() => null) as { error?: { message?: string; details?: { missing?: string[] } } } | null;
+      if (!res.ok) {
+        const missing = json?.error?.details?.missing;
+        toast.error("Could not publish property", { description: missing?.length ? "Still needed: " + missing.join(", ") : json?.error?.message });
+        return;
+      }
+      toast.success("Property is now published", { description: "Only this individually verified property is now visible in public discovery." });
+      await loadProperty();
+    } catch { toast.error("Network error while publishing property"); }
+    finally { setPublishing(false); }
+  }
 
-  if (error) return (
+  if (loading && !property) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+
+  if (error && !property) return (
     <div className="mx-auto max-w-4xl space-y-6">
       <BackLink propertyId={propertyId} />
       <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
@@ -173,9 +197,11 @@ export default function PropertyEditPage() {
   );
 
   const canSubmit = property.status === "draft";
+  const canPublish = property.status === "verified" && property.verification_status === "approved";
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
+      {(loading || error) && <Card className="border-border/70"><CardContent className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground" role={error ? "alert" : "status"}>{error ? `Showing the last successfully loaded property. ${error}` : "Refreshing property details…"}{error ? <Button size="sm" variant="outline" onClick={loadProperty} disabled={loading}>Retry</Button> : <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />}</CardContent></Card>}
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
@@ -186,21 +212,31 @@ export default function PropertyEditPage() {
             <span className="text-sm text-muted-foreground">{PROPERTY_TYPE_LABELS[property.property_type] ?? property.property_type}</span>
           </div>
         </div>
-        {canSubmit && (
-          <Button onClick={submitForVerification} disabled={submitting}>
-            {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Send className="mr-2 h-4 w-4" aria-hidden />}
-            Submit for verification
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={loadProperty} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>
+          {canSubmit && (
+            <Button onClick={submitForVerification} disabled={submitting}>
+              {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Send className="mr-2 h-4 w-4" aria-hidden />}
+              Submit for verification
+            </Button>
+          )}
+          {canPublish && (
+            <Button onClick={publishProperty} disabled={publishing}>
+              {publishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />}
+              Publish listing
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Tabs */}
       <Tabs defaultValue="details">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="facilities">Facilities</TabsTrigger>
           <TabsTrigger value="photos">Photos</TabsTrigger>
-          <TabsTrigger value="units">Units{unitsCount > 0 && ` (${unitsCount})`}</TabsTrigger>
+          <TabsTrigger value="units">Rooms{unitsCount > 0 && ` (${unitsCount})`}</TabsTrigger>
+          <TabsTrigger value="verification">Verification</TabsTrigger>
         </TabsList>
 
         <TabsContent value="details">
@@ -217,6 +253,9 @@ export default function PropertyEditPage() {
 
         <TabsContent value="units">
           <UnitsTab propertyId={propertyId} onCountChange={setUnitsCount} />
+        </TabsContent>
+        <TabsContent value="verification">
+          <PropertyVerificationPanel propertyId={propertyId} onSubmit={submitForVerification} />
         </TabsContent>
       </Tabs>
     </div>
@@ -353,7 +392,7 @@ function FacilitiesTab({ propertyId }: { propertyId: string }) {
     } catch { toast.error("Network error"); }
   }
 
-  if (loading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading && facilities.length === 0) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
   return (
     <Card>
@@ -557,6 +596,7 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [bulkOpen, setBulkOpen] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const [form, setForm] = React.useState({
     name: "",
@@ -619,14 +659,19 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-lg">Units ({units.length})</CardTitle>
-          <Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add unit</Button>
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-lg">Rooms ({units.length})</CardTitle>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="ghost" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>
+            <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}><Layers3 className="mr-2 h-4 w-4" aria-hidden /> Bulk add by floor</Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden /> Add room</Button>
+          </div>
         </div>
       </CardHeader>
       <CardContent>
-        {error ? (
-          <p className="text-sm text-destructive">{error}</p>
+        {(loading || error) && units.length > 0 ? <div role={error ? "alert" : "status"} className="mb-3 flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground">{error ? `Showing the last successful room inventory. ${error}` : "Refreshing room inventory…"}{error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={load}>Try again</Button> : <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />}</div> : null}
+        {error && units.length === 0 ? (
+          <div className="flex items-center justify-between gap-3 text-sm text-destructive"><span>{error}</span><Button size="sm" variant="outline" onClick={load}>Try again</Button></div>
         ) : units.length === 0 ? (
           <div className="py-12 text-center">
             <DoorOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden />
@@ -642,7 +687,7 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
                     <Badge variant={u.status === "available" ? "default" : u.status === "maintenance" || u.status === "off_market" ? "destructive" : "secondary"}>{u.status.replace(/_/g, " ")}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {UNIT_TYPE_LABELS[u.unit_type] ?? u.unit_type} &middot; Cap {u.capacity} &middot; {koboToNaira(u.rent_kobo)}/yr
+                    {UNIT_TYPE_LABELS[u.unit_type] ?? u.unit_type} {u.floors?.label ? "· " + u.floors.label : ""} &middot; Cap {u.capacity} &middot; {koboToNaira(u.rent_kobo)}/yr
                   </p>
                 </div>
                 <Button asChild size="sm" variant="ghost">
@@ -710,6 +755,12 @@ function UnitsTab({ propertyId, onCountChange }: { propertyId: string; onCountCh
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <BulkInventoryDialog
+        propertyId={propertyId}
+        open={bulkOpen}
+        onOpenChange={setBulkOpen}
+        onCreated={() => { void load(); }}
+      />
     </Card>
   );
 }

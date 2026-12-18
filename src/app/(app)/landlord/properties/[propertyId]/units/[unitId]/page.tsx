@@ -2,7 +2,7 @@
 import * as React from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Loader2, AlertCircle, Save, ArrowLeft, DoorOpen, Users, Plus, Trash2 } from "lucide-react";
+import { Loader2, AlertCircle, Save, ArrowLeft, DoorOpen, Users, Plus, Trash2, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +61,7 @@ export default function UnitDetailPage() {
 
   async function loadUnit() {
     setLoading(true);
+    setError(null);
     try {
       const res = await fetch(`/api/v1/landlord/properties/${propertyId}/units/${unitId}`, { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: UnitDetail; error?: { message?: string } } | null;
@@ -141,9 +142,9 @@ export default function UnitDetailPage() {
     setSaving(false);
   }
 
-  if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
+  if (loading && !unit) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
-  if (error) return (
+  if (error && !unit) return (
     <div className="mx-auto max-w-2xl space-y-6">
       <Link href={`/landlord/properties/${propertyId}`} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to property</Link>
       <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card>
@@ -161,7 +162,10 @@ export default function UnitDetailPage() {
     <div className="mx-auto max-w-2xl space-y-6">
       {/* Header */}
       <div className="space-y-1">
-        <Link href={`/landlord/properties/${propertyId}`} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to property</Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href={`/landlord/properties/${propertyId}`} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="mr-1 h-3 w-3" aria-hidden /> Back to property</Link>
+          <Button size="sm" variant="outline" onClick={loadUnit} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" aria-hidden />Refresh</Button>
+        </div>
         <h1 className="text-2xl font-bold tracking-tight">{unit.name}</h1>
         <div className="flex items-center gap-2">
           <Badge variant={unit.status === "available" ? "default" : unit.status === "maintenance" || unit.status === "off_market" ? "destructive" : "secondary"}>{unit.status.replace(/_/g, " ")}</Badge>
@@ -169,6 +173,7 @@ export default function UnitDetailPage() {
         </div>
       </div>
 
+      {(loading || error) && <Card className="border-border/70"><CardContent className="flex items-center justify-between gap-3 p-3 text-xs text-muted-foreground" role={error ? "alert" : "status"}>{error ? `Showing the last successfully loaded unit. ${error}` : "Refreshing unit details…"}{error ? <Button size="sm" variant="outline" onClick={loadUnit} disabled={loading}>Retry</Button> : <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden />}</CardContent></Card>}
       {/* Edit form */}
       <Card>
         <CardHeader><CardTitle className="text-lg">Unit details</CardTitle></CardHeader>

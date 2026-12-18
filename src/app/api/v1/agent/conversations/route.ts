@@ -54,6 +54,9 @@ export async function POST(request: Request) {
       if (/not authenticated/i.test(msg)) return fail("unauthenticated", "Authentication required");
       if (/account not active/i.test(msg)) return fail("account_suspended", "Account not active");
       if (/no active assignment/i.test(msg)) return fail("not_found", "Resource not available");
+      if (error.code === "42501" || /not authorized|not delegated|permission required/i.test(msg)) {
+        return fail("missing_permission", "You do not have access to this information.");
+      }
       return fail("internal_error", "Could not create conversation");
     }
 

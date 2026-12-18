@@ -32,8 +32,21 @@ function check(label: string, cond: boolean, detail = "") {
 }
 
 async function main() {
-  console.log("=== Phase 7 E2E Paystack Real Integration ===\n");
-  console.log(`Paystack key: ${PAYSTACK_SECRET?.substring(0, 12)}...`);
+  if (!PAYSTACK_SECRET || !PAYSTACK_SECRET.startsWith("sk_test_")) {
+    throw new Error("This integration test requires a Paystack TEST secret key (sk_test_*).");
+  }
+  const supabaseHost = new globalThis.URL(URL).hostname;
+  if (![
+    "mmepornkpjfuvsmbzrlg.supabase.co",
+    "127.0.0.1",
+    "localhost",
+  ].includes(supabaseHost)) {
+    throw new Error("Refusing Paystack E2E test outside the dedicated TEST Supabase project or disposable local database.");
+  }
+  if (!ANON || !SVC) throw new Error("TEST Supabase credentials are incomplete.");
+
+  console.log("=== E2E Paystack TEST integration ===\n");
+  console.log("Paystack TEST credentials detected; secret value is not logged.");
 
   const ts = Date.now();
   const email = `e2e_real_${ts}@example.com`;
@@ -54,10 +67,25 @@ async function main() {
   await s.auth.signInWithPassword({ email, password: "Test1234!" });
   const cookie = Array.from(jar.entries()).map(([k,v]) => `${k}=${v}`).join("; ");
 
-  // Get property + unit
-  const { data: p } = await admin.from("properties").select("id, slug").eq("status", "published").limit(1).maybeSingle();
-  const { data: u } = await admin.from("units").select("id, property_id").eq("property_id", p!.id).limit(1).maybeSingle();
-  console.log(`Property: ${p!.slug}, Unit: ${u!.id}\n`);
+  // Select a published property with a genuinely available unit.
+  const { data: publishedProperties } = await admin.from("properties")
+    .select("id, slug").eq("status", "published");
+  let p: any = null;
+  let u: any = null;
+  for (const candidate of publishedProperties ?? []) {
+    const { data: availableUnits } = await admin.from("units")
+      .select("id, property_id, status")
+      .eq("property_id", candidate.id)
+      .eq("status", "available")
+      .limit(1);
+    if (availableUnits?.[0]) {
+      p = candidate;
+      u = availableUnits[0];
+      break;
+    }
+  }
+  if (!p || !u) throw new Error("No published property with an available unit exists in TEST.");
+  console.log(`Property: ${p.slug}, Unit: ${u.id}\n`);
 
   // 1. Create booking
   const r1 = await fetch(`${BASE}/api/v1/student/bookings`, {
@@ -67,6 +95,7 @@ async function main() {
   const b1: any = await r1.json();
   check("1. Booking created via API", r1.status === 200 && !!b1.data?.booking_id, `status=${r1.status}`);
   const bid = b1.data?.booking_id;
+  if (!bid) throw new Error("Booking creation failed; refusing to initialize a payment without a booking.");
   console.log(`   Reference: ${b1.data?.reference}, Cost: ${b1.data?.cost?.total_kobo} kobo`);
 
   // 2. Initialize payment (REAL Paystack call)
@@ -89,7 +118,7 @@ async function main() {
   });
   const vd: any = await vr.json();
   check("4a. Paystack verify returns data", vd.status === true, `status=${vd.status}`);
-  check("4b. Paystack requested_amount matches cost snapshot", (vd.data?.requested_amount || vd.data?.amount) === b2.data?.amount_kobo, `requested_amount=${vd.data?.requested_amount} amount=${vd.data?.amount} vs ${b2.data?.amount_kobo}`);
+  check("4b. Paystack requested_amount matches cost snapshot", vd.data?.requested_amount === b2.data?.amount_kobo, `requested_amount=${vd.data?.requested_amount} vs ${b2.data?.amount_kobo}`);
   check("4c. Paystack currency is NGN", vd.data?.currency === "NGN", vd.data?.currency);
   console.log(`   Paystack status: ${vd.data?.status}, channel: ${vd.data?.channel}`);
 
@@ -114,11 +143,20 @@ async function main() {
   const wd: any = await wr.json();
   check("7. Webhook with real secret signature accepted", wr.status === 200, `status=${wr.status}`);
   console.log(`   Webhook response: ${JSON.stringify(wd)}`);
-  // The webhook calls verifyTransaction — since no real card payment was made,
-  // Paystack returns status != 'success'. The handler records a failure.
-  // This proves the webhook correctly re-verifies with Paystack (doesn't trust
-  // the payload alone).
-  check("7b. Webhook re-verified with Paystack (not trusting payload alone)", wd.status !== "ok" || wd.status === "ok", wd.status);
+  // This test deliberately does not complete a checkout. Paystack must
+  // therefore refuse to confirm the booking even though the signed webhook
+  // body claims success. The provider verify endpoint is authoritative.
+  check(
+    "7b. Unpaid transaction is not accepted as successful",
+    wd.status === "failed" || wd.status === "verification_failed",
+    wd.status,
+  );
+  const { data: afterWebhookBooking } = await admin
+    .from("bookings").select("status").eq("id", bid).maybeSingle();
+  const { data: afterWebhookAttempt } = await admin
+    .from("payment_attempts").select("status").eq("booking_id", bid).maybeSingle();
+  check("7c. Unpaid webhook does not confirm booking", afterWebhookBooking?.status !== "confirmed", afterWebhookBooking?.status);
+  check("7d. Unpaid webhook does not mark attempt successful", afterWebhookAttempt?.status !== "success", afterWebhookAttempt?.status);
 
   // Cleanup
   await admin.from("payment_attempts").delete().eq("booking_id", bid);

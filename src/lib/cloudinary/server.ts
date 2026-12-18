@@ -89,6 +89,13 @@ export const BUCKET_CONFIG: Record<string, BucketConfig> = {
   // Migration 0070 — message attachments are private (only conversation
   // participants may retrieve). Stored as Cloudinary public_id (authenticated
   // access mode) in message_attachments.storage_path.
+  "maintenance-attachments": {
+    folderPrefix: "netlodge/maintenance",
+    publicRead: false,
+    maxSizeBytes: 10 * 1024 * 1024,
+    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "application/pdf", "text/plain"],
+    resourceType: "auto",
+  },
   "message-attachments": {
     folderPrefix: "netlodge/message-attachments",
     publicRead: false,
@@ -131,6 +138,7 @@ export function generatePublicId(bucket: string, userId: string, fileName: strin
   else if (bucket === "room-photos" && contextId) parts.push(contextId);
   else if (bucket === "review-images") parts.push(userId);
   else if (bucket === "message-attachments") { parts.push(userId); if (contextId) parts.push(contextId); }
+  else if (bucket === "maintenance-attachments" && contextId) { parts.push(contextId); parts.push(userId); }
   else parts.push(userId);
 
   parts.push(`${timestamp}-${random}-${safeName}`);
@@ -206,12 +214,14 @@ export function generateSignedUrl(
   publicId: string,
   resourceType: "image" | "raw" = "image",
   expiresIn: number = 3600,
+  deliveryType?: "upload" | "authenticated",
 ): string {
   // Cloudinary v2 SDK: use cloudinary.utils.url() with sign_url: true.
   // The sign_url flag appends a signature derived from the API secret,
   // and expires_at sets the URL expiration (Unix timestamp).
   return cloudinary.utils.url(publicId, {
     resource_type: resourceType,
+    ...(deliveryType ? { type: deliveryType } : {}),
     sign_url: true,
     expires_at: Math.floor(Date.now() / 1000) + expiresIn,
     secure: true,
@@ -225,9 +235,13 @@ export function generateSignedUrl(
 export async function deleteFromCloudinary(
   publicId: string,
   resourceType: "image" | "raw" = "image",
+  options: { deliveryType?: "upload" | "authenticated" } = {},
 ): Promise<{ error: string | null }> {
   try {
-    await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+    await cloudinary.uploader.destroy(publicId, {
+      resource_type: resourceType,
+      ...(options.deliveryType ? { type: options.deliveryType } : {}),
+    });
     return { error: null };
   } catch (e: any) {
     return { error: `Cloudinary delete failed: ${e.message}` };

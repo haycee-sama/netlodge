@@ -24,7 +24,7 @@ export const registerSchema = z
       .regex(/[A-Z]/, "Include at least one uppercase letter")
       .regex(/[0-9]/, "Include at least one number"),
     confirmPassword: z.string(),
-    role: z.enum(["student", "landlord", "manager", "agent"]),
+    role: z.enum(["student", "landlord", "agent"]),
     acceptTerms: z.literal(true, {
       error: "You must accept the terms to continue",
     }),

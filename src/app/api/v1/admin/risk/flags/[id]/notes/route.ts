@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid flag id");
-    const { profileId } = await requirePermission("risk.flags.read");
+    const { profileId } = await requirePermission("risk.flags.notes.create");
     const rl = await enforceRateLimit(`${profileId}:risk:flags:note`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
@@ -32,6 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       p_visibility: p.data.visibility,
     });
     if (error) {
+      console.error("[risk.flag.note.rpc] failed", { code: error.code ?? "unknown" });
       const m = error.message || "";
       if (/not authorized to add internal/i.test(m)) return fail("unauthorized", "Not authorized to add internal notes");
       if (/not authorized/i.test(m)) return fail("unauthorized", "Not authorized to add notes to this flag");

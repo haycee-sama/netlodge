@@ -19,7 +19,7 @@ The model is sound. Identity is always derived from `getUser()` — never from r
 ### Coverage
 - **109 routes** call `requirePermission()` (which internally calls `requireAccountActive()` → `requireAuth()`).
 - **38 routes** call `requireAccountActive()` directly (session + active check, no permission check).
-- **17 routes** call ownership helpers (`requirePropertyOwnership` / `requirePropertyManagement` / `requireActiveAssignment`), which internally call `requireAccountActive()`.
+- **17 routes** call ownership helpers (`requirePropertyOwnership` / `requirePropertyOwnership` / `requireActiveAssignment`), which internally call `requireAccountActive()`.
 - **6 routes** call `requireAuth()` only (identity without permission/active check).
 - **9 public routes** — no auth.
 - **9 cron routes** — CRON_SECRET bearer.
@@ -82,10 +82,10 @@ The model is sound. Identity is always derived from `getUser()` — never from r
 - `owns_property(p_user, p_property_id)` RPC — returns true if the user is the landlord owner.
 - `can_manage_property(p_user, p_property_id)` RPC — returns true if owner OR has active agent assignment.
 - `requirePropertyOwnership(propertyId)` — throws `AuthError(404)` if not owner (conceals existence).
-- `requirePropertyManagement(propertyId)` — throws `AuthError(404)` if not owner/agent.
+- `requirePropertyOwnership(propertyId)` — throws `AuthError(404)` if not owner/agent.
 
 ### Coverage
-- Landlord property/unit/image/facility routes call `requirePropertyOwnership` or `requirePropertyManagement`.
+- Landlord property/unit/image/facility routes call `requirePropertyOwnership` or `requirePropertyOwnership`.
 - Agent property routes call `requireActiveAssignment` (with optional scope check).
 - **404 concealment:** ownership failures return 404, not 403, to avoid leaking resource existence. This is correct.
 

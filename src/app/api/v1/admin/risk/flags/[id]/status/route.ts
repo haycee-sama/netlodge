@@ -34,6 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       p_assigned_to: p.data.assigned_to,
     });
     if (error) {
+      console.error("[risk.flag.status.rpc] failed", { code: error.code ?? "unknown" });
       const m = error.message || "";
       if (/not authorized to investigate/i.test(m)) return fail("unauthorized", "Not authorized to investigate flags");
       if (/not authorized to escalate/i.test(m)) return fail("unauthorized", "Not authorized to escalate flags");

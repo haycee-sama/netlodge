@@ -17,11 +17,10 @@ import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
-import { serviceClient } from "@/lib/api/service-client";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+export function GET(request: Request) {
   return withErrorHandling(async () => {
     const { profileId } = await requireAuth();
     const rl = await enforceRateLimit(`${profileId}:referrer:profile`, "read");
@@ -45,23 +44,37 @@ export function GET() {
         .select("id, code, created_at")
         .single();
       if (codeErr) {
-        // Fallback: use service client (in case RLS blocks insert)
-        const svc = serviceClient();
-        const { data: svcCode, error: svcErr } = await svc
-          .from("referral_codes")
-          .upsert({ user_id: profileId, code }, { onConflict: "user_id" })
-          .select("id, code, created_at")
-          .single();
-        if (svcErr) return fail("internal_error", "Could not create referral code");
-        codeRow = svcCode;
+        // A concurrent request may have created the unique user code first.
+        // Re-read under the same authenticated RLS context; never bypass RLS
+        // with a service-role fallback for a user-owned referral code.
+        if (codeErr.code === "23505") {
+          const { data: concurrentCode, error: concurrentReadError } = await supabase
+            .from("referral_codes")
+            .select("id, code, created_at")
+            .eq("user_id", profileId)
+            .maybeSingle();
+          if (concurrentReadError || !concurrentCode) {
+            return fail("internal_error", "Could not create referral code");
+          }
+          codeRow = concurrentCode;
+        } else {
+          console.error("[referrer/profile] referral code insert failed", { code: codeErr.code, message: codeErr.message });
+          return fail("internal_error", "Could not create referral code");
+        }
       } else {
         codeRow = newCode;
       }
     }
 
     const referralCode = codeRow!.code;
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
-    const referralLink = `${siteUrl}/register?ref=${referralCode}`;
+    // Always return a complete, absolute URL. Prefer the canonical configured
+    // site origin; fall back to this same-origin request for preview deployments
+    // and environments where NEXT_PUBLIC_SITE_URL has not been configured.
+    const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim()
+      || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
+    const requestOrigin = new URL(request.url).origin;
+    const siteOrigin = (configuredSiteUrl || requestOrigin).replace(/\/+$/, "");
+    const referralLink = `${siteOrigin}/register?ref=${encodeURIComponent(referralCode)}`;
 
     // 2. Get referrals (who this user referred)
     const { data: referrals, error: referralsError } = await supabase
@@ -75,7 +88,19 @@ export function GET() {
       .limit(50);
     if (referralsError) return fail("internal_error", "Could not load referral history");
 
-    // 3. Get commission overview via RPC
+    // 3. Read the one-time first successful booking event for each referral.
+    const referralIds = (referrals ?? []).map((r: any) => r.id);
+    const firstBookingByReferral = new Map<string, string>();
+    if (referralIds.length > 0) {
+      const { data: firstEvents, error: firstEventsError } = await supabase
+        .from("referral_first_booking_events")
+        .select("referral_id, first_successful_at")
+        .in("referral_id", referralIds);
+      if (firstEventsError) return fail("internal_error", "Could not load first-booking referral events");
+      for (const event of firstEvents ?? []) firstBookingByReferral.set(event.referral_id, event.first_successful_at);
+    }
+
+    // 4. Get commission overview via RPC
     let commission = {
       gross_allocated_kobo: 0,
       pending_payout_kobo: 0,
@@ -99,9 +124,9 @@ export function GET() {
       };
     }
 
-    // 4. Compute stats
+    // 5. Compute stats
     const allReferrals = referrals ?? [];
-    const qualified = allReferrals.filter((r: any) => r.status === "qualified");
+    const qualified = allReferrals.filter((r: any) => r.status === "qualified" || r.status === "locked");
     const pending = allReferrals.filter((r: any) => r.status === "pending");
 
     return ok({
@@ -112,6 +137,7 @@ export function GET() {
         total_referrals: allReferrals.length,
         qualified: qualified.length,
         pending: pending.length,
+        first_booked: allReferrals.filter((r: any) => firstBookingByReferral.has(r.id)).length,
       },
       commission,
       referrals: allReferrals.map((r: any) => ({
@@ -122,6 +148,7 @@ export function GET() {
         created_at: r.created_at,
         // Don't expose the referred user's UUID directly — use a masked version
         referred_user_short: r.referred_user_id?.substring(0, 8) ?? null,
+        first_booking_at: firstBookingByReferral.get(r.id) ?? null,
       })),
     });
   });

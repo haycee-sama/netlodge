@@ -22,7 +22,7 @@ src/lib/api/
   validation.ts      # Zod schemas (uuid, pagination, money-in-kobo, enums)
   service-client.ts  # service-role Supabase client (server-only, never browser)
 src/lib/auth/
-  authorization.ts   # (extended) requireAuth/requirePermission/requirePropertyManagement/requireStorageUploadAuthorization
+  authorization.ts   # (extended) requireAuth/requirePermission/requirePropertyOwnership/requireStorageUploadAuthorization
 src/app/api/v1/
   me/route.ts                       # GET current user + profile
   me/permissions/route.ts           # GET roles + effective permissions
@@ -47,7 +47,7 @@ Every protected endpoint follows:
    `account_status='active'` (suspension overrides all roles).
 3. `requirePermission(code)` — `has_permission()` RPC (deny > grant > role
    precedence, account-active gate).
-4. Resource-level: `requirePropertyOwnership(id)` / `requirePropertyManagement(id)`
+4. Resource-level: `requirePropertyOwnership(id)` / `requirePropertyOwnership(id)`
    / `requireActiveAssignment(id)` — delegate to `owns_property()` /
    `can_manage_property()` / `has_active_assignment()` (property-specific, checks
    approved + not-expired + not-revoked).
@@ -120,7 +120,7 @@ severity, metadata, actor_user_id)`:
 
 `requireStorageUploadAuthorization(propertyId, bucket)` in `authorization.ts`
 validates that the current user can manage the **specific property** whose id
-appears in the object path — via `can_manage_property(profileId, propertyId)`.
+appears in the object path — via `owns_property(profileId, propertyId)`.
 An agent assigned to Property A is denied upload authorization for Property B.
 Call this server-side before generating a Supabase Storage upload URL.
 

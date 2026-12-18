@@ -64,7 +64,7 @@ export function normalizeNigerianPhone(phone: string): string | null {
 export async function sendSms(input: SendSmsInput): Promise<SendSmsResult> {
   const normalizedPhone = normalizeNigerianPhone(input.phone);
   if (!normalizedPhone) {
-    return { success: false, error: `Invalid Nigerian phone number: ${input.phone}` };
+    return { success: false, error: "Enter a valid Nigerian phone number." };
   }
 
   if (input.message.length > 918) {
@@ -90,7 +90,7 @@ export async function sendSms(input: SendSmsInput): Promise<SendSmsResult> {
     .single();
 
   if (logError || !logRow) {
-    return { success: false, error: `Failed to log SMS: ${logError?.message ?? "unknown"}` };
+    return { success: false, error: "SMS could not be queued. Please try again." };
   }
 
   const logId = logRow.id;
@@ -124,11 +124,11 @@ export async function sendSms(input: SendSmsInput): Promise<SendSmsResult> {
         .from("sms_log")
         .update({
           status: "failed",
-          failure_reason: data.message ?? `HTTP ${response.status}`,
+          failure_reason: `provider_rejected:${String(data.code ?? response.status).slice(0, 40)}`,
         })
         .eq("id", logId);
 
-      return { success: false, logId, error: data.message ?? `Termii API returned ${response.status}` };
+      return { success: false, logId, error: "SMS delivery failed. Please try again later." };
     }
 
     // Update log as sent
@@ -143,13 +143,13 @@ export async function sendSms(input: SendSmsInput): Promise<SendSmsResult> {
 
     return { success: true, logId, messageId: data.message_id };
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
+    const errorCode = err instanceof Error ? err.name : "unknown_error";
     await supabase
       .from("sms_log")
-      .update({ status: "failed", failure_reason: errorMsg })
+      .update({ status: "failed", failure_reason: errorCode })
       .eq("id", logId);
 
-    return { success: false, logId, error: errorMsg };
+    return { success: false, logId, error: "SMS delivery failed. Please try again later." };
   }
 }
 

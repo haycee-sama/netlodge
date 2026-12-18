@@ -60,10 +60,11 @@ export default function StaffTicketsQueuePage() {
       if (statusFilter) params.set("status", statusFilter);
       if (priorityFilter) params.set("priority", priorityFilter);
       if (assignedOnly) params.set("assigned_only", "true");
-      const res = await fetch(`/api/v1/support/tickets?${params}`, { credentials: "include", headers: { Accept: "application/json" } });
+      const res = await fetch(`/api/v1/support/tickets?${params}`, { credentials: "include", headers: { Accept: "application/json" }, cache: "no-store" });
       const json = (await res.json().catch(() => null)) as { data?: QueueTicket[]; meta?: { pagination?: { total?: number } }; error?: { message?: string } } | null;
       if (!res.ok) { setError(json?.error?.message ?? `HTTP ${res.status}`); }
-      else { setTickets(json?.data ?? []); setTotal(json?.meta?.pagination?.total ?? 0); }
+      else if (!Array.isArray(json?.data) || !Number.isFinite(json?.meta?.pagination?.total) || (json?.meta?.pagination?.total ?? -1) < 0) { setError("Support queue returned incomplete ticket data. Please retry."); }
+      else { setTickets(json.data); setTotal(json.meta!.pagination!.total!); }
     } catch { setError("Network error"); }
     setLoading(false);
   }, [page, statusFilter, priorityFilter, assignedOnly]);

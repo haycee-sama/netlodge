@@ -1,5 +1,6 @@
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/authorization";
+import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return withErrorHandling(async () => {
     const { profileId } = await requireAuth();
+    const rateLimit = await enforceRateLimit(`${profileId}:me:permissions:read`, "read");
+    if (rateLimit) return rateLimit;
     const supabase = await createClient();
     // RLS: a user may read their own user_roles; catalogue tables are public-read.
     const { data: roles, error: rolesError } = await supabase

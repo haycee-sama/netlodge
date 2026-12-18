@@ -36,12 +36,19 @@ export async function GET(request: Request) {
   // Use the database-owned reconciliation routine instead of an unsupported
   // PostgREST subquery filter. It performs bounded SQL aggregation and returns
   // issue counts plus small diagnostic samples.
-  const { data: reconciliation, error: reconciliationError } = await svc.rpc("run_financial_reconciliation");
-  if (reconciliationError) {
+  const [paymentReconciliation, transferFeeReconciliation] = await Promise.all([
+    svc.rpc("run_financial_reconciliation"),
+    (svc as any).rpc("run_paystack_transfer_fee_reconciliation"),
+  ]);
+  if (paymentReconciliation.error || transferFeeReconciliation.error) {
     return NextResponse.json({ error: "Security drift scan incomplete", check: "financial_reconciliation" }, { status: 500 });
   }
+  const reconciliation = [
+    ...(paymentReconciliation.data ?? []),
+    ...(transferFeeReconciliation.data ?? []),
+  ];
 
-  const reconciliationIssues = (reconciliation ?? []).reduce(
+  const reconciliationIssues = reconciliation.reduce(
     (total, row) => total + Number(row.issue_count ?? 0),
     0,
   );

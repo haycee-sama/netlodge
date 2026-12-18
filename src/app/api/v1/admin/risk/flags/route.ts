@@ -37,7 +37,7 @@ export function GET(request: Request) {
       query = query.eq("category", category as "payment_failure" | "duplicate_payment" | "amount_mismatch" | "booking_anomaly" | "payout_anomaly" | "verification_failure" | "reconciliation_anomaly" | "support_complaint" | "unusual_activity" | "other");
     }
     const { data, count, error } = await query;
-    if (error) return ok([], { pagination: { page, perPage, total: 0 } });
+    if (error) return fail("internal_error", "Could not load risk flags");
     return ok(data ?? [], { pagination: { page, perPage, total: count ?? 0 } });
   });
 }
@@ -80,6 +80,10 @@ export async function POST(request: Request) {
       if (/required/i.test(m)) return fail("validation_failed", m);
       if (/too long/i.test(m)) return fail("validation_failed", m);
       if (/invalid subject/i.test(m)) return fail("validation_failed", "Invalid subject type");
+      // Log only the PostgreSQL SQLSTATE, never raw RPC diagnostics or input.
+      // This makes transient concurrency failures diagnosable without leaking
+      // schema names, SQL fragments, or caller data into logs or responses.
+      console.error("[risk.flag.create.rpc]", { code: error.code ?? "unknown" });
       return fail("internal_error", "Could not create risk flag");
     }
     return ok({ flag_id: data });

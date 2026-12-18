@@ -20,7 +20,7 @@ export function GET(request: Request) {
       .eq("requester_id", profileId)
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) return ok([]);
+    if (error) return fail("internal_error", "Could not load support tickets");
     return ok(data ?? []);
   });
 }

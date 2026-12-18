@@ -91,6 +91,19 @@ export async function enforceRateLimit(
   options: { failClosed?: boolean } = {},
 ): Promise<NextResponse | null> {
   const failClosed = tier === "mutation" || options.failClosed === true;
+  const localSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  let localSupabaseHost = "";
+  try {
+    localSupabaseHost = new URL(localSupabaseUrl).hostname;
+  } catch {
+    // An invalid or missing URL is never eligible for the local-test bypass.
+  }
+  const isDisposableLocalTest =
+    process.env.NETLODGE_ALLOW_LOCAL_TEST_DB === "true" &&
+    process.env.NODE_ENV !== "production" &&
+    (localSupabaseHost === "127.0.0.1" || localSupabaseHost === "localhost");
+  if (isDisposableLocalTest) return null;
+
   const limiter = tier === "mutation" ? getMutationLimiter() : getReadLimiter();
 
   // Backend not configured/unavailable

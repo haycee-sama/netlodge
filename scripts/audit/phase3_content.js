@@ -166,7 +166,7 @@ function d2_rls_inventory(h) {
       ["bank_accounts", "user_id = self_profile_id()"],
       ["payment_methods", "user_id = self_profile_id()"],
       ["payment_attempts", "student_id = self_profile_id() OR has_permission(self, 'operations.properties.read_all')"],
-      ["payout_requests", "request_user_id = self_profile_id() OR has_permission(self, 'finance.payout.review') OR has_permission(self, 'admin.finance.read_all')"],
+      ["payout_requests", "request_user_id = self_profile_id() OR has_permission(self, 'finance.payouts.read') OR has_permission(self, 'admin.finance.read_all')"],
       ["refunds", "EXISTS(booking.student_id = self) OR has_permission(self, 'finance.refunds.approve') OR has_permission(self, 'admin.finance.read_all')"],
       ["financial_ledger_entries", "has_permission(self, 'finance.ledger.read') OR booking.student_id = self OR owns_property(self, booking.property_id) OR actor_user_id = self"],
       ["verification_cases", "entity_user_id = self OR has_permission(self, 'verification.students.read') OR has_permission(self, 'admin.users.read_all')"],

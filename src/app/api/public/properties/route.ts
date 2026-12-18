@@ -2,7 +2,7 @@
  * GET /api/public/properties — public property listing.
  * ===========================================================================
  * Anonymous discovery. Paginated, filtered, sorted. Only returns properties
- * with status='published' (RLS-enforced).
+ * with status='published' and verification_status='approved' (RLS-enforced).
  *
  * Query params:
  *   q              — search string (name, description, address)

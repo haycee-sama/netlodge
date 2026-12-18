@@ -28,7 +28,8 @@ export function GET(request: Request) {
       .select("property_id, scope")
       .eq("agent_user_id", profileId)
       .eq("status", "approved")
-      .gte("starts_at", new Date().toISOString().split("T")[0]);
+      .lte("starts_at", new Date().toISOString().split("T")[0])
+      .or("expires_at.is.null,expires_at.gte." + new Date().toISOString().split("T")[0]);
     const propIds = (assignments ?? []).map(a => a.property_id);
     if (propIds.length === 0) return ok([], { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: 0 } });
     const from = (parsed.data.page - 1) * parsed.data.per_page;

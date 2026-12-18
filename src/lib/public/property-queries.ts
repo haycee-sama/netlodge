@@ -4,16 +4,14 @@
  * Server-side data accessors for anonymous public discovery. Uses the typed
  * Supabase server client (cookie-based) — falls back to anon access when no
  * session is present. RLS enforces:
- *   - properties_select_published_anon  → only status='published'
- *   - units_select_published_anon       → only units of published properties
- *   - property_images_select_anon       → only images of published properties
- *   - unit_images_select_anon           → only images of units in published properties
- *   - property_facilities_select_anon   → same
- *   - unit_facilities_select_anon       → same
+ *   - public properties and their units/media → status='published' AND verification_status='approved'
+ *   - homepage premium placements → active, in-window records in property_promotions
+ *   - owners/assigned agents retain scoped access to their own operations data
  *   - universities/states/cities/neighbourhoods/campuses_select_anon → all rows
  *
- * NO service-role access. NO private fields. NO ownership/agent/verification
- * data. The output is shaped to the existing PropertySummary interface so
+ * NO service-role access. NO private ownership or agent data. Public property
+ * verification status is included so listings never appear verified by inference.
+ * The output is shaped to the existing PropertySummary interface so
  * legacy frontend components continue to render without changes.
  */
 import "server-only";
@@ -40,6 +38,7 @@ export interface PublicPropertySummary {
   description: string | null;
   type: string;
   status: string;
+  verification_status: string;
   // city/state resolved via JOIN
   city: string | null;
   state: string | null;
@@ -94,6 +93,7 @@ export interface PublicUnitSummary {
 
 export interface PublicUniversitySummary {
   id: string;
+  city_id: string | null;
   name: string;
   short_name: string | null;
   slug: string | null;
@@ -188,6 +188,7 @@ export interface PropertyListParams {
   sortBy?: "newest" | "price_asc" | "price_desc";
   page?: number;
   pageSize?: number;
+  premiumOnly?: boolean;
 }
 
 export interface PropertyListResult {
@@ -208,7 +209,7 @@ export async function listPublicProperties(
     .from("properties")
     .select(
       `
-      id, slug, name, description, property_type, status, lat, lng, address,
+      id, slug, name, description, property_type, status, verification_status, lat, lng, address,
       university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
       universities!inner ( id, name, short_name, slug ),
       states!inner ( id, name ),
@@ -225,7 +226,29 @@ export async function listPublicProperties(
     // "AgentPropA/B", "PropB") inserted by integration tests with no slug.
     // Filtering them out hides test contamination from production visitors
     // AND prevents the property card from linking to /properties/undefined.
-    .not("slug", "is", null);
+    .not("slug", "is", null)
+    .eq("status", "published")
+    .eq("verification_status", "approved");
+
+  let premiumPriority = new Map<string, number>();
+  if (params.premiumOnly) {
+    const now = new Date().toISOString();
+    const { data: promotions, error: promotionError } = await supabase
+      .from("property_promotions")
+      .select("property_id, priority")
+      .eq("placement", "homepage_sponsored")
+      .eq("status", "active")
+      .lte("starts_at", now)
+      .gt("ends_at", now)
+      .order("priority", { ascending: false })
+      .order("starts_at", { ascending: true })
+      .limit(pageSize);
+    if (promotionError) throw new Error("Premium property placement query failed");
+    const promotionRows = promotions ?? [];
+    if (promotionRows.length === 0) return { items: [], total: 0 };
+    premiumPriority = new Map(promotionRows.map((row: { property_id: string; priority: number }) => [row.property_id, row.priority]));
+    query = query.in("id", promotionRows.map((row: { property_id: string }) => row.property_id));
+  }
 
   if (params.q) {
     const q = sanitizePostgrestSearch(params.q);
@@ -288,6 +311,10 @@ export async function listPublicProperties(
     });
   }
 
+  if (params.premiumOnly) {
+    items.sort((a, b) => (premiumPriority.get(b.id) ?? 0) - (premiumPriority.get(a.id) ?? 0));
+  }
+
   // price_asc / price_desc sorting applied client-side on the fetched page
   // (PostgREST cannot order by an aggregate of a related table directly).
   if (params.sortBy === "price_asc") {
@@ -311,7 +338,7 @@ export async function getPublicPropertyBySlug(
     .from("properties")
     .select(
       `
-      id, slug, name, description, property_type, status, lat, lng, address,
+      id, slug, name, description, property_type, status, verification_status, lat, lng, address,
       house_rules, university_id, neighbourhood_id, city_id, state_id,
       created_at, updated_at,
       universities!inner ( id, name, short_name, slug ),
@@ -323,6 +350,8 @@ export async function getPublicPropertyBySlug(
     `,
     )
     .eq("slug", slug)
+    .eq("status", "published")
+    .eq("verification_status", "approved")
     .maybeSingle();
 
   if (error) throw new Error("Public property detail query failed");
@@ -385,6 +414,7 @@ export async function listPublicUnitsForProperty(
 // ---------------------------------------------------------------------------
 
 export async function listPublicUniversities(params?: {
+  id?: string;
   q?: string;
   page?: number;
   pageSize?: number;
@@ -404,6 +434,7 @@ export async function listPublicUniversities(params?: {
       { count: "exact" },
     );
 
+  if (params?.id) query = query.eq("id", params.id);
   if (params?.q) {
     const q = sanitizePostgrestSearch(params.q);
     query = query.or(`name.ilike.%${q}%,short_name.ilike.%${q}%`);
@@ -424,7 +455,9 @@ export async function listPublicUniversities(params?: {
       .from("properties")
       .select("university_id")
       .in("university_id", uniIds)
-      .not("slug", "is", null);
+      .not("slug", "is", null)
+      .eq("status", "published")
+      .eq("verification_status", "approved");
     if (propertyCountError) throw new Error("Public university listing-count query failed");
     listingCounts = (propRows ?? []).reduce(
       (acc: Record<string, number>, p: { university_id: string | null }) => {
@@ -437,6 +470,7 @@ export async function listPublicUniversities(params?: {
 
   const items = (data ?? []).map((u: any) => ({
     id: u.id,
+    city_id: u.city_id ?? null,
     name: u.name,
     short_name: u.short_name,
     slug: u.slug,
@@ -523,6 +557,7 @@ function adaptPropertyRow(p: any, derived: PropertyDerived): PublicPropertySumma
     description: p.description ?? null,
     type: p.property_type,
     status: p.status,
+    verification_status: p.verification_status ?? "not_submitted",
     city: p.cities?.name ?? null,
     state: p.states?.name ?? null,
     neighbourhood: p.neighbourhoods?.name ?? null,

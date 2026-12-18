@@ -119,13 +119,13 @@ export function RoomStatusBadge({ status }: { status: RentableUnitStatus }) {
 
 export function PropertyStatusBadge({ status }: { status: PropertyStatus }) {
   const tone: Tone =
-    status === "verified"
+    status === "verified" || status === "published"
       ? "success"
       : status === "pending_verification"
         ? "warning"
-        : status === "rejected"
+        : status === "rejected" || status === "suspended"
           ? "danger"
-          : status === "archived"
+          : status === "unpublished" || status === "archived"
             ? "muted"
             : "default";
   const labels: Record<PropertyStatus, string> = {
@@ -133,7 +133,10 @@ export function PropertyStatusBadge({ status }: { status: PropertyStatus }) {
     pending_verification: "Pending verification",
     verified: "Verified",
     rejected: "Rejected",
+    published: "Published",
+    unpublished: "Unpublished",
     archived: "Archived",
+    suspended: "Suspended",
   };
   return <StatusBadge tone={tone}>{labels[status]}</StatusBadge>;
 }
@@ -142,17 +145,21 @@ export function VerificationBadge({ status }: { status: VerificationStatus }) {
   const tone: Tone =
     status === "approved"
       ? "success"
-      : status === "pending" || status === "in_review"
+      : status === "pending" || status === "under_review" || status === "in_review" || status === "resubmission_required"
         ? "warning"
-        : status === "rejected"
+        : status === "rejected" || status === "expired"
           ? "danger"
           : "muted";
   const labels: Record<VerificationStatus, string> = {
     unverified: "Unverified",
+    not_submitted: "Not submitted",
     pending: "Pending",
+    under_review: "Under review",
     in_review: "In review",
     approved: "Approved",
     rejected: "Rejected",
+    resubmission_required: "Corrections requested",
+    expired: "Expired",
   };
   return <StatusBadge tone={tone}>{labels[status]}</StatusBadge>;
 }

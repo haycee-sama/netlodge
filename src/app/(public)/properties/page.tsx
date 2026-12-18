@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { PropertiesPage } from "./properties-page";
 
 export const metadata: Metadata = {
-  title: "Browse verified properties",
+  title: "Browse published properties",
   description:
-    "Browse all verified student accommodation properties on NetLodge. Filter by university, search by area, and inspect individual rooms before booking.",
+    "Browse published student accommodation listings on NetLodge. Filter by university, search by area, check each listing's verification status, and compare available rooms.",
   alternates: { canonical: "/properties" },
   openGraph: {
-    title: "Browse verified properties · NetLodge",
+    title: "Browse published properties · NetLodge",
     description:
-      "Browse all verified student accommodation properties on NetLodge. Filter by university and inspect individual rooms.",
+      "Browse published student accommodation listings on NetLodge. Filter by university, check each listing's verification status, and compare available rooms.",
     url: "/properties",
   },
 };

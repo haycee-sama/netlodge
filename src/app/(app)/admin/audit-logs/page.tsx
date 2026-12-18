@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Loader2, AlertCircle, ScrollText, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, AlertCircle, ScrollText, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,7 +54,7 @@ export default function AdminAuditLogsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader eyebrow="Admin" title="Audit logs" description="Immutable record of all sensitive platform actions." />
+      <PageHeader eyebrow="Admin" title="Audit logs" description="Immutable record of sensitive platform activity, with actor and target context." actions={<Button size="sm" variant="outline" onClick={() => loadPage(page, actionFilter)} disabled={loading}><RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden />Refresh</Button>} />
       <div className="flex items-center gap-2">
         <Input value={actionFilter} onChange={e => setActionFilter(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { setPage(1); loadPage(1, actionFilter); } }} placeholder="Filter by action (e.g. property.created, account.suspended)..." className="flex-1" />
         <Button size="sm" onClick={() => { setPage(1); loadPage(1, actionFilter); }}>Filter</Button>
@@ -68,6 +68,7 @@ export default function AdminAuditLogsPage() {
             <thead className="border-b bg-muted/50">
               <tr>
                 <th className="px-3 py-2 text-left font-medium text-muted-foreground">Timestamp</th>
+                <th className="px-3 py-2 text-left font-medium text-muted-foreground">Actor</th>
                 <th className="px-3 py-2 text-left font-medium text-muted-foreground">Action</th>
                 <th className="px-3 py-2 text-left font-medium text-muted-foreground">Resource</th>
                 <th className="px-3 py-2 text-left font-medium text-muted-foreground">Severity</th>
@@ -77,6 +78,7 @@ export default function AdminAuditLogsPage() {
               {entries.map(e => (
                 <tr key={e.id} className="border-b last:border-0 hover:bg-muted/30">
                   <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap">{fmtDateTime(e.created_at)}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{e.actor_user_id ? e.actor_user_id.slice(0, 8) : "System"}</td>
                   <td className="px-3 py-2 font-mono text-xs">{e.action}</td>
                   <td className="px-3 py-2 text-xs">{e.resource_type ?? "—"}{e.resource_id ? ` · ${e.resource_id.slice(0, 8)}` : ""}</td>
                   <td className="px-3 py-2">{severityBadge(e.severity)}</td>

@@ -27,8 +27,9 @@ import { Button } from "@/components/ui/button";
 export default function PaymentCallbackPage() {
   const params = useParams<{ id: string }>();
   const bookingId = params?.id ?? "";
-  const [status, setStatus] = React.useState<"loading" | "confirmed" | "pending_payment" | "failed" | "expired" | "error">("loading");
+  const [status, setStatus] = React.useState<"loading" | "confirmed" | "pending_payment" | "failed" | "expired" | "reconciliation" | "error">("loading");
   const [reference, setReference] = React.useState<string | null>(null);
+  const [paymentReference, setPaymentReference] = React.useState<string | null>(null);
   const [attempts, setAttempts] = React.useState(0);
 
   React.useEffect(() => {
@@ -59,8 +60,39 @@ export default function PaymentCallbackPage() {
             const st = json?.data?.status;
             const ref = json?.data?.reference ?? null;
             setReference(ref);
+
+            // A verified charge can exist without a confirmed booking when the
+            // hold expired, cancellation won the race, the unit was rebooked,
+            // or a second checkout succeeded. Never tell the student to pay
+            // again in these cases; surface the reconciliation state first.
+            const paymentRes = await fetch(`/api/v1/student/bookings/${bookingId}/payment`, {
+              credentials: "include",
+              headers: { Accept: "application/json" },
+            });
+            const paymentJson = paymentRes.ok
+              ? await paymentRes.json().catch(() => null) as {
+                  data?: { attempts?: Array<{ reference?: string; status?: string; reconciliation_status?: string | null }> };
+                } | null
+              : null;
+            const paymentAttempts = paymentJson?.data?.attempts ?? [];
+            const latestPayment = paymentAttempts[0];
+            if (latestPayment?.reference) setPaymentReference(latestPayment.reference);
+            const needsReconciliation = paymentAttempts.some((attempt) =>
+              attempt.status === "success" &&
+              Boolean(attempt.reconciliation_status) &&
+              attempt.reconciliation_status !== "ok"
+            );
+            if (needsReconciliation) {
+              if (!cancelled) setStatus("reconciliation");
+              return;
+            }
+
             if (st === "confirmed" || st === "checked_in" || st === "occupied" || st === "checked_out" || st === "completed") {
               if (!cancelled) setStatus("confirmed");
+              return;
+            }
+            if (latestPayment?.status === "failed" && ["pending_payment", "payment_processing"].includes(st ?? "")) {
+              if (!cancelled) setStatus("failed");
               return;
             }
             if (st === "expired") {
@@ -128,7 +160,7 @@ export default function PaymentCallbackPage() {
             <h2 className="text-lg font-semibold">Payment still processing</h2>
             <p className="text-sm text-muted-foreground">
               We couldn&apos;t confirm your payment yet. This can happen if Paystack is still processing the transaction.
-              Your booking will be confirmed automatically once the webhook arrives — usually within a minute.
+              Your booking will update when Paystack confirms the payment. This may take a few minutes. Check your booking status before trying again, and do not start another payment while this attempt is pending.
             </p>
             {reference && (
               <p className="text-xs text-muted-foreground">
@@ -138,6 +170,33 @@ export default function PaymentCallbackPage() {
             <div className="flex flex-col gap-2 pt-2">
               <Button asChild><Link href={`/student/bookings`}>View my bookings</Link></Button>
               <Button asChild variant="outline"><Link href="/student">Back to dashboard</Link></Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {status === "reconciliation" && (
+        <Card>
+          <CardContent className="space-y-4 p-6 text-center">
+            <AlertCircle className="mx-auto h-10 w-10 text-amber-600" aria-hidden />
+            <h2 className="text-lg font-semibold">Payment received — booking needs review</h2>
+            <p className="text-sm text-muted-foreground">
+              Paystack confirmed a charge, but NetLodge could not safely apply it to this booking. Do not pay again.
+              Our finance team must reconcile the payment before another action is taken.
+            </p>
+            {paymentReference && (
+              <p className="text-xs text-muted-foreground">
+                Payment reference: <span className="font-mono font-medium text-foreground">{paymentReference}</span>
+              </p>
+            )}
+            {reference && (
+              <p className="text-xs text-muted-foreground">
+                Booking reference: <span className="font-mono font-medium text-foreground">{reference}</span>
+              </p>
+            )}
+            <div className="flex flex-col gap-2 pt-2">
+              <Button asChild><Link href="/student/bookings">View my bookings</Link></Button>
+              <Button asChild variant="outline"><Link href="/student/support">Contact support</Link></Button>
             </div>
           </CardContent>
         </Card>

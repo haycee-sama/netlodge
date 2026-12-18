@@ -62,14 +62,15 @@ export function SearchPageContent() {
     { value: "newest", label: t("search.sortNewest") },
   ] as const;
   const [loading, setLoading] = React.useState(true);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
+  const [refreshToken, setRefreshToken] = React.useState(0);
   const [results, setResults] = React.useState<PropertyWithRelations[]>([]);
   const [total, setTotal] = React.useState(0);
-  const [facets, setFacets] = React.useState<{
-    unitTypes: { value: RentableUnitType; count: number }[];
-    facilities: { value: Facility; count: number }[];
-    priceBuckets: { label: string; count: number }[];
-  } | null>(null);
-
+  const [page, setPage] = React.useState(() => {
+    const initialPage = Number(searchParams.get("page"));
+    return Number.isSafeInteger(initialPage) && initialPage > 0 ? initialPage : 1;
+  });
+  const pageSize = 24;
   // Pull initial state from URL
   const [q, setQ] = React.useState(searchParams.get("q") ?? "");
   const [universityId, setUniversityId] = React.useState(searchParams.get("universityId") ?? "");
@@ -89,15 +90,22 @@ export function SearchPageContent() {
     (searchParams.get("facilities")?.split(",").filter(Boolean) as Facility[]) ?? [],
   );
   const [viewMode, setViewMode] = React.useState<"list" | "map">("list");
-  const [sortBy, setSortBy] = React.useState<(typeof SORT_OPTIONS)[number]["value"]>(
-    (searchParams.get("sortBy") as typeof sortBy) ?? "relevance",
-  );
+  const [sortBy, setSortBy] = React.useState<(typeof SORT_OPTIONS)[number]["value"]>(() => {
+    const initialSort = searchParams.get("sortBy");
+    return initialSort === "price_asc" || initialSort === "price_desc" || initialSort === "newest"
+      ? initialSort
+      : "relevance";
+  });
 
   const [universities, setUniversities] = React.useState<any[]>([]);
   const [neighbourhoods, setNeighbourhoods] = React.useState<any[]>([]);
 
   React.useEffect(() => {
-    fetchUniversities().then((res) => { if (res.data) setUniversities(res.data); });
+    let active = true;
+    fetchUniversities()
+      .then((res) => { if (active && res.data) setUniversities(res.data); })
+      .catch(() => undefined);
+    return () => { active = false; };
   }, []);
 
   const availableNeighbourhoods = React.useMemo(
@@ -109,12 +117,30 @@ export function SearchPageContent() {
   );
 
   React.useEffect(() => {
-    fetchNeighbourhoods(universityId || undefined).then((res) => {
-      if (res.data) setNeighbourhoods(res.data);
-    });
+    let active = true;
+    setNeighbourhoods([]);
+    fetchNeighbourhoods(universityId || undefined)
+      .then((res) => {
+        if (active && res.data) setNeighbourhoods(res.data);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
   }, [universityId]);
 
-  // Re-run search when filters change (debounced via effect).
+  // Filter changes return the result list to its first page, but the initial
+  // URL-provided page must survive the first mount.
+  const hasMountedSearchFilters = React.useRef(false);
+  React.useEffect(() => {
+    if (!hasMountedSearchFilters.current) {
+      hasMountedSearchFilters.current = true;
+      return;
+    }
+    setPage(1);
+    setResults([]);
+    setTotal(0);
+  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy]);
+
+  // Re-run search when filters or page change (debounced via effect).
   React.useEffect(() => {
     const filters: SearchFilters = {
       q: q || undefined,
@@ -125,8 +151,8 @@ export function SearchPageContent() {
       unitTypes: unitTypes.length ? unitTypes : undefined,
       facilities: facilities.length ? facilities : undefined,
       sortBy,
-      page: 1,
-      pageSize: 24,
+      page,
+      pageSize,
     };
     // Sync URL (replace, not push, to keep history tidy on filter changes)
     const params = new URLSearchParams();
@@ -138,12 +164,15 @@ export function SearchPageContent() {
     if (filters.unitTypes) params.set("unitTypes", filters.unitTypes.join(","));
     if (filters.facilities) params.set("facilities", filters.facilities.join(","));
     if (filters.sortBy && filters.sortBy !== "relevance") params.set("sortBy", filters.sortBy);
+    if (page > 1) params.set("page", String(page));
     const qs = params.toString();
     router.replace(`/search${qs ? `?${qs}` : ""}`, { scroll: false });
 
+    let active = true;
     setLoading(true);
+    setSearchError(null);
     const t = setTimeout(() => {
-      fetchProperties({
+      void fetchProperties({
         q: q || undefined,
         universityId: universityId || undefined,
         neighbourhoodId: neighbourhoodId || undefined,
@@ -152,22 +181,20 @@ export function SearchPageContent() {
         unitTypes: unitTypes.length ? unitTypes : undefined,
         facilities: facilities.length ? facilities : undefined,
         sortBy,
-        page: 1,
-        pageSize: 50,
+        page,
+        pageSize,
       }).then((res) => {
-        if (res.error) {
-          setResults([]);
-          setTotal(0);
-        } else if (res.data) {
-          setResults(res.data.items);
-          setTotal(res.data.total ?? 0);
-        }
-        setFacets(null); // facets not available from live API yet
-        setLoading(false);
-      });
+        if (!active) return;
+        if (res.error) throw new Error(res.error);
+        setResults(res.data?.items ?? []);
+        setTotal(res.data?.total ?? 0);
+      }).catch((cause: unknown) => {
+        if (!active) return;
+        setSearchError(cause instanceof Error ? cause.message : "Search is temporarily unavailable. Please try again.");
+      }).finally(() => { if (active) setLoading(false); });
     }, 180);
-    return () => clearTimeout(t);
-  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy]);
+    return () => { active = false; clearTimeout(t); };
+  }, [q, universityId, neighbourhoodId, minRentNgn, maxRentNgn, unitTypes, facilities, sortBy, page, pageSize, refreshToken]);
 
   function toggleArray<T>(arr: T[], v: T): T[] {
     return arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
@@ -201,7 +228,7 @@ export function SearchPageContent() {
           {t("search.university")}
         </Label>
         <Select value={universityId} onValueChange={setUniversityId}>
-          <SelectTrigger aria-label="Filter by university" className="w-full">
+          <SelectTrigger aria-label={t("search.filterByUniversity")} className="w-full">
             <SelectValue placeholder={t("search.anyUniversity")} />
           </SelectTrigger>
           <SelectContent>
@@ -223,7 +250,7 @@ export function SearchPageContent() {
           {t("search.neighbourhood")}
         </Label>
         <Select value={neighbourhoodId} onValueChange={setNeighbourhoodId}>
-          <SelectTrigger aria-label="Filter by neighbourhood" className="w-full">
+          <SelectTrigger aria-label={t("search.filterByNeighbourhood")} className="w-full">
             <SelectValue placeholder={t("search.anyNeighbourhood")} />
           </SelectTrigger>
           <SelectContent>
@@ -244,7 +271,7 @@ export function SearchPageContent() {
           {t("search.annualRent")}
         </Label>
         <div className="grid grid-cols-2 gap-2">
-          <Input aria-label="Minimum annual rent"
+          <Input aria-label={t("search.minAnnualRent")}
             type="number"
             min={0}
             step={50000}
@@ -252,7 +279,7 @@ export function SearchPageContent() {
             value={minRentNgn}
             onChange={(e) => setMinRentNgn(e.target.value)}
           />
-          <Input aria-label="Maximum annual rent"
+          <Input aria-label={t("search.maxAnnualRent")}
             type="number"
             min={0}
             step={50000}
@@ -283,11 +310,6 @@ export function SearchPageContent() {
                 onCheckedChange={() => setUnitTypes((arr) => toggleArray(arr, value))}
               />
               <span className="flex-1">{label}</span>
-              {facets && (
-                <span className="text-xs text-muted-foreground">
-                  {facets.unitTypes.find((u) => u.value === value)?.count ?? 0}
-                </span>
-              )}
             </label>
           ))}
         </div>
@@ -313,11 +335,6 @@ export function SearchPageContent() {
                 onCheckedChange={() => setFacilities((arr) => toggleArray(arr, value))}
               />
               <span className="flex-1">{FACILITY_LABELS[value]}</span>
-              {facets && (
-                <span className="text-xs text-muted-foreground">
-                  {facets.facilities.find((f) => f.value === value)?.count ?? 0}
-                </span>
-              )}
             </label>
           ))}
         </div>
@@ -340,13 +357,13 @@ export function SearchPageContent() {
       />
 
       {/* Search bar */}
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div role="search" className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <SearchIcon
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden
           />
-          <Input aria-label="Search properties"
+          <Input aria-label={t("search.searchProperties")}
             type="search"
             placeholder={t("search.placeholder")}
             className="h-11 pl-9"
@@ -355,7 +372,7 @@ export function SearchPageContent() {
           />
         </div>
         <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
-          <SelectTrigger aria-label="Sort properties" className="h-11 sm:w-56">
+          <SelectTrigger aria-label={t("search.sortProperties")} className="h-11 sm:w-56">
             <SelectValue placeholder={t("search.sortBy")} />
           </SelectTrigger>
           <SelectContent>
@@ -379,7 +396,7 @@ export function SearchPageContent() {
               )}
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-full max-w-xs overflow-y-auto">
+          <SheetContent side="bottom" className="max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <SheetHeader>
               <SheetTitle>{t("search.filters")}</SheetTitle>
             </SheetHeader>
@@ -444,7 +461,7 @@ export function SearchPageContent() {
             </div>
           </div>
 
-          {loading ? (
+          {loading && results.length === 0 ? (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="space-y-2">
@@ -454,6 +471,13 @@ export function SearchPageContent() {
                 </div>
               ))}
             </div>
+          ) : searchError && results.length === 0 ? (
+            <EmptyState
+              icon={<Building2 className="h-5 w-5" aria-hidden />}
+              title={t("search.unavailable.title")}
+              description={t("search.unavailable.description")}
+              action={<Button variant="outline" onClick={() => setRefreshToken((value) => value + 1)}>{t("search.retry")}</Button>}
+            />
           ) : results.length === 0 ? (
             <EmptyState
               icon={<Building2 className="h-5 w-5" aria-hidden />}
@@ -466,15 +490,48 @@ export function SearchPageContent() {
               }
             />
           ) : viewMode === "map" ? (
-            <React.Suspense fallback={<div className="h-[400px] animate-pulse rounded-xl bg-muted/40" />}>
+            <>
+              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">{t("search.previousResults")} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>{t("search.retry")}</Button></div> : null}
+              <React.Suspense fallback={<div className="h-[400px] animate-pulse rounded-xl bg-muted/40" />}>
               <DynamicPropertyMap properties={results} />
-            </React.Suspense>
+              </React.Suspense>
+            </>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <>
+              {searchError ? <div role="alert" className="mb-3 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">{t("search.previousResults")} <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setRefreshToken((value) => value + 1)}>{t("search.retry")}</Button></div> : null}
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {results.map((p) => (
                 <PropertyCardAdapter key={p.id} property={p} />
               ))}
-            </div>
+              </div>
+            </>
+          )}
+
+          {total > pageSize && (
+            <nav
+              className="mt-8 flex flex-wrap items-center justify-center gap-3"
+              aria-label={t("search.pagination")}
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading || page <= 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+              >
+                {t("properties.previous")}
+              </Button>
+              <span className="text-sm text-muted-foreground" aria-live="polite">
+                {t("properties.pageOf", { x: page, y: Math.max(1, Math.ceil(total / pageSize)) })}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading || page * pageSize >= total}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                {t("properties.next")}
+              </Button>
+            </nav>
           )}
         </section>
       </div>

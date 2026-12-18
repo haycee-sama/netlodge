@@ -233,7 +233,7 @@ function d5_refunds_payouts(h) {
       ["Failed payouts don't permanently reduce balance", "Rejected/cancelled payouts are excluded from get_user_balance paid_kobo"],
       ["Successful payouts recorded once", "Idempotency via status checks in approve/reject functions"],
       ["Reversals traceable", "financial_ledger_entries.reversal_of_id (now indexed by 0102)"],
-      ["Authorization enforced", "request_payout requires landlord.finance.payout.request or referrer.finance.payout.request permission + verification; approve requires finance.payout.review"],
+      ["Authorization enforced", "request_payout requires landlord.finance.payout.request or referrer.finance.payout.request permission + verification; approve requires finance.payouts.approve"],
     ],
     { colWidths: [35, 65] }
   ));
@@ -293,7 +293,7 @@ function d7_security(h) {
       ["authenticated (landlord)", "RLS-scoped SELECT on financial data for properties they own; no direct ledger modification"],
       ["authenticated (agent)", "RLS-scoped SELECT within active approved assignments only"],
       ["service_role", "BYPASSRLS for worker operations (expire_holds_batch, cancel_booking_system, run_financial_reconciliation)"],
-      ["admin (with permissions)", "finance.refunds.approve, finance.payout.review, finance.ledger.read, admin.bookings.manage_all"],
+      ["admin (with permissions)", "finance.refunds.approve, finance.payouts.approve, finance.payouts.read, finance.ledger.read, admin.bookings.manage_all"],
     ],
     { colWidths: [25, 75] }
   ));

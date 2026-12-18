@@ -23,13 +23,30 @@ export function GET(request: Request) {
     const from = (parsed.data.page - 1) * parsed.data.per_page;
     let query = supabase
       .from("property_agent_assignments")
-      .select("id, property_id, scope, status, starts_at, expires_at, approved_at, revoked_at, created_at, properties(id, name, property_type, status)", { count: "exact" })
+      .select("id, property_id, status, starts_at, expires_at, approved_at, revoked_at, created_at, properties(id, name, property_type, status)", { count: "exact" })
       .eq("agent_user_id", profileId)
       .order("created_at", { ascending: false })
       .range(from, from + parsed.data.per_page - 1);
     if (parsed.data.status) query = query.eq("status", parsed.data.status);
     const { data, count, error } = await query;
     if (error) return fail("internal_error", "Could not load agent assignments");
+
+    const assignmentIds = (data ?? []).map((assignment) => assignment.id);
+    const permissionsByAssignment = new Map<string, string[]>();
+
+    if (assignmentIds.length > 0) {
+      const grantsResult = await supabase.rpc("get_effective_agent_assignment_permissions", {
+        p_assignment_ids: assignmentIds,
+      });
+      if (grantsResult.error) return fail("internal_error", "Could not load effective delegated permissions");
+
+      for (const grant of grantsResult.data ?? []) {
+        const current = permissionsByAssignment.get(grant.assignment_id) ?? [];
+        current.push(grant.permission_code);
+        permissionsByAssignment.set(grant.assignment_id, current);
+      }
+    }
+
     return ok(
       (data ?? []).map((a) => ({
         assignment_id: a.id,
@@ -37,13 +54,13 @@ export function GET(request: Request) {
         property_name: a.properties?.name ?? null,
         property_type: a.properties?.property_type ?? null,
         property_status: a.properties?.status ?? null,
-        scope: a.scope,
         status: a.status,
         starts_at: a.starts_at,
         expires_at: a.expires_at,
         approved_at: a.approved_at,
         revoked_at: a.revoked_at,
         created_at: a.created_at,
+        delegated_permissions: permissionsByAssignment.get(a.id) ?? [],
       })),
       { pagination: { page: parsed.data.page, perPage: parsed.data.per_page, total: count ?? 0 } },
     );

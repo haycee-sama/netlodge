@@ -36,12 +36,9 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           // HSTS — only effective over HTTPS (Vercel enforces HTTPS by default)
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" },
-          // Content-Security-Policy (F-01) — restricts script/object/img/connect
-          // sources. 'unsafe-inline' for scripts is required for Next.js
-          // hydration. 'unsafe-eval' is required in both dev and prod because
-          // Next.js Turbopack uses eval() for module loading even in production.
-          // vercel.live is included for Vercel's live preview/feedback overlay.
-          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com https://vercel.live; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://api.paystack.co https://liberal-thrush-242079.upstash.io https://vercel.live; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'" },
+          // CSP is generated per document request in src/proxy.ts so the
+          // same nonce is available to Next.js during rendering and in the
+          // response. Do not add a second static CSP policy here.
           // Cross-origin isolation headers (F-07)
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "Cross-Origin-Resource-Policy", value: "same-origin" },

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { fetchPropertyBySlugServer } from "@/lib/supabase/property-server";
 import { PropertyDetailPage } from "./property-detail-page";
 import { getSiteUrl } from "@/lib/config/site";
+import { headers } from "next/headers";
 
 const SITE_URL = getSiteUrl();
 
@@ -45,6 +46,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function Page({ params }: Params) {
   const { slug } = await params;
   const { data: property } = await fetchPropertyBySlugServer(slug);
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   // JSON-LD structured data — only real, verified fields. No fabricated
   // ratings, reviews, or prices (per Phase 34 constraint).
@@ -69,6 +71,7 @@ export default async function Page({ params }: Params) {
     <>
       {jsonLd && (
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />

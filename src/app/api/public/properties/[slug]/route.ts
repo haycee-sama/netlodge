@@ -1,8 +1,8 @@
 /**
  * GET /api/public/properties/[slug] — public property detail.
  * ===========================================================================
- * Returns a single published property by slug. RLS hides unpublished/suspended/
- * rejected/draft/unpublished/archived properties from anonymous readers —
+ * Returns a single approved, published property by slug. RLS hides unverified,
+ * unpublished/suspended/rejected/draft/archived properties from public readers —
  * those cases surface as 404 here (concealed, same response as "not found").
  */
 import { withErrorHandling, ok, fail } from "@/lib/api/response";

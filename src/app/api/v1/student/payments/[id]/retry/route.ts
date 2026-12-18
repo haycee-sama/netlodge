@@ -1,7 +1,7 @@
 /** POST /api/v1/student/payments/[id]/retry — retry a failed payment. */
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
-import { requireAccountActive } from "@/lib/auth/authorization";
+import { requirePermission } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 import { uuidSchema } from "@/lib/api/validation";
 
@@ -12,7 +12,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid payment id");
-    const { profileId } = await requireAccountActive();
+    const { profileId } = await requirePermission("student.bookings.create");
     const rl = await enforceRateLimit(`${profileId}:student:payment:retry`, "mutation"); if (rl) return rl;
     const supabase = await createTypedClient();
     // Verify the payment belongs to the student and is failed
@@ -25,18 +25,23 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     if (error || !payment) return fail("not_found", "Payment not available");
     if (payment.status !== "failed") return fail("conflict", "Only failed payments can be retried");
     // Check booking is still pending payment
-    const { data: booking } = await supabase
+    const { data: booking, error: bookingError } = await supabase
       .from("bookings")
       .select("status")
       .eq("id", payment.booking_id)
       .maybeSingle();
+    if (bookingError) {
+      console.error("[student/payments/retry] booking status lookup failed", { code: bookingError.code, message: bookingError.message });
+      return fail("internal_error", "Could not verify booking payment status. Please try again.");
+    }
     if (!booking || !["pending_payment", "payment_processing"].includes(booking.status)) {
       return fail("conflict", "Booking is not pending payment");
     }
     // Initialize a new payment attempt via the existing payment init flow
     // The student should call POST /api/v1/student/bookings/[id]/payment instead
-    // This endpoint marks the old attempt as abandoned and returns the booking_id
-    // so the frontend can re-initiate
+    // This endpoint is a preflight check only. The frontend initializes the
+    // replacement attempt through the booking payment endpoint, whose RPC
+    // enforces the payment state and idempotency rules.
     return ok({
       retryable: true,
       booking_id: payment.booking_id,

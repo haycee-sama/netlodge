@@ -76,7 +76,13 @@ export function POST(request: Request) {
       p_house_rules: parsed.data.house_rules ?? undefined,
       p_contact_phone: parsed.data.contact_phone ?? undefined,
     });
-    if (error || !propertyId) return fail("internal_error", `Property creation failed: ${error?.message ?? "no data returned"}`);
+    if (error?.message?.includes("Landlord verification required")) {
+      return fail("landlord_verification_required", "Complete landlord identity verification before creating a property.");
+    }
+    if (error || !propertyId) {
+      console.error("[landlord/property-create] RPC failed", { profileId, code: error?.code });
+      return fail("internal_error", "Property creation failed. Please try again.");
+    }
     // Fetch the created property (RLS: owner can read own draft properties).
     const { data: prop } = await supabase
       .from("properties")

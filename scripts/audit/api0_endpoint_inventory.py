@@ -82,6 +82,19 @@ METHOD_RE = re.compile(
     re.MULTILINE,
 )
 
+# Tables whose RLS policies were reviewed and are the row-level resource
+# boundary for owner/delegated-Agent workflows. Keep this allowlist tied to
+# the policy migrations, not to table names alone.
+RLS_SCOPED_TABLES = {
+    "property_inspections",
+    "inspection_checklist_items",
+    "property_team_tasks",
+    "maintenance_requests",
+    "maintenance_attachments",
+    "tenant_complaints",
+    "tenant_complaint_attachments",
+}
+
 
 def extract_methods(src: str) -> list[str]:
     found = METHOD_RE.findall(src)
@@ -91,20 +104,26 @@ def extract_methods(src: str) -> list[str]:
 
 
 def _strip_comments_and_strings(src: str) -> str:
-    """Remove // line comments, /* */ block comments, and string/template
-    literals so that call-site detection does not match prose mentions of a
-    function name inside a JSDoc comment."""
-    # Block comments /* ... */ (non-greedy, DOTALL)
-    out = re.sub(r'/\*.*?\*/', '', src, flags=re.DOTALL)
-    # Line comments //...
-    out = re.sub(r'//[^\n]*', '', out)
-    # Double-quoted strings (naive — fine for call-site detection)
-    out = re.sub(r'"(?:\\.|[^"\\])*"', '""', out)
-    # Single-quoted strings
-    out = re.sub(r"'(?:\\.|[^'\\])*'", "''", out)
-    # Template literals (backtick) — strip contents
-    out = re.sub(r'`(?:\\.|[^`\\])*`', '``', out, flags=re.DOTALL)
-    return out
+    """Remove comments and quoted literals without confusing nested quote styles.
+
+    A single-quote character inside a double-quoted literal (or vice versa)
+    must not start a second string match. The former sequential regex passes
+    could consume code after a string such as the valid TypeScript literal
+    '"', hiding a later requirePermission() call from the route inventory.
+    """
+    token_re = re.compile(
+        r"""//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\`(?:\\.|[^\`\\])*\`""",
+        re.DOTALL,
+    )
+
+    def replace_token(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token.startswith("//") or token.startswith("/*"):
+            # Preserve line positions for useful diagnostics.
+            return "\n" * token.count("\n")
+        return " "
+
+    return token_re.sub(replace_token, src)
 
 
 def _has_call(src: str, fn: str) -> bool:
@@ -182,7 +201,8 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
 
     own_hits = []
     for fn in ("requirePropertyOwnership", "requirePropertyManagement",
-               "requireActiveAssignment"):
+               "requireActiveAssignment", "requireAgentAssignmentPermission",
+               "requireAgentBookingCoordination"):
         if _has_call(src, fn):
             own_hits.append(fn)
     authz_tokens.extend(own_hits)
@@ -208,9 +228,19 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
     # Comment marker that the route relies on RLS for row-level access control.
     # (Check the ORIGINAL source, not the stripped one, since comments are gone.)
     rls_comment_hits = re.findall(r'//.*RLS|/\*.*RLS', src)
+    table_hits = sorted(
+        set(re.findall(r'\.from\(\s*["\']([A-Za-z_][A-Za-z0-9_]*)["\']', src))
+        & RLS_SCOPED_TABLES
+    )
     implicit_ownership = (bool(ownership_scope_hits)
                          or bool(explicit_guard_hits)
-                         or bool(rls_comment_hits))
+                         or bool(rls_comment_hits)
+                         or bool(table_hits))
+    if implicit_ownership:
+        # Preserve direct caller-ID filters as an explicit resource boundary.
+        # This is especially important for self-service routes that are not
+        # backed by a permission helper (e.g. /me and applicant-owned KYC).
+        authz_tokens.append("ownership-scope")
 
     # RPC-delegated authz: routes that call a SECURITY DEFINER RPC which
     # performs authorization internally (the RPC receives profileId or relies
@@ -227,17 +257,48 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
         "reject_verification_case", "moderate_review", "resolve_review_report",
         "activate_config_version", "approve_config_version",
         "reject_config_version", "submit_config_version",
+        # Current verification workflow uses these SECURITY DEFINER RPCs as
+        # the authoritative entity-specific permission and ownership boundary.
+        "decide_verification_case_atomic", "decide_verification_document",
+        "start_verification_case_review", "assign_verification_cases",
+        "list_verification_reviewers",
+        # Agent/property authorization RPCs enforce current owner, active
+        # assignment, delegated capability and resource/property binding.
+        "accept_assignment", "reject_assignment", "approve_property_agent_assignment",
+        "create_property_agent_assignment", "replace_agent_assignment_permissions",
+        "revoke_property_agent_assignment", "get_effective_agent_assignment_permissions",
+        "has_active_assignment", "has_agent_assignment_permission", "owns_property",
+        "assign_maintenance_request", "transition_maintenance_request",
+        "transition_property_inspection", "transition_tenant_complaint",
+        "transition_property_team_task",
     }
     rpc_authz = [r for r in rpc_names if r in AUTHZ_RPC_HINTS]
 
-    # Determine primary auth tag — machine routes first, then explicit checks,
-    # then session variants. Use original src for header/string detection.
-    if re.search(r'\bCRON_SECRET\b', src) and re.search(
-            r'x-vercel-cron-auth|authenticateCron|cron', src, re.IGNORECASE):
+    # These endpoints intentionally perform no data access or mutation; the
+    # action is retired and they return a fixed guidance response after auth.
+    RETIRED_NOOP_ROUTES = {
+        "/api/v1/admin/verification/cases/[id]/reject",
+        "/api/v1/admin/verification/cases/[id]/request-correction",
+    }
+    if route in RETIRED_NOOP_ROUTES:
+        authz_tokens.append("retired-no-op")
+
+    # Determine primary auth tag — recognize shared authentication helpers
+    # by their call sites; handlers need not import the underlying secret.
+    if _has_call(src, "authenticateCronRequest") or (
+            re.search(r'\bCRON_SECRET\b', src) and re.search(
+                r'x-vercel-cron-auth|authenticateCron|cron', src, re.IGNORECASE)):
         auth_tag = "cron-secret"
-    elif re.search(r'x-worker-secret|WORKER_SECRET', src):
+    elif _has_call(src, "authenticateWorkerRequest") or re.search(
+            r'x-worker-secret|WORKER_SECRET', src):
         auth_tag = "worker-secret"
-    elif re.search(r'paystack|x-paystack-signature|verifyWebhookSignature', src):
+    elif (
+            route.startswith("/api/webhooks/paystack")
+            or _has_call(src, "verifyWebhookSignature")
+            or re.search(r"""["']x-paystack-signature["']""", src, re.IGNORECASE)
+    ):
+        # Paystack SDK usage is not webhook authentication. Only the signed
+        # webhook route/header or an explicit signature verifier qualifies.
         auth_tag = "paystack-webhook"
     elif permission_called:
         auth_tag = "permission"
@@ -257,22 +318,42 @@ def extract_auth(src: str, route: str) -> tuple[str, str]:
         # No auth markers found -> public (or relies purely on RLS)
         auth_tag = "public"
 
-    # Assemble authz string. Precedence: explicit tokens > ownership/rls-scope
-    # > rpc-delegated > secret/signature > public/none.
-    if authz_tokens:
-        authz = ", ".join(dict.fromkeys(authz_tokens))
-    elif auth_tag == "session-active" and implicit_ownership:
-        authz = "rls-active-account + ownership-scope"
-    elif auth_tag == "session" and implicit_ownership:
-        authz = "rls-ownership-scope"
-    elif rpc_authz:
-        authz = f"rpc-delegated:{','.join(rpc_authz)}"
-    elif auth_tag in ("cron-secret", "worker-secret", "paystack-webhook"):
-        authz = "secret/signature"
-    elif auth_tag == "public":
+    # Public fee preview is intentionally callable before registration.
+    # Authentication is optional and only improves the renewal calculation.
+    if route == "/api/v1/student/bookings/pricing":
+        auth_tag = "public"
+
+    # This route reads profiles through service-role and MUST remain guarded
+    # by the landlord invitation permission. Keep a route-level contract so
+    # the inventory cannot silently misclassify it as anonymous.
+    if route == "/api/v1/landlord/agents/search":
+        if not permission_called or "landlord.agents.invite" not in authz_tokens:
+            raise SystemExit(
+                "Landlord agent search lost its required landlord.agents.invite gate"
+            )
+        auth_tag = "permission"
+
+    # A machine-only namespace must never silently fall back to anonymous
+    # access when its authentication helper is missing or unrecognized.
+    if route.startswith(("/api/cron/", "/api/internal/")) and auth_tag == "public":
+        auth_tag = "missing-machine-auth"
+
+    # Preserve every independent authorization layer in the matrix. A role
+    # gate does not replace row ownership, and an RPC scope check should not
+    # disappear just because a route also has a role/permission gate.
+    if table_hits:
+        authz_tokens.extend(f"rls:{table}" for table in table_hits)
+    elif rls_comment_hits:
+        authz_tokens.append("rls-ownership")
+    if auth_tag == "session-active":
+        authz_tokens.append("active-account")
+    authz_tokens.extend(f"rpc-delegated:{name}" for name in rpc_authz)
+    if auth_tag in ("cron-secret", "worker-secret", "paystack-webhook"):
+        authz_tokens.append("secret/signature")
+    if auth_tag == "public" and not authz_tokens:
         authz = "none (public)"
     else:
-        authz = "none"
+        authz = ", ".join(dict.fromkeys(authz_tokens)) or "none"
     return auth_tag, authz
 
 
@@ -315,6 +396,13 @@ def extract_validation(src: str) -> str:
         return "z.object (no parse seen)"
     if has_uuid:
         return "uuidSchema"
+    # Explicit manual validation for multipart avatar uploads and bounded
+    # public slugs is equivalent to a schema for these narrow input surfaces.
+    if ("request.formData" in src and "file.size" in src
+            and "ALLOWED_MIME" in src and "isSupportedAvatarSignature" in src):
+        return "manual:file-type-size-signature"
+    if re.search(r'if\s*\(\s*!\w+\s*\|\|\s*\w+\.length\s*>\s*\d+', src):
+        return "manual:length-bound"
     return "none"
 
 
@@ -380,16 +468,25 @@ def extract_purpose(src: str, route: str, methods: list[str]) -> str:
     return desc
 
 
-def assess_status(auth_tag: str, authz: str, validation: str,
-                  error_handling: str, domain: str, auth_tag_for_route: str) -> str:
+def assess_status(route: str, auth_tag: str, authz: str, validation: str,
+                  error_handling: str, src: str) -> str:
     """
-    complete  : auth + authz + validation + error handling all present
-    partial   : missing validation OR (rare) missing error handling, but authz ok
+    complete  : auth + authz + validated caller input (or no input) + error handling
+    partial   : caller-controlled input lacks detectable validation OR error handling, but authz ok
     missing   : placeholder/stub (no db access, no real body) -- rare
     unsafe    : authz indicates no real authorization on a non-public route
                 (authz == 'none' on session/permission/role routes), OR a
                 'public' route that performs writes without any gating.
     """
+    if auth_tag == "missing-machine-auth":
+        return "unsafe"
+
+    # Retired endpoints are authenticated, rate-limited no-ops: they expose no
+    # resource and cannot mutate state. Do not mislabel their path parameter as
+    # an unresolved IDOR surface.
+    if "retired-no-op" in authz:
+        return "complete" if error_handling != "none" and validation != "none" else "partial"
+
     is_public_route = auth_tag == "public"
     is_machine_route = auth_tag in ("cron-secret", "worker-secret",
                                     "paystack-webhook")
@@ -397,7 +494,13 @@ def assess_status(auth_tag: str, authz: str, validation: str,
     # An authz string is considered "present" if it carries any real gate.
     authz_absent_markers = ("none", "none (public)")
     authz_present = authz not in authz_absent_markers
-    validation_present = validation != "none"
+    has_body_input = bool(re.search(r'\brequest\.(?:json|formData|text|arrayBuffer|blob)\s*\(', src))
+    has_query_input = bool(re.search(r'searchParams\.get\s*\(', src))
+    has_route_params = bool(re.search(r'params\s*:\s*Promise|params\s*:', src))
+    has_caller_input = has_body_input or has_query_input or has_route_params
+    # No caller-controlled input requires no schema. Manual file/slug guards
+    # are recorded by extract_validation() as explicit validation.
+    validation_present = validation != "none" or not has_caller_input
     err_present = error_handling != "none"
 
     if is_machine_route:
@@ -417,6 +520,26 @@ def assess_status(auth_tag: str, authz: str, validation: str,
             return "partial"
         return "partial"
 
+    # A role/session check alone is not enough for a dynamic resource ID.
+    # Require an explicit ownership helper, RLS-scoped table, or an RPC whose
+    # database body performs the resource/property authorization.
+    dynamic_resource_route = bool(re.search(r"\[[A-Za-z][A-Za-z0-9]*\]", route))
+    authz_tokens_for_scope = [token.strip() for token in authz.split(",")]
+    has_resource_scope = any(
+        token == "rls-ownership"
+        or token.startswith("rls:")
+        or token.startswith("rpc-delegated:")
+        or token in {
+            "requirePropertyOwnership", "requirePropertyManagement",
+            "requireActiveAssignment", "requireAgentAssignmentPermission",
+            "requireAgentBookingCoordination", "storage-upload-authz",
+            "ownership-scope", "explicit-guard",
+        }
+        for token in authz_tokens_for_scope
+    )
+    if auth_tag in ("role", "session", "session-active") and dynamic_resource_route and not has_resource_scope:
+        return "unsafe"
+
     # authenticated routes
     if not authz_present:
         return "unsafe"
@@ -431,7 +554,78 @@ def assess_status(auth_tag: str, authz: str, validation: str,
 # Main
 # ---------------------------------------------------------------------------
 
+def validate_auth_classifier_contract() -> None:
+    """Prevent helper-indirection regressions in the route inventory."""
+    cases = [
+        ("/api/cron/example", "async function GET(req) { authenticateCronRequest(req); }", "cron-secret"),
+        ("/api/internal/example", "async function POST(req) { authenticateWorkerRequest(req); }", "worker-secret"),
+        ("/api/v1/admin/example", 'async function GET() { await requirePermission("admin.users.read_all"); }', "permission"),
+        # Provider SDK usage on an authenticated route must not be mistaken
+        # for webhook signature authentication.
+        ("/api/v1/landlord/bank-accounts", 'async function POST() { await requirePermission("landlord.finance.payout.request"); await initializePaystack(); }', "permission"),
+        # Reproduce the mixed quote characters in landlord agent-search validation;
+        # they must not hide the later permission call from call-site detection.
+        ("/api/v1/landlord/agents/search", """const querySchema = z.string().refine((value) => ![", "(", '"'].some((x) => value.includes(x))); async function GET() { await requirePermission("landlord.agents.invite"); }""", "permission"),
+        ("/api/webhooks/paystack", 'async function POST(req) { verifyWebhookSignature(req); }', "paystack-webhook"),
+        ("/api/v1/agent/bookings/[id]/check-in", "async function POST() { await requireAgentBookingCoordination(id); }", "ownership"),
+        ("/api/v1/agent/properties/[id]/images", 'async function GET() { await requireAgentAssignmentPermission(id, "agent.properties.media.manage_assigned"); }', "ownership"),
+    ]
+    for route, source, expected in cases:
+        actual, _ = extract_auth(source, route)
+        if actual != expected:
+            raise SystemExit(f"Auth classifier regression for {route}: expected {expected}, got {actual}")
+    self_auth, self_authz = extract_auth(
+        '''async function GET() {
+          const { profileId } = await requireAuth();
+          await supabase.from("profiles").select("*").eq("id", profileId).single();
+        }''',
+        "/api/v1/me",
+    )
+    if self_auth != "session" or "ownership-scope" not in self_authz:
+        raise SystemExit(f"Self-profile ownership scope was not detected: {self_auth} / {self_authz}")
+
+    direct_id_auth, direct_id_authz = extract_auth(
+        '''async function POST() {
+          const { profileId } = await requireAccountActive();
+          await supabase.from("notifications").update({ read_at: now() })
+            .eq("id", id).eq("user_id", profileId);
+        }''',
+        "/api/v1/notifications/[id]/read",
+    )
+    if direct_id_auth != "session-active" or "ownership-scope" not in direct_id_authz:
+        raise SystemExit(f"Direct-ID owner filter was not detected: {direct_id_auth} / {direct_id_authz}")
+
+    retired_auth, retired_authz = extract_auth(
+        '''async function POST() {
+          await requireAuth();
+          return fail("conflict", "This route is retired");
+        }''',
+        "/api/v1/admin/verification/cases/[id]/reject",
+    )
+    if retired_auth != "session" or "retired-no-op" not in retired_authz:
+        raise SystemExit(f"Retired no-op contract was not detected: {retired_auth} / {retired_authz}")
+
+    scoped_auth, scoped_authz = extract_auth(
+        '''async function POST() {
+          await requireRole("agent");
+          await supabase.from("property_inspections").select("*");
+          await supabase.rpc("transition_property_inspection", { p_inspection_id: id });
+        }''',
+        "/api/v1/agent/inspections/[id]/transition",
+    )
+    if scoped_auth != "role" or "rls:property_inspections" not in scoped_authz or "rpc-delegated:transition_property_inspection" not in scoped_authz:
+        raise SystemExit(f"Role/resource/RPC scope classifier regression: {scoped_auth} / {scoped_authz}")
+
+    missing, _ = extract_auth(
+        "async function GET() { return Response.json({ ok: true }); }",
+        "/api/cron/unprotected",
+    )
+    if missing != "missing-machine-auth":
+        raise SystemExit(f"Unprotected cron route was not flagged: {missing}")
+
+
 def main() -> None:
+    validate_auth_classifier_contract()
     routes_files = list_route_files()
     rows = []
     for path in routes_files:
@@ -444,8 +638,7 @@ def main() -> None:
         validation = extract_validation(src)
         error_handling = extract_error_handling(src)
         purpose = extract_purpose(src, route, methods)
-        status = assess_status(auth_tag, authz, validation, error_handling,
-                               domain_of(route), auth_tag)
+        status = assess_status(route, auth_tag, authz, validation, error_handling, src)
         rows.append({
             "route": route,
             "methods": methods,
@@ -455,6 +648,21 @@ def main() -> None:
             "db_access": db_access,
             "validation": validation,
             "error_handling": error_handling,
+            # Additional security-surface facts are kept separately from the
+            # auth classifier so privileged handlers can be reviewed by route.
+            "service_role": bool(re.search(
+                r'\b(?:serviceClient|createServiceRoleClient|createAdminClient)\s*\(|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY',
+                src,
+            )),
+            "rate_limit": bool(re.search(r'\b(?:enforceRateLimit|rateLimit|withRateLimit)\s*\(', src)),
+            "mutation_rate_limit": bool(re.search(
+                r"enforceRateLimit\s*\([\s\S]{0,300}?,\s*['\"]mutation['\"]",
+                src,
+            )),
+            "audit_marker": bool(re.search(
+                r'\b(?:log_audit_event|audit_logs|auditLog|writeAudit|auditEvent|recordAudit)\b',
+                src,
+            )),
             "status": status,
         })
 
@@ -473,6 +681,12 @@ def main() -> None:
             "unsafe": by_status.get("unsafe", 0),
         },
         "by_auth": dict(sorted(by_auth.items())),
+        "service_role_routes": sum(1 for r in rows if r["service_role"]),
+        "routes_with_rate_limit": sum(1 for r in rows if r["rate_limit"]),
+        "routes_with_mutation_rate_limit": sum(1 for r in rows if r["mutation_rate_limit"]),
+        "routes_with_audit_markers": sum(1 for r in rows if r["audit_marker"]),
+        "routes_with_resource_scope": sum(1 for r in rows if "rls:" in r["authz"] or "rpc-delegated:" in r["authz"] or "ownership" in r["authz"] or "explicit-guard" in r["authz"]),
+        "unsafe_routes": sum(1 for r in rows if r["status"] == "unsafe"),
     }
 
     # Write JSON
@@ -585,7 +799,7 @@ def write_markdown(path: str, summary: dict, rows: list[dict]) -> None:
     lines.append("- `paystack-webhook` — HMAC-SHA512 signature verification\n")
     lines.append("\n## Status legend\n\n")
     lines.append("- `complete` — auth + authz + validation + error handling "
-                 "all present\n")
+                 "present; no-input routes and explicit manual file/path validation also qualify\n")
     lines.append("- `partial` — missing validation (or, rarely, error "
                  "handling); authz is present\n")
     lines.append("- `missing` — placeholder/stub (none found)\n")

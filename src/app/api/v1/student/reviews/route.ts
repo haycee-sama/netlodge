@@ -14,9 +14,10 @@ export function GET() {
     const { profileId } = await requirePermission("student.reviews.read");
     const rl = await enforceRateLimit(`${profileId}:student:reviews:list`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("reviews").select("id, property_id, rating, title, body, status, created_at")
       .eq("student_id", profileId).order("created_at", { ascending: false }).limit(50);
+    if (error) return fail("internal_error", "Could not load your reviews");
     return ok(data ?? []);
   });
 }
@@ -43,6 +44,16 @@ export async function POST(request: Request) {
     const p = reviewSchema.safeParse(body);
     if (!p.success) return fail("validation_failed", "Validation failed", { details: p.error.issues });
     const supabase = await createTypedClient();
+    const verifiedImages: Array<{ publicId: string }> = [];
+    if (p.data.image_public_ids?.length) {
+      const callerFolder = "netlodge/review-images/" + profileId + "/";
+      for (const publicId of p.data.image_public_ids) {
+        if (!publicId.startsWith(callerFolder)) return fail("validation_failed", "Image does not belong to this user");
+        const { data: asset, error: assetError } = await verifyCloudinaryAsset(publicId, "image");
+        if (assetError || !asset) return fail("not_found", "Uploaded image not found in Cloudinary");
+        verifiedImages.push({ publicId });
+      }
+    }
     const { data: reviewId, error } = await supabase.rpc("submit_review", {
       p_property_id: p.data.property_id, p_booking_id: p.data.booking_id,
       p_rating: p.data.rating, p_title: p.data.title ?? undefined, p_body: p.data.body ?? undefined,
@@ -57,28 +68,17 @@ export async function POST(request: Request) {
       return fail("internal_error", "Could not submit review");
     }
 
-    // Phase 3 hardened: verify + register review images if provided.
-    // Each public_id MUST live under the caller's own folder — this is what
-    // makes the upload-auth endpoint's server-controlled public_id useful.
-    if (p.data.image_public_ids && p.data.image_public_ids.length > 0 && reviewId) {
+    if (verifiedImages.length > 0 && reviewId) {
       const svc = (await import("@/lib/api/service-client")).serviceClient();
-      const callerFolder = `netlodge/review-images/${profileId}/`;
-      for (let i = 0; i < p.data.image_public_ids.length; i++) {
-        const publicId = p.data.image_public_ids[i];
-        if (!publicId.startsWith(callerFolder)) {
-          return fail("validation_failed", "Image does not belong to this user");
-        }
-        const { data: asset, error: assetErr } = await verifyCloudinaryAsset(publicId, "image");
-        if (assetErr || !asset) {
-          return fail("not_found", "Uploaded image not found in Cloudinary");
-        }
-        await (svc as any).from("review_images").insert({
+      for (let i = 0; i < verifiedImages.length; i++) {
+        const { error: imageInsertError } = await (svc as any).from("review_images").insert({
           review_id: reviewId,
-          storage_path: publicId,
-          cloudinary_public_id: publicId,
+          storage_path: verifiedImages[i].publicId,
+          cloudinary_public_id: verifiedImages[i].publicId,
           display_order: i,
           uploaded_by: profileId,
         });
+        if (imageInsertError) return fail("internal_error", "Review was created, but one or more photos could not be attached");
       }
     }
 

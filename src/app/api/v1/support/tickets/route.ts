@@ -2,7 +2,7 @@
 import { enforceRateLimit } from "@/lib/api/rate-limit";
 import { withErrorHandling, ok, fail } from "@/lib/api/response";
 import { z } from "zod";
-import { requirePermission } from "@/lib/auth/authorization";
+import { checkPermission, requirePermissionAnyOf } from "@/lib/auth/authorization";
 import { createTypedClient } from "@/lib/supabase/typed-server";
 
 export const dynamic = "force-dynamic";
@@ -27,12 +27,16 @@ const querySchema = z.object({
 
 export function GET(request: Request) {
   return withErrorHandling(async () => {
-    const { profileId } = await requirePermission("support.tickets.manage_all");
+    const { profileId } = await requirePermissionAnyOf("support.tickets.read", "support.tickets.manage_all");
+    const canManageAll = await checkPermission("support.tickets.manage_all");
     const rl = await enforceRateLimit(`${profileId}:support:queue`, "read"); if (rl) return rl;
 
     const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!parsed.success) return fail("validation_failed", "Invalid support queue filters", { details: parsed.error.issues });
     const { status, priority, category, assigned_only, unassigned_only, page, per_page: perPage } = parsed.data;
+    if (!canManageAll && unassigned_only) {
+      return fail("unauthorized", "You can only view tickets assigned to you");
+    }
 
     const supabase = await createTypedClient();
     let query = supabase
@@ -47,7 +51,9 @@ export function GET(request: Request) {
     if (status) query = query.eq("status", status);
     if (priority) query = query.eq("priority", priority);
     if (category) query = query.eq("category", category);
-    if (assigned_only) {
+    // Support staff may view only their own assigned tickets. Supervisors and
+    // admins with manage_all can view the complete staff/supervisor queues.
+    if (!canManageAll || assigned_only) {
       query = query.eq("assigned_to", profileId);
     }
     if (unassigned_only) {

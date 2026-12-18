@@ -29,27 +29,33 @@ export default function AgentNotificationsPage() {
   const [notifications, setNotifications] = React.useState<Notification[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [markingAll, setMarkingAll] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
   async function load() {
     setLoading(true);
+    setError(null);
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("notifications").select("*").order("created_at", { ascending: false }).limit(50);
-      if (error) throw new Error(error.message);
-      setNotifications((data ?? []) as Notification[]);
-    } catch (e) { /* ignore */ }
-    setLoading(false);
+      const response = await fetch("/api/v1/notifications?page=1&per_page=50", {
+        credentials: "include", headers: { Accept: "application/json" }, cache: "no-store",
+      });
+      const json = await response.json().catch(() => null) as { data?: Notification[]; error?: { message?: string } } | null;
+      if (!response.ok || !Array.isArray(json?.data)) throw new Error(json?.error?.message ?? "Could not load notifications");
+      setNotifications(json.data);
+    } catch {
+      setError("Could not load notifications. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   React.useEffect(() => { load(); }, []);
 
   async function markAsRead(id: string) {
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
-      await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", id);
+      const response = await fetch(`/api/v1/notifications/${id}/read`, {
+        method: "POST", credentials: "include", headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("Could not mark notification as read");
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, read_at: new Date().toISOString() } : n));
     } catch { toast.error("Could not mark as read"); }
   }
@@ -59,10 +65,11 @@ export default function AgentNotificationsPage() {
     if (unread.length === 0) return;
     setMarkingAll(true);
     try {
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
+      const response = await fetch("/api/v1/notifications/read-all", {
+        method: "POST", credentials: "include", headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("Could not mark notifications as read");
       const now = new Date().toISOString();
-      await supabase.from("notifications").update({ read_at: now }).in("id", unread.map(n => n.id)).is("read_at", null);
       setNotifications(prev => prev.map(n => ({ ...n, read_at: n.read_at ?? now })));
       toast.success(`Marked ${unread.length} as read`);
     } catch { toast.error("Could not mark all as read"); }
@@ -80,7 +87,12 @@ export default function AgentNotificationsPage() {
         actions={unreadCount > 0 ? <Button size="sm" variant="outline" onClick={markAllAsRead} disabled={markingAll}>
           {markingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <CheckCheck className="mr-2 h-4 w-4" aria-hidden />} Mark all read</Button> : undefined}
       />
-      {notifications.length === 0 ? (
+      {error ? (
+        <Card><CardContent className="flex items-center justify-between gap-3 p-5 text-sm text-destructive">
+          <span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden />{error}</span>
+          <Button size="sm" variant="outline" onClick={() => void load()}>Try again</Button>
+        </CardContent></Card>
+      ) : notifications.length === 0 ? (
         <EmptyState icon={<BellOff className="h-5 w-5" aria-hidden />} title="No notifications" description="You'll be notified here about bookings, assignments, and more." />
       ) : (
         <div className="space-y-2">

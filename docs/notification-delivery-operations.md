@@ -1,263 +1,193 @@
-# Notification Delivery Operations
+# NetLodge Notification Delivery Operations
 
-## Worker architecture
+**Phase:** 6 — Notifications and Communications  
+**Environment:** TEST first; Production remains gated  
+**Worker implementation:** `src/lib/notifications/worker.ts`  
+**Providers:** Mailjet (email default), 9bits (SMS trial-gated), with Resend and Termii as optional fallbacks
 
-The NetLodge notification delivery worker consumes the `notification_outbox`
-table and delivers each event to its recipient through the configured
-channels. The outbox table is the canonical queue; events are inserted by
-SECURITY DEFINER RPCs (`send_message`, `submit_review`, `respond_to_review`,
-`report_review`, `moderate_review`) inside the same transaction as the
-originating write, so the message/review and the notification event are
-transactionally consistent.
+## 1. Architecture
 
-### Components
+Domain writes enqueue durable rows in `notification_outbox`. The worker claims them with `FOR UPDATE SKIP LOCKED` leases, validates the recipient against the referenced resource and current role/assignment, creates the in-app inbox item, and creates one channel-delivery record per channel in `notification_delivery_logs`.
 
-| Component | Path | Purpose |
-| --- | --- | --- |
-| Worker entrypoint (manual/operator) | `src/app/api/internal/notification-worker/route.ts` | `POST` processes one batch; `GET` returns sanitized queue metrics. Auth via `x-worker-secret` header. |
-| Worker entrypoint (Vercel Cron) | `src/app/api/cron/notification-worker/route.ts` | `GET` invoked by Vercel Cron every 5 min. Auth via `x-vercel-cron-auth: Bearer <CRON_SECRET>`. |
-| Outbox claiming RPC | `claim_outbox_events(p_limit, p_lease_seconds)` | `FOR UPDATE SKIP LOCKED` claim with lease. SECURITY DEFINER. |
-| Outbox completion RPC | `complete_outbox_event(p_event_id)` | Marks delivered; clears lease. |
-| Outbox failure RPC | `fail_outbox_event(p_event_id, p_error_message, p_max_attempts)` | Exponential backoff (2^attempts sec); terminal failure after max attempts. |
-| Stalled recovery RPC | `recover_stalled_outbox_events()` | Returns `processing` rows whose lease has expired back to `pending`. |
-| Delivery target | `notifications` table | In-app notification row (`user_id`, `type`, `title`, `body`, `data`). RLS: each user sees only their own. |
+The worker then claims due channel records and sends eligible email/SMS through the provider adapters in `src/lib/notifications/providers.ts`.
 
-## Execution mechanism
+- `POST /api/internal/notification-worker`: operator/test trigger; requires the dedicated `WORKER_SECRET` in `x-worker-secret`.
+- `GET /api/internal/notification-worker`: sanitized queue/provider configuration metrics; same worker authentication.
+- `GET /api/cron/notification-worker`: scheduled entry point; requires `CRON_SECRET`. It returns HTTP 503 when the current batch has terminal outbox/channel failures so the scheduler records a failed run; retryable deliveries remain visible in queue metrics.
+- `runNotificationWorker()`: shared implementation used by both routes.
 
-**Vercel Cron** is the chosen execution mechanism. It is declared in
-`vercel.json`:
+The worker uses the service client only on the server. Neither service credentials nor worker secrets may be exposed to the browser or committed to Git.
 
-```json
-{
-  "path": "/api/cron/notification-worker",
-  "schedule": "*/5 * * * *"
-}
-```
+## 2. Idempotency and retry behavior
 
-Vercel invokes the path as a GET request every 5 minutes, attaching
-`x-vercel-cron-auth: Bearer <CRON_SECRET>` automatically when `CRON_SECRET`
-is set in the Vercel project environment variables. The route verifies the
-bearer token against `process.env.CRON_SECRET` before processing.
+### In-app
 
-Frequency: every 5 minutes (the minimum supported by Vercel Cron on the
-current plan). Batch size: 10 per invocation (configurable via
-`WORKER_BATCH_SIZE`, max 50). Theoretical throughput: 10 × 12 = 120
-events/minute peak, sufficient for current volume (outbox is currently
-empty in TEST).
+- `notifications_outbox_event_id_uidx` uniquely constrains the recipient and `data.outbox_event_id` pair.
+- A worker retry after an inbox insert but before outbox completion will not create a second visible inbox row.
+- `notification_delivery_logs_event_channel_key` uniquely constrains `(outbox_event_id, channel)`.
 
-A separate operator-triggered endpoint `POST /api/internal/notification-worker`
-exists for manual batch processing during incidents or testing. It requires
-the same secret via `x-worker-secret` (defaults to `SUPABASE_SECRET_KEY` for
-dev convenience).
+### Email — Mailjet (default) and Resend (optional fallback)
 
-### Required environment variables (by name only — never commit values)
+- Mailjet is the default; Resend remains selectable with `EMAIL_PROVIDER=resend`.
+- Mailjet requires API key, secret key and an individually validated sender address. Custom domain validation is not required for an individual sender, though free-mail sender addresses can have poorer deliverability.
+- Mailjet has no documented idempotency key in this adapter. HTTP 429 is retryable; server/transport/ambiguous outcomes are marked unknown and never automatically resent.
+- Resend retains its event idempotency key and signed callbacks. A `sent` status means provider acceptance, not inbox delivery.
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase project URL. |
-| `SUPABASE_SECRET_KEY` | yes | Service-role key for the worker's service client. NEVER exposed to browsers. |
-| `CRON_SECRET` | yes (production) | Vercel-injected bearer token for cron auth. Set in Vercel project env. |
-| `WORKER_SECRET` | optional | For operator-triggered POST. Defaults to `SUPABASE_SECRET_KEY` if unset. |
-| `WORKER_BATCH_SIZE` | optional | Claims per invocation. Default 10. Max 50. |
-| `UPSTASH_REDIS_REST_URL` | optional | Used by the rate-limit module, not by the worker directly. |
-| `UPSTASH_REDIS_REST_TOKEN` | optional | Same. |
+### SMS — 9bits (optional trial) and Termii (optional fallback)
 
-## Delivery channels
+- 9bits is the default adapter but hard-disabled unless `NINEBITS_SMS_ENABLED=true`, preventing accidental spend after trial credit expires. Select Termii with `SMS_PROVIDER=termii`.
+- 9bits requires a token and approved sender ID. Requests use a stable event-based `Idempotency-Key`; network retries cannot duplicate a logical send.
+- A 9bits `reference_id` means accepted/queued, not handset-delivered. Final delivered/failed/expired receipts are asynchronous.
+- 9bits does not currently sign webhooks. Configure HTTP Basic credentials in its dashboard; the HTTPS receiver checks them in constant time. Do not use receipts for financial actions.
+- Termii retains its existing no-blind-retry behavior for uncertain outcomes.
+- SMS remains explicit opt-in, verified Nigerian number and critical-event only.
 
-### Currently implemented
+### Outbox and delivery leases
 
-- **In-app only** — each event inserts a row into `notifications`. Recipients
-  see it via their notification bell.
+- Outbox event claiming and delivery claiming use database leases and `SKIP LOCKED`.
+- Expired SMS processing leases become an unknown provider outcome and are not automatically resent.
+- Other expired delivery leases can be retried within the five-attempt limit.
+- Outbox processing failures use the database `fail_outbox_event` retry policy. Channel delivery is tracked separately; outbox completion means channel records were durably initialized, not that every external provider has accepted delivery.
 
-### Not yet integrated (deferred)
+## 3. Recipient privacy and authorization
 
-- **Email** — Resend SDK is a project dependency, but no provider credentials
-  are configured and no email template is wired to the worker. Phase 9.1
-  scope is in-app only; email is a future milestone.
-- **SMS** — Termii is not a project dependency. The Critical-only Termii
-  policy referenced in the spec will be applied when SMS is integrated; for
-  Phase 9.1 no SMS sends occur.
+Before creating or sending a channel delivery, the worker checks the recipient profile/account state and validates the referenced resource.
 
-This is documented honestly: the worker delivers through the in-app
-notifications table only. Email and SMS are not yet integrated.
+Implemented scope checks include bookings, payment attempts, properties, conversations, inspections, team tasks, maintenance requests, tenant complaints, reviews, refunds, payout requests, support tickets, verification cases, risk flags, platform configuration, and explicitly server-selected generic notifications.
 
-## Retry strategy
+- Student notifications are tied to the student's own booking/payment/refund/review/verification records.
+- Landlord notifications are limited to owned properties and related records; co-owners are included where the event producer targets all current property owners.
+- Agent notifications require the active property assignment and the relevant delegated permission where applicable.
+- Support notifications require the relevant support permission and assignment/queue condition.
+- Verification notifications require applicant ownership or current case assignment.
+- Risk and platform-configuration notifications require the corresponding administrative permission.
+- Unknown resource types fail closed. Adding a new resource type requires a specific authorization rule and regression test.
+- Inactive accounts are suppressed except for security alerts.
+- Payloads and provider error responses must not expose secrets or unrelated personal data.
 
-`fail_outbox_event(p_event_id, p_error_message, p_max_attempts=5)` applies:
+## 4. Provider configuration
 
-- **Exponential backoff** — `next_retry_at = now() + 2^attempts seconds`
-  (2s, 4s, 8s, 16s, 32s for attempts 1..5).
-- **Max attempts** — 5. After the 5th failure, the event is permanently
-  marked `failed` with `next_retry_at = null` (no further retries).
-- **Recovery** — `recover_stalled_outbox_events()` runs before every batch
-  and resets any `processing` row whose `processing_lease_expires_at` has
-  passed back to `pending`. This recovers events from a crashed or
-  timed-out worker.
+Set these values only in the TEST/Preview environment initially:
 
-A provider timeout (when email/SMS are integrated) surfaces as an exception
-and is handled by `fail_outbox_event` with backoff. The worker does NOT
-blindly retry in a way that causes uncontrolled duplicate sends; the
-outbox event id is the idempotency key.
+| Variable | Purpose |
+|---|---|
+| `EMAIL_PROVIDER` | `mailjet` (default) or `resend` |
+| `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` | Mailjet Send API credentials |
+| `MAILJET_FROM_EMAIL` | Individually validated Mailjet sender address; custom domain is optional for sender validation |
+| `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Optional Resend fallback |
+| `RESEND_WEBHOOK_SECRET` | Resend Svix signing secret when Resend is selected |
+| `SMS_PROVIDER` | `9bits` (default) or `termii` |
+| `NINEBITS_SMS_ENABLED` | Must explicitly be `true` before 9bits SMS sends are allowed; default `false` |
+| `NINEBITS_TOKEN` / `NINEBITS_SMS_SENDER_ID` | 9bits API token and approved sender ID |
+| `NINEBITS_WEBHOOK_USERNAME` / `NINEBITS_WEBHOOK_PASSWORD` | HTTP Basic credentials configured for 9bits delivery callback |
+| `TERMII_API_KEY` / `TERMII_SENDER_ID` | Optional Termii fallback |
+| `TERMII_WEBHOOK_SECRET` | Optional Termii callback HMAC secret; defaults to the Termii API key |
+| `WORKER_SECRET` | Dedicated secret for the internal POST/GET worker route |
+| `CRON_SECRET` | Bearer secret for the Vercel cron route |
+| `WORKER_BATCH_SIZE` | Optional batch size, bounded to 1–50; default 20 |
 
-## Recovery behavior
+Never use `SUPABASE_SECRET_KEY` as the worker HTTP secret. Never paste provider credentials into chat, GitHub issues, source files, or logs.
 
-### Stalled events
+Email links use `getSiteUrl()`, which resolves the configured NetLodge canonical site URL and its known safe fallback.
 
-If a worker crashes or its invocation times out after claiming events but
-before completing them, the events remain in `processing` state. The lease
-(default 60s) expires, and the next worker invocation's
-`recover_stalled_outbox_events()` call resets them to `pending` so they are
-re-claimed.
+## 5. Provider delivery receipts
 
-### Duplicate delivery
+- Register Resend webhook endpoint `POST /api/webhooks/notifications?provider=resend` for `email.delivered`, `email.bounced`, `email.complained`, `email.failed` and `email.suppressed`. The endpoint verifies Svix headers against the raw request body using `RESEND_WEBHOOK_SECRET`.
+- Register Termii's delivery-report webhook at `POST /api/webhooks/notifications?provider=termii`. The endpoint verifies `X-Termii-Signature` as HMAC-SHA512 over the raw body, using `TERMII_WEBHOOK_SECRET` or `TERMII_API_KEY`.
+- Register the 9bits SMS callback at `POST /api/webhooks/notifications?provider=9bits`; configure the same HTTP Basic username/password in the 9bits dashboard and TEST environment. The endpoint correlates by `reference_id`; `delivered` updates to delivered and `failed`/`expired` update to failed. 9bits does not currently sign callback payloads.
+- Mailjet currently records API acceptance and message ID; no Mailjet delivery callback is configured in this adapter. Do not interpret a `sent` record as confirmed inbox delivery.
+- Provider callbacks are deduplicated by provider event ID (Resend Svix ID; Termii SHA-256 of the exact callback body). The database function correlates the provider message ID to one delivery record and only accepts final delivered/failed states.
+- A callback that arrives before the send response is durably correlated receives HTTP 503 so the provider retries; duplicate callbacks reattempt correlation safely. Callback payload contents, email addresses, phone numbers and SMS bodies are not persisted in the event ledger.
+- `delivered` means Resend reports delivery to the recipient mail server or Termii reports handset delivery. It does not prove the recipient opened or read the message.
 
-In-app insert + complete_outbox_event are separate queries. If the insert
-succeeds but complete fails (network blip between client and Postgres), the
-next retry will insert a duplicate `notifications` row. This is a known
-trade-off:
+## 6. Scheduling constraint
 
-- **In-app**: duplicate notifications are visible but not harmful (the user
-  sees two rows with the same title/body). Acceptable.
-- **Email/SMS** (future): the outbox event id will be used as a
-  per-channel deduplication key. The provider client will check for an
-  existing send with that id before sending. This is documented as a
-  Phase 10 requirement when those channels are integrated.
+The current `vercel.json` notification worker schedule is `0 9 * * *` (09:00 UTC daily). The repository's current Vercel Hobby plan cannot provide a five-minute cron schedule; older documentation claiming `*/5 * * * *` is stale.
 
-### Terminal failure
+A daily schedule is not suitable for timely booking, payment, verification or support notifications. The repository already contains `.github/workflows/cron-notification-worker.yml`, scheduled every five minutes, and `docs/external-cron-guide.md` documents cron-job.org and QStash alternatives.
 
-After 5 failed attempts, an event is permanently `failed`. The
-`error_message` column captures the failure reason. Operators can:
+The GitHub Actions schedule runs only after that workflow exists on the repository's default branch. Before enabling it for acceptance:
+1. Set repository variable `VERCEL_PREVIEW_URL` to the current exact-head TEST Preview URL (not the Production domain).
+2. Set repository secret `CRON_SECRET` and the matching Vercel Preview `CRON_SECRET` to the same high-entropy value.
+3. Confirm the preview deployment uses the TEST Supabase project and TEST provider credentials only.
+4. Review GitHub Actions included-minute limits before leaving a five-minute schedule enabled for a private repository; a free external scheduler may be preferable if minute usage would exceed the included allowance.
 
-1. Inspect the failure: `select * from notification_outbox where status='failed' order by updated_at desc limit 20;`
-2. Fix the root cause (e.g., re-provision a missing recipient profile).
-3. Manually retry by updating the row:
-   ```sql
-   update notification_outbox
-   set status='pending', attempts=0, next_retry_at=now(), error_message=null
-   where id = '<event-id>';
-   ```
-   The next worker invocation will claim and reprocess it.
+Do not silently represent the daily Hobby Vercel Cron schedule as near-real-time delivery. Every scheduler must call only the intended TEST environment and keep its bearer secret in a secret store.
 
-## Monitoring
 
-### Health endpoint
 
-`GET /api/internal/notification-worker` (auth: `x-worker-secret`) returns:
+## 7. Template rendering
 
-```json
-{ "pending": 12, "processing": 0, "delivered": 342 }
-```
+The worker renders active database templates for the supported lifecycle codes on both in-app and email channels: booking created/cancelled, payment confirmed/failed, and verification approved/rejected. The corresponding event copy is self-contained because the durable outbox stores a bounded title, message, category and href rather than booking/payment identifiers, amounts or display-name fields. Templates must not assume values that the event producer does not provide.
 
-These are aggregate counts only — no recipient identifiers, no payloads, no
-secrets. Suitable for scraping into a monitoring system.
+Legacy event aliases map only to their matching lifecycle template. Placeholder values are drawn from the trusted outbox payload and its metadata; unresolved placeholders become empty strings, and subject/body output is bounded before delivery. Email body text is HTML-escaped and newline-normalized before rendering. Message notifications use generic copy and never interpolate private conversation content. SMS remains concise event/payload text rather than template-driven.
 
-### Alert recommendations
+## 8. Remaining template coverage
 
-- `pending > 100` sustained for 15 minutes → worker may be stuck or volume
-  exceeds throughput. Investigate via worker logs and DB.
-- `processing > 0` sustained for > 2 minutes → a worker crashed mid-batch.
-  The lease will expire (60s) and `recover_stalled_outbox_events` will
-  recover. If the situation persists, manually invoke the worker.
-- `failed` count growing → inspect `error_message` column for patterns.
+The existing template catalogue includes account welcome/security/email verification, booking, payment, verification, message, review, and support-ticket templates. The worker maps only event types whose producer contract and recipient scope have been verified. Other catalogue entries are not claimed as delivered through template rendering until their event contracts and placeholder sources are implemented and tested.
 
-## Failure investigation
+Localization is outside the Phase 6 release scope and is not a completion gate.
 
-1. **Identify the event**:
-   ```sql
-   select id, event_type, resource_type, resource_id, recipient_id,
-          status, attempts, last_attempt_at, error_message, created_at
-   from notification_outbox
-   where status in ('failed','processing')
-   order by updated_at desc
-   limit 20;
-   ```
-2. **Check the recipient**:
-   ```sql
-   select id, email, account_status from profiles where id = '<recipient_id>';
-   ```
-3. **Check notification preferences**:
-   ```sql
-   select * from notification_preferences where user_id = '<recipient_id>';
-   ```
-4. **Check audit logs for the originating action**:
-   ```sql
-   select * from audit_logs where resource_id = '<resource_id>' order by created_at desc;
-   ```
+## 9. Notification inbox and preferences
 
-## Manual safe recovery procedure
+The database contains `notifications` and per-user `notification_preferences`. Preferences currently include email, SMS and push toggles plus explicit SMS consent timestamp.
 
-For a single event that failed due to a transient issue (e.g., DB brief
-unavailability):
+- Role-neutral `GET /api/v1/notifications` derives the profile ID from the authenticated session, applies rate limiting, and returns only that profile's paginated inbox and unread count.
+- `POST /api/v1/notifications/[id]/read` and `POST /api/v1/notifications/read-all` are self-scoped and rate-limited.
+- Student also retains the permission-gated student inbox endpoint.
+- Student, Landlord, Agent and administrative inbox pages now use authenticated inbox APIs rather than relying on client-supplied user IDs.
+- The shared notification bell and Realtime filter must use `profiles.id`, because `notifications.user_id` references the profile, not `auth.users.id`.
+- Role-neutral `GET/PATCH /api/v1/notification-preferences` is available to any active authenticated account and derives the recipient from the session. Student retains its compatible student endpoint.
+- Student, Landlord, Agent and administrative settings now expose email/SMS preferences; the shared API is self-scoped.
+- SMS preference changes record `sms_consent_at`; the worker additionally requires a verified Nigerian phone.
+- `push_enabled` remains in the schema for future use, but the worker has no web-push channel implementation. Its UI toggle is disabled and clearly marked unavailable; do not count browser push as delivered.
 
-```sql
-begin;
-update notification_outbox
-set status = 'pending',
-    attempts = 0,
-    next_retry_at = now(),
-    error_message = null,
-    processing_lease_expires_at = null
-where id = '<event-id>' and status = 'failed';
-commit;
-```
+SMS opt-in must be explicit and auditable. Disabling email/SMS must not disable essential in-app security or booking records.
 
-The next worker invocation (within 5 minutes via cron, or immediately via
-manual POST) will claim and reprocess the event.
+## 10. Current TEST snapshot (read-only audit)
 
-For bulk recovery of multiple failed events after a platform incident:
+At the start of Phase 6, TEST contained:
+- 2 in-app notification rows.
+- 2 outbox events (1 delivered, 1 pending).
+- 3 preference rows.
+- 21 notification templates.
+- No provider-backed delivery evidence was established by this database snapshot.
 
-```sql
-begin;
-update notification_outbox
-set status = 'pending',
-    attempts = 0,
-    next_retry_at = now(),
-    error_message = null,
-    processing_lease_expires_at = null
-where status = 'failed'
-  and attempts >= 5
-  and updated_at > now() - interval '24 hours';
-commit;
-```
+The counts are a point-in-time TEST observation, not production metrics or proof of actual provider delivery.
 
-Limit the bulk recovery to a recent time window to avoid redelivering very
-old notifications that may no longer be relevant.
+## 11. Phase 6 verification gates
 
-## Deployment requirements
+- [ ] Exact-head TypeScript, lint, static API security audit, unit tests and production build pass.
+- [ ] Provider adapter tests cover success, missing credentials, permanent rejection, rate limiting, transport failures and uncertain Termii outcomes.
+- [ ] Worker tests cover leases, retry limits, duplicate outbox delivery, channel preferences and recipient-scope denial.
+- [ ] Event inventory maps booking, payment, refund, payout, verification, support, risk, operations, agent, maintenance, inspection, complaint, review and security events to the correct recipients.
+- [ ] Role inbox/preferences APIs are available and self-scoped for Student, Landlord, Agent and administrative roles.
+- [ ] Resend TEST delivery is received and its provider message ID/status is recorded; register the signed Resend webhook and verify delivery/bounce callback updates.
+- [ ] Termii TEST SMS is received only after explicit opt-in and verified phone consent; sender ID is approved; register the authenticated Termii callback and verify handset delivery-status updates.
+- [ ] Duplicate-event, retry and uncertain-SMS outcomes are verified without duplicate external sends.
+- [ ] Scheduling is proven at the approved delivery frequency.
+- [ ] Delivery failure monitoring and operator recovery runbook are verified.
+- [ ] Event-to-template mappings, safe HTML rendering, and placeholder contracts are covered by tests.
 
-1. **Vercel project** — the worker runs as a serverless function on Vercel.
-   The `vercel.json` cron entry is picked up automatically on deployment.
-2. **Environment variables** — set in the Vercel project settings (Production
-   + Preview environments):
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `SUPABASE_SECRET_KEY`
-   - `CRON_SECRET` — generate a strong random value. Required for cron auth.
-   - `WORKER_SECRET` — optional; defaults to `SUPABASE_SECRET_KEY`.
-   - `WORKER_BATCH_SIZE` — optional; defaults to 10.
-3. **Supabase project** — the worker RPCs must be present (they are —
-   applied via migrations 0039–0046 and unchanged in 0050/0051/0052).
-4. **Vercel plan** — Vercel Cron requires a Pro plan or higher for schedules
-   more frequent than once per day. The `*/5 * * * *` schedule is supported
-   on Pro. On the Hobby plan the minimum frequency is daily; the worker
-   would still run but only once per day, which is insufficient for timely
-   in-app notifications. **Deployment verification**: confirm the schedule
-   is active in the Vercel dashboard under Project → Cron Jobs after deploy.
+No live provider credentials, Production notifications, Production database changes or real-money actions are authorized by this Phase 6 work.
 
-## Verification status
 
-- ✅ Worker route TS code fixed (Phase 9.1 DEFECT-1: correct `notifications`
-  columns; DEFECT-4: GET auth required; DEFECT-5: preferences honored).
-- ✅ Cron route added with CRON_SECRET auth.
-- ✅ `vercel.json` cron entry added.
-- ✅ Migration 0052 applied to TEST DB (adds `report_review`,
-  `moderate_review`, `resolve_review_report`; updates `send_message` to
-  notify non-sender participants including agents).
-- ⚠️ **Live deployment verification NOT performed in this sandbox** —
-  verifying that Vercel actually invokes the cron on schedule requires a
-  real Vercel deployment with the env vars set, which is outside this
-  sandbox's scope. The configuration is correct and ready; the deployment
-  step is the operator's responsibility.
-- ⚠️ **Email/SMS channels NOT integrated** — only in-app delivery is
-  implemented. This matches the Phase 9 base scope; expanding to email/SMS
-  is a future milestone that will add provider credentials, per-channel
-  deduplication keys, and the Critical-only Termii SMS policy.
+## Zero-recurring-cost provider setup
+
+- Email default: Mailjet. Validate an individual sender address in the Mailjet account; no custom domain is required for this sender-validation path. Domain authentication is recommended for deliverability.
+- SMS default: 9bits adapter, but `NINEBITS_SMS_ENABLED=false` is the safe default. Enable only after checking the account's free trial credit, approved sender ID and current pricing; disable when the trial balance is exhausted.
+- Provider credentials must be entered in Preview/TEST secret stores, never in source control. In-app notifications remain available when an external provider is unconfigured or disabled.
+- A Mailjet ambiguous timeout/server outcome is not automatically resent because the adapter does not assume idempotency. 9bits retries use the documented idempotency header.
+- 9bits webhook URL: `/api/webhooks/notifications?provider=9bits`; configure HTTP Basic credentials at the provider and matching Preview secrets. 9bits callbacks are not cryptographically signed.
+
+
+## Zero-recurring-cost provider activation checklist
+
+- [ ] Create/use a Mailjet account on its free plan; validate the individual sender address in the provider dashboard.
+- [ ] Add `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, and `MAILJET_FROM_EMAIL` directly to Vercel Preview (never to source control or chat).
+- [ ] Confirm the account's free-plan limits and disable/avoid any paid upgrade or paid overage arrangement.
+- [ ] Create/use a 9bits account and confirm whether free trial credit is available; register and obtain approval for the SMS sender ID.
+- [ ] Add `NINEBITS_TOKEN`, `NINEBITS_SMS_SENDER_ID`, `NINEBITS_WEBHOOK_USERNAME`, and `NINEBITS_WEBHOOK_PASSWORD` directly to Vercel Preview. Keep `NINEBITS_SMS_ENABLED=false` until the owner approves a controlled TEST send.
+- [ ] Configure the 9bits dashboard callback URL to `https://<TEST-preview-host>/api/webhooks/notifications?provider=9bits` with the same HTTP Basic credentials.
+- [ ] After owner approval, enable 9bits only for the TEST environment, send to an opted-in owner-controlled test number, and verify the final delivery receipt. Disable SMS when trial credit is exhausted.
+- [ ] Keep Production provider variables and sends untouched until release approval.

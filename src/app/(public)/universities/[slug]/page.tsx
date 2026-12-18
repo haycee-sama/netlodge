@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!uni) return {};
   return {
     title: `${uni.name} — student accommodation`,
-    description: `Verified student accommodation around ${uni.name} (${uni.short_name}), ${uni.city}. Browse rooms, self-contain units, and apartments.`,
+    description: `Student accommodation around ${uni.name} (${uni.short_name}), ${uni.city}. Browse published listings, room details and available units.`,
     alternates: { canonical: `/universities/${uni.slug}` },
   };
 }

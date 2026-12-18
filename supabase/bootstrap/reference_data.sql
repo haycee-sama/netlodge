@@ -179,7 +179,7 @@ values
   ('referrer.finance.payout.request',  'Request a payout of available referrer earnings', 'identity'),
   ('finance.ledger.read',              'Read the full financial ledger', 'finance'),
   ('finance.reconciliation.read',      'Read financial reconciliation reports', 'finance'),
-  ('finance.payout.review',            'Review and approve/reject payout requests', 'finance')
+  ('finance.payout.review',            'Deprecated; use finance.payouts.read and finance.payouts.approve', 'finance')
 on conflict do nothing;
 
 insert into public.role_permissions (role_id, permission_id)
@@ -188,7 +188,7 @@ from public.roles r
 cross join public.permissions p
 where
   (r.name = 'landlord' and p.code in ('landlord.finance.read_own', 'landlord.finance.payout.request'))
-  or (r.name = 'finance_admin' and p.code in ('finance.ledger.read', 'finance.reconciliation.read', 'finance.payout.review', 'admin.finance.read_all', 'finance.transactions.read'))
+  or (r.name = 'finance_admin' and p.code in ('finance.ledger.read', 'finance.reconciliation.read', 'admin.finance.read_all', 'finance.transactions.read'))
   or (r.name = 'super_admin' and p.code in ('finance.ledger.read', 'finance.reconciliation.read', 'admin.finance.read_all'))
 on conflict do nothing;
 
@@ -287,7 +287,8 @@ on conflict do nothing;
 insert into public.permissions (code, description, category)
 values
   ('risk.flags.read',         'Read risk flags', 'risk'),
-  ('risk.flags.investigate',  'Investigate risk flags, add notes, change status', 'risk'),
+  ('risk.flags.investigate',  'Investigate risk flags and change status', 'risk'),
+  ('risk.flags.notes.create', 'Add investigation notes to risk flags', 'risk'),
   ('risk.flags.resolve',      'Resolve or dismiss risk flags', 'risk'),
   ('risk.flags.manage_all',   'Supervisor: all risk queues, metrics, escalation', 'risk')
 on conflict do nothing;
@@ -299,15 +300,23 @@ cross join public.permissions p
 where
   (
     (r.name = 'risk_admin' and p.code in (
-      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.resolve'
+      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.notes.create', 'risk.flags.resolve'
     ))
-    or (r.name = 'super_admin' and p.code in (
-      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.resolve', 'risk.flags.manage_all'
+    or (r.name in ('super_admin', 'root_admin') and p.code in (
+      'risk.flags.read', 'risk.flags.investigate', 'risk.flags.notes.create', 'risk.flags.resolve', 'risk.flags.manage_all'
     ))
     or (r.name = 'finance_admin' and p.code in (
       'risk.flags.read', 'risk.flags.investigate'
     ))
   )
+on conflict do nothing;
+
+insert into public.role_permissions (role_id, permission_id)
+select r.id, p.id
+from public.roles r
+cross join public.permissions p
+where r.name = 'support_supervisor'
+  and p.code = 'risk.flags.notes.create'
 on conflict do nothing;
 
 insert into public.platform_config_definitions (key, category, value_type, description, default_value, validation_rules, requires_approval, requires_effective_date, unit, can_edit_in_production)
@@ -659,7 +668,9 @@ where r.name = 'finance_admin'
     'finance.dashboard.read',
     'finance.transactions.reconcile',
     'finance.refunds.read', 'finance.refunds.review', 'finance.refunds.initiate',
-    'finance.payouts.read', 'finance.payouts.prepare',
+    'finance.payouts.read',
+
+    'finance.payouts.prepare',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     'finance.settings.manage_authorized'
@@ -707,6 +718,7 @@ where r.name = 'super_admin'
     'finance.dashboard.read',
     'finance.refunds.read', 'finance.refunds.review',
     'finance.payouts.read',
+    'finance.payouts.approve',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     -- super_admin also gets risk investigation permissions
@@ -742,6 +754,7 @@ where r.name = 'root_admin'
     'finance.dashboard.read',
     'finance.refunds.read', 'finance.refunds.review',
     'finance.payouts.read',
+    'finance.payouts.approve',
     'finance.commissions.read', 'finance.commissions.review',
     'finance.reports.read', 'finance.reports.export',
     'risk.users.read_flagged',

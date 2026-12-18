@@ -22,6 +22,7 @@ vi.mock("server-only", () => ({}));
 
 import { ok, created, noContent, fail, withErrorHandling } from "@/lib/api/response";
 import { API_ERROR_CODES } from "@/lib/api/errors";
+import { sanitizeMessage } from "@/lib/utils/error-sanitize";
 import { AuthError } from "@/lib/auth/authorization";
 import {
   assertOk, assertCreated, assertNoContent, assertError,
@@ -95,13 +96,18 @@ describe("fail() — error response contract", () => {
     );
   });
 
-  it("includes optional details when provided", async () => {
-    const res = fail(API_ERROR_CODES.VALIDATION_FAILED, "bad input", {
-      details: { field: "email", issue: "required" },
+  it("never reflects caller messages or validation details", async () => {
+    const secret = "public.private_customer_table access_token=super-secret";
+    const res = fail(API_ERROR_CODES.VALIDATION_FAILED, secret, {
+      details: { field: "private_customer_table.email", input: "person@example.com", message: secret },
     });
     const text = await res.text();
     const body = JSON.parse(text);
-    expect(body.error.details).toEqual({ field: "email", issue: "required" });
+    expect(text).not.toContain("private_customer_table");
+    expect(text).not.toContain("super-secret");
+    expect(text).not.toContain("person@example.com");
+    expect(body.error.message).toBe("Please check your request and try again.");
+    expect(body.error).not.toHaveProperty("details");
   });
 
   it("allows a custom correlationId override", async () => {
@@ -126,10 +132,11 @@ describe("fail(NOT_FOUND) — existence concealment", () => {
     expect(error.message).toBe("Resource not available");
   });
 
-  it("does not conceal messages for non-404 errors", async () => {
+  it("does not expose internal permission codes in authorization errors", async () => {
     const res = fail(API_ERROR_CODES.MISSING_PERMISSION, "Missing permission: admin.users.manage");
     const { error } = await assertError(res, "missing_permission", 403);
-    expect(error.message).toContain("Missing permission: admin.users.manage");
+    expect(error.message).toBe("You do not have access to this information.");
+    expect(JSON.stringify(error)).not.toContain("admin.users.manage");
   });
 });
 
@@ -152,7 +159,8 @@ describe("withErrorHandling() — error mapping", () => {
       throw new AuthError(403, "Missing permission: x");
     });
     const { error } = await assertError(wrapped, "unauthorized", 403);
-    expect(error.message).toContain("Missing permission: x");
+    expect(error.message).toBe("You do not have access to this information.");
+    expect(JSON.stringify(error)).not.toContain("Missing permission: x");
   });
 
   it("maps AuthError(404) → not_found 404 WITH concealment", async () => {
@@ -176,8 +184,8 @@ describe("withErrorHandling() — error mapping", () => {
     await assertError(wrapped, "internal_error", 500);
   });
 
-  it("maps a ZodError-like (has .issues) → validation_failed 400 with details", async () => {
-    const zodLike = { issues: [{ path: ["email"], message: "required" }] };
+  it("maps a ZodError-like (has .issues) → validation_failed 400 without reflecting input", async () => {
+    const zodLike = { issues: [{ path: ["private_table", "email"], message: "required", input: "private@example.com" }] };
     const wrapped = await withErrorHandling(async () => {
       throw zodLike;
     });
@@ -185,7 +193,9 @@ describe("withErrorHandling() — error mapping", () => {
     const body = JSON.parse(text);
     expect(wrapped.status).toBe(400);
     expect(body.error.code).toBe("validation_failed");
-    expect(body.error.details).toEqual(zodLike.issues);
+    expect(text).not.toContain("private_table");
+    expect(text).not.toContain("private@example.com");
+    expect(body.error).not.toHaveProperty("details");
   });
 
   it("maps an unknown error → internal_error 500 (no stack leak)", async () => {
@@ -200,6 +210,8 @@ describe("withErrorHandling() — error mapping", () => {
     expect(text).not.toContain("db.internal");
     expect(text).not.toContain("5432");
     expect(text).not.toContain("stack");
+    expect(text).not.toContain("DB failure");
+    expect(text).not.toContain("db.internal");
   });
 
   it("preserves a correlationId on mapped errors", async () => {
@@ -209,5 +221,25 @@ describe("withErrorHandling() — error mapping", () => {
     const text = await wrapped.text();
     const body = JSON.parse(text);
     assertHasCorrelationId(body.error);
+  });
+});
+
+describe("public error sanitization", () => {
+  it("does not reflect unknown short backend messages", () => {
+    const message = sanitizeMessage("Could not find table private_customer_records for user person@example.com");
+    expect(message).not.toContain("private_customer_records");
+    expect(message).not.toContain("person@example.com");
+  });
+
+  it("does not reflect schema and SQL details", () => {
+    const message = sanitizeMessage('column "profiles.secret_token" does not exist in schema public');
+    expect(message).not.toContain("profiles");
+    expect(message).not.toContain("secret_token");
+    expect(message).not.toContain("schema public");
+  });
+
+  it("does not reflect provider secrets", () => {
+    const message = sanitizeMessage("Paystack failed with sk_test_123456789012345678901234567890");
+    expect(message).not.toContain("sk_test_");
   });
 });

@@ -3,11 +3,12 @@
 set -e
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
+source scripts/tests/require-test-env.sh
 set -a; source .env.local; set +a
 
-npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
+setsid npx next dev -p 3001 > /tmp/next-dev.log 2>&1 &
 NEXT_PID=$!
-trap "kill $NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
+trap "kill -- -$NEXT_PID 2>/dev/null; wait $NEXT_PID 2>/dev/null" EXIT
 
 echo "waiting for server..."
 for i in $(seq 1 30); do

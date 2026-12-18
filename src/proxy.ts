@@ -20,11 +20,20 @@ import { NextResponse, type NextRequest } from "next/server";
 function buildCsp(nonce: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com https://vercel.live`,
+    // script-src-elem deliberately has an explicit host allowlist: browsers
+    // ignore host allowlists in script-src when strict-dynamic is present.
+    // This keeps the nonce requirement for inline scripts while allowing the
+    // approved external scripts and Vercel's preview feedback overlay.
+    `script-src-elem 'self' 'nonce-${nonce}' https://www.googletagmanager.com https://js.paystack.co https://widget.cloudinary.com https://vercel.live`,
     "style-src 'self' 'unsafe-inline'",
+    // Vercel Preview feedback toolbar and approved payment/media widgets
+    // embed their own frames. frame-src controls what this page may embed;
+    // frame-ancestors remains 'none' to prevent other sites embedding NetLodge.
+    "frame-src 'self' https://vercel.live https://checkout.paystack.com https://widget.cloudinary.com",
     "img-src 'self' data: https: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://api.paystack.co https://liberal-thrush-242079.upstash.io",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.google-analytics.com https://api.paystack.co https://liberal-thrush-242079.upstash.io https://vercel.live",
     "frame-ancestors 'none'",
     "base-uri 'none'",
     "object-src 'none'",
@@ -56,14 +65,32 @@ function withNonce(response: NextResponse, request: NextRequest, nonce: string):
  */
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (pathname.startsWith("/api/")) {
+    // API routes do not pass through the HTML session-refresh flow below.
+    // Reject cross-origin browser mutations here as a CSRF defense-in-depth
+    // layer. Cron, internal-worker and Paystack webhook endpoints use their
+    // own secret/signature authentication and are intentionally excluded.
+    const machineEndpoint = /^\/api\/(?:cron|internal|webhooks)\//.test(pathname);
+    const unsafeMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(request.method.toUpperCase());
+    if (unsafeMethod && !machineEndpoint) {
+      const origin = request.headers.get("origin");
+      const fetchSite = request.headers.get("sec-fetch-site");
+      if ((origin && origin !== request.nextUrl.origin) || fetchSite === "cross-site") {
+        return NextResponse.json(
+          { error: "Your request could not be verified." },
+          { status: 403 },
+        );
+      }
+    }
+    return NextResponse.next();
+  }
+
   if (
     pathname.startsWith("/_next/") ||
-    pathname.startsWith("/api/") ||
     pathname === "/favicon.ico" ||
     pathname.match(/\.(svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$/)
   ) {
-    // Static assets + API routes: use the next.config.ts CSP fallback
-    // (with 'unsafe-inline' — fine for non-HTML responses).
+    // Static assets use the next.config.ts CSP fallback.
     return NextResponse.next();
   }
 
@@ -80,7 +107,7 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
 
-  const protectedPaths = ["/student", "/landlord", "/manager", "/agent", "/admin"];
+  const protectedPaths = ["/student", "/landlord", "/agent", "/admin"];
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p));
 
   const authPaths = ["/login", "/register", "/forgot-password", "/reset-password"];

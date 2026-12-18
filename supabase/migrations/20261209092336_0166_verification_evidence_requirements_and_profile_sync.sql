@@ -60,9 +60,9 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, auth, storage
-AS $
+AS $$
   SELECT public.has_required_verification_documents(p_case_id, p_entity_type::text);
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.has_required_verification_documents(uuid, public.verification_entity_type) FROM PUBLIC, anon, authenticated;
 

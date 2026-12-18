@@ -32,7 +32,7 @@ export async function trackEvent(input: TrackEventInput): Promise<{ success: boo
     user_agent: input.userAgent ?? null,
   });
 
-  if (error) return { success: false, error: error.message };
+  if (error) return { success: false, error: "Could not record the activity right now." };
   return { success: true };
 }
 

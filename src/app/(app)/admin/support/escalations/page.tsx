@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AlertTriangle, ArrowUpCircle, Inbox, Loader2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AdminPageHeader as PageHeader } from "@/components/admin/admin-page-components";
 
@@ -17,18 +18,46 @@ export default function SupervisorEscalationsPage() {
   const [data, setData] = React.useState<QueueData | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
-    (async () => {
+    const controller = new AbortController();
+    let active = true;
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
+    setLoading(true);
+    setError(null);
+    void (async () => {
       try {
-        const res = await fetch("/api/v1/support/operations/queue", { credentials: "include", headers: { Accept: "application/json" } });
+        const res = await fetch("/api/v1/support/operations/queue", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
         const json = (await res.json().catch(() => null)) as { data?: QueueData; error?: { message?: string } } | null;
-        if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
-        else setData(json?.data ?? null);
-      } catch { setError("Network error"); }
-      setLoading(false);
+        if (!res.ok) throw new Error(json?.error?.message ?? `Could not load support queue (HTTP ${res.status}).`);
+        if (!json?.data || !Array.isArray(json.data.overdue) || !Array.isArray(json.data.escalated) || !Array.isArray(json.data.unassigned) || !json.data.counts) {
+          throw new Error("Support queue returned incomplete workload data.");
+        }
+        if (active) setData(json.data);
+      } catch (cause) {
+        if (!active) return;
+        setError(timedOut ? "Loading the support queue took too long." : cause instanceof Error ? cause.message : "Could not load support queue.");
+      } finally {
+        window.clearTimeout(timeout);
+        if (active) setLoading(false);
+      }
     })();
-  }, []);
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [reloadKey]);
 
   if (loading) return <div className="flex items-center justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div>;
 
@@ -36,7 +65,7 @@ export default function SupervisorEscalationsPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader eyebrow="Supervisor" title="Escalations and overdue" description="Overdue, escalated, and unassigned tickets requiring supervisor attention." />
 
-      {error ? <Card><CardContent className="p-6 text-sm text-destructive">{error}</CardContent></Card> : data ? (
+      {error ? <Card><CardContent className="p-6 text-sm text-destructive"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><span>{error}</span><Button size="sm" variant="outline" onClick={() => setReloadKey(value => value + 1)}>Try again</Button></div></CardContent></Card> : data ? (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <Card><CardContent className="p-4 flex items-center gap-3"><AlertTriangle className="h-5 w-5 text-destructive" aria-hidden /><div><p className="text-2xl font-bold">{data.counts.overdue}</p><p className="text-xs text-muted-foreground">Overdue</p></div></CardContent></Card>

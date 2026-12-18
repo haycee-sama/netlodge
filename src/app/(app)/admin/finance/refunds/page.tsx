@@ -5,12 +5,16 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { PageHeader, EmptyState } from "@/components/shared/page-components";
 import { toast } from "sonner";
 
 interface Refund {
   id: string; booking_id: string; amount_kobo: number; status: string;
   reason: string; created_at: string; processed_at: string | null;
+  support_ticket_id: string | null; payment_attempt_id: string | null;
+  provider_status: string | null; provider_refund_id: string | null;
+  provider_refund_reference: string | null; provider_updated_at: string | null;
   bookings: { reference: string; property_id: string } | null;
 }
 
@@ -31,6 +35,9 @@ export default function AdminRefundsPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [statusFilter, setStatusFilter] = React.useState("pending");
   const [actionLoading, setActionLoading] = React.useState<string | null>(null);
+  const [decisionReasons, setDecisionReasons] = React.useState<Record<string, string>>({});
+  const [destinations, setDestinations] = React.useState<Record<string, { account_name: string; bank_name: string; bank_code: string; account_number: string } | null>>({});
+  const [destinationLoading, setDestinationLoading] = React.useState<string | null>(null);
 
   async function load(status: string) {
     setLoading(true); setError(null);
@@ -45,10 +52,20 @@ export default function AdminRefundsPage() {
 
   React.useEffect(() => { load(statusFilter); }, []);
 
+  async function loadDestination(id: string) {
+    setDestinationLoading(id);
+    try {
+      const response = await fetch("/api/v1/admin/finance/refunds/" + id + "/destination", { credentials: "include", headers: { Accept: "application/json" } });
+      const json = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(json?.error?.message ?? "Could not load bank details");
+      setDestinations(current => ({ ...current, [id]: json?.data ?? null }));
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not load bank details"); }
+    finally { setDestinationLoading(null); }
+  }
   async function approve(id: string) {
     setActionLoading(id);
     try {
-      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/approve`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/approve`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: decisionReasons[id]?.trim() || "Approved after finance review" }) });
       if (res.ok) { toast.success("Refund approved"); load(statusFilter); }
       else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Approve failed", { description: j?.error?.message }); }
     } catch { toast.error("Network error"); }
@@ -58,10 +75,81 @@ export default function AdminRefundsPage() {
   async function reject(id: string) {
     setActionLoading(id);
     try {
-      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/reject`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/reject`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: decisionReasons[id]?.trim() || "Rejected after finance review" }) });
       if (res.ok) { toast.success("Refund rejected"); load(statusFilter); }
       else { const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null; toast.error("Reject failed", { description: j?.error?.message }); }
     } catch { toast.error("Network error"); }
+    setActionLoading(null);
+  }
+
+  async function processRefund(id: string) {
+    if (!confirm("Submit this approved refund to Paystack TEST mode? This cannot be automatically undone.")) return;
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/process`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        toast.success("Refund submitted to Paystack", { description: `Provider status: ${json?.data?.provider_status ?? "pending"}` });
+        await load(statusFilter);
+      } else {
+        toast.error("Refund submission not confirmed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+        await load(statusFilter);
+      }
+    } catch {
+      toast.error("Network error. Do not submit again until the provider status is reconciled.");
+      await load(statusFilter);
+    }
+    setActionLoading(null);
+  }
+
+  async function retryRefund(id: string) {
+    if (!confirm("Retry this refund using the verified bank details supplied by the student?")) return;
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/retry`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        toast.success("Refund retry submitted", { description: `Provider status: ${json?.data?.provider_status ?? "processing"}` });
+      } else {
+        toast.error("Refund retry not confirmed", { description: json?.error?.message ?? `HTTP ${res.status}` });
+      }
+      await load(statusFilter);
+    } catch {
+      toast.error("Network error. Do not retry again until the provider status is reconciled.");
+      await load(statusFilter);
+    }
+    setActionLoading(null);
+  }
+
+  async function reconcileRefund(id: string) {
+    setActionLoading(id);
+    try {
+      const res = await fetch(`/api/v1/admin/finance/refunds/${id}/reconcile`, {
+        method: "POST",
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        toast.success("Refund reconciled", { description: `Provider status: ${json?.data?.provider_status ?? "updated"}` });
+      } else {
+        toast.error("Refund not reconciled", { description: json?.error?.message ?? `HTTP ${res.status}` });
+      }
+      await load(statusFilter);
+    } catch {
+      toast.error("Could not reach the reconciliation service. Do not submit another refund.");
+      await load(statusFilter);
+    }
     setActionLoading(null);
   }
 
@@ -97,19 +185,64 @@ export default function AdminRefundsPage() {
                  <p className="text-xs text-muted-foreground">{r.bookings?.reference ?? "Unknown booking"}</p>
                  <p className="text-xs text-muted-foreground">{r.reason}</p>
                  <p className="text-xs text-muted-foreground">{fmtDate(r.created_at)}</p>
+                 {r.provider_status && (
+                   <p className="text-xs text-muted-foreground">
+                     Paystack: <span className="font-medium">{r.provider_status}</span>
+                     {r.provider_refund_id ? ` · Ref ${r.provider_refund_id}` : ""}
+                   </p>
+                 )}
+                 {r.provider_status === "failed" && r.provider_refund_id && (
+                   <p className="text-xs text-amber-600">Paystack reported a failed refund. Review the refund in the Paystack dashboard; NetLodge will not create another refund automatically.</p>
+                 )}
+                 {(r.provider_status === "submission_unknown" || r.provider_status === "submitting") && (
+                   <div className="space-y-2">
+                     <p className="text-xs text-amber-600">
+                       {r.provider_status === "submitting"
+                         ? "Refund submission is active. If it remains in this state for more than five minutes, reconcile it."
+                         : "Provider outcome is unknown. Reconcile before attempting another submission."}
+                     </p>
+                     <Button size="sm" variant="outline" onClick={() => reconcileRefund(r.id)} disabled={actionLoading === r.id}>
+                       {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
+                       Reconcile with Paystack
+                     </Button>
+                   </div>
+                 )}
                </div>
-               {r.status === "pending" && (
-                 <div className="flex gap-2">
-                   <Button size="sm" onClick={() => approve(r.id)} disabled={actionLoading === r.id}>
-                     {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
-                     Approve
+               <div className="flex flex-col items-end gap-2">
+                 {r.support_ticket_id && <Button size="sm" variant="outline" onClick={() => loadDestination(r.id)} disabled={destinationLoading === r.id}>
+                   {destinationLoading === r.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+                   {destinations[r.id] ? "Refresh bank details" : "View bank details"}
+                 </Button>}
+                 {destinations[r.id] && <div className="rounded-md border bg-muted/30 p-3 text-xs">
+                   <p className="font-semibold">Verified refund destination</p>
+                   <p>{destinations[r.id]?.account_name}</p>
+                   <p>{destinations[r.id]?.bank_name} ({destinations[r.id]?.bank_code})</p>
+                   <p className="font-mono">{destinations[r.id]?.account_number}</p>
+                 </div>}
+                 {r.status === "pending" && <>
+                   <Input aria-label="Finance decision reason" placeholder="Decision reason" value={decisionReasons[r.id] ?? ""} onChange={event => setDecisionReasons(current => ({ ...current, [r.id]: event.target.value }))} className="w-48" />
+                   <div className="flex gap-2">
+                     <Button size="sm" onClick={() => approve(r.id)} disabled={actionLoading === r.id}>
+                       {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}Approve
+                     </Button>
+                     <Button size="sm" variant="destructive" onClick={() => reject(r.id)} disabled={actionLoading === r.id || (decisionReasons[r.id] ?? "").trim().length < 10}>
+                       {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <XCircle className="h-4 w-4" aria-hidden />}Reject
+                     </Button>
+                   </div>
+                 </>}
+                 {r.status === "approved" && (!r.provider_status || (r.provider_status === "failed" && !r.provider_refund_id)) && (
+                   <Button size="sm" onClick={() => processRefund(r.id)} disabled={actionLoading === r.id}>
+                     {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
+                     Submit to Paystack TEST
                    </Button>
-                   <Button size="sm" variant="destructive" onClick={() => reject(r.id)} disabled={actionLoading === r.id}>
-                     {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <XCircle className="h-4 w-4" aria-hidden />}
-                     Reject
+                 )}
+                 {r.status === "approved" && r.provider_status === "needs-attention" && (
+                   <Button size="sm" onClick={() => retryRefund(r.id)} disabled={actionLoading === r.id}>
+                     {actionLoading === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="h-4 w-4" aria-hidden />}
+                     Retry with verified bank details
                    </Button>
-                 </div>
-               )}
+                 )}
+               </div>
              </CardContent>
            </Card>
          ))}

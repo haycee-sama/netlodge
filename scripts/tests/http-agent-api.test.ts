@@ -5,6 +5,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
+import { randomUUID } from "node:crypto";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const ANON = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -69,25 +70,50 @@ async function main() {
     await admin.from("profiles").update({ account_status: "active" }).eq("id", llProf.id);
     const { data: lr } = await admin.from("roles").select("id").eq("name", "landlord").single();
     await admin.from("user_roles").insert({ user_id: llProf.id, role_id: lr?.id, status: "active" });
-    await admin.from("landlord_profiles").upsert({ user_id: llProf.id });
+    await admin.from("landlord_profiles").upsert({ user_id: llProf.id, verification_status: "approved", verified_at: new Date().toISOString() });
   }
   const cLandlord = await signIn(llData?.user?.email ?? "", "Test1234!");
   const { data: propA } = await admin.from("properties").insert({ name: "AgentPropA", property_type: "hostel_block", status: "published" }).select().single();
   const { data: propB } = await admin.from("properties").insert({ name: "AgentPropB", property_type: "apartment_building", status: "published" }).select().single();
-  await admin.from("property_ownerships").insert({ property_id: propA?.id, landlord_user_id: llProf?.id });
-  await admin.from("property_ownerships").insert({ property_id: propB?.id, landlord_user_id: llProf?.id });
+  if (!llProf?.id || !propA?.id || !propB?.id) throw new Error("Landlord/property fixtures are incomplete");
+  const { error: ownershipAError } = await admin.from("property_ownerships").insert({ property_id: propA.id, landlord_user_id: llProf.id });
+  const { error: ownershipBError } = await admin.from("property_ownerships").insert({ property_id: propB.id, landlord_user_id: llProf.id });
+  if (ownershipAError || ownershipBError) throw new Error(`Property ownership fixture failed: ${ownershipAError?.message ?? ownershipBError?.message}`);
+  const cookieJar = new Map(cLandlord.split(";").map((part) => {
+    const separator = part.indexOf("=");
+    return [part.slice(0, separator).trim(), part.slice(separator + 1).trim()] as [string, string];
+  }));
+  const landlordClient = createServerClient(URL, ANON, {
+    cookies: {
+      getAll: () => Array.from(cookieJar.entries()).map(([name, value]) => ({ name, value })),
+      setAll: (values) => values.forEach(({ name, value }) => cookieJar.set(name, value)),
+    },
+  });
+  const { data: ownerCanAccessA, error: ownerAccessError } = await landlordClient.rpc("owns_property", {
+    p_user: llProf.id, p_property_id: propA.id,
+  });
+  if (ownerAccessError || !ownerCanAccessA) throw new Error(`Authenticated landlord ownership check failed: ${ownerAccessError?.message ?? "owns_property returned false"}`);
   // Units
   const { data: unitA } = await admin.from("units").insert({ property_id: propA?.id, name: "A-Room1", unit_type: "single_room", rent_kobo: 25000000 }).select().single();
   const { data: unitB } = await admin.from("units").insert({ property_id: propB?.id, name: "B-Room1", unit_type: "self_contain", rent_kobo: 30000000 }).select().single();
-  // Assignments: agentA→propA (approved), agentB→propB (approved), agentA→propB (expired)
-  const { data: asgA } = await admin.from("property_agent_assignments").insert({
-    property_id: propA?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
-    scope: "property_manager", status: "approved", starts_at: new Date().toISOString().split("T")[0],
-  }).select().single();
-  const { data: asgB } = await admin.from("property_agent_assignments").insert({
-    property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agB.email],
-    scope: "property_manager", status: "approved", starts_at: new Date().toISOString().split("T")[0],
-  }).select().single();
+  // Use the same invite/approve APIs as the product; direct insertion bypasses
+  // approval metadata and no longer represents a valid current assignment.
+  async function createApprovedAssignment(propertyId: string, agentProfileId: string) {
+    const invitation = await req("POST", "/api/v1/landlord/agents", cLandlord, {
+      property_id: propertyId, agent_user_id: agentProfileId,
+    });
+    const assignmentId = (invitation.json as { data?: { assignment_id?: string } } | null)?.data?.assignment_id;
+    if (invitation.status !== 200 || !assignmentId) {
+      throw new Error(`Agent invitation fixture failed: ${invitation.status} ${JSON.stringify(invitation.json)}`);
+    }
+    const approval = await req("POST", `/api/v1/landlord/agents/${assignmentId}/approve`, cLandlord);
+    if (approval.status !== 200) {
+      throw new Error(`Agent approval fixture failed: ${approval.status} ${JSON.stringify(approval.json)}`);
+    }
+    return { id: assignmentId };
+  }
+  const asgA = propA?.id ? await createApprovedAssignment(propA.id, profiles[agA.email]) : null;
+  const asgB = propB?.id ? await createApprovedAssignment(propB.id, profiles[agB.email]) : null;
   const { data: asgExpired } = await admin.from("property_agent_assignments").insert({
     property_id: propB?.id, landlord_user_id: llProf?.id, agent_user_id: profiles[agA.email],
     scope: "listing_agent", status: "expired",
@@ -95,10 +121,104 @@ async function main() {
     expires_at: new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0],
   }).select().single();
 
+  // Owners must explicitly grant each Agent's capabilities per assignment.
+  const delegatedCapabilities = [
+    "agent.properties.update_assigned",
+    "agent.properties.media.manage_assigned",
+    "agent.units.manage_assigned",
+    "agent.maintenance.read_assigned",
+    "agent.maintenance.create_assigned",
+    "agent.maintenance.assign_assigned",
+    "agent.maintenance.update_assigned",
+    "agent.inspections.read_assigned",
+    "agent.inspections.schedule_assigned",
+    "agent.inspections.perform_assigned",
+    "agent.inspections.verify_assigned",
+    "agent.tenants.read_assigned",
+    "agent.tenants.coordinate_assigned",
+    "agent.tenants.complaints.manage_assigned",
+      "agent.team.read_assigned",
+    "agent.team.assign_tasks_assigned",
+    "agent.operations.reports.read_assigned",
+  ];
+  const { data: landlordCanAuthorize, error: landlordPermissionError } = await landlordClient.rpc("has_permission", {
+    p_user: llProf.id, p_permission: "landlord.agents.authorize",
+  });
+  const { data: assignmentDiagnostic } = await admin.from("property_agent_assignments")
+    .select("id,property_id,landlord_user_id,agent_user_id,status,starts_at,expires_at")
+    .eq("id", asgA?.id ?? "")
+    .maybeSingle();
+  const { data: agentHasRole } = await admin.rpc("has_role", {
+    p_user: profiles[agA.email], p_role: "agent",
+  });
+  const { data: agentIsActive } = await admin.rpc("is_account_active", {
+    p_user: profiles[agA.email],
+  });
+  const { data: landlordSelfProfile } = await landlordClient.rpc("self_profile_id");
+  const { data: landlordOwnsProperty, error: ownsPropertyError } = await landlordClient.rpc("owns_property", {
+    p_user: llProf.id, p_property_id: propA?.id,
+  });
+  const { data: landlordOwnsAssignmentProperty, error: ownsAssignmentError } = await landlordClient.rpc("owns_property", {
+    p_user: llProf.id, p_property_id: assignmentDiagnostic?.property_id,
+  });
+  const { data: assignmentRowsForOwner } = await admin.from("property_ownerships")
+    .select("property_id,landlord_user_id")
+    .eq("landlord_user_id", llProf.id);
+  console.log("DELEGATION_DIAGNOSTIC", JSON.stringify({
+    landlordCanAuthorize, landlordPermissionError: landlordPermissionError?.message ?? null,
+    landlordSelfProfile, landlordOwnsProperty, ownsPropertyError: ownsPropertyError?.message ?? null, landlordOwnsAssignmentProperty, ownsAssignmentError: ownsAssignmentError?.message ?? null, assignmentRowsForOwner,
+    assignmentDiagnostic, agentHasRole, agentIsActive,
+  }));
+  for (const assignmentId of [asgA?.id, asgB?.id]) {
+    if (!assignmentId) throw new Error("Approved Agent assignment fixture was not created");
+    // Agent B deliberately lacks tenant coordination. An active assignment
+    // and role-level messaging permission must not substitute for this grant.
+    const permissions = assignmentId === asgB?.id
+      ? delegatedCapabilities.filter((code) => code !== "agent.tenants.coordinate_assigned")
+      : delegatedCapabilities;
+    const grant = await req(
+      "PUT",
+      `/api/v1/landlord/agents/${assignmentId}/permissions`,
+      cLandlord,
+      { permissions },
+    );
+    check("owner grants property-scoped Agent capabilities → 200", grant.status === 200, `got ${grant.status} ${JSON.stringify(grant.json)}`);
+  }
+
   const cA = await signIn(agA.email, agA.pw);
   const cB = await signIn(agB.email, agB.pw);
   const cN = await signIn(nonAg.email, nonAg.pw);
   const cS = await signIn(susp.email, susp.pw);
+
+  const { data: assignmentAuditRows, error: assignmentAuditError } = await admin
+    .from("audit_logs")
+    .select("action, resource_type, resource_id")
+    .eq("resource_type", "property_agent_assignment")
+    .eq("resource_id", asgA?.id ?? "")
+    .in("action", ["permission.granted", "permission.revoked"]);
+  check("landlord delegated-permission changes create immutable audit events", !assignmentAuditError && (assignmentAuditRows ?? []).some((row) => row.action === "permission.granted"));
+
+  console.log("\\n=== Delegated tenant coordination and cross-Agent IDOR ===");
+  const bCannotStartConversation = await req("POST", "/api/v1/agent/conversations", cB, {
+    property_id: propB?.id,
+    student_id: profiles[nonAg.email],
+    subject: "Should be denied without tenant coordination",
+  });
+  check("active Agent without tenant-coordination grant cannot create conversation → 403", bCannotStartConversation.status === 403, `got ${bCannotStartConversation.status}`);
+  const aConversation = await req("POST", "/api/v1/agent/conversations", cA, {
+    property_id: propA?.id,
+    student_id: profiles[nonAg.email],
+    subject: "Authorized assigned-property conversation",
+  });
+  check("Agent with tenant-coordination grant can create assigned-property conversation → 201", aConversation.status === 201, `got ${aConversation.status}`);
+  const conversationId = (aConversation.json as { data?: { conversation_id?: string } })?.data?.conversation_id;
+  if (conversationId) {
+    const bCrossAgentMessages = await req("GET", `/api/v1/agent/conversations/${conversationId}/messages`, cB);
+    const bCrossAgentMessageRows = (bCrossAgentMessages.json as { data?: unknown[] })?.data ?? [];
+    check("Agent B cannot read Agent A's conversation messages", bCrossAgentMessages.status === 200 && bCrossAgentMessageRows.length === 0, `got ${bCrossAgentMessages.status}, rows ${bCrossAgentMessageRows.length}`);
+    const bCrossAgentSend = await req("POST", `/api/v1/agent/conversations/${conversationId}/messages`, cB, { body: "Unauthorized cross-property message" });
+    check("Agent B cannot send into Agent A's conversation → 403", bCrossAgentSend.status === 403, `got ${bCrossAgentSend.status}`);
+  }
 
   console.log("=== Authentication ===");
   check("unauthenticated GET agent/profile → 401", (await req("GET", "/api/v1/agent/profile", null)).status === 401);
@@ -115,7 +235,7 @@ async function main() {
   const rAs = await req("GET", "/api/v1/agent/assignments", cA);
   check("agent A GET assignments → 200", rAs.status === 200);
   const asgData = (rAs.json as { data?: unknown[] })?.data ?? [];
-  check("agent A sees 2 assignments (approved + expired)", asgData.length === 2, `got ${asgData.length}`);
+  check("agent A sees only the currently authorized assignment", asgData.length === 1, `got ${asgData.length}`);
   // Assignment detail
   check("agent A GET own assignment → 200", (await req("GET", `/api/v1/agent/assignments/${asgA?.id}`, cA)).status === 200);
   // IDOR: agent A tries agent B's assignment
@@ -206,29 +326,101 @@ async function main() {
   }
 
   console.log("\n=== Atomic property verification submission ===");
-  const { data: propDraft } = await admin.from("properties").insert({
+  const { data: propDraft, error: propDraftError } = await admin.from("properties").insert({
     name: "AgentDraftSubmit", property_type: "hostel_block", status: "draft",
   }).select().single();
   if (propDraft?.id && llProf?.id) {
-    await admin.from("property_ownerships").insert({ property_id: propDraft.id, landlord_user_id: llProf.id });
-    await admin.from("property_agent_assignments").insert({
+    const { error: ownershipError } = await admin.from("property_ownerships").insert({
+      property_id: propDraft.id, landlord_user_id: llProf.id,
+    });
+    if (ownershipError) throw new Error(`Property submission ownership fixture failed: ${ownershipError.message}`);
+
+    // Property verification is prepared by the verified owner. The assigned
+    // Agent may submit that prepared case, but cannot fabricate ownership
+    // evidence or create the owner-only draft case.
+    const { data: propertyCase, error: caseError } = await admin.from("verification_cases").insert({
+      entity_type: "property",
+      entity_property_id: propDraft.id,
+      status: "not_submitted",
+    }).select("id").single();
+    if (caseError || !propertyCase?.id) {
+      throw new Error(`Property verification case fixture failed: ${caseError?.message ?? "missing case"}`);
+    }
+    check(
+      "Agent cannot approve financial payouts",
+      (await req("POST", `/api/v1/admin/finance/payouts/${randomUUID()}/approve`, cA, { reason: "Agent payout approval must be prohibited" })).status === 403,
+    );
+    check(
+      "Agent cannot approve refunds",
+      (await req("POST", `/api/v1/admin/finance/refunds/${randomUUID()}/approve`, cA, { reason: "Agent refund approval must be prohibited" })).status === 403,
+    );
+    check(
+      "Agent cannot browse the administrative user directory",
+      (await req("GET", "/api/v1/admin/users", cA)).status === 403,
+    );
+
+    const evidencePaths: string[] = [];
+    for (const evidenceType of ["address", "ownership"] as const) {
+      const storagePath = `${propertyCase.id}/${randomUUID()}`;
+      const { error: uploadError } = await admin.storage.from("verification-evidence").upload(
+        storagePath,
+        Buffer.from(`NetLodge TEST fixture: ${evidenceType} evidence`),
+        { contentType: "application/pdf", upsert: false },
+      );
+      if (uploadError) throw new Error(`Property evidence storage fixture failed: ${uploadError.message}`);
+      evidencePaths.push(storagePath);
+      const { error: documentError } = await admin.from("verification_documents").insert({
+        verification_case_id: propertyCase.id,
+        evidence_type: evidenceType,
+        storage_path: storagePath,
+        uploaded_by: llProf.id,
+      });
+      if (documentError) throw new Error(`Property evidence metadata fixture failed: ${documentError.message}`);
+    }
+
+    const { data: draftAssignment, error: assignmentError } = await admin.from("property_agent_assignments").insert({
       property_id: propDraft.id, landlord_user_id: llProf.id, agent_user_id: profiles[agA.email],
       scope: "listing_agent", status: "approved",
       starts_at: new Date().toISOString().split("T")[0],
+    }).select("id").single();
+    if (assignmentError || !draftAssignment?.id) {
+      throw new Error(`Property submission assignment fixture failed: ${assignmentError?.message ?? "missing assignment"}`);
+    }
+    const grant = await req("PUT", `/api/v1/landlord/agents/${draftAssignment.id}/permissions`, cLandlord, {
+      permissions: ["agent.properties.update_assigned"],
     });
+    check("owner grants property-update capability for verification submission → 200", grant.status === 200, `got ${grant.status} ${JSON.stringify(grant.json)}`);
+
     const submitted = await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA);
-    check("assigned listing agent submits draft → 200", submitted.status === 200, `got ${submitted.status}`);
+    check(
+      "assigned listing agent submits owner-prepared draft → 200",
+      submitted.status === 200,
+      `got ${submitted.status} ${JSON.stringify(submitted.json)}`,
+    );
     const caseId = (submitted.json as { data?: { verification_case_id?: string } })?.data?.verification_case_id;
-    const { data: statusRow } = await admin.from("properties").select("status").eq("id", propDraft.id).single();
-    const { data: caseRow } = caseId
-      ? await admin.from("verification_cases").select("id, entity_property_id, entity_user_id").eq("id", caseId).single()
-      : { data: null };
-    check("property and case are committed consistently", statusRow?.status === "pending_verification" && caseRow?.entity_property_id === propDraft.id && caseRow?.entity_user_id == null);
-    check("duplicate property submission rejected → 409", (await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA)).status === 409);
-    if (caseId) await admin.from("verification_cases").delete().eq("id", caseId);
+    const { data: statusRow } = await admin.from("properties").select("status, verification_status").eq("id", propDraft.id).single();
+    const { data: caseRow } = await admin.from("verification_cases").select("id, entity_property_id, entity_user_id, status").eq("id", propertyCase.id).single();
+    check(
+      "property and owner-prepared case transition atomically",
+      statusRow?.status === "pending_verification"
+        && statusRow?.verification_status === "pending"
+        && caseRow?.status === "pending"
+        && caseRow?.entity_property_id === propDraft.id
+        && caseRow?.entity_user_id == null
+        && caseId === propertyCase.id,
+    );
+    check(
+      "Agent cannot approve a reviewable property verification case → 403",
+      (await req("POST", `/api/v1/admin/verification/cases/${propertyCase.id}/approve`, cA, { reason: "Agent approval must be prohibited" })).status === 403,
+    );
+    const duplicate = await req("POST", `/api/v1/agent/properties/${propDraft.id}/submit`, cA);
+    check("duplicate property submission rejected → 409", duplicate.status === 409, `got ${duplicate.status}`);
+
+    await admin.from("verification_cases").delete().eq("id", propertyCase.id);
+    await admin.storage.from("verification-evidence").remove(evidencePaths);
     await admin.from("properties").delete().eq("id", propDraft.id);
   } else {
-    check("draft property fixture created", false);
+    check("draft property fixture created", false, propDraftError?.message ?? "property fixture missing");
   }
 
   console.log("\n=== Landlord agent invitation (atomic + role-gated) ===");
@@ -237,19 +429,23 @@ async function main() {
   }).select().single();
   if (propInvite?.id && llProf?.id) {
     await admin.from("property_ownerships").insert({ property_id: propInvite.id, landlord_user_id: llProf.id });
+    const { data: revokedUnit, error: revokedUnitError } = await admin.from("units").insert({
+      property_id: propInvite.id, name: "RevocationScopeUnit", unit_type: "single_room", rent_kobo: 10000000,
+    }).select("id").single();
+    if (revokedUnitError || !revokedUnit?.id) throw new Error(`Revocation unit fixture failed: ${revokedUnitError?.message ?? "missing unit"}`);
     const invite = await fetch(`${BASE}/api/v1/landlord/agents`, {
       method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
-      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email], scope: "listing_agent" }),
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email] }),
     });
     const inviteBody = await invite.json().catch(() => null) as { data?: { assignment_id?: string } } | null;
     check("landlord invites active agent → 200", invite.status === 200, `got ${invite.status}`);
     check("duplicate pending invitation rejected → 409", (await fetch(`${BASE}/api/v1/landlord/agents`, {
       method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
-      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email], scope: "listing_agent" }),
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[agA.email] }),
     })).status === 409);
     check("landlord cannot invite non-agent → 400", (await fetch(`${BASE}/api/v1/landlord/agents`, {
       method: "POST", headers: { cookie: cLandlord, "content-type": "application/json" },
-      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[nonAg.email], scope: "listing_agent" }),
+      body: JSON.stringify({ property_id: propInvite.id, agent_user_id: profiles[nonAg.email] }),
     })).status === 400);
     if (inviteBody?.data?.assignment_id) {
       const { data: row } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
@@ -262,7 +458,12 @@ async function main() {
       check("landlord revokes approved assignment → 200", revoked.status === 200, `got ${revoked.status}`);
       const { data: revokedRow } = await admin.from("property_agent_assignments").select("status").eq("id", inviteBody.data.assignment_id).single();
       check("revocation transitions assignment to revoked", revokedRow?.status === "revoked");
+      const revokedPropertyAccess = await req("GET", `/api/v1/agent/properties/${propInvite.id}`, cA);
+      check("revoked Agent immediately loses property access → 403/404", [403, 404].includes(revokedPropertyAccess.status), `got ${revokedPropertyAccess.status}`);
+      const revokedUnitAccess = await req("GET", `/api/v1/agent/properties/${propInvite.id}/units/${revokedUnit.id}`, cA);
+      check("revoked Agent cannot access a known unit ID after assignment revocation → 403/404", [403, 404].includes(revokedUnitAccess.status), `got ${revokedUnitAccess.status}`);
     }
+    await admin.from("units").delete().eq("id", revokedUnit.id);
     await admin.from("properties").delete().eq("id", propInvite.id);
   } else {
     check("landlord invitation property fixture created", false);

@@ -18,7 +18,7 @@ export default function AgentSettingsPage() {
   React.useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("/api/v1/landlord/notification-preferences", { credentials: "include", headers: { Accept: "application/json" } });
+        const res = await fetch("/api/v1/notification-preferences", { credentials: "include", headers: { Accept: "application/json" } });
         const json = (await res.json().catch(() => null)) as { data?: { email_enabled: boolean; sms_enabled: boolean; push_enabled: boolean } } | null;
         if (res.ok && json?.data) setPrefs(json.data);
       } catch { /* ignore */ }
@@ -30,7 +30,7 @@ export default function AgentSettingsPage() {
     setPrefs({ ...prefs, [key]: value });
     setSaving(true);
     try {
-      const res = await fetch("/api/v1/landlord/notification-preferences", {
+      const res = await fetch("/api/v1/notification-preferences", {
         method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [key]: value }),
       });
@@ -51,8 +51,8 @@ export default function AgentSettingsPage() {
           <p className="text-sm text-muted-foreground">Choose how you want to receive notifications about assignments, bookings, and messages.</p>
           <div className="space-y-3">
             <PrefRow label="Email notifications" description="Assignment updates, booking alerts, messages" checked={prefs.email_enabled} onChange={v => updatePref("email_enabled", v)} disabled={saving} />
-            <PrefRow label="SMS notifications" description="Urgent alerts via SMS (may incur charges)" checked={prefs.sms_enabled} onChange={v => updatePref("sms_enabled", v)} disabled={saving} />
-            <PrefRow label="Push notifications" description="In-app and browser push notifications" checked={prefs.push_enabled} onChange={v => updatePref("push_enabled", v)} disabled={saving} />
+            <PrefRow label="SMS notifications" description="Critical alerts only. Requires explicit opt-in and a verified Nigerian phone number." checked={prefs.sms_enabled} onChange={v => updatePref("sms_enabled", v)} disabled={saving} />
+            <PrefRow label="Browser push notifications (not available yet)" description="This delivery channel is not active. Your in-app inbox remains available." checked={false} onChange={() => undefined} disabled />
           </div>
         </CardContent>
       </Card>

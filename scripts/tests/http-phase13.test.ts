@@ -90,25 +90,58 @@ async function main() {
   check("create draft → 200", rDraft.status === 200, `got ${rDraft.status} ${JSON.stringify(rDraft.json)}`);
   const draftId = (rDraft.json as { data?: { version_id: string } }).data?.version_id;
 
-  // Invalid value (out of range)
+  // Direct PostgREST RPC calls must not bypass the permission checks in the
+  // SECURITY DEFINER functions, even though authenticated execution is granted.
+  const studentRpc = createClient(URL, ANON, { auth: { persistSession: false } });
+  await studentRpc.auth.signInWithPassword({ email: student.email, password: "Test1234!" });
+  const rpcProbeId = draftId ?? "00000000-0000-4000-8000-000000000000";
+  const directRpcChecks = await Promise.all([
+    studentRpc.rpc("submit_config_for_approval", { p_version_id: rpcProbeId }),
+    studentRpc.rpc("approve_config_version", { p_version_id: rpcProbeId }),
+    studentRpc.rpc("reject_config_version", { p_version_id: rpcProbeId, p_rejection_reason: "unauthorized direct RPC attempt" }),
+    studentRpc.rpc("activate_scheduled_config", { p_version_id: rpcProbeId }),
+    studentRpc.rpc("moderate_review", { p_review_id: rpcProbeId, p_new_status: "hidden", p_reason: "unauthorized direct RPC attempt" }),
+    studentRpc.rpc("resolve_review_report", { p_report_id: rpcProbeId, p_status: "dismissed", p_resolution_note: "unauthorized direct RPC attempt" }),
+  ]);
+  const directRpcNames = [
+    "submit_config_for_approval", "approve_config_version", "reject_config_version",
+    "activate_scheduled_config", "moderate_review", "resolve_review_report",
+  ];
+  for (let i = 0; i < directRpcChecks.length; i++) {
+    const error = directRpcChecks[i].error;
+    check(
+      `student direct RPC ${directRpcNames[i]} is denied by database permission checks`,
+      !!error && /not authorized|not authenticated|account not active/i.test(error.message),
+      error?.message ?? "RPC unexpectedly succeeded",
+    );
+  }
+
+  // Invalid value (out of range) must be rejected before the RPC creates a draft.
   const rInvalid = await req("POST", "/api/v1/admin/config", cAdmin1, {
     config_key: "booking.hold_duration_minutes",
     value: 99999,
     change_reason: "Should fail — out of range.",
   });
-  // This should fail either at the API validation layer or the RPC layer.
-  // The RPC does basic validation; the API layer should do range validation.
-  // Since the API doesn't currently do range validation (the RPC doesn't either),
-  // this might succeed. The test checks that the value is rejected if validation
-  // exists. For now, we check that the draft was created and the value is stored
-  // correctly (the validation gap is a known limitation).
-  // Actually, the RPC doesn't validate ranges — it validates basic structure.
-  // Range validation should happen in the API layer. Let me check...
-  // The create_config_draft RPC doesn't validate ranges. The API route also
-  // doesn't validate ranges. This is a gap — but for the test, we check the
-  // basic flow works.
-  // Skip this assertion for now — range validation is a TODO.
-  check("out-of-range value handling", true, "(range validation is API-layer TODO)");
+  check("out-of-range integer rejected → 400", rInvalid.status === 400, `got ${rInvalid.status}`);
+  check("range validation response does not expose config tables", !JSON.stringify(rInvalid.json).includes("platform_config_definitions"));
+
+  const rFractional = await req("POST", "/api/v1/admin/config", cAdmin1, {
+    config_key: "booking.hold_duration_minutes",
+    value: 12.5,
+    change_reason: "Should fail — integer required.",
+  });
+  check("fractional value rejected for integer config → 400", rFractional.status === 400, `got ${rFractional.status}`);
+
+  const rWrongType = await req("POST", "/api/v1/admin/config", cAdmin1, {
+    config_key: "platform.name",
+    value: 123,
+    change_reason: "Should fail — string required.",
+  });
+  check("wrong config value type rejected → 400", rWrongType.status === 400, `got ${rWrongType.status}`);
+
+  const rBadCategory = await req("GET", "/api/v1/admin/config?category=internal", cAdmin1);
+  check("unknown configuration category rejected → 400", rBadCategory.status === 400, `got ${rBadCategory.status}`);
+
 
   // Duplicate draft (another draft for same key while one exists)
   const rDup = await req("POST", "/api/v1/admin/config", cAdmin1, {

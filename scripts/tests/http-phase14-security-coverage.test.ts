@@ -40,8 +40,8 @@ async function signIn(email: string, pw: string): Promise<string> {
   return Array.from(jar.entries()).map(([k,v]) => `${k}=${v}`).join("; ");
 }
 
-async function req(method: string, path: string, cookie: string | null, body?: unknown) {
-  const h: Record<string, string> = {};
+async function req(method: string, path: string, cookie: string | null, body?: unknown, extraHeaders: Record<string, string> = {}) {
+  const h: Record<string, string> = { ...extraHeaders };
   if (cookie) h["cookie"] = cookie;
   if (body) h["content-type"] = "application/json";
   const r = await fetch(`${BASE}${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
@@ -102,13 +102,13 @@ async function main() {
       const rSupApprove = await req("POST", `/api/v1/admin/finance/payouts/${payoutId}/approve`, cSup, {});
 
       check("support_admin payout approve → 403 (not 200)", rSupApprove.status === 403, `got ${rSupApprove.status}`);
-      check("support_admin lacks finance.payout.review", (rSupApprove.json as any)?.error?.code === "missing_permission" || rSupApprove.status === 403);
+      check("support_admin lacks finance.payouts.approve", (rSupApprove.json as any)?.error?.code === "missing_permission" || rSupApprove.status === 403);
     } else {
       // If payout request failed (e.g. insufficient balance), still test
       // that support_admin can't even access the finance endpoint
       const cSup = await signIn(supportAdm.email, supportAdm.password);
       const rSupList = await req("GET", "/api/v1/admin/finance/payouts", cSup);
-      check("support_admin payout list → 403 (no finance.payout.review)", rSupList.status === 403, `got ${rSupList.status}`);
+      check("support_admin payout list → 403 (no finance.payouts.read)", rSupList.status === 403, `got ${rSupList.status}`);
     }
 
     // ===================================================================
@@ -144,6 +144,23 @@ async function main() {
     const rValid = await req("GET", "/api/v1/me", cValid);
     check("valid session → 200", rValid.status === 200, `got ${rValid.status}`);
 
+    const rCrossOriginMutation = await req(
+      "POST",
+      "/api/v1/student/notifications/read-all",
+      cValid,
+      {},
+      { origin: "https://attacker.example", "sec-fetch-site": "cross-site" },
+    );
+    check("cross-origin cookie-authenticated API mutation is rejected → 403", rCrossOriginMutation.status === 403, `got ${rCrossOriginMutation.status}`);
+    const rSameOriginMutation = await req(
+      "POST",
+      "/api/v1/student/notifications/read-all",
+      cValid,
+      {},
+      { origin: BASE, "sec-fetch-site": "same-origin" },
+    );
+    check("same-origin API mutation continues to the authenticated handler", rSameOriginMutation.status === 200, `got ${rSameOriginMutation.status}`);
+
     // Tampered cookie (modify the access token)
     const tamperedCookie = cValid.replace(/sb-[a-z0-9]+-auth-token=[^;]+/, "sb-tampered-auth-token=invalid.invalid.invalid");
     const rTampered = await req("GET", "/api/v1/me", tamperedCookie);
@@ -161,20 +178,9 @@ async function main() {
     // Scenario 4: Duplicate commission generation prevention
     // ===================================================================
     console.log("\n--- Scenario 4: Duplicate commission prevention ---");
-    // The booking_financial_allocations table has a UNIQUE constraint on
-    // booking_id (migration 0036:159). This prevents duplicate allocations.
-    // We verify the constraint exists and that calling allocate_booking_finances
-    // twice on the same booking is idempotent (not duplicative).
-
-    // Check the UNIQUE constraint exists
-    const { data: constraintCheck } = await admin
-      .from("information_schema.table_constraints")
-      .select("constraint_name, constraint_type")
-      .eq("table_name", "booking_financial_allocations")
-      .eq("table_schema", "public")
-      .eq("constraint_type", "UNIQUE");
-
-    check("booking_financial_allocations has UNIQUE constraint", (constraintCheck ?? []).length > 0, `found ${constraintCheck?.length ?? 0} unique constraints`);
+    // The unique booking_id index is asserted against pg_index by
+    // supabase/tests/agent_delegated_read_permissions.sql. This HTTP suite
+    // additionally exercises duplicate insertion when a fixture exists.
 
     // Try to insert a duplicate allocation for an existing booking (if any)
     const { data: existingAlloc } = await admin
@@ -238,8 +244,22 @@ async function main() {
     const foundBNotif = notifsAData.some((n: any) => n.id === notifB?.id || n.title === "Private notification for B");
     check("student A cannot see student B's notifications", !foundBNotif, `found ${notifsAData.length} notifications, leaked: ${foundBNotif}`);
 
-    // Student A tries to directly read B's notification by ID
-    const rDirectRead = await req("GET", `/api/v1/student/notifications`, cA);
+    // IDOR regression: Student A submits Student B's exact notification ID
+    // to the single-resource mutation. The API intentionally returns the same
+    // success shape for an absent/foreign row, so verify the database state:
+    // the foreign notification must remain unread and owned by Student B.
+    if (notifB?.id) {
+      const rDirectRead = await req("POST", `/api/v1/student/notifications/${notifB.id}/read`, cA, {});
+      const { data: afterCrossUserRead } = await admin
+        .from("notifications")
+        .select("id, user_id, read_at")
+        .eq("id", notifB.id)
+        .maybeSingle();
+      check("student A direct-ID read request is handled without exposing B's notification", rDirectRead.status === 200, `got ${rDirectRead.status}`);
+      check("student A cannot mutate student B's notification by direct resource ID", afterCrossUserRead?.user_id === studentB.profileId && afterCrossUserRead?.read_at == null, `owner: ${afterCrossUserRead?.user_id ?? "missing"}, read_at: ${afterCrossUserRead?.read_at ?? "null"}`);
+    } else {
+      check("direct notification-ID IDOR fixture exists", false, "notification fixture missing");
+    }
     check("student A notification list count = own only", notifsAData.length === 0 || notifsAData.every((n: any) => n.user_id === studentA.profileId), `count: ${notifsAData.length}`);
 
     // Student B CAN see their own notification
@@ -258,13 +278,13 @@ async function main() {
     // Student A has 0 notifications (we didn't insert any for A)
     const rPagA = await req("GET", "/api/v1/student/notifications?limit=10", cA);
     const pagAData = (rPagA.json as any)?.data ?? [];
-    const pagATotal = (rPagA.json as any)?.pagination?.total ?? 0;
+    const pagATotal = (rPagA.json as any)?.meta?.pagination?.total ?? 0;
     check("student A pagination total = own count (0)", pagATotal === 0 || pagATotal === pagAData.length, `total: ${pagATotal}, data: ${pagAData.length}`);
 
     // Student B has 1 notification
     const rPagB = await req("GET", "/api/v1/student/notifications?limit=10", cB);
     const pagBData = (rPagB.json as any)?.data ?? [];
-    const pagBTotal = (rPagB.json as any)?.pagination?.total ?? 0;
+    const pagBTotal = (rPagB.json as any)?.meta?.pagination?.total ?? 0;
     check("student B pagination total = own count (1)", pagBTotal === 1 || pagBTotal === pagBData.length, `total: ${pagBTotal}, data: ${pagBData.length}`);
 
     // The totals should be different (proving no leak)

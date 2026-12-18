@@ -25,7 +25,7 @@ export default function LandlordSettingsPage() {
   async function loadPrefs() {
     setLoading(true); setError(null);
     try {
-      const res = await fetch("/api/v1/landlord/notification-preferences", { credentials: "include", headers: { Accept: "application/json" } });
+      const res = await fetch("/api/v1/notification-preferences", { credentials: "include", headers: { Accept: "application/json" } });
       const json = (await res.json().catch(() => null)) as { data?: Prefs; error?: { message?: string } } | null;
       if (!res.ok) setError(json?.error?.message ?? `HTTP ${res.status}`);
       else setPrefs(json?.data ?? { email_enabled: true, sms_enabled: false, push_enabled: true });
@@ -40,7 +40,7 @@ export default function LandlordSettingsPage() {
     setPrefs({ ...prefs, [key]: value }); // optimistic update
     setSaving(true);
     try {
-      const res = await fetch("/api/v1/landlord/notification-preferences", {
+      const res = await fetch("/api/v1/notification-preferences", {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -87,17 +87,17 @@ export default function LandlordSettingsPage() {
               />
               <PrefRow
                 label="SMS notifications"
-                description="Urgent alerts via SMS (may incur charges)"
+                description="Critical alerts only. Requires explicit opt-in and a verified Nigerian phone number."
                 checked={prefs.sms_enabled}
                 onChange={v => updatePref("sms_enabled", v)}
                 disabled={saving}
               />
               <PrefRow
-                label="Push notifications"
-                description="In-app and browser push notifications"
-                checked={prefs.push_enabled}
-                onChange={v => updatePref("push_enabled", v)}
-                disabled={saving}
+                label="Browser push notifications (not available yet)"
+                description="This delivery channel is not active. Your in-app inbox remains available."
+                checked={false}
+                onChange={() => undefined}
+                disabled
               />
             </div>
             {saving && <p className="text-xs text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Saving...</p>}
@@ -151,8 +151,8 @@ export default function LandlordSettingsPage() {
           </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <p className="text-sm font-medium">Bank details</p>
-              <p className="text-xs text-muted-foreground">View your bank account reference history</p>
+              <p className="text-sm font-medium">Payout references</p>
+              <p className="text-xs text-muted-foreground">Review references used in past payout requests</p>
             </div>
             <Button asChild size="sm" variant="ghost"><Link href="/landlord/bank-details">Go <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link></Button>
           </div>

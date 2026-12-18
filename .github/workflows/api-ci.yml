@@ -12,7 +12,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: netlodge-ci-${{ github.ref }}
+  # The feature branch is validated by its PR workflow only. Keep push and
+  # pull_request events separate for branches that intentionally use both.
+  group: netlodge-ci-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -24,6 +26,44 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate TEST-only integration runners
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/tests/require-test-env.sh
+          for runner in scripts/tests/run-*.sh; do
+            bash -n "$runner"
+            if ! grep -Fq 'source scripts/tests/require-test-env.sh' "$runner"; then
+              echo "Missing TEST-only guard: $runner" >&2
+              exit 1
+            fi
+          done
+          cleanup() { rm -f .env.local; }
+          trap cleanup EXIT
+          cat > .env.local <<'EOF'
+          NEXT_PUBLIC_SUPABASE_URL=https://production-project.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=fake-publishable-key
+          SUPABASE_SECRET_KEY=fake-secret-key
+          EOF
+          if bash -c 'source scripts/tests/require-test-env.sh'; then
+            echo "Guard incorrectly accepted a non-TEST Supabase URL." >&2
+            exit 1
+          fi
+          cat > .env.local <<'EOF'
+          NEXT_PUBLIC_SUPABASE_URL=https://mmepornkpjfuvsmbzrlg.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=fake-test-publishable-key
+          SUPABASE_SECRET_KEY=fake-test-secret-key
+          EOF
+          if bash -c 'source scripts/tests/require-test-env.sh'; then
+            echo "Guard incorrectly accepted shared TEST without explicit opt-in." >&2
+            exit 1
+          fi
+          cat > .env.local <<'EOF'
+          NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=fake-local-publishable-key
+          SUPABASE_SECRET_KEY=fake-local-test-secret-key
+          EOF
+          NETLODGE_ALLOW_LOCAL_TEST_DB=true bash -c 'source scripts/tests/require-test-env.sh'
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -35,5 +75,148 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      - name: Lint
+        run: bun run lint
+
+      - name: Static API security surface audit
+        run: python3 scripts/audit/api_security_surface.py
+
+      - name: Generate per-route API authorization matrix
+        run: python3 scripts/audit/api0_endpoint_inventory.py
+
+      - name: Upload API security review artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: netlodge-api-security-review
+          path: |
+            scripts/audit/api0_endpoint_inventory.json
+            scripts/audit/api0_endpoint_inventory.md
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Unit tests
         run: bun run test:unit
+
+      - name: Production build
+        run: bun run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://build-check.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_check
+          SUPABASE_SECRET_KEY: sb_secret_build_check
+          CLOUDINARY_CLOUD_NAME: build-check
+          CLOUDINARY_API_KEY: "000000000000000"
+          CLOUDINARY_API_SECRET: build_check_secret
+          NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: build-check
+          PAYSTACK_SECRET_KEY: sk_test_build_check
+          NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY: pk_test_build_check
+          NEXT_PUBLIC_SITE_URL: https://build-check.example
+
+  migration-replay:
+    name: Fresh local Supabase migration replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Enable local Supabase API before initial startup
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("supabase/config.toml")
+          source = path.read_text()
+          old = """[api]
+          enabled = false"""
+          if old not in source:
+              raise SystemExit("Expected [api].enabled = false in supabase/config.toml")
+          path.write_text(source.replace(old, """[api]
+          enabled = true""", 1))
+          PY
+
+      - name: Start local Supabase stack for migration and API regressions
+        # Mailpit is not used by these API/DB regression suites. Excluding it
+        # avoids its default host-port collision on hosted GitHub runners.
+        run: supabase start --exclude mailpit
+
+      - name: Replay every repository migration from an empty database
+        run: supabase db reset --local
+
+      - name: Verify local migration ledger
+        run: supabase migration list --local
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install Node dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python TEST fixture dependencies
+        run: python -m pip install --disable-pip-version-check supabase psycopg2-binary
+
+      - name: Run role journeys and API regressions on disposable local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          # API is enabled before initial startup; reuse the same local stack
+          # so its port bindings and replayed database remain stable.
+          eval "$(supabase status -o env)"
+          cat > .env.local <<EOF
+          NEXT_PUBLIC_SUPABASE_URL=${API_URL}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${ANON_KEY}
+          SUPABASE_SECRET_KEY=${SERVICE_ROLE_KEY}
+          NEXT_PUBLIC_SITE_URL=http://localhost:3001
+          NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_test_placeholder
+          PAYSTACK_SECRET_KEY=sk_test_placeholder
+          PAYOUTS_ENABLED=false
+          CLOUDINARY_CLOUD_NAME=local-test
+          CLOUDINARY_API_KEY=000000000000000
+          CLOUDINARY_API_SECRET=local_test_secret
+          NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=local-test
+          EOF
+          set -a
+          source .env.local
+          set +a
+          export NETLODGE_ALLOW_LOCAL_TEST_DB=true
+          python3 scripts/db/seed_public_discovery.py
+          # Database RLS regression: delegated Agent booking and messaging reads.
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/agent_delegated_read_permissions.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/api_sensitive_action_audit_events.sql
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/platform_config_rpc_validation.sql
+          # Student journey: authenticated profile, favourites and cross-student isolation.
+          bash scripts/tests/run-http-tests.sh
+          # Landlord journey: ownership-scoped property/unit CRUD and mass-assignment boundaries.
+          bash scripts/tests/run-landlord-tests.sh
+          # Reuse one deterministic seed across suites. Payment settlement writes
+          # immutable ledger entries, so do not reseed or delete fixtures afterward.
+          export NETLODGE_SKIP_TEST_SEED=true
+          bash scripts/tests/run-verification-tests.sh
+          bash scripts/tests/run-booking-tests.sh
+          bash scripts/tests/run-inventory-tests.sh
+          bash scripts/tests/run-payment-tests.sh
+          bash scripts/tests/run-finance-tests.sh
+          # Additional role-isolation and delegated-operations acceptance on the same disposable database.
+          bash scripts/tests/run-agent-tests.sh
+          bash scripts/tests/run-phase3-operations-tests.sh
+          bash scripts/tests/run-support-api-tests.sh
+          # Full Support & Operations, Finance & Risk, and platform-config role suites.
+          bash scripts/tests/run-phase11-tests.sh
+          bash scripts/tests/run-phase12-tests.sh
+          bash scripts/tests/run-phase13-tests.sh
+          bash scripts/tests/run-admin-role-boundary-tests.sh
+          bash scripts/tests/run-root-governance-tests.sh
+          # Explicit Phase 14 cross-role, session, realtime and pagination security regressions.
+          bash scripts/tests/run-phase14-tests.sh

@@ -1,3 +1,40 @@
+
+/* ─── Homepage campus / provider logo marquees ─────────────────────── */
+@keyframes nl-marquee-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.nl-marquee {
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+  mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
+}
+.nl-marquee-track {
+  display: flex;
+  width: max-content;
+  gap: 1rem;
+  padding-block: 0.25rem;
+  animation: nl-marquee-scroll 34s linear infinite;
+}
+.nl-marquee--reverse .nl-marquee-track {
+  animation-direction: reverse;
+  animation-duration: 27s;
+}
+.nl-marquee:hover .nl-marquee-track,
+.nl-marquee:focus-within .nl-marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nl-marquee { overflow-x: auto; mask-image: none; -webkit-mask-image: none; }
+  .nl-marquee-track,
+  .nl-marquee--reverse .nl-marquee-track {
+    animation: none;
+    width: max-content;
+  }
+}
+
 @import "tailwindcss";
 @import "tw-animate-css";
 

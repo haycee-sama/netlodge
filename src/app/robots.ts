@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: "*",
         allow: "/",
         // F-05: do not disallow any paths here. Role-based routes
-        // (/admin, /landlord, /student, /manager, /agent) are already
+        // (/admin, /landlord, /student, /agent) are already
         // protected by server-side auth middleware and are not indexable
         // by crawlers (each route group sets robots: { index: false } in
         // its layout metadata). Announcing paths in robots.txt only

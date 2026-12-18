@@ -15,7 +15,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const parsed = uuidSchema.safeParse(id);
     if (!parsed.success) return fail("invalid_uuid", "Invalid payout id");
-    const { profileId } = await requirePermission("finance.payout.review");
+    const { profileId } = await requirePermission("finance.payouts.approve");
     const rl = await enforceRateLimit(`${profileId}:admin:payout:reject`, "mutation"); if (rl) return rl;
     const body = await request.json().catch(() => null);
     if (!body) return fail("invalid_request", "Invalid JSON body");
@@ -29,6 +29,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     if (error) {
       const m = error.message || "";
+      if (/cannot reject your own payout request/i.test(m)) return fail("unauthorized", "You cannot reject your own payout request.");
       if (/not pending/i.test(m)) return fail("conflict", "Payout is not pending");
       if (/missing permission/i.test(m)) return fail("missing_permission", m);
       return fail("internal_error", "Rejection failed");

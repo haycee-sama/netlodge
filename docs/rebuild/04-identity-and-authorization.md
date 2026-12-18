@@ -259,7 +259,7 @@ This is deferred to the storage-focused phase and tracked in
 | `requirePermission(code)` | Delegate to `has_permission()` RPC; else `AuthError(403)`. |
 | `checkPermission(code)` | Non-throwing boolean check. |
 | `requirePropertyOwnership(id)` | Delegate to `owns_property()`; 404 if not owner (concealment). |
-| `requirePropertyManagement(id)` | Delegate to `can_manage_property()`. |
+| `requirePropertyOwnership(id)` | Delegate to `can_manage_property()`. |
 | `requireActiveAssignment(id)` | Delegate to `has_active_assignment()`; 403 if not assigned. |
 | `requireRole(name)` | Delegate to `has_role()`. |
 | `authErrorResponse(err)` | Map `AuthError` to a Response with correct status (401/403/404/400/500). |

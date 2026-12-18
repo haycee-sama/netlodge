@@ -38,6 +38,19 @@ Verified student accommodation in Nigeria. Book the actual room you'll live in â
 - Messages, Reviews, Support, Notifications, Referrals (code + share + tracking)
 - Profile, Settings (notification preferences)
 
+## Workspace experience and testing
+
+The authenticated application has role-specific workspaces for Students, Landlords, Agents and administrative staff. Shared navigation and page headers use one responsive design system, while each dashboard presents role-relevant actions and information.
+
+- **Student:** accommodation discovery, bookings, payments, verification and tenant support.
+- **Landlord:** property portfolio, bookings, Agent delegation and property operations.
+- **Agent:** only the properties and operational capabilities currently delegated by an owner/co-owner. There is no separate Manager role.
+- **Admin:** role-scoped staff workspaces and platform oversight.
+
+Root and super administrators can open the in-app **Test centre** at `/admin/testing`. It provides direct links to each role workspace, manual acceptance checklists, browser-local progress tracking and a read-only authenticated admin API preflight. Use the **Switch account** action and sign in with the corresponding TEST account before testing a different role. The test centre does not create fixtures or initiate payments.
+
+All data-changing acceptance tests must use the dedicated Supabase TEST project and Paystack TEST credentials. The test centre checklist is a manual tracking aid; it is not a substitute for CI, authenticated integration tests or a production release gate.
+
 ## Getting Started
 
 ```bash

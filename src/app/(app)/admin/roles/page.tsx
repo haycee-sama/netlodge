@@ -32,7 +32,7 @@ export default function AdminRolesPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader eyebrow="Admin" title="Roles & permissions" description="Platform role catalogue and permission assignments." />
+      <PageHeader eyebrow="Admin" title="Roles & permissions" description="Review delegated platform roles and their permissions. Super Admin handles routine platform governance; Root Admin is reserved for exceptional break-glass control." />
       {error ? <Card><CardContent className="p-6 text-sm text-destructive flex items-center gap-2"><AlertCircle className="h-4 w-4" aria-hidden /> {error}</CardContent></Card> :
        roles.length === 0 ? <EmptyState icon={<KeyRound className="h-5 w-5" aria-hidden />} title="No roles found" description="Role data will appear here." /> :
        <div className="space-y-3">
@@ -43,7 +43,9 @@ export default function AdminRolesPage() {
                  <div className="flex items-center gap-2">
                    <span className="text-sm font-medium">{r.display_name}</span>
                    {r.is_administrative && <Badge variant="secondary">Admin</Badge>}
-                   {!r.is_assignable_via_api && <Badge variant="outline">Restricted</Badge>}
+                   {r.name === "super_admin" ? <Badge variant="outline">Platform governance</Badge> : null}
+                   {r.name === "root_admin" ? <Badge variant="destructive">Break-glass</Badge> : null}
+                   {!r.is_assignable_via_api && <Badge variant="outline">Restricted assignment</Badge>}
                  </div>
                  <p className="text-xs text-muted-foreground">{r.description}</p>
                  <p className="text-xs text-muted-foreground">{r.name}</p>

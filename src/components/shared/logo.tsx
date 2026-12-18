@@ -1,57 +1,95 @@
+"use client";
+
 import * as React from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 interface LogoProps extends React.HTMLAttributes<HTMLSpanElement> {
-  /** Visual variant.
-   *  - "full":    mark + wordmark + tagline (footer, auth panels — large vertical spaces)
-   *  - "default": mark + wordmark (headers, sidebars — the standard horizontal lockup)
-   *  - "mark":    mark only (favicons, mobile tight spaces, loading states)
-   */
+  /** Visual variant: full includes the tagline; mark renders only the icon. */
   variant?: "full" | "default" | "mark";
   /** Mark height in px. Wordmark and tagline scale relative to it. */
   size?: "sm" | "md" | "lg";
-  /** Override the wordmark tone. Useful on coloured surfaces (e.g. the green CTA band). */
+  /** Override the wordmark tone. */
   tone?: "auto" | "light" | "dark";
+  /** QA-only override to preview the festive treatment outside its annual window. */
+  seasonalPreview?: boolean;
   className?: string;
 }
 
+/** The annual window is inclusive: 1 December through 6 January, Lagos time. */
+function isChristmasSeason(): boolean {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Lagos",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(new Date());
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  const day = Number(parts.find((part) => part.type === "day")?.value);
+  return (month === 12 && day >= 1) || (month === 1 && day <= 6);
+}
+
+function SeasonalMark({
+  size,
+  seasonal,
+  alt = true,
+}: {
+  size: number;
+  seasonal: boolean;
+  alt?: boolean;
+}) {
+  return (
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <Image
+        src="/netlodge-mark.svg"
+        alt={alt ? "NetLodge" : ""}
+        aria-hidden={!alt}
+        width={size}
+        height={size}
+        priority
+        className="h-auto w-auto"
+        style={{ width: size, height: size }}
+      />
+      {seasonal && (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-visible">
+          {/* A small, deliberately understated Santa cap. */}
+          <span className="absolute -right-[2px] -top-[5px] z-10 h-[11px] w-[15px] rotate-[24deg]">
+            <span className="absolute bottom-[2px] left-[2px] h-[8px] w-[11px] rounded-t-[8px] rounded-br-[2px] bg-[#D94B4B]" />
+            <span className="absolute bottom-0 left-0 h-[3px] w-[15px] rounded-full bg-white shadow-sm" />
+            <span className="absolute right-0 top-0 h-[4px] w-[4px] rounded-full bg-white" />
+          </span>
+          {/* Warm festive pin-lights, kept outside the mark's artwork. */}
+          <span className="absolute -right-[4px] top-[12px] h-[3px] w-[3px] rounded-full bg-amber-300 shadow-[0_0_5px_rgba(252,211,77,0.9)] motion-safe:animate-pulse" />
+          <span className="absolute right-[1px] -bottom-[1px] h-[3px] w-[3px] rounded-full bg-emerald-300 shadow-[0_0_5px_rgba(110,231,183,0.9)] motion-safe:animate-pulse [animation-delay:500ms]" />
+          <span className="absolute -left-[3px] top-[5px] text-[9px] leading-none text-sky-300/90 motion-safe:animate-pulse">✳</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
- * NetLodge brand lockup.
- *
- * Architecture:
- *  - The green gradient "N" mark is served as a static SVG via next/image. It
- *    has no currentColor dependencies, so it renders identically on light and
- *    dark backgrounds. The mark is the visual anchor of the brand.
- *  - The "NetLodge" wordmark and the "Student Accommodation, Simplified." tagline
- *    are rendered as HTML text. "Net" uses the foreground color (auto-adapts to
- *    theme); "Lodge" uses the primary emerald. This gives crisp, theme-aware
- *    typography with zero currentColor-in-`<img>` headaches, and keeps the
- *    per-page payload tiny (the 37KB mark SVG is cached once by the browser).
- *
- * The original SVG logo's wordmark uses a heavy geometric sans with "Net" in
- * dark navy and "Lodge" in emerald. We match that with the display font
- * (Plus Jakarta Sans, weight 800) and the brand's primary emerald token.
+ * NetLodge brand lockup. The source SVG remains untouched; the seasonal layer
+ * is a lightweight decoration around the mark and disappears automatically.
  */
 export function Logo({
   variant = "default",
   size = "md",
   tone = "auto",
+  seasonalPreview = false,
   className,
   ...props
 }: LogoProps) {
+  const [inSeason, setInSeason] = React.useState(false);
+  React.useEffect(() => {
+    setInSeason(isChristmasSeason());
+  }, []);
+
+  const seasonal = seasonalPreview || inSeason;
   const isFull = variant === "full";
   const isMark = variant === "mark";
-
-  // Mark height per size token.
   const markHeight = size === "sm" ? 28 : size === "lg" ? 44 : 32;
-  const markWidth = markHeight; // mark SVG is square (385x385 viewBox)
-
-  // Wordmark size relative to mark.
   const wordmarkSize = size === "sm" ? "text-base" : size === "lg" ? "text-2xl" : "text-lg";
   const taglineSize = size === "sm" ? "text-[8px]" : size === "lg" ? "text-[11px]" : "text-[9px]";
-
-  // Tone: on the green CTA band we force light; otherwise inherit from theme.
   const netTone =
     tone === "light"
       ? "text-white"
@@ -64,17 +102,10 @@ export function Logo({
       <span
         className={cn("inline-flex items-center select-none", className)}
         aria-label="NetLodge"
+        data-seasonal={seasonal ? "christmas" : undefined}
         {...props}
       >
-        <Image
-          src="/netlodge-mark.svg"
-          alt="NetLodge"
-          width={markWidth}
-          height={markHeight}
-          priority
-          className="h-auto w-auto"
-          style={{ height: `${markHeight}px`, width: `${markWidth}px` }}
-        />
+        <SeasonalMark size={markHeight} seasonal={seasonal} />
       </span>
     );
   }
@@ -83,37 +114,20 @@ export function Logo({
     <span
       className={cn("inline-flex items-center gap-2 select-none", className)}
       aria-label="NetLodge"
+      data-seasonal={seasonal ? "christmas" : undefined}
       {...props}
     >
-      <Image
-        src="/netlodge-mark.svg"
-        alt=""
-        width={markWidth}
-        height={markHeight}
-        priority
-        aria-hidden
-        className="h-auto w-auto shrink-0"
-        style={{ height: `${markHeight}px`, width: `${markWidth}px` }}
-      />
+      <SeasonalMark size={markHeight} seasonal={seasonal} alt={false} />
       <span className="flex flex-col leading-none">
-        <span
-          className={cn(
-            "font-display font-extrabold tracking-tight",
-            wordmarkSize,
-            netTone,
-          )}
-        >
-          Net
-          <span className="text-primary">Lodge</span>
+        <span className={cn("font-display font-extrabold tracking-tight", wordmarkSize, netTone)}>
+          Net<span className="text-primary">Lodge</span>
         </span>
         {isFull && (
           <span
             className={cn(
               "mt-1 font-medium uppercase tracking-[0.22em]",
               taglineSize,
-              tone === "light"
-                ? "text-white/70"
-                : "text-muted-foreground",
+              tone === "light" ? "text-white/70" : "text-muted-foreground",
             )}
           >
             Student Accommodation, Simplified.

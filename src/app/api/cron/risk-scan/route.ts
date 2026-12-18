@@ -14,7 +14,8 @@ export async function GET(request: Request) {
   const svc = serviceClient();
   const { data, error } = await svc.rpc("scan_risk_indicators");
   if (error) {
-    return NextResponse.json({ error: "Scan failed", detail: error.message }, { status: 500 });
+    console.error("[cron] risk scan failed", { code: error.code ?? "unknown" });
+    return NextResponse.json({ error: "Scan failed" }, { status: 500 });
   }
   return NextResponse.json({ flags_created: data ?? 0 });
 }

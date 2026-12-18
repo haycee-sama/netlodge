@@ -97,12 +97,20 @@ async function main() {
         .eq("id", profile.id);
       if (activateError) throw activateError;
 
-      const { error: assignError } = await admin.from("user_roles").insert({
-        user_id: profile.id,
-        role_id: definition.roleId,
-        status: "active",
-      });
-      if (assignError) throw assignError;
+      // Student roles may be provisioned automatically by the auth trigger.
+      // Reuse an existing active role instead of violating the one-active-role index.
+      const { data: existingRole, error: existingRoleError } = await admin.from("user_roles")
+        .select("id").eq("user_id", profile.id).eq("role_id", definition.roleId)
+        .eq("status", "active").maybeSingle();
+      if (existingRoleError) throw existingRoleError;
+      if (!existingRole) {
+        const { error: assignError } = await admin.from("user_roles").insert({
+          user_id: profile.id,
+          role_id: definition.roleId,
+          status: "active",
+        });
+        if (assignError) throw assignError;
+      }
 
       created.push({ id: data.user.id, email, cookie: await signIn(email, password) });
     }
@@ -127,7 +135,7 @@ async function main() {
       })).status === 403);
     }
 
-    check("support_admin can read supervisor queue", (await request("/api/v1/support/operations/queue", supportAdmin)).status === 200);
+    check("support_admin cannot read supervisor operations queue", (await request("/api/v1/support/operations/queue", supportAdmin)).status === 403);
     check("support_supervisor can read supervisor queue", (await request("/api/v1/support/operations/queue", supervisor)).status === 200);
     check("student cannot read supervisor queue", (await request("/api/v1/support/operations/queue", student)).status === 403);
 
