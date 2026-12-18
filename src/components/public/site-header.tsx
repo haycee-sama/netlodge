@@ -37,8 +37,11 @@ import { homeRouteForRole } from "@/lib/auth/permissions";
 const navItemDefs = [
   { href: "/search", tKey: "nav.search", icon: Search },
   { href: "/universities", tKey: "nav.universities", icon: GraduationCap },
-  { href: "/properties", tKey: "nav.properties", icon: Building2 },
   { href: "/how-it-works", tKey: "nav.howItWorks" },
+] as const;
+
+const supportNavDefs = [
+  { href: "/properties", tKey: "nav.properties", icon: Building2 },
   { href: "/safety", tKey: "nav.safety", icon: ShieldCheck },
   { href: "/help", tKey: "nav.help", icon: HelpCircle },
 ] as const;
@@ -70,7 +73,7 @@ export function SiteHeader() {
     pathname === href || (href !== "/" && pathname?.startsWith(href));
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-emerald-950/10 bg-background/95 shadow-[0_8px_28px_-24px_rgba(8,38,31,.55)] backdrop-blur-xl">
+    <header className="sticky top-0 z-50 w-full border-b border-border/80 bg-background/90 shadow-[0_10px_35px_-30px_rgba(8,38,31,.6)] backdrop-blur-2xl supports-[backdrop-filter]:bg-background/80">
       <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
         {/* Mobile menu trigger */}
         <Sheet open={open} onOpenChange={setOpen}>
@@ -95,7 +98,7 @@ export function SiteHeader() {
               </SheetClose>
             </div>
             <nav className="flex flex-col gap-1 p-3" aria-label={t("nav.primaryNav")}>
-              {navItemDefs.map((item) => (
+              {[...navItemDefs, ...supportNavDefs].map((item) => (
                 <SheetClose asChild key={item.href}>
                   <Link
                     href={item.href}
@@ -167,7 +170,7 @@ export function SiteHeader() {
 
         {/* Desktop nav */}
         <nav
-          className="ml-4 hidden items-center gap-0.5 lg:flex"
+          className="ml-5 hidden items-center gap-1 lg:flex"
           aria-label={t("nav.primaryNav")}
         >
           {navItemDefs.map((item) => (
@@ -176,10 +179,10 @@ export function SiteHeader() {
               href={item.href}
               aria-current={isActive(item.href) ? "page" : undefined}
               className={cn(
-                "rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                "relative rounded-full px-3.5 py-2 text-[13px] font-semibold tracking-[-.01em] transition-all duration-200",
                 isActive(item.href)
                   ? "bg-primary/10 text-primary"
-                  : "text-foreground/80 hover:bg-muted hover:text-foreground",
+                  : "text-foreground/75 hover:bg-muted hover:text-foreground",
               )}
             >
               {t(item.tKey)}
@@ -188,7 +191,10 @@ export function SiteHeader() {
         </nav>
 
         {/* Right actions */}
-        <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <Button asChild size="sm" variant="ghost" className="hidden xl:inline-flex">
+            <Link href="/register">{t("hero.listProperty")}</Link>
+          </Button>
           <LanguageSwitcher compact />
           <ThemeToggle compact />
           {session ? (
