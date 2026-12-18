@@ -493,9 +493,15 @@ export function HomeLandlordCtaSection() {
               </Button>
             </div>
           </div>
-          <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-gradient-to-br from-primary/10 via-card to-muted shadow-sm">
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Building2 className="h-24 w-24 text-primary/20" aria-hidden />
+          <div
+            className="relative aspect-[4/3] overflow-hidden rounded-[1.75rem] bg-[#d7d0c2] shadow-[0_28px_70px_-38px_rgba(20,45,34,.55)]"
+            role="img"
+            aria-label="Bright, contemporary residential interior"
+            style={{ backgroundImage: "linear-gradient(0deg, rgba(12,34,25,.42), transparent 55%), url('https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1400&q=85')", backgroundSize: "cover", backgroundPosition: "center" }}
+          >
+            <div className="absolute bottom-5 left-5 right-5 text-white sm:bottom-7 sm:left-7">
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/75">For property owners</p>
+              <p className="mt-2 max-w-[15ch] font-display text-2xl font-semibold leading-tight sm:text-3xl">Put your property in the right hands.</p>
             </div>
           </div>
         </CardContent>
