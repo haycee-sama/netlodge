@@ -23,6 +23,7 @@ This utility provisions synthetic sign-in accounts in the isolated Supabase TEST
 |---|---|---|
 | `phase2-owner-20261209@netlodge.invalid` | Landlord | Existing synthetic property owner; password rotated |
 | `phase2-coowner-20261209@netlodge.invalid` | Landlord | Existing synthetic co-owner; password rotated |
+| `qa-landlord-new@netlodge.invalid` | Landlord | Fresh landlord onboarding and property-verification journey |
 | `phase2-agent-20261209@netlodge.invalid` | Agent | Existing synthetic Agent; assignments preserved; password rotated |
 | `qa-student-unilag@netlodge.invalid` | Student | UNILAG test profile |
 | `qa-student-esut@netlodge.invalid` | Student | ESUT test profile; separate identity for isolation tests |
