@@ -56,7 +56,7 @@ export async function notify(params: NotifyParams): Promise<void> {
 
   const body = (params.body ?? params.message ?? "You have a new NetLodge update.").slice(0, 5000);
   const href = safeHref(params.href);
-  const category = params.category ?? "informational";
+  const category = params.category;
 
   for (const recipientId of recipients) {
     if (params.actorUserId === recipientId && params.type !== "security_alert") continue;
@@ -70,7 +70,7 @@ export async function notify(params: NotifyParams): Promise<void> {
           title: params.title.slice(0, 200),
           message: body,
           href,
-          category,
+          ...(category ? { category } : {}),
           actor_user_id: params.actorUserId ?? null,
           metadata: params.metadata ?? {},
         },
@@ -82,11 +82,11 @@ export async function notify(params: NotifyParams): Promise<void> {
   }
 }
 
-export async function notifyStudent(studentId: string, type: NotificationType, title: string, body: string, href?: string, category: NotificationCategory = "informational") {
+export async function notifyStudent(studentId: string, type: NotificationType, title: string, body: string, href?: string, category?: NotificationCategory) {
   return notify({ recipientIds: [studentId], type, title, body, href, category, entityType: "notification" });
 }
 
-export async function notifyLandlord(landlordId: string, type: NotificationType, title: string, body: string, href?: string, category: NotificationCategory = "informational") {
+export async function notifyLandlord(landlordId: string, type: NotificationType, title: string, body: string, href?: string, category?: NotificationCategory) {
   return notify({ recipientIds: [landlordId], type, title, body, href, category, entityType: "notification" });
 }
 
@@ -106,7 +106,7 @@ export async function notifyVerificationOfficers(caseId: string, title: string, 
   }
 }
 
-export async function notifyAdmins(type: NotificationType, title: string, body: string, href?: string, category: NotificationCategory = "action_required"): Promise<void> {
+export async function notifyAdmins(type: NotificationType, title: string, body: string, href?: string, category?: NotificationCategory): Promise<void> {
   try {
     const admin = createAdminClient();
     const { data, error } = await admin.from("user_roles")
