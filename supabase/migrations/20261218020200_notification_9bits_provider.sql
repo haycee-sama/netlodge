@@ -1,11 +1,11 @@
 -- Add 9bits as an optional SMS provider while preserving terminal receipt behavior.
 alter table public.notification_provider_webhook_events drop constraint if exists notification_provider_webhook_events_provider_check;
-alter table public.notification_provider_webhook_events add constraint notification_provider_webhook_events_provider_check check (provider in ('resend','termii','9bits'));
+alter table public.notification_provider_webhook_events add constraint notification_provider_webhook_events_provider_check check (provider in ('resend','termii','mailjet','9bits'));
 create or replace function public.apply_notification_delivery_webhook(p_provider text,p_event_id text,p_message_id text,p_event_type text,p_event_status text)
 returns text language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_inserted uuid; v_updated integer;
 begin
- if p_provider not in ('resend','termii','9bits') or p_event_id is null or length(p_event_id)<1 or length(p_event_id)>255
+ if p_provider not in ('resend','termii','mailjet','9bits') or p_event_id is null or length(p_event_id)<1 or length(p_event_id)>255
  or p_message_id is null or length(p_message_id)<1 or length(p_message_id)>255 or p_event_type is null or length(p_event_type)>100
  or p_event_status not in ('delivered','failed') then raise exception 'Invalid notification provider event'; end if;
  insert into public.notification_provider_webhook_events(provider,provider_event_id,provider_message_id,event_type,event_status)
