@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { verifyTermiiWebhookSignature } from "./provider-webhooks";
+import { resendDeliveryOutcome, termiiDeliveryOutcome, verifyTermiiWebhookSignature } from "./provider-webhooks";
 
 describe("Termii delivery webhook signature verification", () => {
   const body = JSON.stringify({ message_id: "termii-123", status: "Delivered" });
@@ -21,5 +21,24 @@ describe("Termii delivery webhook signature verification", () => {
     expect(verifyTermiiWebhookSignature(body, signature, "wrong-secret")).toBe(false);
     expect(verifyTermiiWebhookSignature(body, "", secret)).toBe(false);
     expect(verifyTermiiWebhookSignature(body, signature, "")).toBe(false);
+  });
+});
+
+describe("provider delivery outcome mapping", () => {
+  it("keeps complaints delivered while recording the complaint event type", () => {
+    expect(resendDeliveryOutcome("email.delivered")).toBe("delivered");
+    expect(resendDeliveryOutcome("email.complained")).toBe("delivered");
+    expect(resendDeliveryOutcome("email.bounced")).toBe("failed");
+    expect(resendDeliveryOutcome("email.failed")).toBe("failed");
+    expect(resendDeliveryOutcome("email.delivery_delayed")).toBeNull();
+  });
+
+  it("maps documented Termii handset delivery report statuses", () => {
+    expect(termiiDeliveryOutcome("DELIVERED")).toBe("delivered");
+    expect(termiiDeliveryOutcome("Message Failed")).toBe("failed");
+    expect(termiiDeliveryOutcome("DND Active on Phone Number")).toBe("failed");
+    expect(termiiDeliveryOutcome("Rejected")).toBe("failed");
+    expect(termiiDeliveryOutcome("Expired")).toBe("failed");
+    expect(termiiDeliveryOutcome("Message Sent")).toBeNull();
   });
 });
