@@ -671,6 +671,16 @@ export type TranslationKey =
   | "search.unavailable.description"
   | "search.retry"
   | "search.previousResults"
+  | "propertyDetail.loading"
+  | "propertyDetail.viewImage"
+  | "propertyDetail.unitImage"
+  | "roomDetail.loading"
+  | "roomDetail.videoAlt"
+  | "roomDetail.panoramaAlt"
+  | "roomDetail.photoAlt"
+  | "roomDetail.expandPhoto"
+  | "roomDetail.viewMedia"
+  | "roomDetail.fullScreenPreview"
   | "search.resultSingular"
   | "search.clearFilters"
   | "search.listView"
@@ -1154,6 +1164,16 @@ const en: Translations = {
   "properties.landlordCta.prefix": "Are you a landlord with rooms to fill?",
   "properties.landlordCta.action": "List your property",
   "propertyDetail.notFound.title": "Property not found",
+  "propertyDetail.loading": "Loading property details",
+  "propertyDetail.viewImage": "View image {x} of {y}",
+  "propertyDetail.unitImage": "Unit {x}",
+  "roomDetail.loading": "Loading room details",
+  "roomDetail.videoAlt": "Unit {x} — video",
+  "roomDetail.panoramaAlt": "Unit {x} — 360° view",
+  "roomDetail.photoAlt": "Unit {x} photo {y}",
+  "roomDetail.expandPhoto": "Expand photo {x} of {y}",
+  "roomDetail.viewMedia": "View {x} {y}",
+  "roomDetail.fullScreenPreview": "Full-screen property photo preview",
   "propertyDetail.notFound.description": "This property may have been removed or is not publicly listed.",
   "propertyDetail.aboutProperty": "About this property",
   "propertyDetail.facilities": "Facilities",
@@ -2093,6 +2113,16 @@ const ig: Translations = {
   "properties.landlordCta.prefix": "Ị bụ onye nwe ụlọ nwere ọnụ ụlọ iji tinye?",
   "properties.landlordCta.action": "Depụta ụlọ gị",
   "propertyDetail.notFound.title": "Ahụghị ụlọ a",
+  "propertyDetail.loading": "Na-ebu nkọwa ebe obibi",
+  "propertyDetail.viewImage": "Lee onyonyo {x} n'ime {y}",
+  "propertyDetail.unitImage": "Ime ụlọ {x}",
+  "roomDetail.loading": "Na-ebu nkọwa ọnụ ụlọ",
+  "roomDetail.videoAlt": "Ime ụlọ {x} — vidiyo",
+  "roomDetail.panoramaAlt": "Ime ụlọ {x} — nlele 360°",
+  "roomDetail.photoAlt": "Foto ime ụlọ {x}, nke {y}",
+  "roomDetail.expandPhoto": "Mepee foto {x} n'ime {y}",
+  "roomDetail.viewMedia": "Lee {x} {y}",
+  "roomDetail.fullScreenPreview": "Nlele foto ebe obibi n'uju ihuenyo",
   "propertyDetail.notFound.description": "O nwere ike ịbụ na e wepụla ụlọ a na ndepụta ọha ma ọ bụ na ọ dịkwaghị maka ịgbazite.",
   "propertyDetail.aboutProperty": "Maka ụlọ a",
   "propertyDetail.facilities": "Ihe ndị dị n'ụlọ",
@@ -3031,6 +3061,16 @@ const yo: Translations = {
   "properties.landlordCta.prefix": "Ṣe o jẹ́ oní ilé pẹ̀lú àwọn yálà láti foríṣọ́?",
   "properties.landlordCta.action": "Foríṣọ́ ilé rẹ",
   "propertyDetail.notFound.title": "A kò rí ilé yìí",
+  "propertyDetail.loading": "A ń ṣí àlàyé ilé",
+  "propertyDetail.viewImage": "Wo àwòrán {x} nínú {y}",
+  "propertyDetail.unitImage": "Yàrá {x}",
+  "roomDetail.loading": "A ń ṣí àlàyé yàrá",
+  "roomDetail.videoAlt": "Yàrá {x} — fídíò",
+  "roomDetail.panoramaAlt": "Yàrá {x} — ìwò 360°",
+  "roomDetail.photoAlt": "Àwòrán yàrá {x}, {y}",
+  "roomDetail.expandPhoto": "Tẹ àwòrán {x} nínú {y} láti mú un tóbi",
+  "roomDetail.viewMedia": "Wo {x} {y}",
+  "roomDetail.fullScreenPreview": "Àyẹ̀wò àwòrán ilé ní gbogbo ojú-ìbòjú",
   "propertyDetail.notFound.description": "Ó ṣeé ṣe kí a ti yọ ilé yìí kúrò nínú àkójọ gbogbogbò tàbí kí ó má ṣe sí fún yíyá mọ́.",
   "propertyDetail.aboutProperty": "Nípa ilé yìí",
   "propertyDetail.facilities": "Àwọn ohun èlò ilé",
@@ -3969,6 +4009,16 @@ const ha: Translations = {
   "properties.landlordCta.prefix": "Shin mai gida ne kana da dakuna don saka?",
   "properties.landlordCta.action": "Saka dukiyar ka",
   "propertyDetail.notFound.title": "Ba a sami wannan gidan ba",
+  "propertyDetail.loading": "Ana loda bayanan masauki",
+  "propertyDetail.viewImage": "Duba hoto {x} cikin {y}",
+  "propertyDetail.unitImage": "Ɗaki {x}",
+  "roomDetail.loading": "Ana loda bayanan ɗaki",
+  "roomDetail.videoAlt": "Ɗaki {x} — bidiyo",
+  "roomDetail.panoramaAlt": "Ɗaki {x} — kallon 360°",
+  "roomDetail.photoAlt": "Hoton ɗaki {x}, na {y}",
+  "roomDetail.expandPhoto": "Faɗaɗa hoto {x} cikin {y}",
+  "roomDetail.viewMedia": "Duba {x} {y}",
+  "roomDetail.fullScreenPreview": "Duban hoton masauki a cikakken allo",
   "propertyDetail.notFound.description": "Mai yiwuwa an cire wannan gidan daga jerin jama'a ko kuma ba ya samuwa don haya a yanzu.",
   "propertyDetail.aboutProperty": "Game da wannan gida",
   "propertyDetail.facilities": "Kayan more rayuwar gidan",
