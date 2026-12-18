@@ -93,11 +93,11 @@ export default function LandlordSettingsPage() {
                 disabled={saving}
               />
               <PrefRow
-                label="Browser push notifications"
-                description="Device/browser alerts when supported. Your in-app inbox remains available."
+                label="Browser push notifications (not available yet)"
+                description="This delivery channel is not active. Your in-app inbox remains available."
                 checked={prefs.push_enabled}
-                onChange={v => updatePref("push_enabled", v)}
-                disabled={saving}
+                onChange={() => undefined}
+                disabled
               />
             </div>
             {saving && <p className="text-xs text-muted-foreground flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Saving...</p>}
