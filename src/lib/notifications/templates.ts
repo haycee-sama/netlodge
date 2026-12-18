@@ -5,6 +5,7 @@ const TEMPLATE_ALIASES: Record<string, string> = {
   "payment_success": "payment.confirmed",
   "payment_late_success": "payment.confirmed",
   "payment_failure": "payment.failed",
+  "payment.success": "payment.confirmed",
   "message": "message.received",
   "verification.approved": "verification.approved",
   "verification.rejected": "verification.rejected",

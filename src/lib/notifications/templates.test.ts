@@ -6,6 +6,7 @@ describe("notification templates", () => {
     expect(templateCodeForEvent("booking_confirmation")).toBeNull();
     expect(templateCodeForEvent("booking.created")).toBe("booking.created");
     expect(templateCodeForEvent("payment_success")).toBe("payment.confirmed");
+    expect(templateCodeForEvent("payment.success")).toBe("payment.confirmed");
     expect(templateCodeForEvent("verification.rejected")).toBe("verification.rejected");
     expect(templateCodeForEvent("message")).toBe("message.received");
     expect(templateCodeForEvent("risk.flag.created")).toBeNull();
