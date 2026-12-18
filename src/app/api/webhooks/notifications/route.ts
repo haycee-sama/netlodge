@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import { NextResponse } from "next/server";
 import { serviceClient } from "@/lib/api/service-client";
-import { verifyTermiiWebhookSignature } from "@/lib/notifications/provider-webhooks";
+import { resendDeliveryOutcome, termiiDeliveryOutcome, verifyTermiiWebhookSignature } from "@/lib/notifications/provider-webhooks";
 
 export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = 128 * 1024;
@@ -73,17 +73,16 @@ export async function POST(request: Request) {
   if (provider === "resend") {
     eventType = typeof event?.type === "string" ? event.type : "";
     messageId = typeof event?.data?.email_id === "string" ? event.data.email_id : "";
-    if (["email.delivered", "email.complained"].includes(eventType)) deliveryStatus = "delivered";
-    else if (["email.bounced", "email.failed", "email.suppressed"].includes(eventType)) deliveryStatus = "failed";
-    else return NextResponse.json({ status: "ignored" }, { status: 200 });
+    deliveryStatus = resendDeliveryOutcome(eventType);
+    if (!deliveryStatus) return NextResponse.json({ status: "ignored" }, { status: 200 });
   } else {
     eventType = typeof event?.status === "string" ? event.status : (typeof event?.type === "string" ? event.type : "");
     messageId = typeof event?.message_id === "string" ? event.message_id : "";
-    const normalized = eventType.trim().toLowerCase();
-    if (normalized === "delivered") deliveryStatus = "delivered";
-    else if (["message failed", "dnd active on phone number", "rejected", "expired"].includes(normalized)) deliveryStatus = "failed";
-    else if (normalized === "message sent") return NextResponse.json({ status: "accepted_pending_receipt" }, { status: 200 });
-    else return NextResponse.json({ status: "ignored" }, { status: 200 });
+    deliveryStatus = termiiDeliveryOutcome(eventType);
+    if (!deliveryStatus && eventType.trim().toLowerCase() === "message sent") {
+      return NextResponse.json({ status: "accepted_pending_receipt" }, { status: 200 });
+    }
+    if (!deliveryStatus) return NextResponse.json({ status: "ignored" }, { status: 200 });
   }
 
   if (!eventId || !messageId || !deliveryStatus) {
