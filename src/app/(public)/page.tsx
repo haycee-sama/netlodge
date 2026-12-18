@@ -17,6 +17,7 @@ import {
   HomeSponsoredBadge,
   HomeFeaturedSection,
   HomeLandlordCtaSection,
+  HomeStudentBenefitsSection,
   HomeFeaturedViewButton,
 } from "@/components/public/home-sections";
 
@@ -101,11 +102,14 @@ export default async function HomePage() {
         total_listings: u.totalListings,
       }))} />
 
+      {/* ------------------------------------------------- Featured listings */}
+      <HomeFeaturedSection properties={featured.slice(1)} />
+
       {/* ----------------------------------------------- Accommodation types */}
       <HomeCategoriesSection />
 
-      {/* ------------------------------------------------- Featured listings */}
-      <HomeFeaturedSection properties={featured.slice(1)} />
+      {/* ----------------------------------------------- Student experience */}
+      <HomeStudentBenefitsSection />
 
       {/* ----------------------------------------------- Verification & trust */}
       <HomeTrustSection />
