@@ -159,9 +159,9 @@ export function HeroSearch({ className, variant = "banner" }: HeroSearchProps) {
           {t("hero.search.advancedFilters")}
           <ChevronDown className="h-3 w-3" aria-hidden />
         </Link>
-        <Button type="submit" size="lg" className="min-w-32">
-          <Search className="mr-2 h-4 w-4" aria-hidden />
-          {t("hero.search.searchButton")}
+        <Button type="submit" size="lg" className="min-w-36" disabled={isNavigating}>
+          {isNavigating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Search className="mr-2 h-4 w-4" aria-hidden />}
+          {isNavigating ? "Finding places…" : t("hero.search.searchButton")}
         </Button>
       </div>
     </form>
