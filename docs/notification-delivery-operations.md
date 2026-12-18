@@ -116,11 +116,11 @@ The worker now renders active database templates for the supported lifecycle cod
 
 The current `notification_templates` schema contains no locale column or locale variants. This implementation therefore uses the existing default template text only; it does not claim Yoruba/Igbo/Hausa localization. Add locale variants only after a language-selection policy and translated copy are approved. SMS remains concise event/payload text rather than template-driven.
 
-## 8. Templates and localization
+## 8. Remaining template and localization coverage
 
-The TEST database contains 21 active notification templates across email and in-app channels. The current worker still sends the title/body from the durable outbox payload; it does not yet render `notification_templates`.
+The TEST database contains 21 templates. The worker now renders the supported lifecycle subset documented in section 7. Other existing templates (welcome/account, message, check-in/check-out, review, support-ticket and verification-submitted) are not yet mapped to worker events; they must not be described as delivered through template rendering until their event contracts and placeholder sources are verified.
 
-The current profile/preferences schema has no dedicated locale/language field, and the template schema has no locale key. Therefore Yoruba, Igbo and Hausa notification templates are not yet implemented. This is a Phase 6 gap, not a completed feature. The public-site localization scope remains separate from dashboard localization.
+The current profile/preferences schema has no dedicated locale/language field, and the template schema has no locale key. Yoruba, Igbo and Hausa notification templates are therefore not implemented. This remains a Phase 6 gap unless the owner explicitly excludes localization from release scope. Public-site localization remains separate from dashboard localization.
 
 Before implementing localization, define the supported locale source and fallback policy. Do not infer locale from a user's name or location.
 
