@@ -132,7 +132,7 @@ export async function notifySupportStaff(ticketId: string, title: string, body: 
     } else {
       const { data, error } = await admin.from("user_roles")
         .select("user_id, roles!inner(name)")
-        .in("roles.name", ["support_staff", "support_admin", "super_admin", "root_admin"])
+        .in("roles.name", ["support_admin", "support_supervisor", "super_admin", "root_admin"])
         .eq("status", "active");
       if (error) throw error;
       recipientIds = (data ?? []).map((row) => row.user_id);
