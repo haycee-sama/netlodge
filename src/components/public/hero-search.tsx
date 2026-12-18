@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, MapPin, GraduationCap, ChevronDown } from "lucide-react";
+import { Search, MapPin, GraduationCap, ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,7 @@ interface HeroSearchProps {
 export function HeroSearch({ className, variant = "banner" }: HeroSearchProps) {
   const router = useRouter();
   const { t } = useI18n();
+  const [isNavigating, startNavigation] = React.useTransition();
   const [q, setQ] = React.useState("");
   const [universityId, setUniversityId] = React.useState<string>("");
   const [neighbourhoodId, setNeighbourhoodId] = React.useState<string>("");
@@ -57,7 +58,7 @@ export function HeroSearch({ className, variant = "banner" }: HeroSearchProps) {
       const kobo = Math.round(Number(maxRentNgn) * 100);
       if (!Number.isNaN(kobo)) params.set("maxPriceKobo", String(kobo));
     }
-    router.push(`/search?${params.toString()}`);
+    startNavigation(() => router.push(`/search${params.size ? `?${params.toString()}` : ""}`));
   }
 
   return (
