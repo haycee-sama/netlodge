@@ -661,6 +661,16 @@ export type TranslationKey =
   | "search.searching"
   | "search.resultsCount"
   | "search.pagination"
+  | "search.filterByUniversity"
+  | "search.filterByNeighbourhood"
+  | "search.minAnnualRent"
+  | "search.maxAnnualRent"
+  | "search.searchProperties"
+  | "search.sortProperties"
+  | "search.unavailable.title"
+  | "search.unavailable.description"
+  | "search.retry"
+  | "search.previousResults"
   | "search.resultSingular"
   | "search.clearFilters"
   | "search.listView"
@@ -1112,6 +1122,16 @@ const en: Translations = {
   "search.searching": "Searching…",
   "search.resultsCount": "{n} results",
   "search.pagination": "Search result pages",
+  "search.filterByUniversity": "Filter by university",
+  "search.filterByNeighbourhood": "Filter by neighbourhood",
+  "search.minAnnualRent": "Minimum annual rent",
+  "search.maxAnnualRent": "Maximum annual rent",
+  "search.searchProperties": "Search properties",
+  "search.sortProperties": "Sort properties",
+  "search.unavailable.title": "Search is temporarily unavailable",
+  "search.unavailable.description": "Please try again shortly.",
+  "search.retry": "Try again",
+  "search.previousResults": "Showing previous results because the latest search failed.",
   "search.resultSingular": "{n} result",
   "search.clearFilters": "Clear filters",
   "search.listView": "List view",
@@ -2041,6 +2061,16 @@ const ig: Translations = {
   "search.searching": "A na-achọ…",
   "search.resultsCount": "Ahụrụ ebe obibi {n}",
   "search.pagination": "Ibe nsonaazụ ọchụchọ",
+  "search.filterByUniversity": "Họrọ mahadum",
+  "search.filterByNeighbourhood": "Họrọ agbata obi",
+  "search.minAnnualRent": "Ego mgbazinye kwa afọ kacha nta",
+  "search.maxAnnualRent": "Ego mgbazinye kwa afọ kacha elu",
+  "search.searchProperties": "Chọọ ebe obibi",
+  "search.sortProperties": "Hazie ebe obibi",
+  "search.unavailable.title": "Ọchụchọ adịghị ugbu a",
+  "search.unavailable.description": "Biko nwaa ọzọ n'oge na-adịghị anya.",
+  "search.retry": "Nwaa ọzọ",
+  "search.previousResults": "A na-egosi nsonaazụ gara aga n'ihi na ọchụchọ ọhụrụ ahụ adaghị.",
   "search.resultSingular": "Ahụrụ ebe obibi {n}",
   "search.clearFilters": "Kpochapụ ihe nzacha",
   "search.listView": "Ndepụta",
@@ -2969,6 +2999,16 @@ const yo: Translations = {
   "search.searching": "A ń wá…",
   "search.resultsCount": "A rí ibùgbé {n}",
   "search.pagination": "Àwọn ojú ìwé àbájáde ìwárí",
+  "search.filterByUniversity": "Yan yunifásítì",
+  "search.filterByNeighbourhood": "Yan àgbègbè",
+  "search.minAnnualRent": "Owó ìyálọ́dún tó kéré jù",
+  "search.maxAnnualRent": "Owó ìyálọ́dún tó pọ̀ jù",
+  "search.searchProperties": "Wa àwọn ilé",
+  "search.sortProperties": "Ṣètò àwọn ilé",
+  "search.unavailable.title": "Ìwárí kò sí lọ́wọ́lọ́wọ́",
+  "search.unavailable.description": "Jọ̀wọ́ tún gbìyànjú lẹ́yìn díẹ̀.",
+  "search.retry": "Tun gbiyanju",
+  "search.previousResults": "A ń fi àwọn àbájáde tó kọjá hàn nítorí pé ìwárí tuntun kò ṣiṣẹ́.",
   "search.resultSingular": "A rí ibùgbé {n}",
   "search.clearFilters": "Pa àwọn àlẹ̀mọ́ rẹ́",
   "search.listView": "Àkójọpọ̀",
@@ -3897,6 +3937,16 @@ const ha: Translations = {
   "search.searching": "Ana nema…",
   "search.resultsCount": "An samu masauki {n}",
   "search.pagination": "Shafukan sakamakon bincike",
+  "search.filterByUniversity": "Tace ta jami'a",
+  "search.filterByNeighbourhood": "Tace ta unguwa",
+  "search.minAnnualRent": "Mafi ƙarancin kuɗin haya na shekara",
+  "search.maxAnnualRent": "Mafi yawan kuɗin haya na shekara",
+  "search.searchProperties": "Nemi gidaje",
+  "search.sortProperties": "Tsara gidaje",
+  "search.unavailable.title": "Bincike baya samuwa a yanzu",
+  "search.unavailable.description": "Da fatan za a sake gwadawa nan ba da jimawa ba.",
+  "search.retry": "Sake gwadawa",
+  "search.previousResults": "Ana nuna sakamakon baya saboda sabon binciken bai yi nasara ba.",
   "search.resultSingular": "An samu masauki {n}",
   "search.clearFilters": "Share matatun nema",
   "search.listView": "Jeri",
