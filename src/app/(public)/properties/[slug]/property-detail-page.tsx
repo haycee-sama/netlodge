@@ -88,7 +88,7 @@ export function PropertyDetailPage() {
     return (
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex items-center justify-center py-16">
-          <LoadingIndicator size="sm" label="Loading property details" />
+          <LoadingIndicator size="sm" label={t("propertyDetail.loading")} />
         </div>
       </div>
     );
@@ -100,7 +100,7 @@ export function PropertyDetailPage() {
         <EmptyState
           icon={<Building2 className="h-5 w-5" aria-hidden />}
           title={t("propertyDetail.notFound.title")}
-          description={error ?? t("propertyDetail.notFound.description")}
+          description={t("propertyDetail.notFound.description")}
         />
       </div>
     );
@@ -220,7 +220,7 @@ export function PropertyDetailPage() {
                   ? "border-primary ring-2 ring-primary/20"
                   : "border-border hover:border-primary/40",
               )}
-              aria-label={`View image ${idx + 1} of ${allImages.length}`}
+              aria-label={t("propertyDetail.viewImage", { x: idx + 1, y: allImages.length })}
               aria-pressed={activeImageIdx === idx}
             >
               <SafeImage
@@ -326,7 +326,7 @@ export function PropertyDetailPage() {
                           {thumb?.public_url ? (
                             <SafeImage
                               src={thumb.public_url}
-                              alt={thumb.alt_text || `Unit ${room.identifier}`}
+                              alt={thumb.alt_text || t("propertyDetail.unitImage", { x: room.identifier })}
                               fill
                               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                               className="object-cover transition-transform duration-500 group-hover:scale-105"
