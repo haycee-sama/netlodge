@@ -108,7 +108,15 @@ The GitHub Actions schedule runs only after that workflow exists on the reposito
 
 Do not silently represent the daily Hobby Vercel Cron schedule as near-real-time delivery. Every scheduler must call only the intended TEST environment and keep its bearer secret in a secret store.
 
-## 7. Templates and localization
+
+
+## 7. Template rendering and language scope
+
+The worker now renders active database templates for the supported lifecycle codes on both in-app and email channels: booking created/cancelled, payment confirmed/failed, and verification approved/rejected. Legacy event aliases map only to their matching lifecycle template. Placeholder values are drawn from the trusted outbox payload and its metadata, unresolved placeholders become empty strings, and subject/body output is bounded before delivery. Template body text is HTML-escaped before email rendering.
+
+The current `notification_templates` schema contains no locale column or locale variants. This implementation therefore uses the existing default template text only; it does not claim Yoruba/Igbo/Hausa localization. Add locale variants only after a language-selection policy and translated copy are approved. SMS remains concise event/payload text rather than template-driven.
+
+## 8. Templates and localization
 
 The TEST database contains 21 active notification templates across email and in-app channels. The current worker still sends the title/body from the durable outbox payload; it does not yet render `notification_templates`.
 
@@ -116,7 +124,7 @@ The current profile/preferences schema has no dedicated locale/language field, a
 
 Before implementing localization, define the supported locale source and fallback policy. Do not infer locale from a user's name or location.
 
-## 8. Notification inbox and preferences
+## 9. Notification inbox and preferences
 
 The database contains `notifications` and per-user `notification_preferences`. Preferences currently include email, SMS and push toggles plus explicit SMS consent timestamp.
 
@@ -132,7 +140,7 @@ The database contains `notifications` and per-user `notification_preferences`. P
 
 SMS opt-in must be explicit and auditable. Disabling email/SMS must not disable essential in-app security or booking records.
 
-## 9. Current TEST snapshot (read-only audit)
+## 10. Current TEST snapshot (read-only audit)
 
 At the start of Phase 6, TEST contained:
 - 2 in-app notification rows.
@@ -143,7 +151,7 @@ At the start of Phase 6, TEST contained:
 
 The counts are a point-in-time TEST observation, not production metrics or proof of actual provider delivery.
 
-## 10. Phase 6 verification gates
+## 11. Phase 6 verification gates
 
 - [ ] Exact-head TypeScript, lint, static API security audit, unit tests and production build pass.
 - [ ] Provider adapter tests cover success, missing credentials, permanent rejection, rate limiting, transport failures and uncertain Termii outcomes.
