@@ -95,7 +95,7 @@ export default function LandlordSettingsPage() {
               <PrefRow
                 label="Browser push notifications (not available yet)"
                 description="This delivery channel is not active. Your in-app inbox remains available."
-                checked={prefs.push_enabled}
+                checked={false}
                 onChange={() => undefined}
                 disabled
               />
