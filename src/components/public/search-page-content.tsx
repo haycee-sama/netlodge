@@ -66,14 +66,11 @@ export function SearchPageContent() {
   const [refreshToken, setRefreshToken] = React.useState(0);
   const [results, setResults] = React.useState<PropertyWithRelations[]>([]);
   const [total, setTotal] = React.useState(0);
-  const [page, setPage] = React.useState(1);
+  const [page, setPage] = React.useState(() => {
+    const initialPage = Number(searchParams.get("page"));
+    return Number.isSafeInteger(initialPage) && initialPage > 0 ? initialPage : 1;
+  });
   const pageSize = 24;
-  const [facets, setFacets] = React.useState<{
-    unitTypes: { value: RentableUnitType; count: number }[];
-    facilities: { value: Facility; count: number }[];
-    priceBuckets: { label: string; count: number }[];
-  } | null>(null);
-
   // Pull initial state from URL
   const [q, setQ] = React.useState(searchParams.get("q") ?? "");
   const [universityId, setUniversityId] = React.useState(searchParams.get("universityId") ?? "");
@@ -93,15 +90,22 @@ export function SearchPageContent() {
     (searchParams.get("facilities")?.split(",").filter(Boolean) as Facility[]) ?? [],
   );
   const [viewMode, setViewMode] = React.useState<"list" | "map">("list");
-  const [sortBy, setSortBy] = React.useState<(typeof SORT_OPTIONS)[number]["value"]>(
-    (searchParams.get("sortBy") as typeof sortBy) ?? "relevance",
-  );
+  const [sortBy, setSortBy] = React.useState<(typeof SORT_OPTIONS)[number]["value"]>(() => {
+    const initialSort = searchParams.get("sortBy");
+    return initialSort === "price_asc" || initialSort === "price_desc" || initialSort === "newest"
+      ? initialSort
+      : "relevance";
+  });
 
   const [universities, setUniversities] = React.useState<any[]>([]);
   const [neighbourhoods, setNeighbourhoods] = React.useState<any[]>([]);
 
   React.useEffect(() => {
-    fetchUniversities().then((res) => { if (res.data) setUniversities(res.data); }).catch(() => undefined);
+    let active = true;
+    fetchUniversities()
+      .then((res) => { if (active && res.data) setUniversities(res.data); })
+      .catch(() => undefined);
+    return () => { active = false; };
   }, []);
 
   const availableNeighbourhoods = React.useMemo(
@@ -113,9 +117,14 @@ export function SearchPageContent() {
   );
 
   React.useEffect(() => {
-    fetchNeighbourhoods(universityId || undefined).then((res) => {
-      if (res.data) setNeighbourhoods(res.data);
-    }).catch(() => undefined);
+    let active = true;
+    setNeighbourhoods([]);
+    fetchNeighbourhoods(universityId || undefined)
+      .then((res) => {
+        if (active && res.data) setNeighbourhoods(res.data);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
   }, [universityId]);
 
   // Filter changes return the result list to its first page.
@@ -149,6 +158,7 @@ export function SearchPageContent() {
     if (filters.unitTypes) params.set("unitTypes", filters.unitTypes.join(","));
     if (filters.facilities) params.set("facilities", filters.facilities.join(","));
     if (filters.sortBy && filters.sortBy !== "relevance") params.set("sortBy", filters.sortBy);
+    if (page > 1) params.set("page", String(page));
     const qs = params.toString();
     router.replace(`/search${qs ? `?${qs}` : ""}`, { scroll: false });
 
@@ -172,7 +182,6 @@ export function SearchPageContent() {
         if (res.error) throw new Error(res.error);
         setResults(res.data?.items ?? []);
         setTotal(res.data?.total ?? 0);
-        setFacets(null); // facets are not currently exposed by the live search API.
       }).catch((cause: unknown) => {
         if (!active) return;
         setSearchError(cause instanceof Error ? cause.message : "Search is temporarily unavailable. Please try again.");
@@ -295,11 +304,6 @@ export function SearchPageContent() {
                 onCheckedChange={() => setUnitTypes((arr) => toggleArray(arr, value))}
               />
               <span className="flex-1">{label}</span>
-              {facets && (
-                <span className="text-xs text-muted-foreground">
-                  {facets.unitTypes.find((u) => u.value === value)?.count ?? 0}
-                </span>
-              )}
             </label>
           ))}
         </div>
@@ -325,11 +329,6 @@ export function SearchPageContent() {
                 onCheckedChange={() => setFacilities((arr) => toggleArray(arr, value))}
               />
               <span className="flex-1">{FACILITY_LABELS[value]}</span>
-              {facets && (
-                <span className="text-xs text-muted-foreground">
-                  {facets.facilities.find((f) => f.value === value)?.count ?? 0}
-                </span>
-              )}
             </label>
           ))}
         </div>
@@ -352,7 +351,7 @@ export function SearchPageContent() {
       />
 
       {/* Search bar */}
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div role="search" className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <SearchIcon
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
