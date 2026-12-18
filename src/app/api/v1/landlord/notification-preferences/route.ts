@@ -23,19 +23,31 @@ export function GET() {
     const rl = await enforceRateLimit(`${profileId}:landlord:notif-prefs:get`, "read"); if (rl) return rl;
     const supabase = await createTypedClient();
 
-    const { data } = await supabase
+    const { data, error: readError } = await supabase
       .from("notification_preferences")
       .select("user_id,email_enabled,sms_enabled,sms_consent_at,push_enabled,prefs,updated_at")
       .eq("user_id", profileId)
       .maybeSingle();
+    if (readError) return fail("internal_error", "Could not load notification preferences");
 
     if (!data) {
-      const { data: created } = await supabase
+      const { error: insertError } = await supabase
         .from("notification_preferences")
-        .insert({ user_id: profileId, email_enabled: true, sms_enabled: false, push_enabled: true })
-        .select("*")
-        .single();
-      return ok(created ? { ...created, sms_enabled: created.sms_enabled && Boolean(created.sms_consent_at) } : { user_id: profileId, email_enabled: true, sms_enabled: false, sms_consent_at: null, push_enabled: true });
+        .insert({ user_id: profileId, email_enabled: true, sms_enabled: false, push_enabled: true });
+      if (insertError && insertError.code !== "23505") {
+        return fail("internal_error", "Could not initialize notification preferences");
+      }
+
+      // Another request may have created the row concurrently. Re-read it so
+      // we never return defaults that disagree with a user's saved choices.
+      const { data: latest, error: latestError } = await supabase
+        .from("notification_preferences")
+        .select("user_id,email_enabled,sms_enabled,sms_consent_at,push_enabled,prefs,updated_at")
+        .eq("user_id", profileId)
+        .maybeSingle();
+      if (latestError) return fail("internal_error", "Could not load notification preferences");
+      if (!latest) return fail("internal_error", "Notification preferences are unavailable");
+      return ok({ ...latest, sms_enabled: latest.sms_enabled && Boolean(latest.sms_consent_at) });
     }
 
     return ok({ ...data, sms_enabled: data.sms_enabled && Boolean(data.sms_consent_at) });
