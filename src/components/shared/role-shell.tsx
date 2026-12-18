@@ -233,10 +233,10 @@ export function RoleShell({ role, children }: RoleShellProps) {
   const roleLabel = formatRoleLabel(activeRole);
 
   // All administrative subroles use the same personal account surfaces.
-  // Those pages are session-scoped: profile/preferences read the signed-in
-  // identity, and notifications are filtered by auth.uid() under RLS. Keeping
-  // these destinations shared avoids links to role-specific pages that do
-  // not exist and does not grant platform configuration privileges.
+  // The inbox and preferences derive the profile ID from the authenticated
+  // session and expose only that account's own records. Keeping these
+  // destinations shared avoids duplicate role-specific pages and does not
+  // grant platform configuration privileges.
   const notificationsHref = ADMIN_ROLES.includes(activeRole)
     ? "/admin/notifications"
     : `/${activeRole}/notifications`;
