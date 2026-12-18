@@ -413,7 +413,7 @@ async function validateRecipientScope(
   if (resourceType === "property") {
     const { data: owner, error: ownerError } = await svc.from("property_ownerships")
       .select("property_id").eq("property_id", resourceId)
-      .eq("landlord_user_id", recipientId).eq("is_primary_owner", true).maybeSingle();
+      .eq("landlord_user_id", recipientId).maybeSingle();
     if (ownerError) throw ownerError;
     if (owner) return { allowed: true, reason: "property_owner" };
     if (isAssignmentEvent) {
@@ -552,7 +552,7 @@ async function validateRecipientScope(
     if (review.student_id === recipientId) return { allowed: true, reason: "review_student" };
     const { data: owner, error: ownerError } = await svc.from("property_ownerships")
       .select("property_id").eq("property_id", review.property_id)
-      .eq("landlord_user_id", recipientId).eq("is_primary_owner", true).maybeSingle();
+      .eq("landlord_user_id", recipientId).maybeSingle();
     if (ownerError) throw ownerError;
     return owner
       ? { allowed: true, reason: "review_property_owner" }
@@ -612,7 +612,7 @@ async function validateRecipientScope(
     if (verificationCase.entity_type === "property" && verificationCase.entity_property_id) {
       const { data: owner, error: ownerError } = await svc.from("property_ownerships")
         .select("property_id").eq("property_id", verificationCase.entity_property_id)
-        .eq("landlord_user_id", recipientId).eq("is_primary_owner", true).maybeSingle();
+        .eq("landlord_user_id", recipientId).maybeSingle();
       if (ownerError) throw ownerError;
       if (owner) return { allowed: true, reason: "verification_property_owner" };
     }
