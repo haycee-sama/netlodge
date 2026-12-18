@@ -15,7 +15,7 @@ import { useI18n, LOCALES, type Locale } from "@/lib/i18n/context";
 import { cn } from "@/lib/utils";
 
 export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
-  const { locale, setLocale } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const current = LOCALES.find((l) => l.value === locale);
 
   return (
@@ -25,7 +25,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
           variant="ghost"
           size={compact ? "sm" : "sm"}
           className="gap-1.5"
-          aria-label={`Language: ${current?.label ?? "English"}. Click to change.`}
+          aria-label={t("language.ariaLabel", { language: current?.nativeLabel ?? "English" })}
         >
           <Globe className="h-4 w-4" aria-hidden />
           <span className="text-xs font-medium hidden sm:inline">{current?.nativeLabel ?? "English"}</span>
@@ -33,7 +33,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuLabel className="text-xs text-muted-foreground">
-          Language · Asụsụ · Èdè · Harshe
+          {t("language.menuLabel")}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {LOCALES.map((l) => (
