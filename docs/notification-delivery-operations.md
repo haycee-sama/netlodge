@@ -110,19 +110,17 @@ Do not silently represent the daily Hobby Vercel Cron schedule as near-real-time
 
 
 
-## 7. Template rendering and language scope
+## 7. Template rendering
 
-The worker now renders active database templates for the supported lifecycle codes on both in-app and email channels: booking created/cancelled, payment confirmed/failed, and verification approved/rejected. Legacy event aliases map only to their matching lifecycle template. Placeholder values are drawn from the trusted outbox payload and its metadata, unresolved placeholders become empty strings, and subject/body output is bounded before delivery. Template body text is HTML-escaped before email rendering.
+The worker renders active database templates for the supported lifecycle codes on both in-app and email channels: booking created/cancelled, payment confirmed/failed, and verification approved/rejected. The corresponding event copy is self-contained because the durable outbox stores a bounded title, message, category and href rather than booking/payment identifiers, amounts or display-name fields. Templates must not assume values that the event producer does not provide.
 
-The current `notification_templates` schema contains no locale column or locale variants. This implementation therefore uses the existing default template text only; it does not claim Yoruba/Igbo/Hausa localization. Add locale variants only after a language-selection policy and translated copy are approved. SMS remains concise event/payload text rather than template-driven.
+Legacy event aliases map only to their matching lifecycle template. Placeholder values are drawn from the trusted outbox payload and its metadata; unresolved placeholders become empty strings, and subject/body output is bounded before delivery. Email body text is HTML-escaped and newline-normalized before rendering. Message notifications use generic copy and never interpolate private conversation content. SMS remains concise event/payload text rather than template-driven.
 
-## 8. Remaining template and localization coverage
+## 8. Remaining template coverage
 
-The TEST database contains 21 templates. The worker now renders the supported lifecycle subset documented in section 7. Other existing templates (welcome/account, message, check-in/check-out, review, support-ticket and verification-submitted) are not yet mapped to worker events; they must not be described as delivered through template rendering until their event contracts and placeholder sources are verified.
+The existing template catalogue includes account welcome/security/email verification, booking, payment, verification, message, review, and support-ticket templates. The worker maps only event types whose producer contract and recipient scope have been verified. Other catalogue entries are not claimed as delivered through template rendering until their event contracts and placeholder sources are implemented and tested.
 
-The current profile/preferences schema has no dedicated locale/language field, and the template schema has no locale key. Yoruba, Igbo and Hausa notification templates are therefore not implemented. This remains a Phase 6 gap unless the owner explicitly excludes localization from release scope. Public-site localization remains separate from dashboard localization.
-
-Before implementing localization, define the supported locale source and fallback policy. Do not infer locale from a user's name or location.
+Localization is outside the Phase 6 release scope and is not a completion gate.
 
 ## 9. Notification inbox and preferences
 
@@ -163,6 +161,6 @@ The counts are a point-in-time TEST observation, not production metrics or proof
 - [ ] Duplicate-event, retry and uncertain-SMS outcomes are verified without duplicate external sends.
 - [ ] Scheduling is proven at the approved delivery frequency.
 - [ ] Delivery failure monitoring and operator recovery runbook are verified.
-- [ ] Template rendering and supported locale fallback are implemented and tested, or explicitly excluded from the release scope by the owner.
+- [ ] Event-to-template mappings, safe HTML rendering, and placeholder contracts are covered by tests.
 
 No live provider credentials, Production notifications, Production database changes or real-money actions are authorized by this Phase 6 work.

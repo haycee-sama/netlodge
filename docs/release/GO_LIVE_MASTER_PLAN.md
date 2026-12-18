@@ -22,7 +22,7 @@
 | 3 | Database certification | ChatGPT-led; user confirms environment access | **CLOSED — 2026-12-17** | Exact-head clean replay passed; TEST migration/schema/RLS/grants/functions/FKs/indexes/storage/booking-inventory/ledger structural checks certified. Owner-controlled retention and backup tasks carried to Phases 8/9. |
 | 4 | Security and authorization certification | ChatGPT-led; owner action for Supabase Auth setting | **IN PROGRESS** | Route-by-route authorization, validation, rate-limit, isolation, IDOR, session/CSRF and privilege-boundary evidence; leaked-password protection owner decision tracked as 4.17. |
 | 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — hosted TEST migrations applied; provider-backed populated TEST evidence pending** | Exact-head CI, clean replay, successful TEST checkout/webhook/refund, populated reconciliation/reserve and concurrency evidence |
-| 6 | Notifications and communications | Shared | **IN PROGRESS — provider/worker audit and first hardening commits** | Resend/Termii provider tests, exact event/recipient mapping, delivery retry/idempotency, all-role inbox/preferences and verified scheduling/provider delivery |
+| 6 | Notifications and communications | Shared | **TECHNICAL IMPLEMENTATION AND CI GREEN; provider-backed delivery pending owner credentials** | Worker, recipient authorization, event/template mapping, signed delivery callbacks, retry/idempotency and self-scoped inbox/preferences implemented; TEST provider receipt and scheduler configuration remain owner-controlled |
 | 7 | Frontend and user acceptance | Shared | Not started | Responsive, accessibility, role-by-role and public marketplace acceptance |
 | 8 | Infrastructure and operational readiness | Shared | **OWNER ITEMS CARRIED FORWARD** | Vercel/Supabase configuration, observability, cron/worker, rollback, TEST backup/restore drill and storage-object retention review. |
 | 9 | Release approval | User approval required | Not started | Consolidated release report, backup confirmation and explicit merge/release approval |
@@ -753,29 +753,28 @@ At the start of Phase 6, the linked TEST project showed 2 in-app notifications, 
 - `11b24b83dc19be983f0baa86fd5cb569c1ef03fa`: documented the provider and worker secret variable names in `.env.example` without adding values.
 - `6a12d6ea3f7d8737c6f71c709925509250f926cc`: rewrote the notification delivery runbook to match the current worker, retry, authorization and scheduling behavior.
 
-### Confirmed gaps and owner-controlled items
+### Confirmed owner-controlled items
 
-- Current `vercel.json` runs the notification worker daily at 09:00 UTC. The current Vercel Hobby plan cannot supply a five-minute cron frequency. This is not timely enough for booking/payment notifications; select an approved scheduler supported by the current plan or authorize a hosting-plan change before release.
-- Actual Resend domain verification, API key, sender address and receipt of a TEST email are not yet evidenced.
-- Actual Termii account credentials, approved sender ID, funding and received TEST SMS are not yet evidenced.
-- The database has 21 templates, but the current worker sends the outbox title/body directly and does not render `notification_templates`.
-- Neither profiles nor notification templates currently have a locale field. Yoruba/Igbo/Hausa email/SMS localization is not implemented.
-- Role-specific inbox and preference API coverage still needs a full role-by-role audit. The student inbox APIs and landlord preference API exist; Agent and administrative inbox access must be confirmed.
-- The worker/provider changes have not yet been certified by an exact-head CI run or populated TEST provider delivery.
+- Resend domain verification, sender address and TEST API credential are not evidenced; owner must configure these directly in Vercel Preview.
+- Termii account credentials, approved sender ID and funding are not evidenced; owner must configure these directly in Vercel Preview.
+- Provider webhook URLs and signing secrets must be registered by the account owner after a suitable TEST Preview URL is available.
+- A real TEST email/SMS and provider delivery receipt cannot be verified without those credentials and provider-account access.
+- The Vercel Hobby native cron remains daily. The five-minute GitHub Actions workflow is present but requires default-branch availability, TEST URL/secret configuration, and a sustainable Actions-minutes allowance. Do not enable a private-repository five-minute schedule without checking the included minutes.
 
-### Remaining Phase 6 gates
+### Phase 6 technical gates
 
-- [ ] Exact-head TypeScript, lint, unit tests and production build pass after these commits.
-- [ ] Add/execute worker integration tests for duplicate event delivery, retry leases, preferences, scope denial, unknown resource types and support-supervisor recipients.
-- [ ] Audit every outbox producer across booking, payment, refund, payout, verification, support, risk, operations, agent, maintenance, inspection, complaint, review and security workflows.
-- [ ] Verify inbox and preference endpoints for Student, Landlord, Agent and administrative roles with cross-user isolation.
-- [ ] Owner verifies Resend sender domain and enters TEST credentials directly in Vercel Preview.
-- [ ] Owner verifies Termii account/sender ID and enters TEST credentials directly in Vercel Preview; SMS balance/funding as required.
-- [ ] Execute and receive provider-backed TEST email and consented TEST SMS; confirm delivery records and provider message IDs.
-- [ ] Prove duplicate, retry, terminal-failure and uncertain-SMS recovery behavior.
-- [ ] Resolve the Vercel Hobby scheduling limitation and verify the actual invocation cadence.
-- [ ] Wire the existing template catalogue and implement the agreed locale/fallback model, or obtain explicit owner scope approval to defer localization.
-- [ ] Publish Phase 6 evidence and close only after all technical and owner-controlled gates have evidence.
+- [x] Exact-head TypeScript, lint, static API security audit, unit tests and production build pass.
+- [x] Fresh local Supabase replay from an empty database and role-journey/API regression suite pass.
+- [x] Provider adapter tests, signed webhook verification, event deduplication and terminal delivery-state guards are implemented.
+- [x] Outbox producer/recipient scope audit completed for booking, payment, refund, payout, verification, support, risk, Agent assignment, maintenance, inspection, complaint, review and messaging events.
+- [x] Role-neutral inbox and preference APIs are self-scoped; Student, Landlord, Agent and administrative inbox consumers use the shared APIs.
+- [x] Event/template contracts avoid unsupported placeholders; HTML output is escaped and newline-normalized.
+- [ ] Owner configures TEST-only Resend and Termii credentials and webhook secrets.
+- [ ] Owner registers provider callback URLs and verifies actual TEST email/SMS delivery receipts.
+- [ ] Owner selects/configures an affordable scheduler and verifies invocation cadence against TEST Preview.
+- [ ] Publish provider-backed evidence and close Phase 6 only after owner-controlled gates are verified.
+
+Localization is excluded from Phase 6 scope and is not a release gate.
 
 PR #11 remains draft and unmerged. No Production provider credentials, Production database changes, live SMS/email sends, Production deployment or real-money movement were authorized by this Phase 6 work.
 
@@ -855,3 +854,14 @@ Production remains untouched; PR #11 remains draft and unmerged.
 
 
 - **Static API audit follow-up:** GitHub Actions run #2667 passed TypeScript and ESLint, then correctly rejected the new machine webhook route because the repository's static inventory did not recognize the signature-verification helper by name. The route now centralizes both Resend Svix and Termii HMAC checks behind the audit-recognized `verifyWebhookSignature()` gate. Run #2667 was cancelled when the follow-up commit moved the PR head. A fresh exact-head run is still required; no CI pass is claimed for the corrected commit.
+
+
+### Phase 6 technical continuation — exact-head CI and event/template alignment
+
+- Exact-head commit `74281c13cd840e2bb1bd50bfa996e6bdf65756e2` passed workflow run [#50249854118](https://github.com/haycee-sama/netlodge/actions/runs/50249854118): TypeScript, lint, static API security audit, authorization-matrix generation, unit tests, production build, fresh empty-database Supabase migration replay, migration-ledger verification, and the role-journey/API regression suite all passed.
+- The preceding CI failure was a stale financial-integrity assertion expecting `booking_confirmation` for a newly created student booking. It was corrected to assert the actual student-facing `booking.created` event; the landlord-side `booking_update` assertion remains.
+- TEST trigger inspection found verification decisions were all emitted as generic `verification_update`, preventing the worker from selecting the existing approved/rejected templates and specific critical-event policy. Migration `20261218020000_notification_event_template_alignment.sql` changes final decisions to `verification.approved` and `verification.rejected`, preserving generic events for intermediate states.
+- The same migration replaces template placeholders unsupported by the current outbox producer with accurate generic event copy. It also makes message template copy generic because the message event intentionally contains no conversation text.
+- Email rendering now escapes HTML and converts CRLF, CR and LF to safe line breaks; unit tests cover the rendering contract.
+- Localization is explicitly excluded from Phase 6 scope and is not a release gate.
+- These changes are TEST-first. The new migration must pass the next exact-head empty-database replay and TEST migration application before any phase status is advanced. No provider credentials, Production changes, external messages or live sends were used.

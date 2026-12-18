@@ -5,6 +5,7 @@ const TEMPLATE_ALIASES: Record<string, string> = {
   "payment_success": "payment.confirmed",
   "payment_late_success": "payment.confirmed",
   "payment_failure": "payment.failed",
+  "message": "message.received",
   "verification.approved": "verification.approved",
   "verification.rejected": "verification.rejected",
 };
@@ -14,6 +15,12 @@ export function templateCodeForEvent(eventType: string): string | null {
     return eventType;
   }
   return TEMPLATE_ALIASES[eventType] ?? null;
+}
+
+export function renderEmailBody(value: string): string {
+  return value
+    .replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char)
+    .replace(/\r\n|\r|\n/g, "<br>");
 }
 
 export function renderNotificationTemplate(

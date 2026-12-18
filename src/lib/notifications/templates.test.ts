@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderNotificationTemplate, templateCodeForEvent } from "./templates";
+import { renderEmailBody, renderNotificationTemplate, templateCodeForEvent } from "./templates";
 
 describe("notification templates", () => {
   it("maps legacy lifecycle event names to maintained template codes", () => {
@@ -7,6 +7,7 @@ describe("notification templates", () => {
     expect(templateCodeForEvent("booking.created")).toBe("booking.created");
     expect(templateCodeForEvent("payment_success")).toBe("payment.confirmed");
     expect(templateCodeForEvent("verification.rejected")).toBe("verification.rejected");
+    expect(templateCodeForEvent("message")).toBe("message.received");
     expect(templateCodeForEvent("risk.flag.created")).toBeNull();
   });
 
@@ -20,6 +21,11 @@ describe("notification templates", () => {
     }, { guest: { first_name: "Ada" }, booking_reference: "NL-123" });
     expect(rendered.subject).toBe("Booking NL-123");
     expect(rendered.body).toBe("Hello Ada\nReference NL-123 / ");
+  });
+
+  it("escapes email HTML and converts all newline forms to safe line breaks", () => {
+    expect(renderEmailBody("<script>alert(1)</script>\r\nSecond line\nThird line"))
+      .toBe("&lt;script&gt;alert(1)&lt;/script&gt;<br>Second line<br>Third line");
   });
 
   it("bounds subject and body output", () => {
