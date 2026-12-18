@@ -280,6 +280,27 @@ async function main() {
   const bookingId = (rCreate.json as { data?: { booking_id: string } }).data?.booking_id;
   check("booking returns booking_id", !!bookingId);
 
+  if (bookingId) {
+    const { data: studentBookingNotice, error: studentNoticeError } = await admin.from("notification_outbox")
+      .select("event_type,recipient_id,payload")
+      .eq("resource_type", "booking").eq("resource_id", bookingId)
+      .eq("event_type", "booking.created").eq("recipient_id", student1.profileId).maybeSingle();
+    check("booking creation enqueues a student-owned notification", !studentNoticeError && !!studentBookingNotice, studentNoticeError?.message ?? "student outbox event missing");
+    check("student booking notice uses student-facing copy and destination",
+      !!studentBookingNotice
+      && (studentBookingNotice.payload as Record<string, unknown>).message === "Your booking request has been submitted."
+      && (studentBookingNotice.payload as Record<string, unknown>).href === "/student/bookings");
+
+    const { data: landlordBookingNotice, error: landlordNoticeError } = await admin.from("notification_outbox")
+      .select("event_type,recipient_id,payload")
+      .eq("resource_type", "booking").eq("resource_id", bookingId)
+      .eq("event_type", "booking_update").eq("recipient_id", seedLandlord.id).maybeSingle();
+    check("booking creation still notifies the property owner", !landlordNoticeError && !!landlordBookingNotice, landlordNoticeError?.message ?? "landlord outbox event missing");
+    check("property owner booking notice retains action-required copy",
+      !!landlordBookingNotice
+      && (landlordBookingNotice.payload as Record<string, unknown>).category === "action_required");
+  }
+
   // The assignment initially has unit-management only. Booking visibility
   // remains denied until the landlord grants the explicit read capability.
   if (!bookingId) throw new Error("Booking fixture was not created");
