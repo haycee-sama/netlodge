@@ -257,15 +257,15 @@ export function RoomDetailPage() {
   const renewFrom = searchParams?.get("renew_from");
 
   return (
-    <main className="min-h-screen bg-background pb-28 lg:pb-16">
-      <div className="mx-auto max-w-[1440px] px-4 pt-5 sm:px-6 lg:px-10">
+    <main className="min-h-screen bg-[linear-gradient(180deg,rgba(17,94,69,0.035)_0%,transparent_22rem)] pb-28 lg:pb-16">
+      <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-10">
         <nav className="mb-5 flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <Link href="/properties" className="transition-colors hover:text-foreground">Discover stays</Link><ChevronRight className="h-3 w-3" /><span className="text-foreground">{room.identifier}</span>
         </nav>
 
         {renewFrom && <div className="mb-5 flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/[0.06] p-4"><CheckCircle2 className="mt-0.5 h-5 w-5 text-primary" /><div><p className="font-semibold text-primary">Welcome back — renewing this room</p><p className="mt-1 text-sm text-muted-foreground">Your previous booking details will be carried over once payment is confirmed.</p></div></div>}
 
-        <section className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <section className="mb-7 flex flex-col justify-between gap-4 rounded-[1.75rem] border border-border/70 bg-card/75 p-5 shadow-[0_24px_70px_-52px_rgba(8,38,31,.45)] backdrop-blur-sm sm:p-7 md:flex-row md:items-end">
           <div>
             <div className="mb-3 flex flex-wrap items-center gap-2"><RoomStatusBadge status={room.status as any} /><Badge variant="outline" className="rounded-full px-3">{(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type}</Badge>{room.floors && <Badge variant="outline" className="rounded-full px-3">{room.floors.label}</Badge>}</div>
             <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl lg:text-[2.8rem]">{room.identifier}</h1>
@@ -276,7 +276,7 @@ export function RoomDetailPage() {
 
         <section aria-label="Room photos" className="mb-8"><RoomImageGallery images={room.unit_images ?? []} identifier={room.identifier} /></section>
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_390px] xl:gap-12">
+        <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-14">
           <div className="min-w-0 space-y-9">
             <section>
               <div className="mb-4"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">The room, clearly</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Space & essentials</h2><p className="mt-1 text-sm text-muted-foreground">The details that help you picture everyday life here.</p></div>
@@ -290,7 +290,7 @@ export function RoomDetailPage() {
                   {label:"Furnishing",value:(room.furnishing || "unfurnished").replace(/_/g," "),icon:Home},
                   ...(room.has_balcony ? [{label:"Outdoor space",value:"Private balcony",icon:Sparkles}] : []),
                   ...(room.has_window ? [{label:"Natural light",value:"Window",icon:Sparkles}] : []),
-                ].map(({label,value,icon:Icon}) => <div key={label} className="rounded-xl border bg-card p-4"><Icon className="mb-3 h-4 w-4 text-primary" /><p className="text-sm font-semibold capitalize">{value}</p><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}
+                ].map(({label,value,icon:Icon}) => <div key={label} className="rounded-2xl border border-border/70 bg-card p-4 shadow-[0_12px_35px_-30px_rgba(8,38,31,.35)]"><Icon className="mb-3 h-4 w-4 text-primary" /><p className="text-sm font-semibold capitalize">{value}</p><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}
               </div>
               {room.available_from && <div className="mt-3 flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] p-4"><Calendar className="h-5 w-5 text-emerald-600" /><div><p className="text-sm font-semibold">Available from {new Date(room.available_from).toLocaleDateString("en-NG",{day:"numeric",month:"long",year:"numeric"})}</p><p className="text-xs text-muted-foreground">Choose your preferred move-in date in the booking panel.</p></div></div>}
             </section>
@@ -569,7 +569,7 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
                 onClick={() => setActiveIndex(i)}
                 aria-label={t("roomDetail.viewMedia", { x: mt, y: i + 1 })}
                 aria-pressed={i === activeIndex}
-                className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-md border-2 transition-all ${
+                className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 transition-all ${
                   i === activeIndex
                     ? "border-primary ring-2 ring-primary/20"
                     : "border-border opacity-60 hover:opacity-100"
