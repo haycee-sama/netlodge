@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/shared/page-components";
 import { WorkspaceLoadingScreen } from "@/components/shared/workspace-loading-screen";
-import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 
 interface NotificationItem {
@@ -41,17 +40,14 @@ export default function AdminNotificationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Your session has expired. Sign in again.");
-      const { data, error: queryError } = await supabase
-        .from("notifications")
-        .select("id,type,title,body,data,read_at,created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(50);
-      if (queryError) throw queryError;
-      setItems((data ?? []) as NotificationItem[]);
+      const response = await fetch("/api/v1/notifications?page=1&per_page=50", {
+        credentials: "include", headers: { Accept: "application/json" }, cache: "no-store",
+      });
+      const result = await response.json().catch(() => null) as { data?: NotificationItem[]; error?: { message?: string } } | null;
+      if (!response.ok || !Array.isArray(result?.data)) {
+        throw new Error(result?.error?.message ?? "Could not load notifications.");
+      }
+      setItems(result.data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load notifications.");
     } finally {
@@ -73,10 +69,11 @@ export default function AdminNotificationsPage() {
 
   async function markRead(id: string) {
     try {
-      const supabase = createClient();
+      const response = await fetch(`/api/v1/notifications/${id}/read`, {
+        method: "POST", credentials: "include", headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("Could not mark notification as read");
       const now = new Date().toISOString();
-      const { error: updateError } = await supabase.from("notifications").update({ read_at: now }).eq("id", id);
-      if (updateError) throw updateError;
       setItems((current) => current.map((item) => item.id === id ? { ...item, read_at: now } : item));
     } catch { toast.error("Could not mark notification as read"); }
   }
@@ -85,12 +82,11 @@ export default function AdminNotificationsPage() {
     const unread = items.filter((item) => item.read_at === null);
     if (!unread.length) return;
     try {
-      const supabase = createClient();
+      const response = await fetch("/api/v1/notifications/read-all", {
+        method: "POST", credentials: "include", headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("Could not mark notifications as read");
       const now = new Date().toISOString();
-      for (const item of unread) {
-        const { error: updateError } = await supabase.from("notifications").update({ read_at: now }).eq("id", item.id);
-        if (updateError) throw updateError;
-      }
       setItems((current) => current.map((item) => ({ ...item, read_at: item.read_at ?? now })));
       toast.success("All notifications marked as read");
     } catch { toast.error("Some notifications could not be updated"); }
