@@ -16,3 +16,16 @@ export function verifyTermiiWebhookSignature(rawBody: string, signature: string,
     candidate.length === expected.length && timingSafeEqual(expected, candidate),
   );
 }
+
+export function resendDeliveryOutcome(eventType: string): "delivered" | "failed" | null {
+  if (eventType === "email.delivered" || eventType === "email.complained") return "delivered";
+  if (["email.bounced", "email.failed", "email.suppressed"].includes(eventType)) return "failed";
+  return null;
+}
+
+export function termiiDeliveryOutcome(status: string): "delivered" | "failed" | null {
+  const normalized = status.trim().toLowerCase();
+  if (normalized === "delivered") return "delivered";
+  if (["dnd active on phone number", "message failed", "rejected", "expired"].includes(normalized)) return "failed";
+  return null;
+}
