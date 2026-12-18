@@ -39,6 +39,12 @@ const FIXTURES: Fixture[] = [
     existingSyntheticIdentity: true,
   },
   {
+    email: "qa-landlord-new@netlodge.invalid",
+    firstName: "QA",
+    lastName: "New Landlord",
+    role: "landlord",
+  },
+  {
     email: "phase2-agent-20261209@netlodge.invalid",
     firstName: "TEST",
     lastName: "Agent",
