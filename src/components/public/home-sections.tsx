@@ -35,6 +35,15 @@ import { SectionHeading } from "@/components/shared/page-components";
 import { useI18n } from "@/lib/i18n/context";
 import type { PropertyWithRelations } from "@/lib/supabase/property-service";
 
+export function HomeFeaturedViewButton({ href }: { href: string }) {
+  const { t } = useI18n();
+  return (
+    <Button asChild size="sm" variant="outline" className="ml-auto shrink-0">
+      <Link href={href}>{t("home.featuredProperty.view")}</Link>
+    </Button>
+  );
+}
+
 // ─── Categories section ──────────────────────────────────────────────
 const CATEGORY_DEFS = [
   { key: "home.categories.selfContain", icon: DoorOpen, href: "/search?unitTypes=self_contain" },
