@@ -109,8 +109,21 @@ export async function runNotificationWorker(batchSize = 20) {
 
 async function initializeEventChannels(svc: any, event: ClaimedOutbox) {
   const payload = asObject(event.payload);
-  const title = stringValue(payload.title, "NetLodge update").slice(0, 200);
-  const body = stringValue(payload.message ?? payload.body, "You have a new NetLodge update.").slice(0, 5000);
+  let title = stringValue(payload.title, "NetLodge update").slice(0, 200);
+  let body = stringValue(payload.message ?? payload.body, "You have a new NetLodge update.").slice(0, 5000);
+  const templateCode = templateCodeForEvent(event.event_type);
+  if (templateCode) {
+    const { data: template, error: templateError } = await svc.from("notification_templates")
+      .select("code,channel,subject,body_template,is_active")
+      .eq("code", templateCode).eq("channel", "in_app").eq("is_active", true)
+      .maybeSingle();
+    if (templateError) throw templateError;
+    if (template) {
+      const rendered = renderNotificationTemplate(template as NotificationTemplate, { ...payload, ...asObject(payload.metadata) });
+      title = rendered.subject || title;
+      body = rendered.body || body;
+    }
+  }
   const href = safeHref(payload.href);
 
   const { data: profile, error: profileError } = await svc.from("profiles")
