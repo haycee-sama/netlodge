@@ -88,27 +88,54 @@ async function main() {
   // Seed data
   const { execSync } = await import("node:child_process");
   if (process.env.NETLODGE_SKIP_TEST_SEED !== "true") {
-    try { execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "ignore", env: { ...process.env } }); } catch {}
+    // Do not hide seed failures: a stale booking fixture can otherwise surface
+    // later as a misleading 409 in the finance allocation regression.
+    execSync("python3 scripts/db/seed_public_discovery.py", { stdio: "inherit", env: { ...process.env } });
   }
 
-  // Get seed landlord + property + unit
-  const { data: seedLandlord } = await admin.from("profiles").select("id, email").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
-  const { data: seedProps } = await admin.from("properties").select("id, slug").eq("status", "published");
-  let property: any = null;
-  let unit: any = null;
-  for (const candidate of seedProps ?? []) {
-    const { data: availableUnits } = await admin.from("units")
-      .select("id, property_id, status")
-      .eq("property_id", candidate.id)
-      .eq("status", "available")
-      .limit(1);
-    if (availableUnits?.[0]) {
-      property = candidate;
-      unit = availableUnits[0];
-      break;
-    }
+  // Get a seed landlord and a genuinely free published unit for the finance
+  // booking window. "available" is an inventory status, not a guarantee that
+  // the unit has no overlapping booking_items.
+  const { data: seedLandlord, error: seedLandlordError } = await admin.from("profiles")
+    .select("id, email").eq("email", "seed_landlord_phase57@test.netlodge").maybeSingle();
+  if (seedLandlordError) throw new Error(`seed landlord lookup failed: ${seedLandlordError.message}`);
+
+  const financeCheckIn = "2027-06-01";
+  const financeCheckOut = "2028-05-31";
+  const { data: seedProps, error: seedPropsError } = await admin.from("properties")
+    .select("id, slug").eq("status", "published").order("slug");
+  if (seedPropsError) throw new Error(`published property lookup failed: ${seedPropsError.message}`);
+  const propertyIds = (seedProps ?? []).map((candidate) => candidate.id);
+
+  const { data: candidateUnits, error: candidateUnitsError } = await admin.from("units")
+    .select("id, property_id, status, name")
+    .in("property_id", propertyIds).eq("status", "available").order("name");
+  if (candidateUnitsError) throw new Error(`available unit lookup failed: ${candidateUnitsError.message}`);
+
+  const { data: overlappingBookings, error: overlappingBookingsError } = await admin.from("bookings")
+    .select("id, status, hold_expires_at")
+    .in("status", ["pending_payment", "payment_processing", "confirmed", "checked_in", "occupied"])
+    .lt("check_in_date", financeCheckOut)
+    .gt("check_out_date", financeCheckIn);
+  if (overlappingBookingsError) throw new Error(`booking conflict lookup failed: ${overlappingBookingsError.message}`);
+
+  const now = Date.now();
+  const blockingBookingIds = (overlappingBookings ?? [])
+    .filter((booking) => booking.status !== "pending_payment" ||
+      !booking.hold_expires_at || new Date(booking.hold_expires_at).getTime() > now)
+    .map((booking) => booking.id);
+  const { data: blockingItems, error: blockingItemsError } = blockingBookingIds.length
+    ? await admin.from("booking_items").select("unit_id").in("booking_id", blockingBookingIds)
+    : { data: [], error: null };
+  if (blockingItemsError) throw new Error(`booking item conflict lookup failed: ${blockingItemsError.message}`);
+
+  const blockedUnitIds = new Set((blockingItems ?? []).map((item) => item.unit_id));
+  const freeUnit = (candidateUnits ?? []).find((candidate) => !blockedUnitIds.has(candidate.id));
+  const property = (seedProps ?? []).find((candidate) => candidate.id === freeUnit?.property_id) ?? null;
+  const unit = freeUnit ?? null;
+  if (!seedLandlord || !property || !unit) {
+    throw new Error("Finance fixture requires a seed landlord and a published available unit with no overlapping booking for 2027-06-01 through 2028-05-31.");
   }
-  if (!seedLandlord || !property || !unit) throw new Error("Seed landlord, property or unit fixture is missing");
   // Explicitly enable payouts for this isolated finance acceptance fixture.
   // The discovery seed intentionally does not enable real payout eligibility.
   const { error: payoutEnableError } = await admin.from("landlord_profiles")
@@ -155,10 +182,9 @@ async function main() {
   // then call allocate_booking_finances.
   const rBooking = await req("POST", "/api/v1/student/bookings", cStu, {
     unit_id: unit.id, property_id: property.id,
-    // Keep this fixture outside both the booking and payment API suites'
-    // reservations on the shared seed unit. The payment suite reserves
-    // 2027-06 through 2032-05; use the first full annual window after it.
-    check_in: "2032-06-01", check_out: "2033-05-31", rental_period: "annual",
+    // The unit was selected above only after checking all active overlapping
+    // booking_items for this exact annual window.
+    check_in: financeCheckIn, check_out: financeCheckOut, rental_period: "annual",
   });
   check("student creates booking → 200", rBooking.status === 200,
     `got ${rBooking.status}: ${JSON.stringify(rBooking.json)}`);
