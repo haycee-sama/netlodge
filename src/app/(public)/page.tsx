@@ -19,6 +19,7 @@ import {
   HomeSponsoredBadge,
   HomeFeaturedSection,
   HomeLandlordCtaSection,
+  HomeFeaturedViewButton,
 } from "@/components/public/home-sections";
 
 export const metadata = {
@@ -73,9 +74,7 @@ export default async function HomePage() {
                           <HomeFeaturedPropertyBadge status={featured[0].verification_status} />
                         </p>
                       </div>
-                      <Button asChild size="sm" variant="outline" className="ml-auto shrink-0">
-                        <Link href={`/properties/${featured[0].slug}`}>View</Link>
-                      </Button>
+                      <HomeFeaturedViewButton href={`/properties/${featured[0].slug}`} />
                     </div>
                   </div>
                 )}
