@@ -23,7 +23,7 @@
 | 4 | Security and authorization certification | ChatGPT-led; owner action for Supabase Auth setting | **IN PROGRESS** | Route-by-route authorization, validation, rate-limit, isolation, IDOR, session/CSRF and privilege-boundary evidence; leaked-password protection owner decision tracked as 4.17. |
 | 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — hosted TEST migrations applied; provider-backed populated TEST evidence pending** | Exact-head CI, clean replay, successful TEST checkout/webhook/refund, populated reconciliation/reserve and concurrency evidence |
 | 6 | Notifications and communications | Shared | **TECHNICAL IMPLEMENTATION AND CI GREEN; provider-backed delivery pending owner credentials** | Worker, recipient authorization, event/template mapping, signed delivery callbacks, retry/idempotency and self-scoped inbox/preferences implemented; TEST provider receipt and scheduler configuration remain owner-controlled |
-| 7 | Frontend and user acceptance | Shared | Not started | Responsive, accessibility, role-by-role and public marketplace acceptance |
+| 7 | Frontend and user acceptance | Shared | **IN PROGRESS — public discovery, shared navigation and responsive workspace audit started** | Public marketplace, auth/onboarding, role dashboards, accessibility, theme and mobile/browser evidence; owner device UAT remains separate |
 | 8 | Infrastructure and operational readiness | Shared | **OWNER ITEMS CARRIED FORWARD** | Vercel/Supabase configuration, observability, cron/worker, rollback, TEST backup/restore drill and storage-object retention review. |
 | 9 | Release approval | User approval required | Not started | Consolidated release report, backup confirmation and explicit merge/release approval |
 | 10 | Production release and stabilization | Shared; user authorizes production actions | Not started | Authorized deployment, production smoke tests and post-release monitoring |
@@ -862,3 +862,25 @@ Production remains untouched; PR #11 remains draft and unmerged.
 - Email rendering now escapes HTML and converts CRLF, CR and LF to safe line breaks; unit tests cover the rendering contract.
 - Localization is explicitly excluded from Phase 6 scope and is not a release gate.
 - These changes are TEST-first. The new migration must pass the next exact-head empty-database replay and TEST migration application before any phase status is advanced. No provider credentials, Production changes, external messages or live sends were used.
+
+
+## Phase 7 — Frontend and user acceptance (started 2026-12-18)
+
+### Baseline and CI
+- Phase 6 exact-head CI run [#50251795878](https://github.com/haycee-sama/netlodge/actions/runs/50251795878) completed successfully on `a2d2af1bf8a54799bf83e515faa407e4695805ea`: TypeScript, ESLint, static API security audit, authorization matrix, unit tests, production build, empty-database migration replay, migration ledger and role-journey/API regressions all passed.
+- The feature branch remains the only code target; PR #11 remains draft and unmerged. The latest Vercel status still reports the Hobby build-rate limit, so no current-head visual preview is available.
+
+### Initial source audit
+- Public homepage fetches only active premium placements for its featured advertising area; ordinary verified listings are routed through public search/discovery.
+- Public property discovery explicitly filters for published and approved properties with available units, and the browser service sanitizes Supabase error messages before exposing them.
+- Light, dark and system themes are configured globally; the theme preference persists under the NetLodge theme key.
+- Public language infrastructure includes English, Igbo, Yoruba and Hausa dictionaries. The provider intentionally forces authenticated dashboards and auth flows to English; language acceptance is scoped to public routes.
+- Authenticated role navigation has a single shared sidebar renderer and a separate mobile drawer implementation. The mobile drawer trigger and content were incorrectly placed in two distinct controlled Sheet roots. This has been corrected so the trigger and drawer content share one Sheet root in commit `5a1e0858f11b684aaac442baa8ee6f7ac3a76086`. Exact-head CI for this new commit is not yet available; the Vercel check remains blocked by the deployment build-rate limit.
+
+### Outstanding Phase 7 work
+- Run typecheck, lint, unit tests and production build for the navigation fix on its exact head.
+- Add/execute focused component and browser tests for the mobile drawer, role navigation uniqueness, keyboard focus, and theme switching.
+- Complete source and route audits for property/room detail, auth/recovery, onboarding/KYC, each role dashboard and administrative workspaces.
+- Verify all public translation keys have meaningful Yoruba, Igbo and Hausa coverage; fallback-to-English must not be mistaken for a completed translation.
+- Complete desktop/mobile viewport and accessibility checks. Current-head visual browser inspection is blocked until a fresh Vercel Preview is available; owner-operated Windows/Android/iPhone checks remain open.
+- No Production changes, merge, external payment, or real provider communication was performed for Phase 7.
