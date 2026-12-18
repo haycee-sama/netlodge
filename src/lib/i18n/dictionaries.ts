@@ -681,6 +681,13 @@ export type TranslationKey =
   | "roomDetail.expandPhoto"
   | "roomDetail.viewMedia"
   | "roomDetail.fullScreenPreview"
+  | "theme.light"
+  | "theme.dark"
+  | "theme.system"
+  | "theme.ariaLabel"
+  | "theme.nextMode"
+  | "language.ariaLabel"
+  | "language.menuLabel"
   | "search.resultSingular"
   | "search.clearFilters"
   | "search.listView"
@@ -969,6 +976,13 @@ export type Translations = Record<TranslationKey, string>;
 // ─── English ──────────────────────────────────────────────────────────
 const en: Translations = {
   "nav.search": "Search",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.system": "System",
+  "theme.ariaLabel": "Theme: {mode}. Click to change.",
+  "theme.nextMode": "Next: {mode}",
+  "language.ariaLabel": "Language: {language}. Click to change.",
+  "language.menuLabel": "Choose language",
   "nav.universities": "Universities",
   "nav.properties": "Properties",
   "nav.howItWorks": "How it works",
@@ -1917,6 +1931,13 @@ const en: Translations = {
 // ─── Igbo ─────────────────────────────────────────────────────────────
 const ig: Translations = {
   "nav.search": "Chọọ",
+  "theme.light": "Ìhè",
+  "theme.dark": "Ọchịchịrị",
+  "theme.system": "Sistemụ",
+  "theme.ariaLabel": "Ụdị ngosi: {mode}. Pịa ka ịgbanwe.",
+  "theme.nextMode": "Ọzọ: {mode}",
+  "language.ariaLabel": "Asụsụ: {language}. Pịa ka ịgbanwe.",
+  "language.menuLabel": "Họrọ asụsụ",
   "nav.universities": "Mahadum",
   "nav.properties": "Ụlọ obibi",
   "nav.howItWorks": "Otu o si arụ ọrụ",
@@ -2865,6 +2886,13 @@ const ig: Translations = {
 // ─── Yoruba ───────────────────────────────────────────────────────────
 const yo: Translations = {
   "nav.search": "Wáwá",
+  "theme.light": "Ìmọ́lẹ̀",
+  "theme.dark": "Òkùnkùn",
+  "theme.system": "Ètò ẹ̀rọ",
+  "theme.ariaLabel": "Àwọ̀ ìfihàn: {mode}. Tẹ̀ láti yí i padà.",
+  "theme.nextMode": "Èyí tó kàn: {mode}",
+  "language.ariaLabel": "Èdè: {language}. Tẹ̀ láti yí i padà.",
+  "language.menuLabel": "Yan èdè",
   "nav.universities": "Yunifásítì",
   "nav.properties": "Àwọn ilé gbígbé",
   "nav.howItWorks": "Bí ó ṣe ń ṣiṣẹ́",
@@ -3813,6 +3841,13 @@ const yo: Translations = {
 // ─── Hausa ────────────────────────────────────────────────────────────
 const ha: Translations = {
   "nav.search": "Nema",
+  "theme.light": "Haske",
+  "theme.dark": "Duhu",
+  "theme.system": "Tsarin na'ura",
+  "theme.ariaLabel": "Jigon nuni: {mode}. Danna don canzawa.",
+  "theme.nextMode": "Na gaba: {mode}",
+  "language.ariaLabel": "Harshe: {language}. Danna don canzawa.",
+  "language.menuLabel": "Zaɓi harshe",
   "nav.universities": "Jami'o'i",
   "nav.properties": "Gidajen zama",
   "nav.howItWorks": "Yadda tsarin yake aiki",
