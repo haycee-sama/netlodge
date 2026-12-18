@@ -32,7 +32,7 @@ The worker uses the service client only on the server. Neither service credentia
 - HTTP 429 and 5xx responses and transport errors are retryable using the same key.
 - Permanent 4xx provider rejection is terminal.
 - Email retry schedule is exponential, beginning at 30 seconds and capped at one hour; maximum five attempts.
-- A `sent` status means Resend accepted the API request and returned a provider message ID. It does not prove mailbox delivery. Resend delivery/bounce webhook ingestion is not yet implemented.
+- A `sent` status means Resend accepted the API request and returned a provider message ID. It does not prove mailbox delivery. Signed Resend callbacks now update matching records to `delivered` or `failed`.
 
 ### SMS — Termii
 
@@ -40,7 +40,7 @@ The worker uses the service client only on the server. Neither service credentia
 - HTTP 429 is retryable.
 - A timeout, network failure, missing provider message ID, or 5xx response has an uncertain outcome and is **not blindly retried**. The delivery is marked failed with `provider_outcome_unknown`; an operator must reconcile with Termii before any manual retry.
 - Permanent provider rejection is terminal.
-- A `sent` status means Termii accepted the API request and returned a provider message ID. It does not prove handset delivery. Termii delivery-status callback ingestion is not yet implemented.
+- A `sent` status means Termii accepted the API request and returned a provider message ID. It does not prove handset delivery. Signed Termii delivery callbacks now update matching records to `delivered` or `failed`.
 - SMS requires all of: `sms_enabled=true`, non-null `sms_consent_at`, a valid verified Nigerian phone number, and a critical allowlisted event.
 
 ### Outbox and delivery leases
@@ -74,8 +74,10 @@ Set these values only in the TEST/Preview environment initially:
 |---|---|
 | `RESEND_API_KEY` | Resend TEST/transactional API credential |
 | `RESEND_FROM_EMAIL` | Sender address on a domain verified in Resend |
+| `RESEND_WEBHOOK_SECRET` | Resend Svix signing secret for delivery callbacks |
 | `TERMII_API_KEY` | Termii API credential |
 | `TERMII_SENDER_ID` | Approved alphanumeric sender ID (1–11 characters) |
+| `TERMII_WEBHOOK_SECRET` | Optional Termii callback HMAC secret; defaults to the Termii API key |
 | `WORKER_SECRET` | Dedicated secret for the internal POST/GET worker route |
 | `CRON_SECRET` | Bearer secret for the Vercel cron route |
 | `WORKER_BATCH_SIZE` | Optional batch size, bounded to 1–50; default 20 |
@@ -84,7 +86,15 @@ Never use `SUPABASE_SECRET_KEY` as the worker HTTP secret. Never paste provider 
 
 Email links use `getSiteUrl()`, which resolves the configured NetLodge canonical site URL and its known safe fallback.
 
-## 5. Scheduling constraint
+## 5. Provider delivery receipts
+
+- Register Resend webhook endpoint `POST /api/webhooks/notifications?provider=resend` for `email.delivered`, `email.bounced`, `email.complained`, `email.failed` and `email.suppressed`. The endpoint verifies Svix headers against the raw request body using `RESEND_WEBHOOK_SECRET`.
+- Register Termii's delivery-report webhook at `POST /api/webhooks/notifications?provider=termii`. The endpoint verifies `X-Termii-Signature` as HMAC-SHA512 over the raw body, using `TERMII_WEBHOOK_SECRET` or `TERMII_API_KEY`.
+- Provider callbacks are deduplicated by provider event ID (Resend Svix ID; Termii SHA-256 of the exact callback body). The database function correlates the provider message ID to one delivery record and only accepts final delivered/failed states.
+- A callback that arrives before the send response is durably correlated receives HTTP 503 so the provider retries; duplicate callbacks reattempt correlation safely. Callback payload contents, email addresses, phone numbers and SMS bodies are not persisted in the event ledger.
+- `delivered` means Resend reports delivery to the recipient mail server or Termii reports handset delivery. It does not prove the recipient opened or read the message.
+
+## 6. Scheduling constraint
 
 The current `vercel.json` notification worker schedule is `0 9 * * *` (09:00 UTC daily). The repository's current Vercel Hobby plan cannot provide a five-minute cron schedule; older documentation claiming `*/5 * * * *` is stale.
 
@@ -98,7 +108,7 @@ The GitHub Actions schedule runs only after that workflow exists on the reposito
 
 Do not silently represent the daily Hobby Vercel Cron schedule as near-real-time delivery. Every scheduler must call only the intended TEST environment and keep its bearer secret in a secret store.
 
-## 6. Templates and localization
+## 7. Templates and localization
 
 The TEST database contains 21 active notification templates across email and in-app channels. The current worker still sends the title/body from the durable outbox payload; it does not yet render `notification_templates`.
 
@@ -106,7 +116,7 @@ The current profile/preferences schema has no dedicated locale/language field, a
 
 Before implementing localization, define the supported locale source and fallback policy. Do not infer locale from a user's name or location.
 
-## 7. Notification inbox and preferences
+## 8. Notification inbox and preferences
 
 The database contains `notifications` and per-user `notification_preferences`. Preferences currently include email, SMS and push toggles plus explicit SMS consent timestamp.
 
@@ -124,7 +134,7 @@ SMS opt-in must be explicit and auditable. Disabling email/SMS must not disable 
 
 SMS opt-in must be explicit and auditable. Disabling email/SMS must not disable essential in-app security or booking records.
 
-## 8. Current TEST snapshot (read-only audit)
+## 9. Current TEST snapshot (read-only audit)
 
 At the start of Phase 6, TEST contained:
 - 2 in-app notification rows.
@@ -135,7 +145,7 @@ At the start of Phase 6, TEST contained:
 
 The counts are a point-in-time TEST observation, not production metrics or proof of actual provider delivery.
 
-## 9. Phase 6 verification gates
+## 10. Phase 6 verification gates
 
 - [ ] Exact-head TypeScript, lint, unit tests and production build pass.
 - [ ] Provider adapter tests cover success, missing credentials, permanent rejection, rate limiting, transport failures and uncertain Termii outcomes.
