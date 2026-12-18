@@ -127,8 +127,14 @@ export function SearchPageContent() {
     return () => { active = false; };
   }, [universityId]);
 
-  // Filter changes return the result list to its first page.
+  // Filter changes return the result list to its first page, but the initial
+  // URL-provided page must survive the first mount.
+  const hasMountedSearchFilters = React.useRef(false);
   React.useEffect(() => {
+    if (!hasMountedSearchFilters.current) {
+      hasMountedSearchFilters.current = true;
+      return;
+    }
     setPage(1);
     setResults([]);
     setTotal(0);
