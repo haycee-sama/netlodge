@@ -514,6 +514,12 @@ export function roleNavGroups(role: UserRole): NavGroup[] {
         { href: "/admin/risk/flags", label: "Risk flags", icon: "Flag" },
       ]}];
     case "root_admin":
+    case "root_admin":
+      return [{ items: [
+        { href: "/admin", label: "Dashboard", icon: "LayoutDashboard" },
+        { href: "/admin/root-governance", label: "Root governance", icon: "ShieldCheck" },
+        { href: "/admin/system-health", label: "System health", icon: "Activity" },
+      ]}];
     case "super_admin":
       return [{ items: [
         { href: "/admin", label: "Dashboard", icon: "LayoutDashboard" },
