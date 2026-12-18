@@ -234,7 +234,7 @@ export function RoomDetailPage() {
     return (
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex items-center justify-center py-16">
-          <LoadingIndicator size="lg" label="Loading room details" className="text-muted-foreground" />
+          <LoadingIndicator size="lg" label={t("roomDetail.loading")} className="text-muted-foreground" />
         </div>
       </div>
     );
@@ -246,7 +246,8 @@ export function RoomDetailPage() {
         <Card>
           <CardContent className="p-6 text-center">
             <AlertCircle className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
-            <p className="mt-2 font-medium">{error ?? t("roomDetail.notFound.title")}</p>
+            <p className="mt-2 font-medium">{t("roomDetail.notFound.title")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("roomDetail.notFound.description")}</p>
             <Button asChild variant="outline" className="mt-4">
               <Link href="/properties">{t("roomDetail.backToProperty")}</Link>
             </Button>
@@ -634,19 +635,19 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
             poster={current.public_url ?? undefined}
             controls
             className="h-full w-full object-cover"
-            aria-label={current.alt_text || `Unit ${identifier} — video`}
+            aria-label={current.alt_text || t("roomDetail.videoAlt", { x: identifier })}
           />
         ) : mediaType === "panorama" && (current.panorama_url ?? current.public_url) ? (
           // 360 panorama viewer
           <PanoramaViewer
             src={current.panorama_url ?? current.public_url!}
-            alt={current.alt_text || `Unit ${identifier} — 360° view`}
+            alt={current.alt_text || t("roomDetail.panoramaAlt", { x: identifier })}
           />
         ) : current.public_url ? (
           // Regular image
           <SafeImage
             src={current.public_url}
-            alt={current.alt_text || `Unit ${identifier} — photo ${activeIndex + 1}`}
+            alt={current.alt_text || t("roomDetail.photoAlt", { x: identifier, y: activeIndex + 1 })}
             fill
             sizes="(max-width: 1024px) 100vw, 66vw"
             className="object-cover"
@@ -659,7 +660,7 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
         )}
 
         {mediaType === "image" && current.public_url && (
-          <button type="button" onClick={() => setImageOpen(true)} aria-label={`Expand photo ${activeIndex + 1} of ${sorted.length}`}
+          <button type="button" onClick={() => setImageOpen(true)} aria-label={t("roomDetail.expandPhoto", { x: activeIndex + 1, y: sorted.length })}
             className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" />
         )}
 
@@ -698,10 +699,10 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
 
       <Dialog open={imageOpen} onOpenChange={setImageOpen}>
         <DialogContent showCloseButton className="h-[96dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-0 bg-black p-2 sm:h-[94dvh] sm:w-[94vw] sm:max-w-[94vw]">
-          <DialogTitle className="sr-only">{current.alt_text || `Unit ${identifier} photo ${activeIndex + 1}`}</DialogTitle>
-          <DialogDescription className="sr-only">Full-screen property photo preview</DialogDescription>
+          <DialogTitle className="sr-only">{current.alt_text || t("roomDetail.photoAlt", { x: identifier, y: activeIndex + 1 })}</DialogTitle>
+          <DialogDescription className="sr-only">{t("roomDetail.fullScreenPreview")}</DialogDescription>
           <div className="flex h-full min-h-0 items-center justify-center">
-            {current.public_url && <img src={current.public_url} alt={current.alt_text || `Unit ${identifier} photo ${activeIndex + 1}`} className="max-h-full max-w-full object-contain" />}
+            {current.public_url && <img src={current.public_url} alt={current.alt_text || t("roomDetail.photoAlt", { x: identifier, y: activeIndex + 1 })} className="max-h-full max-w-full object-contain" />}
           </div>
         </DialogContent>
       </Dialog>
@@ -716,7 +717,7 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
               <button
                 key={img.id}
                 onClick={() => setActiveIndex(i)}
-                aria-label={`View ${mt} ${i + 1}`}
+                aria-label={t("roomDetail.viewMedia", { x: mt, y: i + 1 })}
                 aria-pressed={i === activeIndex}
                 className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-md border-2 transition-all ${
                   i === activeIndex
