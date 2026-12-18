@@ -261,7 +261,7 @@ async function deliverChannel(svc: any, delivery: ClaimedDelivery): Promise<"sen
         from: process.env.RESEND_FROM_EMAIL,
         to: profile.email,
         subject: emailSubject,
-        html: `<div>${renderEmailBody(emailBody)</div>${href ? `<p><a href="${escapeHtml(new URL(href, getSiteUrl()).toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
+        html: `<div>${renderEmailBody(emailBody)}</div>${href ? `<p><a href="${escapeHtml(new URL(href, getSiteUrl()).toString())}">View in NetLodge</a></p>` : ""}<hr><small>Automated notification from NetLodge.</small>`,
         idempotencyKey: `${delivery.outbox_event_id}-email`,
       });
       if (result.status === "skipped") return await finishSkipped(svc, delivery.id, result.reason);
