@@ -26,7 +26,7 @@ const EMAIL_EVENTS = new Set([
   "support_update", "security_alert", "maintenance_update", "payment_success", "payment_failure",
   "booking_confirmation", "booking_cancellation", "payout_settlement", "dispute_update",
   "booking.created", "booking.cancelled", "payment.success", "payment.failed", "payment_success",
-  "refund.requested", "refund.approved", "refund.rejected", "refund.processed", "refund.failed", "verification.approved",
+  "refund.requested", "refund.approved", "refund.rejected", "refund.processed", "refund.failed", "refund_update", "verification.approved",
   "verification.rejected", "support.ticket.created", "support.ticket.assigned", "support.ticket.reassigned",
   "support.ticket.responded", "support.ticket.escalated", "support.ticket.resolved", "support.ticket.closed",
   "support.ticket.reopened", "maintenance_update", "complaint_update", "inspection_update", "team_task_update",
@@ -41,8 +41,8 @@ const SMS_EVENTS = new Set([
   // are intentionally excluded to prevent notification noise.
   "payment_late_success", "payment_success", "payment_failure", "security_alert",
   "booking_confirmation", "booking_cancellation", "booking.cancelled", "payment.failed", "payment.success",
-  "payout_settlement", "payout.processed", "refund.processed", "verification.approved",
-  "verification.rejected", "refund.failed",
+  "payout_settlement", "payout.processed", "payout_update", "refund.processed",
+  "verification_update", "verification.approved", "verification.rejected", "refund.failed",
 ]);
 
 export async function runNotificationWorker(batchSize = 20) {
@@ -655,7 +655,9 @@ async function validateRecipientScope(
 
 function effectiveCategory(eventType: string, supplied: unknown): string {
   if (typeof supplied === "string" && supplied.length) return supplied;
-  if (eventType === "payout_update") return "action_required";
+  // These lifecycle events carry an explicit category from their database
+  // trigger. Without one, default them to non-critical rather than SMS.
+  if (eventType === "payout_update" || eventType === "verification_update") return "action_required";
   if (SMS_EVENTS.has(eventType) || /security|refund\.processed|payout\.processed/.test(eventType)) return "critical";
   if (/\.assigned|\.escalated|\.rejected|\.approved|payment|booking/.test(eventType)) return "action_required";
   return "informational";
