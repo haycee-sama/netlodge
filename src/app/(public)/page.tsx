@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
 import { Building2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { HeroSearch } from "@/components/public/hero-search";
 import { HeroIntro } from "@/components/public/hero-intro";
 import {
