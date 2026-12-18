@@ -28,14 +28,18 @@ const EMAIL_EVENTS = new Set([
   "refund.requested", "refund.approved", "refund.rejected", "refund.processed", "refund.failed", "verification.approved",
   "verification.rejected", "support.ticket.created", "support.ticket.assigned", "support.ticket.reassigned",
   "support.ticket.responded", "support.ticket.escalated", "support.ticket.resolved", "support.ticket.closed",
-  "support.ticket.reopened", "maintenance_update", "complaint_update", "inspection_update", "team_task_update", "assignment.created", "assignment.approved", "assignment.revoked",
-  "verification.case.assigned", "verification.case.reassigned",
+  "support.ticket.reopened", "maintenance_update", "complaint_update", "inspection_update", "team_task_update",
+  "assignment.created", "assignment.approved", "assignment.revoked", "verification.case.assigned",
+  "verification.case.reassigned", "message.sent", "review.submitted", "review.responded", "review.moderated",
+  "finance.allocated", "risk.flag.created", "risk.flag.investigated", "risk.flag.escalated",
+  "risk.flag.resolved", "risk.flag.dismissed", "config.submitted", "payout.requested",
+  "payout.approved", "payout.failed",
 ]);
 const SMS_EVENTS = new Set([
   "payment_update", "payment_late_success", "payment_success", "payment_failure", "security_alert",
   "booking_confirmation", "booking_cancellation", "booking.cancelled", "payment.failed", "payment.success",
-  "payout_update", "payout_settlement", "payout.processed", "refund.processed", "verification.approved",
-  "verification.rejected", "verification_update", "refund.failed", "maintenance_update", "complaint_update",
+  "payout_settlement", "payout.processed", "refund.processed", "verification.approved",
+  "verification.rejected", "verification_update", "refund.failed",
 ]);
 
 export async function runNotificationWorker(batchSize = 20) {
@@ -309,7 +313,7 @@ async function validateRecipientScope(
   resourceId: string,
 ): Promise<{ allowed: boolean; reason: string }> {
   const now = new Date().toISOString();
-  const isAssignmentEvent = /^assignment\\./.test(eventType) || /delegation/.test(eventType);
+  const isAssignmentEvent = /^assignment\./.test(eventType) || /delegation/.test(eventType);
   const { data: roleRows, error: roleError } = await svc.from("user_roles")
     .select("roles!inner(name)")
     .eq("user_id", recipientId)
@@ -329,6 +333,42 @@ async function validateRecipientScope(
 
   if (resourceType === "admin" && !isFinanceAdmin) {
     return { allowed: false, reason: "administrator_role_inactive" };
+  }
+
+  if (resourceType === "risk_flag") {
+    const { data: flag, error } = await svc.from("risk_flags")
+      .select("assigned_to").eq("id", resourceId).maybeSingle();
+    if (error) throw error;
+    if (!flag) return { allowed: false, reason: "risk_flag_missing" };
+    if (flag.assigned_to === recipientId) return { allowed: true, reason: "assigned_risk_investigator" };
+    const { data: canRead, error: readError } = await svc.rpc("has_permission", {
+      p_user: recipientId, p_permission: "risk.flags.read",
+    });
+    if (readError) throw readError;
+    const { data: canManageAll, error: manageError } = await svc.rpc("has_permission", {
+      p_user: recipientId, p_permission: "risk.flags.manage_all",
+    });
+    if (manageError) throw manageError;
+    return canRead === true && canManageAll === true
+      ? { allowed: true, reason: "risk_supervisor" }
+      : { allowed: false, reason: "risk_flag_assignment_or_supervisor_required" };
+  }
+
+  if (resourceType === "platform_config") {
+    const { data: canManage, error } = await svc.rpc("has_permission", {
+      p_user: recipientId, p_permission: "admin.platform.settings.manage",
+    });
+    if (error) throw error;
+    return canManage === true
+      ? { allowed: true, reason: "platform_configuration_admin" }
+      : { allowed: false, reason: "platform_configuration_permission_required" };
+  }
+
+  if (resourceType === "notification") {
+    // Generic notifications are created only by trusted server-side producers
+    // that explicitly resolve the recipient. The recipient profile was checked
+    // before this scope validation; no resource record exists to join here.
+    return { allowed: true, reason: "explicit_server_selected_recipient" };
   }
 
   if (resourceType === "payment_attempt") {
@@ -588,7 +628,9 @@ async function validateRecipientScope(
       : { allowed: false, reason: "verification_case_not_assigned" };
   }
 
-  return { allowed: true, reason: "scope_valid" };
+  // Unknown resource types must fail closed. Adding a new outbox resource
+  // requires an explicit ownership/role check above and a regression test.
+  return { allowed: false, reason: "unsupported_notification_resource_type" };
 }
 
 function effectiveCategory(eventType: string, supplied: unknown): string {
