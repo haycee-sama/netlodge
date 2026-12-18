@@ -7,12 +7,10 @@ import { SafeImage } from "@/components/shared/safe-image";
 import {
   ArrowLeft, DoorOpen, BedDouble, Bath, Users, Maximize, Loader2,
   CheckCircle2, Lock, AlertCircle, Calendar, ChevronLeft, ChevronRight,
-  ImageOff, ShieldCheck, Home, Sparkles, ArrowUpRight,
+  ImageOff, ShieldCheck, Home, Sparkles,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -27,7 +25,6 @@ import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS, FACILITY_LABELS } from "@/lib/t
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
-import { sanitizeError } from "@/lib/utils/error-sanitize";
 import { authHref } from "@/lib/auth/return-to";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
