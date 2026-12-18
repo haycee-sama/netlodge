@@ -75,10 +75,10 @@ export default function StudentSettingsPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {([["email_enabled", "Email updates"], ["sms_enabled", "SMS updates (critical alerts only; requires opt-in and a verified Nigerian phone number)"], ["push_enabled", "Browser push alerts"]] as const).map(([key, label]) => (
+              {([["email_enabled", "Email updates"], ["sms_enabled", "SMS updates (critical alerts only; requires opt-in and a verified Nigerian phone number)"], ["push_enabled", "Browser push notifications (not available yet)"]] as const).map(([key, label]) => (
                 <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3">
                   <span className="text-sm font-medium">{label}</span>
-                  <input type="checkbox" className="h-4 w-4 accent-primary" checked={notificationPrefs[key]} disabled={prefsSaving} onChange={event => updateNotificationPref(key, event.target.checked)} aria-label={label} />
+                  <input type="checkbox" className="h-4 w-4 accent-primary" checked={notificationPrefs[key]} disabled={prefsSaving || key === "push_enabled"} onChange={event => updateNotificationPref(key, event.target.checked)} aria-label={label} />
                 </label>
               ))}
               {prefsSaving && <p className="text-xs text-muted-foreground">Saving…</p>}
