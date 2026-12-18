@@ -71,11 +71,16 @@ Set these values only in the TEST/Preview environment initially:
 
 | Variable | Purpose |
 |---|---|
-| `RESEND_API_KEY` | Resend TEST/transactional API credential |
-| `RESEND_FROM_EMAIL` | Sender address on a domain verified in Resend |
-| `RESEND_WEBHOOK_SECRET` | Resend Svix signing secret for delivery callbacks |
-| `TERMII_API_KEY` | Termii API credential |
-| `TERMII_SENDER_ID` | Approved alphanumeric sender ID (1–11 characters) |
+| `EMAIL_PROVIDER` | `mailjet` (default) or `resend` |
+| `MAILJET_API_KEY` / `MAILJET_SECRET_KEY` | Mailjet Send API credentials |
+| `MAILJET_FROM_EMAIL` | Individually validated Mailjet sender address; custom domain is optional for sender validation |
+| `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Optional Resend fallback |
+| `RESEND_WEBHOOK_SECRET` | Resend Svix signing secret when Resend is selected |
+| `SMS_PROVIDER` | `9bits` (default) or `termii` |
+| `NINEBITS_SMS_ENABLED` | Must explicitly be `true` before 9bits SMS sends are allowed; default `false` |
+| `NINEBITS_TOKEN` / `NINEBITS_SMS_SENDER_ID` | 9bits API token and approved sender ID |
+| `NINEBITS_WEBHOOK_USERNAME` / `NINEBITS_WEBHOOK_PASSWORD` | HTTP Basic credentials configured for 9bits delivery callback |
+| `TERMII_API_KEY` / `TERMII_SENDER_ID` | Optional Termii fallback |
 | `TERMII_WEBHOOK_SECRET` | Optional Termii callback HMAC secret; defaults to the Termii API key |
 | `WORKER_SECRET` | Dedicated secret for the internal POST/GET worker route |
 | `CRON_SECRET` | Bearer secret for the Vercel cron route |
@@ -89,6 +94,8 @@ Email links use `getSiteUrl()`, which resolves the configured NetLodge canonical
 
 - Register Resend webhook endpoint `POST /api/webhooks/notifications?provider=resend` for `email.delivered`, `email.bounced`, `email.complained`, `email.failed` and `email.suppressed`. The endpoint verifies Svix headers against the raw request body using `RESEND_WEBHOOK_SECRET`.
 - Register Termii's delivery-report webhook at `POST /api/webhooks/notifications?provider=termii`. The endpoint verifies `X-Termii-Signature` as HMAC-SHA512 over the raw body, using `TERMII_WEBHOOK_SECRET` or `TERMII_API_KEY`.
+- Register the 9bits SMS callback at `POST /api/webhooks/notifications?provider=9bits`; configure the same HTTP Basic username/password in the 9bits dashboard and TEST environment. The endpoint correlates by `reference_id`; `delivered` updates to delivered and `failed`/`expired` update to failed. 9bits does not currently sign callback payloads.
+- Mailjet currently records API acceptance and message ID; no Mailjet delivery callback is configured in this adapter. Do not interpret a `sent` record as confirmed inbox delivery.
 - Provider callbacks are deduplicated by provider event ID (Resend Svix ID; Termii SHA-256 of the exact callback body). The database function correlates the provider message ID to one delivery record and only accepts final delivered/failed states.
 - A callback that arrives before the send response is durably correlated receives HTTP 503 so the provider retries; duplicate callbacks reattempt correlation safely. Callback payload contents, email addresses, phone numbers and SMS bodies are not persisted in the event ledger.
 - `delivered` means Resend reports delivery to the recipient mail server or Termii reports handset delivery. It does not prove the recipient opened or read the message.
@@ -172,3 +179,15 @@ No live provider credentials, Production notifications, Production database chan
 - Provider credentials must be entered in Preview/TEST secret stores, never in source control. In-app notifications remain available when an external provider is unconfigured or disabled.
 - A Mailjet ambiguous timeout/server outcome is not automatically resent because the adapter does not assume idempotency. 9bits retries use the documented idempotency header.
 - 9bits webhook URL: `/api/webhooks/notifications?provider=9bits`; configure HTTP Basic credentials at the provider and matching Preview secrets. 9bits callbacks are not cryptographically signed.
+
+
+## Zero-recurring-cost provider activation checklist
+
+- [ ] Create/use a Mailjet account on its free plan; validate the individual sender address in the provider dashboard.
+- [ ] Add `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, and `MAILJET_FROM_EMAIL` directly to Vercel Preview (never to source control or chat).
+- [ ] Confirm the account's free-plan limits and disable/avoid any paid upgrade or paid overage arrangement.
+- [ ] Create/use a 9bits account and confirm whether free trial credit is available; register and obtain approval for the SMS sender ID.
+- [ ] Add `NINEBITS_TOKEN`, `NINEBITS_SMS_SENDER_ID`, `NINEBITS_WEBHOOK_USERNAME`, and `NINEBITS_WEBHOOK_PASSWORD` directly to Vercel Preview. Keep `NINEBITS_SMS_ENABLED=false` until the owner approves a controlled TEST send.
+- [ ] Configure the 9bits dashboard callback URL to `https://<TEST-preview-host>/api/webhooks/notifications?provider=9bits` with the same HTTP Basic credentials.
+- [ ] After owner approval, enable 9bits only for the TEST environment, send to an opted-in owner-controlled test number, and verify the final delivery receipt. Disable SMS when trial credit is exhausted.
+- [ ] Keep Production provider variables and sends untouched until release approval.

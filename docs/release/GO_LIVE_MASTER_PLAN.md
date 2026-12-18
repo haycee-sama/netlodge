@@ -17,12 +17,12 @@
 
 | Phase | Scope | Owner | Status | Exit evidence |
 |---|---|---|---|---|
-| 1 | Repository stabilization and baseline CI | ChatGPT-led | **CI baseline complete; 1.8 ancestry reconciliation pending** | Exact-head CI green; root permission regression fixed; mainline add/revert net change verified; feature branch still 2 commits behind main |
+| 1 | Repository stabilization and baseline CI | ChatGPT-led | **CLOSED — 2026-12-18; deliberate no-op ancestry reconciliation** | Exact-head CI #50286957698 green on 017648d; TypeScript, lint, security audit, authorization matrix, unit tests, build, clean migration replay and role/API regressions passed; main tree equals merge-base tree; four mainline-only commits are add/revert pairs; branch remains 2,222 ahead / 4 behind; PR #11 mergeable, draft and unmerged |
 | 2 | Complete role-based application journeys | ChatGPT-led, user acceptance | **2A/2B complete; 2C/2D underway** | Student 46/46 and Landlord 41/41 passed; Agent 44/44 and property operations 18/18 passed; admin role-boundary suites passed; remaining negative-path, lifecycle and frontend coverage under audit |
 | 3 | Database certification | ChatGPT-led; user confirms environment access | **CLOSED — 2026-12-17** | Exact-head clean replay passed; TEST migration/schema/RLS/grants/functions/FKs/indexes/storage/booking-inventory/ledger structural checks certified. Owner-controlled retention and backup tasks carried to Phases 8/9. |
 | 4 | Security and authorization certification | ChatGPT-led; owner action for Supabase Auth setting | **IN PROGRESS** | Route-by-route authorization, validation, rate-limit, isolation, IDOR, session/CSRF and privilege-boundary evidence; leaked-password protection owner decision tracked as 4.17. |
 | 5 | Booking, Paystack and financial integrity | Shared | **IN PROGRESS — hosted TEST migrations applied; provider-backed populated TEST evidence pending** | Exact-head CI, clean replay, successful TEST checkout/webhook/refund, populated reconciliation/reserve and concurrency evidence |
-| 6 | Notifications and communications | Shared | **TECHNICAL IMPLEMENTATION AND CI GREEN; provider-backed delivery pending owner credentials** | Worker, recipient authorization, event/template mapping, signed delivery callbacks, retry/idempotency and self-scoped inbox/preferences implemented; TEST provider receipt and scheduler configuration remain owner-controlled |
+| 6 | Notifications and communications | Shared | **Mailjet/9bits adapters and TEST schema support implemented; real provider delivery remains owner-controlled** | Provider adapters, tests, Mailjet safe-unknown handling, 9bits idempotent SMS and authenticated delivery receipts implemented; TEST migration applied. Provider account credentials, sender validation/approval, callback registration, real receipts and scheduler evidence remain open |
 | 7 | Frontend and user acceptance | Shared | **TECHNICAL SOURCE/CI WORK COMPLETE; OWNER UAT OPEN** | Exact-head CI green; search/navigation/localization hardening and source-level audit recorded. Visual/device acceptance, account journeys and owner design review remain open |
 | 8 | Infrastructure and operational readiness | Shared | **OWNER ITEMS CARRIED FORWARD** | Vercel/Supabase configuration, observability, cron/worker, rollback, TEST backup/restore drill and storage-object retention review. |
 | 9 | Release approval | User approval required | Not started | Consolidated release report, backup confirmation and explicit merge/release approval |
@@ -167,14 +167,18 @@ The Student and Landlord implementation/API acceptance gates are closed against 
 
 ## Phase 1.8 and Phase 2C/2D execution update — 2026-12-17
 
-### Phase 1.8 — branch reconciliation: not yet complete
+### Phase 1.8 — branch reconciliation: CLOSED (18 Dec 2026)
 
-The current GitHub compare is still **1,761 commits ahead and 2 behind** (feature/agent-delegated-operations compared with main). The two commits on main were inspected individually:
+The current GitHub compare reports **2,222 commits ahead and 4 behind** (feature/agent-delegated-operations compared with main), with merge base `20a68e6f64e13b7f7fb2a303ecd5cb06f6f7107d`. The four mainline-only commits were inspected:
 
-- 0a926a0189f11c729779d479dc3ffccf9b236287 adds only src/lib/auth/return-to.test.ts.
-- dcef0aa4aba8a79fcfb51439f7f3564a381c201a removes that exact test file.
+- `292bde1d26199da33807d3c486ec89270a25444e` — refund-ledger change; reverted by `14b7b64bdc76530e1f1c4ffd61dc551d038a31d8`.
+- `0a926a0189f11c729779d479dc3ffccf9b236287` — safe post-auth navigation test; reverted by `dcef0aa4aba8a79fcfb51439f7f3564a381c201a`.
 
-Their net file-tree effect is zero, and the reverted file remains absent on the feature branch. This verifies content-level reconciliation and confirms no reverted work was reintroduced. **The branch ancestry has not been synchronized**: no merge commit/rebase has been created, so item 1.8 remains pending. The PR remains draft and unmerged. Do not mark Phase 1 fully closed until the ancestry decision is completed and exact-head CI is green afterward.
+The current main tip (`14b7b64bdc76530e1f1c4ffd61dc551d038a31d8`) and merge-base commit have the same Git tree SHA (`1a14deaf33c06d2e18c4addebaeea57ff9072032`). The two mainline add/revert pairs therefore have **zero net file-tree effect**. No unreverted mainline code is omitted from the feature tree.
+
+**Decision:** do not merge or rebase four net-zero commits into the long-lived feature branch solely to reduce its behind count. Preserve branch history; no force-push, merge commit or main modification was performed. This is a deliberate no-op ancestry reconciliation, not a claim that the commit graph is synchronized. The branch remains four commits behind, and PR #11 is still mergeable, open, draft and unmerged.
+
+Exact-head CI passed on `017648dab04b09599c646862a6031e7856f7a4f1`: [run #50286957698](https://github.com/haycee-sama/netlodge/actions/runs/50286957698). Both jobs succeeded, including TypeScript, lint, static API security audit, per-route authorization matrix, unit tests, production build, empty-database migration replay/ledger verification, and disposable role/API regressions. **Phase 1 is closed.**
 
 ### Phase 2C — Agent: implementation exists; deeper acceptance underway
 
@@ -907,3 +911,14 @@ Production remains untouched; PR #11 remains draft and unmerged.
 - [ ] User performs UX/design review and reports confusing or broken flows for remediation.
 
 **Phase boundary:** the code/CI work above is complete for this checkpoint, but Phase 7 is **not closed** while visual browser and owner-operated device/account acceptance remain outstanding. CI migration replay was disposable local Supabase; this phase did not apply migrations to `netlodge-test` or Production. No Production deployment, merge, live payment, payout or external provider communication was performed. PR #11 remains draft and unmerged.
+
+
+## Update — 18 Dec 2026: zero-recurring notification providers
+
+- Added the Mailjet Send API v3.1 email adapter. It requires the API key, secret and an individually validated sender address; a custom domain is not a prerequisite for this sender-validation path. Mailjet ambiguous network/server outcomes are marked unknown rather than blindly retried because this adapter does not assume provider idempotency.
+- Added the 9bits Nigerian SMS adapter. Sends carry an outbox-stable `Idempotency-Key`, store the batch `reference_id`, and use asynchronous delivery receipts. `NINEBITS_SMS_ENABLED` defaults to `false`; the owner must explicitly enable it only while confirmed free-trial credit and an approved sender ID are available.
+- Added the 9bits callback route using provider-supported HTTP Basic authentication over HTTPS. The provider does not currently sign webhook payloads; the limitation is documented, and callback data is not used for financial actions.
+- Resend and Termii remain selectable fallbacks. In-app notifications remain the fallback when an external provider is unavailable or disabled.
+- Added adapter and callback tests, environment examples and provider operations documentation.
+- Applied migration `notification_9bits_provider` to **netlodge-test only**. Verified the provider constraint includes Mailjet/9bits, webhook ledger RLS remains enabled, the delivery RPC is not executable by `anon` or `authenticated`, and `service_role` retains execution. No provider callback rows were fabricated.
+- No Mailjet/9bits credentials were supplied or activated; no email or SMS was sent. Provider-backed delivery certification remains an owner-controlled Phase 6 gate. Production was not touched.
