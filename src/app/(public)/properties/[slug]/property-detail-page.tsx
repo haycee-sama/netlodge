@@ -155,11 +155,11 @@ export function PropertyDetailPage() {
         <section aria-label="Property photo gallery" className="mb-9">
           {allImages.length > 0 ? (
             <div className="grid h-[280px] grid-cols-1 gap-2 overflow-hidden rounded-2xl sm:h-[390px] sm:grid-cols-[1.7fr_1fr] lg:h-[470px]">
-              <button type="button" onClick={() => { setActiveImageIdx(0); setImageOpen(true); }} className="group relative min-h-0 overflow-hidden bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                {(allImages[0] as any)?.media_type === "video" && (allImages[0] as any)?.video_url ? <video src={(allImages[0] as any).video_url} poster={allImages[0].public_url ?? undefined} controls muted className="h-full w-full object-cover" aria-label={allImages[0].alt_text ?? property.name} /> : allImages[0]?.public_url && <SafeImage src={allImages[0].public_url} alt={allImages[0].alt_text ?? property.name} fill priority sizes="(max-width: 640px) 100vw, 65vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.025]" />}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
-                <span className="absolute bottom-4 left-4 rounded-full border border-white/30 bg-black/35 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">Explore property photos</span>
-              </button>
+              <div className="group relative min-h-0 overflow-hidden bg-muted">
+                {(allImages[0] as any)?.media_type === "video" && (allImages[0] as any)?.video_url ? <video src={(allImages[0] as any).video_url} poster={allImages[0].public_url ?? undefined} controls muted className="h-full w-full object-cover" aria-label={allImages[0].alt_text ?? property.name} /> : <button type="button" onClick={() => { setActiveImageIdx(0); setImageOpen(true); }} aria-label="Open property photo gallery" className="absolute inset-0 h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{allImages[0]?.public_url && <SafeImage src={allImages[0].public_url} alt={allImages[0].alt_text ?? property.name} fill priority sizes="(max-width: 640px) 100vw, 65vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.025]" />}</button>}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+                <span className="pointer-events-none absolute bottom-4 left-4 rounded-full border border-white/30 bg-black/35 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">Explore property photos</span>
+              </div>
               <div className="hidden min-h-0 grid-cols-2 grid-rows-2 gap-2 sm:grid">
                 {[1,2,3,4].map((idx) => {
                   const img = allImages[idx];
