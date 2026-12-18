@@ -7,6 +7,31 @@ import { verifyTermiiWebhookSignature } from "@/lib/notifications/provider-webho
 export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = 128 * 1024;
 
+function verifyWebhookSignature(
+  provider: "resend" | "termii",
+  rawBody: string,
+  request: Request,
+  secret: string,
+): any {
+  if (provider === "resend") {
+    const resend = new Resend(process.env.RESEND_API_KEY || "re_webhook_verification_only");
+    return resend.webhooks.verify({
+      payload: rawBody,
+      headers: {
+        id: request.headers.get("svix-id") || "",
+        timestamp: request.headers.get("svix-timestamp") || "",
+        signature: request.headers.get("svix-signature") || "",
+      },
+      webhookSecret: secret,
+    });
+  }
+  return verifyTermiiWebhookSignature(
+    rawBody,
+    request.headers.get("x-termii-signature") || "",
+    secret,
+  );
+}
+
 export async function POST(request: Request) {
   const length = Number(request.headers.get("content-length") || 0);
   if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
@@ -24,24 +49,14 @@ export async function POST(request: Request) {
     const secret = process.env.RESEND_WEBHOOK_SECRET;
     if (!secret) return NextResponse.json({ status: "webhook_not_configured" }, { status: 503 });
     try {
-      const resend = new Resend(process.env.RESEND_API_KEY || "re_webhook_verification_only");
-      event = resend.webhooks.verify({
-        payload: rawBody,
-        headers: {
-          id: request.headers.get("svix-id") || "",
-          timestamp: request.headers.get("svix-timestamp") || "",
-          signature: request.headers.get("svix-signature") || "",
-        },
-        webhookSecret: secret,
-      });
+      event = verifyWebhookSignature("resend", rawBody, request, secret);
       eventId = request.headers.get("svix-id") || "";
     } catch {
       return NextResponse.json({ status: "invalid_signature" }, { status: 401 });
     }
   } else if (provider === "termii") {
-    const signature = request.headers.get("x-termii-signature") || "";
     const secret = process.env.TERMII_WEBHOOK_SECRET || process.env.TERMII_API_KEY || "";
-    if (!verifyTermiiWebhookSignature(rawBody, signature, secret)) {
+    if (verifyWebhookSignature("termii", rawBody, request, secret) !== true) {
       return NextResponse.json({ status: "invalid_signature" }, { status: 401 });
     }
     try { event = JSON.parse(rawBody); } catch {
