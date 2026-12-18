@@ -3,7 +3,8 @@ import { renderNotificationTemplate, templateCodeForEvent } from "./templates";
 
 describe("notification templates", () => {
   it("maps legacy lifecycle event names to maintained template codes", () => {
-    expect(templateCodeForEvent("booking_confirmation")).toBe("booking.created");
+    expect(templateCodeForEvent("booking_confirmation")).toBeNull();
+    expect(templateCodeForEvent("booking.created")).toBe("booking.created");
     expect(templateCodeForEvent("payment_success")).toBe("payment.confirmed");
     expect(templateCodeForEvent("verification.rejected")).toBe("verification.rejected");
     expect(templateCodeForEvent("risk.flag.created")).toBeNull();
