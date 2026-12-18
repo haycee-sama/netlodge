@@ -7,12 +7,11 @@ import { SafeImage } from "@/components/shared/safe-image";
 import {
   ArrowLeft, DoorOpen, BedDouble, Bath, Users, Maximize, Loader2,
   CheckCircle2, Lock, AlertCircle, Calendar, ChevronLeft, ChevronRight,
-  ImageOff,
+  ImageOff, ShieldCheck, Home, Sparkles,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -27,7 +26,6 @@ import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS, FACILITY_LABELS } from "@/lib/t
 import { formatNgn } from "@/lib/utils/format";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
-import { sanitizeError } from "@/lib/utils/error-sanitize";
 import { authHref } from "@/lib/auth/return-to";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -260,249 +258,102 @@ export function RoomDetailPage() {
   const renewFrom = searchParams?.get("renew_from");
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 pb-28 sm:px-6 lg:px-8 lg:pb-8">
-      <Button asChild variant="ghost" size="sm" className="mb-4">
-        <Link href="/properties"><ArrowLeft className="mr-2 h-4 w-4" aria-hidden /> {t("roomDetail.backToProperty")}</Link>
-      </Button>
+    <main className="min-h-screen bg-[linear-gradient(180deg,rgba(17,94,69,0.035)_0%,transparent_22rem)] pb-28 lg:pb-16">
+      <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-6 lg:px-10">
+        <nav className="mb-5 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          <Link href="/properties" className="transition-colors hover:text-foreground">Discover stays</Link><ChevronRight className="h-3 w-3" /><span className="text-foreground">{room.identifier}</span>
+        </nav>
 
-      {renewFrom && (
-        <div className="mb-6 rounded-lg border border-primary/20 bg-primary/5 p-4">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-primary" aria-hidden />
-            <div>
-              <p className="font-medium text-primary">Renewing your booking</p>
-              <p className="text-sm text-muted-foreground">
-                You're booking this room as a renewal. Your previous booking details will be carried over
-                once payment is confirmed.
-              </p>
+        {renewFrom && <div className="mb-5 flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/[0.06] p-4"><CheckCircle2 className="mt-0.5 h-5 w-5 text-primary" /><div><p className="font-semibold text-primary">Welcome back — renewing this room</p><p className="mt-1 text-sm text-muted-foreground">Your previous booking details will be carried over once payment is confirmed.</p></div></div>}
+
+        <section className="mb-7 flex flex-col justify-between gap-4 rounded-[1.75rem] border border-border/70 bg-card/75 p-5 shadow-[0_24px_70px_-52px_rgba(8,38,31,.45)] backdrop-blur-sm sm:p-7 md:flex-row md:items-end">
+          <div>
+            <div className="mb-3 flex flex-wrap items-center gap-2"><RoomStatusBadge status={room.status as any} /><Badge variant="outline" className="rounded-full px-3">{(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type}</Badge>{room.floors && <Badge variant="outline" className="rounded-full px-3">{room.floors.label}</Badge>}</div>
+            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl lg:text-[2.8rem]">{room.identifier}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">A closer look at the space, amenities and booking costs — before you decide.</p>
+          </div>
+          <div className="flex items-end justify-between gap-5 md:justify-end"><div className="md:text-right"><p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Rental price</p><Price kobo={room.annual_rent_kobo} period={`/${(RENTAL_PERIOD_LABELS as any)[room.rental_period]?.split(" ")[0]?.toLowerCase() ?? "yr"}`} className="text-2xl font-semibold sm:text-3xl" /></div><Button asChild variant="outline" size="sm"><Link href="/properties"><ArrowLeft className="mr-2 h-4 w-4" /> All properties</Link></Button></div>
+        </section>
+
+        <section aria-label="Room photos" className="mb-8"><RoomImageGallery images={room.unit_images ?? []} identifier={room.identifier} /></section>
+
+        <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_400px] xl:gap-14">
+          <div className="min-w-0 space-y-9">
+            <section>
+              <div className="mb-4"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">The room, clearly</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Space & essentials</h2><p className="mt-1 text-sm text-muted-foreground">The details that help you picture everyday life here.</p></div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                {[
+                  {label:"Room type",value:(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type,icon:DoorOpen},
+                  {label:"Occupancy",value:`${room.capacity} ${room.capacity === 1 ? "person" : "people"}`,icon:Users},
+                  ...(room.bedrooms > 0 ? [{label:"Bedrooms",value:String(room.bedrooms),icon:BedDouble}] : []),
+                  ...(room.bathrooms > 0 ? [{label:"Bathrooms",value:String(room.bathrooms),icon:Bath}] : []),
+                  ...(room.size_sqm ? [{label:"Floor area",value:`${room.size_sqm} m²`,icon:Maximize}] : []),
+                  {label:"Furnishing",value:(room.furnishing || "unfurnished").replace(/_/g," "),icon:Home},
+                  ...(room.has_balcony ? [{label:"Outdoor space",value:"Private balcony",icon:Sparkles}] : []),
+                  ...(room.has_window ? [{label:"Natural light",value:"Window",icon:Sparkles}] : []),
+                ].map(({label,value,icon:Icon}) => <div key={label} className="rounded-2xl border border-border/70 bg-card p-4 shadow-[0_12px_35px_-30px_rgba(8,38,31,.35)]"><Icon className="mb-3 h-4 w-4 text-primary" /><p className="text-sm font-semibold capitalize">{value}</p><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}
+              </div>
+              {room.available_from && <div className="mt-3 flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] p-4"><Calendar className="h-5 w-5 text-emerald-600" /><div><p className="text-sm font-semibold">Available from {new Date(room.available_from).toLocaleDateString("en-NG",{day:"numeric",month:"long",year:"numeric"})}</p><p className="text-xs text-muted-foreground">Choose your preferred move-in date in the booking panel.</p></div></div>}
+            </section>
+
+            <section>
+              <div className="mb-4"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Included amenities</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Room facilities</h2></div>
+              {(room.unit_facilities ?? []).length ? <div className="grid gap-2 sm:grid-cols-2">{(room.unit_facilities ?? []).map((f) => <div key={f.facility} className="flex items-center gap-3 rounded-xl border bg-card p-3.5"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600"><CheckCircle2 className="h-4 w-4" /></span><span className="text-sm font-medium">{FACILITY_LABELS[f.facility] ?? f.facility.replace(/_/g," ")}</span></div>)}</div> : <div className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">No room-specific facilities have been listed.</div>}
+            </section>
+
+            {room.booking_terms && <section><div className="mb-3"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Before you book</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Booking terms</h2></div><div className="rounded-2xl border bg-card p-5"><p className="whitespace-pre-line text-sm leading-7 text-muted-foreground">{room.booking_terms}</p></div></section>}
+
+            <div className="flex items-start gap-3 rounded-2xl bg-muted/60 p-4"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /><div><p className="text-sm font-semibold">Know what you are paying for</p><p className="mt-1 text-xs leading-5 text-muted-foreground">NetLodge shows the booking price breakdown before you place a hold. Review every fee before confirming.</p></div></div>
+          </div>
+
+          <aside id="booking-panel" className="scroll-mt-24 space-y-4 lg:sticky lg:top-24 lg:self-start">
+            <div className="overflow-hidden rounded-2xl border bg-card shadow-lg shadow-black/[0.03]">
+              <div className="bg-primary/[0.06] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Secure your space</p>
+                <div className="mt-2 flex items-baseline justify-between gap-3"><Price kobo={room.annual_rent_kobo} period={`/${(RENTAL_PERIOD_LABELS as any)[room.rental_period]?.split(" ")[0]?.toLowerCase() ?? "yr"}`} className="text-2xl font-semibold" /><span className="text-[11px] text-muted-foreground">Listed rent</span></div>
+                <p className="mt-1 text-xs text-muted-foreground">Your full cost is calculated below before you place a hold.</p>
+              </div>
+              <div className="space-y-4 p-5">
+                {!isAvailable && <div className="flex items-start gap-2 rounded-xl bg-muted p-3 text-xs text-muted-foreground"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>This room is currently <strong>{room.status.replace(/_/g," ")}</strong>.</span></div>}
+                {isAvailable && !isAuthenticated && <div className="rounded-xl bg-muted p-3 text-xs leading-5 text-muted-foreground">Sign in with a student account to book this room. <Link href={authHref("/login",`/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="font-semibold text-primary hover:underline">Sign in</Link></div>}
+                {isAvailable && isAuthenticated && !isStudent && <div className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">{t("roomDetail.signUpToBook")}</div>}
+                <div className="space-y-1.5"><Label htmlFor="check-in" className="text-xs font-semibold uppercase tracking-wide">Move-in date</Label><input id="check-in" type="date" className="flex h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" value={checkIn} onChange={(e)=>{setCheckIn(e.target.value);bookingIdempotencyKey.current=null;}} min={new Date().toISOString().slice(0,10)} disabled={!isAvailable} /></div>
+                <label className="flex cursor-pointer items-start gap-2 pt-1 text-xs leading-5" htmlFor="accept-terms"><Checkbox id="accept-terms" checked={accept} onCheckedChange={(v)=>setAccept(v===true)} className="mt-0.5" disabled={!isAvailable} /><span className="text-muted-foreground">{t("roomDetail.acceptTerms")}</span></label>
+                <AlertDialog open={confirmOpen} onOpenChange={(open)=>{if(!submitting)setConfirmOpen(open);}}>
+                  <AlertDialogTrigger asChild><Button className="h-12 w-full rounded-xl text-sm font-semibold shadow-sm" disabled={!isAvailable || (!!session && !isStudent) || !checkIn || !accept || submitting || !pricingReady} onClick={()=>setConfirmOpen(true)}><Lock className="mr-2 h-4 w-4" />{t("roomDetail.placeHold")}</Button></AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader><AlertDialogTitle>{t("roomDetail.confirmHold")} — {room.identifier}</AlertDialogTitle><AlertDialogDescription>{t("roomDetail.holdPlaced.description")}</AlertDialogDescription></AlertDialogHeader>
+                    <AlertDialogFooter><AlertDialogCancel disabled={submitting}>{t("common.cancel")}</AlertDialogCancel><Button type="button" data-testid="confirm-booking" onClick={(event)=>{event.preventDefault();event.stopPropagation();void handleBooking();}} disabled={submitting}>{submitting ? "…" : t("roomDetail.confirmHold")}</Button></AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+                {!isAuthenticated && <p className="text-center text-xs text-muted-foreground"><Link href={authHref("/login",`/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="font-semibold text-primary hover:underline">{t("common.signIn")}</Link>{" · "}<Link href={authHref("/register",`/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="font-semibold text-primary hover:underline">{t("common.signUp")}</Link></p>}
+                {isAuthenticated && !isSupabaseAuth && <p className="rounded-lg bg-warning/10 p-3 text-xs text-warning-foreground">{t("roomDetail.signInRealAccount")}</p>}
+              </div>
             </div>
-          </div>
+
+            <div className="rounded-2xl border bg-card p-5">
+              <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Transparent pricing</p><h2 className="mt-1 font-display text-xl font-semibold">{t("roomDetail.pricingBreakdown")}</h2></div><Badge variant="outline" className="rounded-full">NGN</Badge></div>
+              {pricingError ? <div className="flex items-start gap-2 rounded-xl bg-muted p-3 text-xs text-muted-foreground"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{t("roomDetail.pricingUnavailable")}</div> : !pricingReady ? <div className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">{t("common.loading")}</div> : <>
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Base rent</span><span className="font-medium tabular-nums">{formatNgn(baseRent)}</span></div>
+                  {(room.additional_charges ?? []).map((c)=><div key={c.id} className="flex justify-between gap-3"><span className="text-muted-foreground">{c.label} <span className="text-xs">({c.frequency})</span></span><span className="font-medium tabular-nums">{formatNgn(c.amount_kobo)}</span></div>)}
+                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Caution deposit <span className="block text-[11px]">Refundable at move-out</span></span><span className="font-medium tabular-nums">{formatNgn(cautionDeposit)}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Agent fee ({(commissionRatePct*100).toFixed(1)}%) {isRenewal && <span className="ml-1 text-xs text-emerald-600">Waived</span>}<span className="block text-[11px]">Finder's fee</span></span><span className="font-medium tabular-nums">{formatNgn(commissionKobo)}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Legal fee</span><span className="font-medium tabular-nums">{formatNgn(legalFee)}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Service fee ({(serviceFeeRatePct*100).toFixed(1)}%) <span className="block text-[11px]">Non-refundable platform fee</span></span><span className="font-medium tabular-nums">{formatNgn(serviceFee)}</span></div>
+                </div>
+                <div className="my-4 border-t border-dashed" />
+                <div className="flex items-end justify-between gap-3"><div><p className="font-semibold">{t("roomDetail.total")}</p><p className="mt-1 text-[11px] text-muted-foreground">Total due for this booking</p></div><p className="text-2xl font-bold tracking-tight tabular-nums">{formatNgn(total)}</p></div>
+              </>}
+            </div>
+            <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 text-emerald-600" />Secure booking flow · Clear costs before confirmation</div>
+          </aside>
         </div>
-      )}
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <RoomStatusBadge status={room.status as any} />
-            <Badge variant="outline">{(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type}</Badge>
-            {room.floors && <Badge variant="outline">{room.floors.label}</Badge>}
-          </div>
-          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{room.identifier}</h1>
-        </div>
-        <Price kobo={room.annual_rent_kobo} period={`/${(RENTAL_PERIOD_LABELS as any)[room.rental_period]?.split(" ")[0]?.toLowerCase() ?? "yr"}`} className="text-2xl" />
-      </div>
-
-      {/* Image carousel — shows all unit_images so students see exactly
-          what they're booking. Each room differs in color, space, layout. */}
-      <RoomImageGallery images={room.unit_images ?? []} identifier={room.identifier} />
-
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
-          {/* Quick stats — only show fields that exist in the actual schema.
-              bedrooms, bathrooms, size_sqm, furnishing are NOT in the units
-              table, so their stat cards are removed rather than showing
-              misleading zeros. */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Card><CardContent className="flex items-center gap-3 p-4">
-              <Users className="h-5 w-5 text-primary" aria-hidden />
-              <div><p className="text-xs text-muted-foreground">{t("roomDetail.capacity")}</p><p className="font-semibold">{room.capacity} {room.capacity === 1 ? t("roomDetail.person") : t("roomDetail.people")}</p></div>
-            </CardContent></Card>
-            {room.available_from && (
-              <Card><CardContent className="flex items-center gap-3 p-4">
-                <Calendar className="h-5 w-5 text-primary" aria-hidden />
-                <div><p className="text-xs text-muted-foreground">Available from</p><p className="font-semibold">{new Date(room.available_from).toLocaleDateString()}</p></div>
-              </CardContent></Card>
-            )}
-          </div>
-
-          {/* Facilities */}
-          <Card>
-            <CardHeader><CardTitle className="text-base">{t("roomDetail.facilities")}</CardTitle></CardHeader>
-            <CardContent>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {(room.unit_facilities ?? []).map((f) => (
-                  <div key={f.facility} className="flex items-center gap-2 rounded-lg border border-border bg-card p-3">
-                    <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
-                    <span className="text-sm">{FACILITY_LABELS[f.facility] ?? f.facility.replace(/_/g, " ")}</span>
-                  </div>
-                ))}
-                {(room.unit_facilities ?? []).length === 0 && (
-                  <div className="col-span-full rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                    No facilities listed for this unit.
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Booking terms */}
-          {room.booking_terms && (
-            <Card>
-              <CardHeader><CardTitle className="text-base">{t("roomDetail.bookingTerms")}</CardTitle></CardHeader>
-              <CardContent><p className="text-sm text-foreground/90 text-pretty">{room.booking_terms}</p></CardContent>
-            </Card>
-          )}
-        </div>
-
-        {/* Sidebar — Booking */}
-        <aside id="booking-panel" className="scroll-mt-24 space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <Card>
-            <CardHeader><CardTitle className="text-base">{t("booking.placeHold")}</CardTitle></CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              {!isAvailable && (
-                <div className="flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>{t("roomDetail.unitCurrently")} <strong>{room.status.replace(/_/g, " ")}</strong>.</span>
-                </div>
-              )}
-
-              {isAvailable && !isAuthenticated && (
-                <div className="flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>Sign in as a student to book this unit. <Link href={authHref("/login", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signIn")}</Link></span>
-                </div>
-              )}
-
-              {isAvailable && isAuthenticated && !isStudent && (
-                <div className="flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>{t("roomDetail.signUpToBook")}</span>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <Label htmlFor="check-in">{t("roomDetail.checkInDate")}</Label>
-                <input
-                  id="check-in"
-                  type="date"
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                  value={checkIn}
-                  onChange={(e) => {
-                    setCheckIn(e.target.value);
-                    bookingIdempotencyKey.current = null;
-                  }}
-                  min={new Date().toISOString().slice(0, 10)}
-                  disabled={!isAvailable}
-                />
-              </div>
-
-              <label className="flex items-start gap-2 pt-1 text-xs" htmlFor="accept-terms">
-                <Checkbox id="accept-terms" checked={accept} onCheckedChange={(v) => setAccept(v === true)} className="mt-0.5" disabled={!isAvailable} />
-                <span className="text-muted-foreground">
-                  {t("roomDetail.acceptTerms")}
-                </span>
-              </label>
-
-              <AlertDialog open={confirmOpen} onOpenChange={(open) => { if (!submitting) setConfirmOpen(open); }}>
-                <AlertDialogTrigger asChild>
-                  <Button className="w-full" disabled={!isAvailable || (!!session && !isStudent) || !checkIn || !accept || submitting || !pricingReady} onClick={() => setConfirmOpen(true)}>
-                    <Lock className="mr-2 h-4 w-4" aria-hidden />
-                    {t("roomDetail.placeHold")}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t("roomDetail.confirmHold")} — {room.identifier}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t("roomDetail.holdPlaced.description")}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel disabled={submitting}>{t("common.cancel")}</AlertDialogCancel>
-                    <Button
-                      type="button"
-                      data-testid="confirm-booking"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        void handleBooking();
-                      }}
-                      disabled={submitting}
-                    >
-                      {submitting ? "…" : t("roomDetail.confirmHold")}
-                    </Button>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-
-              {!isAuthenticated && (
-                <p className="text-xs text-muted-foreground">
-                  <Link href={authHref("/login", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signIn")}</Link>{" "}
-                  <Link href={authHref("/register", `/rooms/${room.id}?intent=book&checkIn=${encodeURIComponent(checkIn)}`)} className="text-primary hover:underline">{t("common.signUp")}</Link>
-                </p>
-              )}
-
-              {isAuthenticated && !isSupabaseAuth && (
-                <p className="rounded-md bg-warning/10 p-2 text-xs text-warning-foreground">
-                  <span>{t("roomDetail.signInRealAccount")}</span>
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Pricing */}
-          <Card>
-            <CardHeader><CardTitle className="text-base">{t("roomDetail.pricingBreakdown")}</CardTitle></CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              {pricingError ? (
-                <div className="flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>
-                    {t("roomDetail.pricingUnavailable")}
-                  </span>
-                </div>
-              ) : !pricingReady ? (
-                <div className="flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>{t("common.loading")}</span>
-                </div>
-              ) : (
-                <>
-                  <div className="flex justify-between"><span className="text-muted-foreground">{t("roomDetail.baseRent")} <span className="block text-xs text-muted-foreground/70">Paid to landlord for the rental period</span></span><span>{formatNgn(baseRent)}</span></div>
-                  {(room.additional_charges ?? []).map((c) => (
-                    <div key={c.id} className="flex justify-between text-muted-foreground">
-                      <span>{c.label} <span className="text-xs">({c.frequency})</span></span>
-                      <span>{formatNgn(c.amount_kobo)}</span>
-                    </div>
-                  ))}
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>{t("roomDetail.cautionDeposit")} <span className="block text-xs text-muted-foreground/70">Refundable at move-out</span></span><span>{formatNgn(cautionDeposit)}</span>
-                  </div>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Agent fee ({(commissionRatePct * 100).toFixed(1)}%) {isRenewal && <span className="ml-1 rounded bg-success/10 px-1.5 py-0.5 text-xs text-success">Waived — same property</span>} <span className="block text-xs text-muted-foreground/70">{isRenewal ? "No agent fee for renewals or re-bookings at the same property" : "Finder's fee for locating accommodation"}</span></span><span>{formatNgn(commissionKobo)}</span>
-                  </div>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Legal fee <span className="block text-xs text-muted-foreground/70">Tenancy agreement preparation</span></span><span>{formatNgn(legalFee)}</span>
-                  </div>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>{t("roomDetail.serviceFee")} ({(serviceFeeRatePct * 100).toFixed(1)}%) <span className="block text-xs text-destructive">Non-refundable platform fee</span></span><span>{formatNgn(serviceFee)}</span>
-                  </div>
-                  <Separator />
-                  <div className="flex justify-between font-semibold">
-                    <span>{t("roomDetail.total")}</span><span>{formatNgn(total)}</span>
-                  </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </aside>
       </div>
       <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur lg:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[11px] text-muted-foreground">Annual rent</p>
-            <Price kobo={room.annual_rent_kobo} period="/yr" className="text-lg font-semibold" />
-          </div>
-          <Button
-            className="shrink-0"
-            disabled={!isAvailable}
-            onClick={() => document.getElementById("booking-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-          >
-            {isAvailable ? "Continue to booking" : "Unavailable"}
-          </Button>
-        </div>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] text-muted-foreground">Listed rent</p><Price kobo={room.annual_rent_kobo} period={`/${(RENTAL_PERIOD_LABELS as any)[room.rental_period]?.split(" ")[0]?.toLowerCase() ?? "yr"}`} className="text-lg font-semibold" /></div><Button className="h-11 shrink-0 rounded-xl px-5" disabled={!isAvailable} onClick={()=>document.getElementById("booking-panel")?.scrollIntoView({behavior:"smooth",block:"start"})}>{isAvailable ? "Continue to booking" : "Unavailable"}</Button></div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -719,7 +570,7 @@ function RoomImageGallery({ images, identifier }: { images: RoomImage[]; identif
                 onClick={() => setActiveIndex(i)}
                 aria-label={t("roomDetail.viewMedia", { x: mt, y: i + 1 })}
                 aria-pressed={i === activeIndex}
-                className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-md border-2 transition-all ${
+                className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 transition-all ${
                   i === activeIndex
                     ? "border-primary ring-2 ring-primary/20"
                     : "border-border opacity-60 hover:opacity-100"

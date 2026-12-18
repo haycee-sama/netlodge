@@ -349,7 +349,7 @@ export function SearchPageContent() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[88rem] px-4 py-8 sm:px-6 lg:px-10">
       <PageHeader
         eyebrow={t("search.eyebrow")}
         title={t("search.title")}
@@ -357,7 +357,7 @@ export function SearchPageContent() {
       />
 
       {/* Search bar */}
-      <div role="search" className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div role="search" className="mt-6 flex flex-col gap-3 rounded-[1.5rem] border border-border/80 bg-card p-3 shadow-[0_18px_55px_-38px_rgba(8,38,31,.42)] sm:flex-row sm:items-center sm:p-4">
         <div className="relative flex-1">
           <SearchIcon
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -405,10 +405,10 @@ export function SearchPageContent() {
         </Sheet>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
+      <div className="mt-7 grid gap-6 lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-7">
         {/* Desktop filters sidebar */}
         <aside className="hidden lg:block">
-          <div className="sticky top-20 rounded-xl border border-border bg-card p-4">
+          <div className="sticky top-24 rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
             <div className="mb-3 flex items-center justify-between">
               <p className="text-sm font-semibold">{t("search.filters")}</p>
               {activeFilterCount > 0 && (
@@ -421,7 +421,7 @@ export function SearchPageContent() {
 
         {/* Results */}
         <section>
-          <div className="mb-3 flex items-center justify-between text-sm text-muted-foreground">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/70 px-3 py-3 text-sm text-muted-foreground sm:px-4">
             <p>
               {loading ? (
                 <span className="flex items-center gap-1.5">
@@ -462,7 +462,7 @@ export function SearchPageContent() {
           </div>
 
           {loading && results.length === 0 ? (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="space-y-2">
                   <Skeleton className="aspect-[4/3] w-full rounded-lg" />

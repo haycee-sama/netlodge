@@ -6,25 +6,21 @@ import Link from "next/link";
 import { SafeImage } from "@/components/shared/safe-image";
 import {
   MapPin, Building2, DoorOpen, Layers, Home, ChevronRight, Loader2,
-  CheckCircle2, Info, Heart, MessageSquare,
+  CheckCircle2, Heart, MessageSquare, ShieldCheck, ArrowUpRight,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PageHeader, EmptyState, StatCard } from "@/components/shared/page-components";
+import { EmptyState } from "@/components/shared/page-components";
 import { LoadingIndicator } from "@/components/shared/loading-indicator";
 import { ReviewSection } from "@/components/shared/review-section";
 import { VerificationBadge, PropertyStatusBadge, RoomStatusBadge } from "@/components/shared/status-badges";
 import { Price } from "@/components/shared/price";
 import { fetchPropertyBySlug, fetchFloors, fetchRentableUnits, type PropertyWithRelations, type FloorWithCounts, type RentableUnitWithRelations } from "@/lib/supabase/property-service";
-import { UNIT_TYPE_LABELS, RENTAL_PERIOD_LABELS, FACILITY_LABELS } from "@/lib/types";
+import { UNIT_TYPE_LABELS, FACILITY_LABELS } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { formatNgn } from "@/lib/utils/format";
 import { useAuth } from "@/lib/auth/auth-context";
 import { authHref } from "@/lib/auth/return-to";
-import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -121,312 +117,172 @@ export function PropertyDetailPage() {
   const heroMediaType = (heroMedia as any)?.media_type as string | undefined;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Hero media banner with text overlay (supports image + video) */}
-      {heroImage && (
-        <div className="relative mb-6 aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border sm:aspect-[21/9]">
-          {heroMediaType === "video" && heroVideoUrl ? (
-            <video
-              src={heroVideoUrl}
-              poster={heroImage}
-              controls
-              autoPlay
-              muted
-              loop
-              className="absolute inset-0 h-full w-full object-cover"
-              aria-label={heroMedia?.alt_text ?? property.name}
-            />
+    <main className="min-h-screen bg-[linear-gradient(180deg,rgba(17,94,69,0.035)_0%,transparent_22rem)]">
+      <div className="mx-auto max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 lg:px-10">
+        <nav aria-label={t("propertyDetail.breadcrumb")} className="mb-6 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          <Link href="/" className="transition-colors hover:text-foreground">{t("propertyDetail.home")}</Link>
+          <ChevronRight className="h-3 w-3" aria-hidden />
+          <Link href="/properties" className="transition-colors hover:text-foreground">{t("nav.properties")}</Link>
+          <ChevronRight className="h-3 w-3" aria-hidden />
+          <span className="max-w-[55vw] truncate text-foreground">{property.name}</span>
+        </nav>
+
+        <section className="mb-8 rounded-[1.75rem] border border-border/70 bg-card/75 p-5 shadow-[0_24px_70px_-52px_rgba(8,38,31,.45)] backdrop-blur-sm sm:p-7">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <VerificationBadge status={property.verification_status as any} />
+            <PropertyStatusBadge status={property.status as any} />
+            <Badge variant="outline" className="rounded-full px-3 capitalize">{property.type.replace(/_/g, " ")}</Badge>
+            <span className="ml-auto hidden items-center gap-1 text-xs text-muted-foreground sm:flex"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Verified listing details</span>
+          </div>
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div className="max-w-3xl">
+              <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl lg:text-[2.8rem]">{property.name}</h1>
+              <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <MapPin className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                <span>{property.public_address_line}, {property.city}, {property.state}</span>
+              </p>
+            </div>
+            <div className="flex items-end justify-between gap-5 md:justify-end">
+              <div className="text-left md:text-right">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Rooms from</p>
+                <Price minKobo={priceFromKobo} maxKobo={(property as any).price_to_kobo || priceFromKobo} fromLabel suppressFromOnRange period="/yr" className="text-2xl font-semibold sm:text-3xl" />
+              </div>
+              <SaveButton propertyId={property.id} />
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Property photo gallery" className="mb-9">
+          {allImages.length > 0 ? (
+            <div className="grid h-[280px] grid-cols-1 gap-2 overflow-hidden rounded-[1.75rem] sm:h-[390px] sm:grid-cols-[1.7fr_1fr] lg:h-[500px]">
+              <div className="group relative min-h-0 overflow-hidden rounded-[1.35rem] bg-muted">
+                {(allImages[0] as any)?.media_type === "video" && (allImages[0] as any)?.video_url ? <video src={(allImages[0] as any).video_url} poster={allImages[0].public_url ?? undefined} controls muted className="h-full w-full object-cover" aria-label={allImages[0].alt_text ?? property.name} /> : <button type="button" onClick={() => { setActiveImageIdx(0); setImageOpen(true); }} aria-label="Open property photo gallery" className="absolute inset-0 h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{allImages[0]?.public_url && <SafeImage src={allImages[0].public_url} alt={allImages[0].alt_text ?? property.name} fill priority sizes="(max-width: 640px) 100vw, 65vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.025]" />}</button>}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+                <span className="pointer-events-none absolute bottom-4 left-4 rounded-full border border-white/30 bg-black/35 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">Explore property photos</span>
+              </div>
+              <div className="hidden min-h-0 grid-cols-2 grid-rows-2 gap-2 sm:grid">
+                {[1,2,3,4].map((idx) => {
+                  const img = allImages[idx];
+                  return (
+                    <button key={img?.id ?? idx} type="button" onClick={() => { setActiveImageIdx(img ? idx : 0); setImageOpen(true); }} className="group relative min-h-0 overflow-hidden rounded-xl bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                      {img?.public_url ? <SafeImage src={img.public_url} alt={img.alt_text ?? property.name} fill sizes="25vw" className="object-cover transition-transform duration-700 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center text-muted-foreground"><Building2 className="h-7 w-7" /></div>}
+                      {idx === 4 && allImages.length > 5 && <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-sm font-semibold text-white">+{allImages.length - 4} photos</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ) : (
-            <img
-              src={heroImage}
-              alt={heroMedia?.alt_text ?? property.name}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          )}
-          {heroMediaType !== "video" && (
-            <Button type="button" variant="secondary" size="sm" onClick={() => setImageOpen(true)} className="absolute right-4 top-4 z-20 bg-background/90 shadow-sm backdrop-blur">
-              View photo
-            </Button>
-          )}
-          {/* Gradient overlay for text readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-          {/* Text overlay at bottom */}
-          <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
-            <div className="flex flex-wrap items-center gap-2 mb-3">
-              <VerificationBadge status={property.verification_status as any} />
-              <Badge variant="outline" className="capitalize border-white/30 bg-white/10 text-white backdrop-blur-sm">{property.type.replace(/_/g, " ")}</Badge>
-            </div>
-            <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">
-              {property.name}
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-white/90">
-              <span className="flex items-center gap-1.5">
-                <MapPin className="h-4 w-4" aria-hidden />
-                {property.public_address_line}, {property.city}, {property.state}
-              </span>
-              <Price kobo={property.price_from_kobo} fromLabel period="/yr" className="text-lg text-white" />
-            </div>
-          </div>
-        </div>
-      )}
-
-      <Dialog open={imageOpen} onOpenChange={setImageOpen}>
-        <DialogContent showCloseButton className="h-[96dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-0 bg-black p-2 sm:h-[94dvh] sm:w-[94vw] sm:max-w-[94vw]">
-          <DialogTitle className="sr-only">{heroMedia?.alt_text ?? property.name}</DialogTitle>
-          <DialogDescription className="sr-only">Full-screen property photo preview</DialogDescription>
-          <div className="flex h-full min-h-0 items-center justify-center">
-            {heroImage && <img src={heroImage} alt={heroMedia?.alt_text ?? property.name} className="max-h-full max-w-full object-contain" />}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* If no hero image, show the header without overlay */}
-      {!heroImage && (
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <VerificationBadge status={property.verification_status as any} />
-              <PropertyStatusBadge status={property.status as any} />
-              <Badge variant="outline" className="capitalize">{property.type.replace(/_/g, " ")}</Badge>
-            </div>
-            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{property.name}</h1>
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <MapPin className="h-4 w-4" aria-hidden />
-              {property.public_address_line}, {property.city}, {property.state}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Breadcrumb */}
-      <nav aria-label={t("propertyDetail.breadcrumb")} className="mb-4 flex items-center gap-1 text-xs text-muted-foreground">
-        <Link href="/" className="hover:text-foreground hover:underline">{t("propertyDetail.home")}</Link>
-        <ChevronRight className="h-3 w-3" aria-hidden />
-        <Link href="/properties" className="hover:text-foreground hover:underline">{t("nav.properties")}</Link>
-        <ChevronRight className="h-3 w-3" aria-hidden />
-        <span className="truncate text-foreground">{property.name}</span>
-      </nav>
-
-      {/* Gallery thumbnails (if multiple images) — clickable to swap hero */}
-      {allImages.length > 1 && (
-        <div className="mb-6 flex gap-2 overflow-x-auto pb-2">
-          {allImages.map((img, idx) => (
-            <button
-              key={img.id}
-              onClick={() => setActiveImageIdx(idx)}
-              className={cn(
-                "relative h-20 w-32 shrink-0 overflow-hidden rounded-lg border-2 transition-all",
-                activeImageIdx === idx
-                  ? "border-primary ring-2 ring-primary/20"
-                  : "border-border hover:border-primary/40",
-              )}
-              aria-label={t("propertyDetail.viewImage", { x: idx + 1, y: allImages.length })}
-              aria-pressed={activeImageIdx === idx}
-            >
-              <SafeImage
-                src={img.public_url ?? ""}
-                alt={img.alt_text ?? ""}
-                fill
-                sizes="128px"
-                className="h-full w-full object-cover"
-              />
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Stats row */}
-      <div className="mb-6 flex flex-wrap items-center gap-4">
-        <div className="flex flex-col items-start gap-2 sm:items-end">
-          <Price
-            minKobo={property.price_from_kobo}
-            maxKobo={(property as any).price_to_kobo || property.price_from_kobo}
-            fromLabel
-            suppressFromOnRange
-            period="/yr"
-            className="text-2xl"
-          />
-          <p className="text-xs text-muted-foreground">
-            {availableRooms.length} of {rooms.length} units available
-          </p>
-          <SaveButton propertyId={property.id} />
-        </div>
-      </div>
-
-      {/* Description */}
-      <div className="mt-6">
-        <p className="text-pretty text-foreground/90">{property.description}</p>
-      </div>
-
-      {/* Stats */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label={t("propertyDetail.floors")} value={property.total_floors} icon={<Layers className="h-4 w-4" aria-hidden />} />
-        <StatCard label={t("propertyDetail.totalUnits")} value={property.total_units} icon={<DoorOpen className="h-4 w-4" aria-hidden />} />
-        <StatCard label={t("propertyDetail.availableUnits")} value={property.available_units} icon={<Home className="h-4 w-4" aria-hidden />} />
-        <StatCard label={t("propertyDetail.priceFrom")} value={formatNgn(priceFromKobo)} icon={<Building2 className="h-4 w-4" aria-hidden />} />
-      </div>
-
-      {/* Tabs */}
-      <Tabs defaultValue="rooms" className="mt-8">
-        <TabsList>
-          <TabsTrigger value="rooms">{t("propertyDetail.availableRooms")} ({availableRooms.length})</TabsTrigger>
-          <TabsTrigger value="facilities">{t("propertyDetail.facilities")} ({facilities.length})</TabsTrigger>
-        </TabsList>
-
-        {/* Rooms */}
-        <TabsContent value="rooms" className="space-y-6">
-          <p className="text-sm text-muted-foreground">
-            {t("propertyDetail.eachUnitBookable")}
-          </p>
-          {availableRooms.length === 0 && (
-            <div className="rounded-xl border border-dashed p-8 text-center">
-              <DoorOpen className="mx-auto h-7 w-7 text-muted-foreground" aria-hidden />
-              <p className="mt-2 font-medium">No rooms available right now</p>
-              <p className="mt-1 text-sm text-muted-foreground">Check back later for new availability at this property.</p>
-            </div>
-          )}
-          {[
-            ...floors,
-            ...(availableRooms.some((room) => !room.floor_id) ? [{
-              id: "unassigned",
-              property_id: property.id,
-              label: "Other rooms",
-              level: -999,
-              description: null,
-              default_price_kobo: null,
-              position: 999,
-              created_at: "",
-              updated_at: "",
-              room_count: availableRooms.filter((room) => !room.floor_id).length,
-              available_count: availableRooms.filter((room) => !room.floor_id).length,
-            }] : []),
-          ].map((floor) => {
-            const floorRooms = rooms.filter((r) => floor.id === "unassigned" ? !r.floor_id : r.floor_id === floor.id);
-            if (floorRooms.length === 0) return null;
-            return (
-              <div key={floor.id} className="space-y-3">
-                <div className="flex items-center justify-between border-b border-border pb-2">
-                  <p className="text-sm font-semibold">{floor.label}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {floor.available_count} available · {floor.room_count} total
-                  </p>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {floorRooms.map((room) => {
-                    const thumb = room.unit_images?.[0];
-                    const imageCount = room.unit_images?.length ?? 0;
-                    return (
-                      <Link
-                        key={room.id}
-                        href={`/rooms/${room.id}`}
-                        className="group overflow-hidden rounded-xl border border-border bg-card transition-all hover:shadow-lg hover:-translate-y-0.5"
-                      >
-                        {/* Room image thumbnail */}
-                        <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-                          {thumb?.public_url ? (
-                            <SafeImage
-                              src={thumb.public_url}
-                              alt={thumb.alt_text || t("propertyDetail.unitImage", { x: room.identifier })}
-                              fill
-                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                              className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-muted-foreground">
-                              <DoorOpen className="h-8 w-8" aria-hidden />
-                            </div>
-                          )}
-                          {/* Status badge */}
-                          <div className="absolute left-2 top-2">
-                            <RoomStatusBadge status={room.status as any} />
-                          </div>
-                          {/* Image count badge */}
-                          {imageCount > 1 && (
-                            <div className="absolute bottom-2 right-2 rounded-md bg-background/90 px-2 py-0.5 text-xs font-medium text-foreground backdrop-blur-sm">
-                              {imageCount} photos
-                            </div>
-                          )}
-                        </div>
-                        {/* Room details */}
-                        <div className="space-y-1.5 p-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="font-medium">{room.identifier}</p>
-                            <Price kobo={room.annual_rent_kobo} compact period="/yr" className="shrink-0" />
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            {(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type} · sleeps {room.capacity}
-                            {room.bedrooms ? ` · ${room.bedrooms}br` : ""}
-                            {room.bathrooms ? ` · ${room.bathrooms}ba` : ""}
-                            {room.has_balcony && " · balcony"}
-                          </p>
-                          {room.furnishing !== "unfurnished" && (
-                            <p className="text-xs text-muted-foreground capitalize">
-                              {room.furnishing.replace(/_/g, " ")}
-                            </p>
-                          )}
-                          <div className="pt-1">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                              View & book
-                            </span>
-                          </div>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
+            <div className="relative flex h-[260px] items-end overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/25 via-muted to-muted p-7 sm:h-[340px]">
+              <div className="absolute right-10 top-8 opacity-10"><Building2 className="h-48 w-48" /></div>
+              <div className="relative max-w-xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Your next place to call home</p>
+                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{property.name}</h2>
+                <p className="mt-2 text-sm text-muted-foreground">Property photos will appear here when the host adds them.</p>
               </div>
-            );
-          })}
+            </div>
+          )}
+          {allImages.length > 1 && (
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+              {allImages.map((img, idx) => (
+                <button key={img.id} type="button" onClick={() => setActiveImageIdx(idx)} aria-label={t("propertyDetail.viewImage", { x: idx + 1, y: allImages.length })} aria-pressed={activeImageIdx === idx} className={cn("relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all sm:h-16 sm:w-24", activeImageIdx === idx ? "border-primary ring-2 ring-primary/15" : "border-transparent opacity-70 hover:opacity-100")}>
+                  <SafeImage src={img.public_url ?? ""} alt={img.alt_text ?? ""} fill sizes="96px" className="object-cover" />
+                </button>
+              ))}
+              <button type="button" onClick={() => setImageOpen(true)} className="flex h-14 shrink-0 items-center rounded-lg border px-4 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted sm:h-16">View all {allImages.length} photos <ArrowUpRight className="ml-2 h-3.5 w-3.5" /></button>
+            </div>
+          )}
+        </section>
 
-        </TabsContent>
+        <Dialog open={imageOpen} onOpenChange={setImageOpen}>
+          <DialogContent showCloseButton className="h-[96dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] border-0 bg-black p-2 sm:h-[94dvh] sm:w-[94vw] sm:max-w-[94vw]">
+            <DialogTitle className="sr-only">{heroMedia?.alt_text ?? property.name}</DialogTitle>
+            <DialogDescription className="sr-only">Full-screen property photo preview</DialogDescription>
+            <div className="flex h-full min-h-0 items-center justify-center">
+              {heroMediaType === "video" && heroVideoUrl ? <video src={heroVideoUrl} poster={heroImage ?? undefined} controls className="max-h-full max-w-full" /> : heroImage && <img src={heroImage} alt={heroMedia?.alt_text ?? property.name} className="max-h-full max-w-full object-contain" />}
+            </div>
+          </DialogContent>
+        </Dialog>
 
-        {/* Facilities */}
-        <TabsContent value="facilities" className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            {t("propertyDetail.buildingWideFacilities")}
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {facilities.map((f) => (
-              <div key={f} className="flex items-center gap-2 rounded-lg border border-border bg-card p-3">
-                <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
-                <span className="text-sm">{FACILITY_LABELS[f] ?? f.replace(/_/g, " ")}</span>
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-14">
+          <div className="min-w-0 space-y-10">
+            <section>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">The residence</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">A closer look</h2></div>
+                <span className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">{availableRooms.length} rooms available</span>
               </div>
-            ))}
-          </div>
-        </TabsContent>
-      </Tabs>
+              <p className="max-w-3xl text-[15px] leading-7 text-muted-foreground">{property.description || "A thoughtfully located accommodation option. Explore the available rooms below to find the right fit."}</p>
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  { label: "Floors", value: property.total_floors, icon: Layers },
+                  { label: "Total rooms", value: property.total_units, icon: DoorOpen },
+                  { label: "Available", value: property.available_units, icon: Home },
+                  { label: "Starting rent", value: formatNgn(priceFromKobo), icon: Building2 },
+                ].map(({label,value,icon:Icon}) => <div key={label} className="rounded-2xl border border-border/70 bg-card p-4 shadow-[0_12px_35px_-30px_rgba(8,38,31,.35)]"><Icon className="mb-3 h-4 w-4 text-primary" aria-hidden /><p className="text-xl font-semibold tracking-tight">{value}</p><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}
+              </div>
+            </section>
 
-      {/* Reviews */}
-      {property.id && property.landlord_id && (
-        <div className="mt-6">
-          <ReviewSection
-            propertyId={property.id}
-            studentProfileId={session?.role === "student" ? session.userId : null}
-          />
+            <section id="available-rooms" className="scroll-mt-24">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+                <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Choose your space</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Available rooms <span className="text-base font-normal text-muted-foreground">({availableRooms.length})</span></h2></div>
+                <p className="text-xs text-muted-foreground">Every room is booked individually</p>
+              </div>
+              {availableRooms.length === 0 && <div className="rounded-2xl border border-dashed p-10 text-center"><DoorOpen className="mx-auto h-8 w-8 text-muted-foreground" /><p className="mt-3 font-semibold">No rooms available right now</p><p className="mt-1 text-sm text-muted-foreground">Check back later for new availability at this property.</p></div>}
+              {[
+                ...floors,
+                ...(availableRooms.some((room) => !room.floor_id) ? [{ id:"unassigned", property_id:property.id, label:"Other rooms", level:-999, description:null, default_price_kobo:null, position:999, created_at:"", updated_at:"", room_count:availableRooms.filter((room)=>!room.floor_id).length, available_count:availableRooms.filter((room)=>!room.floor_id).length }] : []),
+              ].map((floor) => {
+                const floorRooms = availableRooms.filter((r) => floor.id === "unassigned" ? !r.floor_id : r.floor_id === floor.id);
+                if (!floorRooms.length) return null;
+                return <div key={floor.id} className="mb-7">
+                  <div className="mb-3 flex items-center justify-between border-b pb-2"><div className="flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /><h3 className="font-semibold">{floor.label}</h3></div><span className="text-xs text-muted-foreground">{floorRooms.length} available</span></div>
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {floorRooms.map((room) => {
+                      const thumb = room.unit_images?.[0];
+                      const imageCount = room.unit_images?.length ?? 0;
+                      return <Link key={room.id} href={`/rooms/${room.id}`} className="group overflow-hidden rounded-[1.35rem] border border-border/70 bg-card transition-all duration-300 hover:-translate-y-1 hover:border-primary/35 hover:shadow-[0_24px_55px_-32px_rgba(8,38,31,.35)]">
+                        <div className="relative aspect-[5/4] overflow-hidden bg-muted">
+                          {thumb?.public_url ? <SafeImage src={thumb.public_url} alt={thumb.alt_text || t("propertyDetail.unitImage", { x: room.identifier })} fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center bg-gradient-to-br from-muted to-primary/10"><DoorOpen className="h-9 w-9 text-muted-foreground/50" /></div>}
+                          <div className="absolute left-3 top-3"><RoomStatusBadge status={room.status as any} /></div>
+                          {imageCount > 1 && <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur">{imageCount} photos</span>}
+                          <span className="absolute bottom-3 left-3 rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-semibold text-foreground backdrop-blur">{(UNIT_TYPE_LABELS as any)[room.unit_type] ?? room.unit_type}</span>
+                        </div>
+                        <div className="p-4">
+                          <div className="flex items-start justify-between gap-2"><div><h4 className="font-semibold tracking-tight">{room.identifier}</h4><p className="mt-1 text-xs text-muted-foreground">Capacity {room.capacity}{room.bedrooms ? ` · ${room.bedrooms} bedroom` : ""}{room.bathrooms ? ` · ${room.bathrooms} bathroom` : ""}</p></div><Price kobo={room.annual_rent_kobo} compact period="/yr" className="shrink-0 text-right" /></div>
+                          <div className="mt-4 flex items-center justify-between border-t pt-3"><span className="text-xs font-medium text-primary">Explore this room</span><span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary transition-all group-hover:bg-primary group-hover:text-primary-foreground"><ArrowUpRight className="h-4 w-4" /></span></div>
+                        </div>
+                      </Link>;
+                    })}
+                  </div>
+                </div>;
+              })}
+            </section>
+
+            <section>
+              <div className="mb-4"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Shared spaces</p><h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">Property facilities</h2><p className="mt-1 text-sm text-muted-foreground">{t("propertyDetail.buildingWideFacilities")}</p></div>
+              {facilities.length ? <div className="grid gap-2 sm:grid-cols-2">{facilities.map((f) => <div key={f} className="flex items-center gap-3 rounded-xl border bg-card p-3.5"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600"><CheckCircle2 className="h-4 w-4" /></span><span className="text-sm font-medium">{FACILITY_LABELS[f] ?? f.replace(/_/g, " ")}</span></div>)}</div> : <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">No building-wide facilities have been listed yet.</p>}
+            </section>
+
+            {property.id && property.landlord_id && <section><ReviewSection propertyId={property.id} studentProfileId={session?.role === "student" ? session.userId : null} /></section>}
+          </div>
+
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+            <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+              <div className="bg-primary/[0.06] p-5"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Make your move</p><p className="mt-2 text-2xl font-semibold tracking-tight">Find your room here.</p><p className="mt-1 text-sm text-muted-foreground">Compare real room options and choose the one that works for you.</p></div>
+              <div className="space-y-4 p-5">
+                <div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Starting from</span><Price kobo={priceFromKobo} fromLabel period="/yr" className="text-xl font-semibold" /></div>
+                <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Available rooms</span><span className="font-semibold">{availableRooms.length}</span></div>
+                <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">Total floors</span><span className="font-semibold">{property.total_floors}</span></div>
+                <Button asChild className="w-full" disabled={availableRooms.length === 0}><a href="#available-rooms">Explore available rooms <ChevronRight className="ml-2 h-4 w-4" /></a></Button>
+                <div className="flex items-start gap-2 border-t pt-4 text-xs leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />Your exact room address is shared after booking confirmation.</div>
+                <ContactLandlordButton landlordId={property.landlord_id || "auto-resolve"} propertyId={property.id} propertySlug={property.slug} />
+              </div>
+            </div>
+            <div className="rounded-2xl border p-4"><div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Book with confidence</div><p className="mt-2 text-xs leading-5 text-muted-foreground">Review the room photos, facilities, availability and full payment breakdown before you commit.</p></div>
+          </aside>
         </div>
-      )}
-
-      {/* Verification info */}
-      <Card className="mt-6">
-        <CardContent className="flex items-center justify-between gap-2 p-4 text-sm">
-          <div className="flex items-center gap-2">
-            <Info className="h-4 w-4 text-muted-foreground" aria-hidden />
-            <span className="text-muted-foreground">
-              {t("propertyDetail.addressSharedAfterBooking")}
-            </span>
-          </div>
-          {/* Phase 5: always show contact button for students — the API
-              resolves the landlord from the property_id. Previously this
-              was gated on property.landlord_id which is always "" (never
-              exposed publicly for security). */}
-          <ContactLandlordButton
-            landlordId={property.landlord_id || "auto-resolve"}
-            propertyId={property.id}
-            propertySlug={property.slug}
-          />
-        </CardContent>
-      </Card>
-    </div>
+      </div>
+    </main>
   );
 }
 
