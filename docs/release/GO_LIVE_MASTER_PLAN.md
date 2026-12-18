@@ -852,3 +852,6 @@ Implemented the delivery-receipt layer on `feature/agent-delegated-operations`:
 **Not yet certified:** Resend/Termii callback URLs have not been registered in provider dashboards; no actual provider sends or callback deliveries have been performed; exact-head CI run #2667 is in progress; the Vercel Preview status remains blocked by the Hobby build-rate limit. Owner must configure TEST-only webhook secrets and register the endpoints after an exact-head Preview is available. Do not treat implementation or the TEST schema migration as proof of real email/SMS delivery.
 
 Production remains untouched; PR #11 remains draft and unmerged.
+
+
+- **Static API audit follow-up:** GitHub Actions run #2667 passed TypeScript and ESLint, then correctly rejected the new machine webhook route because the repository's static inventory did not recognize the signature-verification helper by name. The route now centralizes both Resend Svix and Termii HMAC checks behind the audit-recognized `verifyWebhookSignature()` gate. Run #2667 was cancelled when the follow-up commit moved the PR head. A fresh exact-head run is still required; no CI pass is claimed for the corrected commit.
