@@ -117,9 +117,9 @@ export function PropertyDetailPage() {
   const heroMediaType = (heroMedia as any)?.media_type as string | undefined;
 
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-5 sm:px-6 lg:px-10">
-        <nav aria-label={t("propertyDetail.breadcrumb")} className="mb-5 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+    <main className="min-h-screen bg-[linear-gradient(180deg,rgba(17,94,69,0.035)_0%,transparent_22rem)]">
+      <div className="mx-auto max-w-[1440px] px-4 pb-20 pt-6 sm:px-6 lg:px-10">
+        <nav aria-label={t("propertyDetail.breadcrumb")} className="mb-6 flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <Link href="/" className="transition-colors hover:text-foreground">{t("propertyDetail.home")}</Link>
           <ChevronRight className="h-3 w-3" aria-hidden />
           <Link href="/properties" className="transition-colors hover:text-foreground">{t("nav.properties")}</Link>
@@ -127,7 +127,7 @@ export function PropertyDetailPage() {
           <span className="max-w-[55vw] truncate text-foreground">{property.name}</span>
         </nav>
 
-        <section className="mb-7">
+        <section className="mb-8 rounded-[1.75rem] border border-border/70 bg-card/75 p-5 shadow-[0_24px_70px_-52px_rgba(8,38,31,.45)] backdrop-blur-sm sm:p-7">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <VerificationBadge status={property.verification_status as any} />
             <PropertyStatusBadge status={property.status as any} />
@@ -154,8 +154,8 @@ export function PropertyDetailPage() {
 
         <section aria-label="Property photo gallery" className="mb-9">
           {allImages.length > 0 ? (
-            <div className="grid h-[280px] grid-cols-1 gap-2 overflow-hidden rounded-2xl sm:h-[390px] sm:grid-cols-[1.7fr_1fr] lg:h-[470px]">
-              <div className="group relative min-h-0 overflow-hidden bg-muted">
+            <div className="grid h-[280px] grid-cols-1 gap-2 overflow-hidden rounded-[1.75rem] sm:h-[390px] sm:grid-cols-[1.7fr_1fr] lg:h-[500px]">
+              <div className="group relative min-h-0 overflow-hidden rounded-[1.35rem] bg-muted">
                 {(allImages[0] as any)?.media_type === "video" && (allImages[0] as any)?.video_url ? <video src={(allImages[0] as any).video_url} poster={allImages[0].public_url ?? undefined} controls muted className="h-full w-full object-cover" aria-label={allImages[0].alt_text ?? property.name} /> : <button type="button" onClick={() => { setActiveImageIdx(0); setImageOpen(true); }} aria-label="Open property photo gallery" className="absolute inset-0 h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{allImages[0]?.public_url && <SafeImage src={allImages[0].public_url} alt={allImages[0].alt_text ?? property.name} fill priority sizes="(max-width: 640px) 100vw, 65vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.025]" />}</button>}
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
                 <span className="pointer-events-none absolute bottom-4 left-4 rounded-full border border-white/30 bg-black/35 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">Explore property photos</span>
@@ -164,7 +164,7 @@ export function PropertyDetailPage() {
                 {[1,2,3,4].map((idx) => {
                   const img = allImages[idx];
                   return (
-                    <button key={img?.id ?? idx} type="button" onClick={() => { setActiveImageIdx(img ? idx : 0); setImageOpen(true); }} className="group relative min-h-0 overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <button key={img?.id ?? idx} type="button" onClick={() => { setActiveImageIdx(img ? idx : 0); setImageOpen(true); }} className="group relative min-h-0 overflow-hidden rounded-xl bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                       {img?.public_url ? <SafeImage src={img.public_url} alt={img.alt_text ?? property.name} fill sizes="25vw" className="object-cover transition-transform duration-700 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center text-muted-foreground"><Building2 className="h-7 w-7" /></div>}
                       {idx === 4 && allImages.length > 5 && <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-sm font-semibold text-white">+{allImages.length - 4} photos</span>}
                     </button>
@@ -204,7 +204,7 @@ export function PropertyDetailPage() {
           </DialogContent>
         </Dialog>
 
-        <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-14">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_360px] xl:gap-14">
           <div className="min-w-0 space-y-10">
             <section>
               <div className="mb-4 flex items-center justify-between gap-3">
@@ -218,7 +218,7 @@ export function PropertyDetailPage() {
                   { label: "Total rooms", value: property.total_units, icon: DoorOpen },
                   { label: "Available", value: property.available_units, icon: Home },
                   { label: "Starting rent", value: formatNgn(priceFromKobo), icon: Building2 },
-                ].map(({label,value,icon:Icon}) => <div key={label} className="rounded-xl border bg-card p-4"><Icon className="mb-3 h-4 w-4 text-primary" aria-hidden /><p className="text-xl font-semibold tracking-tight">{value}</p><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}
+                ].map(({label,value,icon:Icon}) => <div key={label} className="rounded-2xl border border-border/70 bg-card p-4 shadow-[0_12px_35px_-30px_rgba(8,38,31,.35)]"><Icon className="mb-3 h-4 w-4 text-primary" aria-hidden /><p className="text-xl font-semibold tracking-tight">{value}</p><p className="mt-1 text-xs text-muted-foreground">{label}</p></div>)}
               </div>
             </section>
 
@@ -240,7 +240,7 @@ export function PropertyDetailPage() {
                     {floorRooms.map((room) => {
                       const thumb = room.unit_images?.[0];
                       const imageCount = room.unit_images?.length ?? 0;
-                      return <Link key={room.id} href={`/rooms/${room.id}`} className="group overflow-hidden rounded-2xl border bg-card transition-all duration-300 hover:-translate-y-1 hover:border-primary/35 hover:shadow-xl hover:shadow-primary/5">
+                      return <Link key={room.id} href={`/rooms/${room.id}`} className="group overflow-hidden rounded-[1.35rem] border border-border/70 bg-card transition-all duration-300 hover:-translate-y-1 hover:border-primary/35 hover:shadow-[0_24px_55px_-32px_rgba(8,38,31,.35)]">
                         <div className="relative aspect-[5/4] overflow-hidden bg-muted">
                           {thumb?.public_url ? <SafeImage src={thumb.public_url} alt={thumb.alt_text || t("propertyDetail.unitImage", { x: room.identifier })} fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center bg-gradient-to-br from-muted to-primary/10"><DoorOpen className="h-9 w-9 text-muted-foreground/50" /></div>}
                           <div className="absolute left-3 top-3"><RoomStatusBadge status={room.status as any} /></div>
