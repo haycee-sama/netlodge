@@ -354,30 +354,27 @@ export function RoleShell({ role, children }: RoleShellProps) {
   );
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+      <div className="flex min-h-screen bg-background">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-sidebar-border/80 bg-sidebar shadow-[8px_0_30px_-28px_rgba(0,0,0,0.3)] lg:block">
         {sidebar}
       </aside>
 
-      {/* Mobile sidebar */}
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 p-0">
-          <SheetTitle className="sr-only">{t("shell.mainNav")}</SheetTitle>
-          {sidebar}
-        </SheetContent>
-      </Sheet>
+      {/* Mobile sidebar shares the same dialog root as its trigger. */}
+      <SheetContent side="left" className="w-72 p-0">
+        <SheetTitle className="sr-only">{t("shell.mainNav")}</SheetTitle>
+        {sidebar}
+      </SheetContent>
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <header className="sticky top-0 z-30 flex h-[4.5rem] items-center gap-3 overflow-x-hidden border-b border-border/70 bg-background/95 px-4 shadow-[0_8px_28px_-26px_rgba(8,38,31,.5)] backdrop-blur-xl sm:px-6">
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden shrink-0" aria-label={t("shell.openMenu")}>
-                <Menu className="h-5 w-5" aria-hidden />
-              </Button>
-            </SheetTrigger>
-          </Sheet>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="lg:hidden shrink-0" aria-label={t("shell.openMenu")}>
+              <Menu className="h-5 w-5" aria-hidden />
+            </Button>
+          </SheetTrigger>
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <Badge
               variant="outline"
@@ -451,6 +448,7 @@ export function RoleShell({ role, children }: RoleShellProps) {
           {children}
         </main>
       </div>
-    </div>
+      </div>
+    </Sheet>
   );
 }
