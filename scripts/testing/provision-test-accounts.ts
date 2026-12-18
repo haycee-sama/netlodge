@@ -84,12 +84,6 @@ const FIXTURES: Fixture[] = [
     role: "verification_officer",
   },
   {
-    email: "nessajoy2025@gmail.com",
-    firstName: "Verification",
-    lastName: "Officer",
-    role: "verification_officer",
-  },
-  {
     email: "qa-risk-admin@netlodge.invalid",
     firstName: "QA Risk",
     lastName: "Administrator",
