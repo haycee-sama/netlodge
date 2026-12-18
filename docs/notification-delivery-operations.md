@@ -132,8 +132,6 @@ The database contains `notifications` and per-user `notification_preferences`. P
 
 SMS opt-in must be explicit and auditable. Disabling email/SMS must not disable essential in-app security or booking records.
 
-SMS opt-in must be explicit and auditable. Disabling email/SMS must not disable essential in-app security or booking records.
-
 ## 9. Current TEST snapshot (read-only audit)
 
 At the start of Phase 6, TEST contained:
@@ -147,13 +145,13 @@ The counts are a point-in-time TEST observation, not production metrics or proof
 
 ## 10. Phase 6 verification gates
 
-- [ ] Exact-head TypeScript, lint, unit tests and production build pass.
+- [ ] Exact-head TypeScript, lint, static API security audit, unit tests and production build pass.
 - [ ] Provider adapter tests cover success, missing credentials, permanent rejection, rate limiting, transport failures and uncertain Termii outcomes.
 - [ ] Worker tests cover leases, retry limits, duplicate outbox delivery, channel preferences and recipient-scope denial.
 - [ ] Event inventory maps booking, payment, refund, payout, verification, support, risk, operations, agent, maintenance, inspection, complaint, review and security events to the correct recipients.
 - [ ] Role inbox/preferences APIs are available and self-scoped for Student, Landlord, Agent and administrative roles.
-- [ ] Resend TEST delivery is received and its provider message ID/status is recorded; add and verify signed Resend delivery/bounce webhook updates.
-- [ ] Termii TEST SMS is received only after explicit opt-in and verified phone consent; sender ID is approved; add and verify authenticated Termii delivery-status callbacks.
+- [ ] Resend TEST delivery is received and its provider message ID/status is recorded; register the signed Resend webhook and verify delivery/bounce callback updates.
+- [ ] Termii TEST SMS is received only after explicit opt-in and verified phone consent; sender ID is approved; register the authenticated Termii callback and verify handset delivery-status updates.
 - [ ] Duplicate-event, retry and uncertain-SMS outcomes are verified without duplicate external sends.
 - [ ] Scheduling is proven at the approved delivery frequency.
 - [ ] Delivery failure monitoring and operator recovery runbook are verified.
