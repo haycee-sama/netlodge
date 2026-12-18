@@ -688,6 +688,10 @@ export type TranslationKey =
   | "theme.nextMode"
   | "language.ariaLabel"
   | "language.menuLabel"
+  | "properties.error.description"
+  | "properties.loading"
+  | "properties.updating"
+  | "properties.previousResults"
   | "search.resultSingular"
   | "search.clearFilters"
   | "search.listView"
@@ -1168,6 +1172,10 @@ const en: Translations = {
   "properties.placeholder": "Search by name, area, or keyword…",
   "properties.allUniversities": "All universities",
   "properties.error.title": "Could not load properties",
+  "properties.error.description": "Please refresh or try again shortly.",
+  "properties.loading": "Loading properties",
+  "properties.updating": "Updating results…",
+  "properties.previousResults": "Showing the last successful results because the latest request failed.",
   "properties.retry": "Retry",
   "properties.empty.title": "No properties found",
   "properties.empty.description": "Try adjusting your search or check back soon as landlords list new properties.",
@@ -2124,6 +2132,10 @@ const ig: Translations = {
   "properties.placeholder": "Chọọ site na aha, mpaghara, ma ọ bụ okwu…",
   "properties.allUniversities": "Mahadum niile",
   "properties.error.title": "Enweghị ike ibu ụlọ",
+  "properties.error.description": "Biko mee ka ibe a dị ọhụrụ ma ọ bụ nwaa ọzọ n'oge na-adịghị anya.",
+  "properties.loading": "Na-ebu ebe obibi",
+  "properties.updating": "A na-emelite nsonaazụ…",
+  "properties.previousResults": "A na-egosi nsonaazụ ikpeazụ gara nke ọma n'ihi na arịrịọ ọhụrụ ahụ adaghị.",
   "properties.retry": "Nwaa ọzọ",
   "properties.empty.title": "Ọ dịghị ụlọ a chọtara",
   "properties.empty.description": "Gbalịa ịgbanwe chọọchọ gị ma ọ bụ leeghachi anya ka ndị nwe ụlọ na-edepụta ụlọ ọhụrụ.",
@@ -3079,6 +3091,10 @@ const yo: Translations = {
   "properties.placeholder": "Wá pẹ̀lú orúkọ, agbègbè, tàbí ọ̀rọ̀-ọ̀ṣùwọ̀n…",
   "properties.allUniversities": "Gbogbo yunifásítì",
   "properties.error.title": "Kò lè gbé àwọn ilé",
+  "properties.error.description": "Jọ̀wọ́ tún ojú-ìwé náà ṣe tàbí tún gbìyànjú lẹ́yìn díẹ̀.",
+  "properties.loading": "A ń ṣí àwọn ilé",
+  "properties.updating": "A ń ṣe àtúnṣe àbájáde…",
+  "properties.previousResults": "A ń fi àwọn àbájáde tó ṣiṣẹ́ tẹ́lẹ̀ hàn nítorí pé ìbéèrè tuntun kò ṣiṣẹ́.",
   "properties.retry": "Gbiyànjú lẹ́ẹ̀kansi",
   "properties.empty.title": "Kò sí àwọn ilé tí a rí",
   "properties.empty.description": "Gbiyànjú láti yí ìwádìí rẹ padà tàbí yẹ àwọn ilé tuntun tí àwọn oní ilé ti foríṣọ́ wò.",
@@ -4034,6 +4050,10 @@ const ha: Translations = {
   "properties.placeholder": "Nema ta suna, unguwa, ko kalma…",
   "properties.allUniversities": "Dukkan jami'o'i",
   "properties.error.title": "Ba za a iya loda gidaje ba",
+  "properties.error.description": "Da fatan ka sabunta shafin ko sake gwadawa nan ba da jimawa ba.",
+  "properties.loading": "Ana loda masaukai",
+  "properties.updating": "Ana sabunta sakamako…",
+  "properties.previousResults": "Ana nuna sakamakon da ya yi nasara a baya saboda sabon buƙatar bai yi nasara ba.",
   "properties.retry": "Sake gwadawa",
   "properties.empty.title": "Ba a samu wani gida ba",
   "properties.empty.description": "Gwada daidaita neman ka ko sake dubawa yayin da masu gida ke saka sababbin gidaje.",
