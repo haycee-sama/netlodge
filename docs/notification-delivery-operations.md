@@ -86,12 +86,15 @@ Email links use `getSiteUrl()`, which resolves the configured NetLodge canonical
 
 The current `vercel.json` notification worker schedule is `0 9 * * *` (09:00 UTC daily). The repository's current Vercel Hobby plan cannot provide a five-minute cron schedule; older documentation claiming `*/5 * * * *` is stale.
 
-A daily schedule is not suitable for timely booking, payment, verification or support notifications. Before release, choose and verify one operational path:
+A daily schedule is not suitable for timely booking, payment, verification or support notifications. The repository already contains `.github/workflows/cron-notification-worker.yml`, scheduled every five minutes, and `docs/external-cron-guide.md` documents cron-job.org and QStash alternatives.
 
-1. use a scheduler supported by the current hosting plan that can invoke the authenticated TEST worker at the required frequency; or
-2. authorize a hosting-plan change that supports the required Vercel Cron frequency.
+The GitHub Actions schedule runs only after that workflow exists on the repository's default branch. Before enabling it for acceptance:
+1. Set repository variable `VERCEL_PREVIEW_URL` to the current exact-head TEST Preview URL (not the Production domain).
+2. Set repository secret `CRON_SECRET` and the matching Vercel Preview `CRON_SECRET` to the same high-entropy value.
+3. Confirm the preview deployment uses the TEST Supabase project and TEST provider credentials only.
+4. Review GitHub Actions included-minute limits before leaving a five-minute schedule enabled for a private repository; a free external scheduler may be preferable if minute usage would exceed the included allowance.
 
-Do not silently represent the daily Hobby schedule as near-real-time delivery. Any external scheduler must store `CRON_SECRET`/worker credentials in its own secret store and call only the intended environment.
+Do not silently represent the daily Hobby Vercel Cron schedule as near-real-time delivery. Every scheduler must call only the intended TEST environment and keep its bearer secret in a secret store.
 
 ## 6. Templates and localization
 
