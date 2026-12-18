@@ -661,3 +661,63 @@ No Production migrations, live Paystack payments, payout transfers, PR merge, or
 5. Record the resulting provider references, webhook delivery evidence, ledger/reconciliation results, and exact-head CI status in the Phase 5 evidence report.
 
 Phase 5 remains open until these populated provider-backed checks are evidenced. The TEST migrations and code/CI work do not authorize Production changes or live payments.
+
+
+## Phase 5 and TEST account update — 2026-12-18
+
+### Latest exact-head regression diagnosis
+
+- GitHub Actions run #2616 completed with a failure in the disposable local HTTP regression stage. TypeScript, ESLint, static API security audit, route authorization matrix, unit tests, production build, empty-database migration replay and migration-ledger verification passed.
+- The role/API journey suites preceding the finance test passed, including Student, Landlord, Verification, Booking (58/58), Inventory atomicity (7/7) and Payment (40/40).
+- The remaining failure was one finance allocation fixture: student booking creation returned HTTP 409. The finance fixture selected the first inventory unit with status `available`, but that status alone does not prove that no overlapping booking item exists.
+- Committed a correction in `scripts/tests/http-finance-api.test.ts`: enumerate published units, exclude units with active overlapping booking items for the finance test window, use a fixed annual window, and stop silently swallowing discovery-seed errors.
+- Removed the personal Gmail verification identity from automated password rotation. Added a separate fresh synthetic landlord fixture for the new-landlord onboarding/property-submission journey.
+- These follow-up commits are on `feature/agent-delegated-operations`. **No completed exact-head CI run has yet been observed for the latest follow-up commits.** Do not use run #2616 as green evidence.
+
+### Current TEST inventory (read-only)
+
+- The only connected Supabase project is `netlodge-test` (`mmepornkpjfuvsmbzrlg`); no additional project was created.
+- Current counts observed: 10 Auth users, 10 profiles and 12 role assignments.
+- The role catalogue contains: `student`, `landlord`, `agent`, `support_admin`, `support_supervisor`, `finance_admin`, `operations_admin`, `risk_admin`, `verification_officer`, `super_admin`, `root_admin` and internal `service_worker`.
+- Financial records remain empty: 0 payment attempts, 0 refunds, 0 payout requests, 0 payout transfer attempts, 0 webhook events and 0 financial ledger entries. Structural reconciliation returning zero issues on an empty ledger is not populated-data certification.
+- The last reported hosted TEST migration ledger contained 328 rows. New refund/payout consistency migrations from 18 Dec were syntax/assertion checked in rollback-only transactions and have not been applied to hosted TEST.
+
+### TEST login account fixture set
+
+The guarded provisioning utility now prepares 13 human QA identities:
+- Existing synthetic landlord owner and co-owner.
+- New landlord: `qa-landlord-new@netlodge.invalid`.
+- Existing synthetic Agent.
+- Two Students: UNILAG and ESUT.
+- Support Admin and Support Supervisor.
+- Finance Admin.
+- Operations Admin.
+- Risk Admin.
+- Verification Officer.
+- Super Admin.
+
+The utility uses Supabase Auth Admin APIs, a hard-coded TEST project allowlist, explicit project confirmation, independent random passwords and AES-256-GCM encrypted local credential output. It does not approve KYC, verify properties, create bookings/payments, or move money. The owner must run it locally with the TEST secret key and a separate encryption key; neither secret is to be pasted into chat. See `docs/testing/test-account-provisioning.md`.
+
+`root_admin` remains excluded from routine QA provisioning as a break-glass identity; `service_worker` is a non-human internal role and must not have a login account. A dedicated root-admin TEST identity should be handled as a separate MFA-protected governance exercise, not bundled into everyday credentials.
+
+### Property verification acceptance boundary
+
+The current TEST permission catalogue grants Verification Officers property read, review and reject permissions, but not final approval. The intended manual flow is:
+1. New Landlord signs in, completes required identity onboarding, creates a property and submits property verification.
+2. Verification Officer reviews the case and may reject/request correction; the officer does not perform final approval.
+3. Super Admin performs the authorized final property approval.
+4. Verify the property becomes publicly discoverable only after approval and publication gates are satisfied.
+5. Student signs in, sees the verified listing, checks available inventory and creates a booking.
+
+### Remaining Phase 5 owner and technical gates
+
+- [ ] Observe a green exact-head CI run after the finance-fixture and provisioning changes.
+- [ ] Owner configures a valid Paystack TEST API secret directly in Vercel Preview settings. Latest metadata/comment evidence reports the secret value is empty; do not rely on the public `pk_test_` key alone.
+- [ ] Configure the optional `PAYSTACK_WEBHOOK_SECRET` only if the Paystack account has enabled the newer timestamped Webhook Signing Secrets mode. Legacy `X-Paystack-Signature` uses the API secret key.
+- [ ] Keep Production Paystack values untouched and `PAYOUTS_ENABLED=false`.
+- [ ] Run authenticated populated-TEST booking/payment/refund/payout-reserve regressions after the relevant migrations and account fixtures are safely in place.
+- [ ] Perform a Paystack TEST checkout, capture a real signed webhook, verify exactly-once settlement, execute a provider-backed TEST refund and reconcile full captured amount, provider fees and ledger journals.
+- [ ] Re-run populated reconciliation, refund-reserve and payout concurrency checks; no actual transfer is needed and payouts remain disabled.
+- [ ] Publish the Phase 5 evidence report and obtain owner confirmation of policy limits.
+
+PR #11 remains draft and unmerged. No Production database change, deployment, live Paystack transaction or real-money movement is authorized by this update.
