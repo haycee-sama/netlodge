@@ -52,7 +52,7 @@ export function PropertiesPage() {
         const res = await fetchProperties({ q: debouncedQ || undefined, universityId: universityId || undefined, page, pageSize });
         if (!active) return;
         if (res.error) {
-          setError(res.error);
+          setError(t("properties.error.description"));
         } else if (res.data) {
           setProperties(res.data.items);
           setTotal(res.data.total);
@@ -62,7 +62,7 @@ export function PropertiesPage() {
         }
       } catch (cause) {
         if (active) {
-          setError(cause instanceof Error ? cause.message : "Properties could not be loaded. Please try again.");
+          setError(t("properties.error.description"));
         }
       } finally {
         if (active) setLoading(false);
@@ -82,7 +82,7 @@ export function PropertiesPage() {
       <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/70 p-3 shadow-sm sm:flex-row sm:items-center sm:p-4">
         <div className="relative flex-1">
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input aria-label="Search properties"
+          <Input aria-label={t("search.searchProperties")}
             type="search"
             placeholder={t("properties.placeholder")}
             className="h-10 pl-9"
@@ -91,7 +91,7 @@ export function PropertiesPage() {
           />
         </div>
         <Select value={universityId} onValueChange={(v) => { setUniversityId(v === "all" ? "" : v); setPage(1); }}>
-          <SelectTrigger aria-label="Filter by university" className="h-10 w-full sm:w-52">
+          <SelectTrigger aria-label={t("search.filterByUniversity")} className="h-10 w-full sm:w-52">
             <SelectValue placeholder={t("properties.allUniversities")} />
           </SelectTrigger>
           <SelectContent>
@@ -106,7 +106,7 @@ export function PropertiesPage() {
       <div className="mt-4">
         {loading && properties.length === 0 ? (
           <div className="flex items-center justify-center py-16">
-            <LoadingIndicator size="sm" label={"Loading properties"} />
+            <LoadingIndicator size="sm" label={t("properties.loading")} />
           </div>
         ) : error && properties.length === 0 ? (
           <EmptyState
@@ -125,8 +125,8 @@ export function PropertiesPage() {
           <>
             {(loading || error) && (
               <div className="mb-3 flex items-center gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs text-muted-foreground" role={error ? "alert" : "status"}>
-                {loading ? <LoadingIndicator size="xs" label={"Updating results…"} /> : null}
-                <span>{error ? `Showing the last successful results. ${error}` : "Updating results…"}</span>
+                {loading ? <LoadingIndicator size="xs" label={t("properties.updating")} /> : null}
+                <span>{error ? t("properties.previousResults") : t("properties.updating")}</span>
                 {error ? <Button variant="link" size="sm" className="ml-auto h-auto p-0" onClick={() => setReloadKey((key) => key + 1)}>{t("properties.retry")}</Button> : null}
               </div>
             )}
