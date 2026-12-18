@@ -55,7 +55,7 @@ Before creating or sending a channel delivery, the worker checks the recipient p
 Implemented scope checks include bookings, payment attempts, properties, conversations, inspections, team tasks, maintenance requests, tenant complaints, reviews, refunds, payout requests, support tickets, verification cases, risk flags, platform configuration, and explicitly server-selected generic notifications.
 
 - Student notifications are tied to the student's own booking/payment/refund/review/verification records.
-- Landlord notifications are limited to owned properties and related records.
+- Landlord notifications are limited to owned properties and related records; co-owners are included where the event producer targets all current property owners.
 - Agent notifications require the active property assignment and the relevant delegated permission where applicable.
 - Support notifications require the relevant support permission and assignment/queue condition.
 - Verification notifications require applicant ownership or current case assignment.
@@ -103,7 +103,16 @@ Before implementing localization, define the supported locale source and fallbac
 
 ## 7. Notification inbox and preferences
 
-The database contains `notifications` and per-user `notification_preferences`. Preferences currently include email, SMS and push toggles plus explicit SMS consent timestamp. The UI/API audit must confirm that every role has an accessible inbox and that preference changes are self-scoped.
+The database contains `notifications` and per-user `notification_preferences`. Preferences currently include email, SMS and push toggles plus explicit SMS consent timestamp.
+
+- Role-neutral `GET /api/v1/notifications` derives the profile ID from the authenticated session, applies rate limiting, and returns only that profile's paginated inbox and unread count.
+- `POST /api/v1/notifications/[id]/read` and `POST /api/v1/notifications/read-all` are self-scoped and rate-limited.
+- Student also retains the permission-gated student inbox endpoint.
+- Student, Landlord, Agent and administrative inbox pages now use authenticated inbox APIs rather than relying on client-supplied user IDs.
+- The shared notification bell and Realtime filter must use `profiles.id`, because `notifications.user_id` references the profile, not `auth.users.id`.
+- SMS preference changes record `sms_consent_at`; the worker additionally requires a verified Nigerian phone.
+
+SMS opt-in must be explicit and auditable. Disabling email/SMS must not disable essential in-app security or booking records.
 
 SMS opt-in must be explicit and auditable. Disabling email/SMS must not disable essential in-app security or booking records.
 
