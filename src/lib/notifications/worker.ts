@@ -37,10 +37,12 @@ const EMAIL_EVENTS = new Set([
   "payout.approved", "payout.failed",
 ]);
 const SMS_EVENTS = new Set([
-  "payment_update", "payment_late_success", "payment_success", "payment_failure", "security_alert",
+  // SMS is reserved for specific critical outcomes; broad update categories
+  // are intentionally excluded to prevent notification noise.
+  "payment_late_success", "payment_success", "payment_failure", "security_alert",
   "booking_confirmation", "booking_cancellation", "booking.cancelled", "payment.failed", "payment.success",
   "payout_settlement", "payout.processed", "refund.processed", "verification.approved",
-  "verification.rejected", "verification_update", "refund.failed",
+  "verification.rejected", "refund.failed",
 ]);
 
 export async function runNotificationWorker(batchSize = 20) {
