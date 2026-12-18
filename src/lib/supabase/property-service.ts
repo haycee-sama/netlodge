@@ -144,137 +144,152 @@ export async function fetchProperties(params: {
 }): Promise<ServiceResult<{ items: PropertyWithRelations[]; total: number }>> {
   try {
     const supabase = createClient();
-    const page = params.page ?? 1;
-    const pageSize = params.pageSize ?? 12;
+    const page = Math.max(1, Math.floor(params.page ?? 1));
+    const pageSize = Math.min(100, Math.max(1, Math.floor(params.pageSize ?? 12)));
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
+    const batchSize = 500;
 
-    // Public search only includes properties with at least one active, bookable room.
-    const { data: availableUnitRows, error: availableUnitsError } = await supabase
-      .from("units").select("property_id")
-      .eq("status", "available").is("deleted_at", null);
-    if (availableUnitsError) return { data: null, error: sanitizeMessage(availableUnitsError.message) };
-    let propIdFilter: string[] = Array.from(new Set((availableUnitRows ?? []).map((u: { property_id: string }) => u.property_id)));
-    if (propIdFilter.length === 0) return { data: { items: [], total: 0 }, error: null };
-
-    const hasUnitTypeFilter = params.unitTypes && params.unitTypes.length > 0;
-    const hasPriceFilter = params.minPriceKobo !== undefined || params.maxPriceKobo !== undefined;
-
-    if (hasUnitTypeFilter || hasPriceFilter) {
-      let unitQuery = supabase.from("units").select("property_id").eq("status", "available").is("deleted_at", null);
-      if (hasUnitTypeFilter && params.unitTypes) {
-        unitQuery = unitQuery.in("unit_type", params.unitTypes);
+    // Supabase/PostgREST applies a server row limit. Page through every matching
+    // unit/facility/property row where correctness depends on the full result set.
+    const collectAll = async <T,>(makeQuery: () => any): Promise<{ rows: T[]; error: any }> => {
+      const rows: T[] = [];
+      let offset = 0;
+      while (true) {
+        const { data, error } = await makeQuery().range(offset, offset + batchSize - 1);
+        if (error) return { rows: [], error };
+        const batch = (data ?? []) as T[];
+        rows.push(...batch);
+        if (batch.length < batchSize) break;
+        offset += batchSize;
       }
-      if (params.minPriceKobo !== undefined) {
-        unitQuery = unitQuery.gte("rent_kobo", params.minPriceKobo);
-      }
-      if (params.maxPriceKobo !== undefined) {
-        unitQuery = unitQuery.lte("rent_kobo", params.maxPriceKobo);
-      }
-      const { data: unitRows, error: unitErr } = await unitQuery;
-      if (unitErr) return { data: null, error: sanitizeMessage(unitErr.message) };
-      const matchingPropertyIds = new Set((unitRows ?? []).map((u: { property_id: string }) => u.property_id));
-      propIdFilter = propIdFilter.filter((id) => matchingPropertyIds.has(id));
-      if (propIdFilter.length === 0) {
-        // No properties have units matching the filter → empty result
-        return { data: { items: [], total: 0 }, error: null };
-      }
-    }
+      return { rows, error: null };
+    };
 
-    // --- Main properties query ---
-    // For price sorting, we need ALL matching properties to sort by computed
-    // price_from_kobo (which comes from units.rent_kobo). Fetch up to 100 rows,
-    // sort client-side, then paginate. For other sort orders, use server-side
-    // pagination directly.
-    const needsClientSidePriceSort = params.sortBy === "price_asc" || params.sortBy === "price_desc";
-    const effectivePageSize = needsClientSidePriceSort ? 100 : pageSize;
-    const effectiveFrom = needsClientSidePriceSort ? 0 : from;
-    const effectiveTo = needsClientSidePriceSort ? 99 : to;
+    // A public property must have at least one available, non-deleted unit.
+    // Unit type and rent constraints apply to the same available unit.
+    const { rows: matchingUnitRows, error: unitError } = await collectAll<{ property_id: string }>(() => {
+      let query = supabase.from("units").select("property_id")
+        .eq("status", "available").is("deleted_at", null);
+      if (params.unitTypes?.length) query = query.in("unit_type", params.unitTypes);
+      if (params.minPriceKobo !== undefined) query = query.gte("rent_kobo", params.minPriceKobo);
+      if (params.maxPriceKobo !== undefined) query = query.lte("rent_kobo", params.maxPriceKobo);
+      return query;
+    });
+    if (unitError) return { data: null, error: sanitizeMessage(unitError.message) };
 
-    let query = supabase
-      .from("properties")
-      .select(
-        `id, slug, name, description, property_type, status, verification_status, lat, lng, address,
-         university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
-         universities ( id, name, short_name, slug ),
-         states ( id, name ),
-         cities ( id, name ),
-         neighbourhoods ( id, name ),
-         property_images ( id, cloudinary_public_id, storage_path, display_order, is_cover, format ),
-         property_facilities ( facility )`,
-        { count: "exact" },
-      )
-      .eq("status", "published")
-      .eq("verification_status", "approved");
+    let propertyIds = new Set(matchingUnitRows.map((row) => row.property_id));
+    if (propertyIds.size === 0) return { data: { items: [], total: 0 }, error: null };
 
-    if (params.q) {
-      query = query.or(`name.ilike.%${params.q}%,description.ilike.%${params.q}%,address.ilike.%${params.q}%`);
-    }
-    if (params.universityId) query = query.eq("university_id", params.universityId);
-    if (params.neighbourhoodId) query = query.eq("neighbourhood_id", params.neighbourhoodId);
-    if (propIdFilter) query = query.in("id", propIdFilter);
-
-    // Server-side sort for non-price sorts
-    if (params.sortBy === "newest") {
-      query = query.order("created_at", { ascending: false });
-    } else if (params.sortBy === "relevance" || !params.sortBy) {
-      // Default: newest first (deterministic secondary sort by id)
-      query = query.order("created_at", { ascending: false, nullsFirst: false });
-    }
-
-    query = query.range(effectiveFrom, effectiveTo);
-    const { data, error, count } = await query;
-    if (error) return { data: null, error: sanitizeMessage(error.message) };
-
-    // Fetch units per property to derive counts + price range
-    const propIds = (data ?? []).map((p: { id: string }) => p.id);
-    let unitsByProp: Record<string, { rent_kobo: number; status: string }[]> = {};
-    let floorCounts: Record<string, number> = {};
-    if (propIds.length > 0) {
-      const [{ data: unitsRows }, { data: floorRows }] = await Promise.all([
-        supabase.from("units").select("property_id, rent_kobo, status").in("property_id", propIds).is("deleted_at", null),
-        supabase.from("floors").select("property_id").in("property_id", propIds),
-      ]);
-      unitsByProp = (unitsRows ?? []).reduce(
-        (acc: Record<string, { rent_kobo: number; status: string }[]>, u: { property_id: string; rent_kobo: number; status: string }) => {
-          (acc[u.property_id] ??= []).push({ rent_kobo: u.rent_kobo, status: u.status });
-          return acc;
-        },
-        {} as Record<string, { rent_kobo: number; status: string }[]>,
+    // Facilities are an AND filter: a property must contain every selected
+    // facility. Resolve IDs before property pagination so counts/pages are exact.
+    const requiredFacilities = [...new Set(params.facilities ?? [])];
+    for (const facility of requiredFacilities) {
+      const { rows, error } = await collectAll<{ property_id: string }>(() =>
+        supabase.from("property_facilities").select("property_id").eq("facility", facility),
       );
-      floorCounts = (floorRows ?? []).reduce((acc: Record<string, number>, floor: { property_id: string }) => {
-        acc[floor.property_id] = (acc[floor.property_id] ?? 0) + 1;
-        return acc;
-      }, {} as Record<string, number>);
+      if (error) return { data: null, error: sanitizeMessage(error.message) };
+      const idsForFacility = new Set(rows.map((row) => row.property_id));
+      propertyIds = new Set([...propertyIds].filter((id) => idsForFacility.has(id)));
+      if (propertyIds.size === 0) return { data: { items: [], total: 0 }, error: null };
     }
 
-    let items = (data ?? []).map((p: any) => adaptProperty({ ...p, total_floors: floorCounts[p.id] ?? 0 }, unitsByProp[p.id] ?? []));
+    const makePropertyQuery = () => {
+      let query = supabase
+        .from("properties")
+        .select(
+          `id, slug, name, description, property_type, status, verification_status, lat, lng, address,
+           university_id, neighbourhood_id, city_id, state_id, created_at, updated_at,
+           universities ( id, name, short_name, slug ),
+           states ( id, name ),
+           cities ( id, name ),
+           neighbourhoods ( id, name ),
+           property_images ( id, cloudinary_public_id, storage_path, display_order, is_cover, format ),
+           property_facilities ( facility )`,
+          { count: "exact" },
+        )
+        .eq("status", "published")
+        .eq("verification_status", "approved")
+        .in("id", [...propertyIds]);
 
-    // Facilities filter (client-side — requires checking property_facilities array)
-    if (params.facilities && params.facilities.length > 0) {
-      items = items.filter((p) => {
-        const propFacs = (p.property_facilities ?? []).map((f) => f.facility);        return params.facilities!.every((f) => propFacs.includes(f));
-      });
-    }
-
-    // Price sort (client-side across all fetched rows, then paginate)
-    if (needsClientSidePriceSort) {
-      if (params.sortBy === "price_asc") {
-        items.sort((a, b) => a.price_from_kobo - b.price_from_kobo || a.created_at.localeCompare(b.created_at));
-      } else {
-        items.sort((a, b) => b.price_from_kobo - a.price_from_kobo || a.created_at.localeCompare(b.created_at));
+      if (params.q) {
+        query = query.or(`name.ilike.%${params.q}%,description.ilike.%${params.q}%,address.ilike.%${params.q}%`);
       }
-      const total = items.length;
-      items = items.slice(from, from + pageSize);
-      return { data: { items, total }, error: null };
+      if (params.universityId) query = query.eq("university_id", params.universityId);
+      if (params.neighbourhoodId) query = query.eq("neighbourhood_id", params.neighbourhoodId);
+      if (params.sortBy === "newest" || !params.sortBy || params.sortBy === "relevance") {
+        query = query.order("created_at", { ascending: false, nullsFirst: false })
+          .order("id", { ascending: true });
+      }
+      return query;
+    };
+
+    const needsPriceSort = params.sortBy === "price_asc" || params.sortBy === "price_desc";
+    let propertyRows: any[] = [];
+    let total = 0;
+    if (needsPriceSort) {
+      const result = await collectAll<any>(makePropertyQuery);
+      if (result.error) return { data: null, error: sanitizeMessage(result.error.message) };
+      propertyRows = result.rows;
+      total = propertyRows.length;
+    } else {
+      const { data, error, count } = await makePropertyQuery().range(from, to);
+      if (error) return { data: null, error: sanitizeMessage(error.message) };
+      propertyRows = data ?? [];
+      total = count ?? propertyRows.length;
     }
 
-    // For non-price sorts, the total is the count from the server
-    // (facilities filter may reduce it, but we accept the slight overcount
-    // since facilities filtering is client-side; the alternative would be
-    // a much more complex query).
-    return { data: { items, total: count ?? items.length }, error: null };
-  } catch (err) {
+    if (propertyRows.length === 0) return { data: { items: [], total }, error: null };
+
+    // Enrich properties in bounded batches. Fetch all related units/floors for
+    // price sorting, but only the current page for ordinary sort orders.
+    const propertyIdsForEnrichment = propertyRows.map((property) => property.id);
+    const unitsByProperty: Record<string, { rent_kobo: number; status: string }[]> = {};
+    const floorCounts: Record<string, number> = {};
+    const chunkSize = 100;
+    for (let index = 0; index < propertyIdsForEnrichment.length; index += chunkSize) {
+      const idChunk = propertyIdsForEnrichment.slice(index, index + chunkSize);
+      const [unitsResult, floorsResult] = await Promise.all([
+        collectAll<{ property_id: string; rent_kobo: number; status: string }>(() =>
+          supabase.from("units").select("property_id, rent_kobo, status")
+            .in("property_id", idChunk).is("deleted_at", null),
+        ),
+        collectAll<{ property_id: string }>(() =>
+          supabase.from("floors").select("property_id").in("property_id", idChunk),
+        ),
+      ]);
+      if (unitsResult.error) return { data: null, error: sanitizeMessage(unitsResult.error.message) };
+      if (floorsResult.error) return { data: null, error: sanitizeMessage(floorsResult.error.message) };
+      for (const unit of unitsResult.rows) {
+        (unitsByProperty[unit.property_id] ??= []).push({
+          rent_kobo: unit.rent_kobo,
+          status: unit.status,
+        });
+      }
+      for (const floor of floorsResult.rows) {
+        floorCounts[floor.property_id] = (floorCounts[floor.property_id] ?? 0) + 1;
+      }
+    }
+
+    let items = propertyRows.map((property) =>
+      adaptProperty(
+        { ...property, total_floors: floorCounts[property.id] ?? 0 },
+        unitsByProperty[property.id] ?? [],
+      ),
+    );
+
+    if (needsPriceSort) {
+      items.sort((a, b) => {
+        const priceDifference = params.sortBy === "price_asc"
+          ? a.price_from_kobo - b.price_from_kobo
+          : b.price_from_kobo - a.price_from_kobo;
+        return priceDifference || b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id);
+      });
+      items = items.slice(from, from + pageSize);
+    }
+
+    return { data: { items, total }, error: null };
+  } catch {
     return { data: null, error: "Something went wrong. Please try again." };
   }
 }
